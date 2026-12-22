@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_CODEGEN_H
-#define CONS32_COMPILER_CODEGEN_H
+#ifndef AEVUM_COMPILER_CODEGEN_H
+#define AEVUM_COMPILER_CODEGEN_H
 
 #include "ast.h"
 #include "emit.h"

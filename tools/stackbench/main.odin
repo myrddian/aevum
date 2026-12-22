@@ -17,8 +17,8 @@ import "core:fmt"
 import "core:os"
 import "core:slice"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 EDGE_LIMIT :: 1_500_000_000
 
@@ -28,7 +28,7 @@ Mark :: struct {
 
 main :: proc() {
 	if len(os.args) < 2 {
-		fmt.eprintln("Usage: cons32-stackbench IMAGE[:DISK]...")
+		fmt.eprintln("Usage: aevum-stackbench IMAGE[:DISK]...")
 		return
 	}
 	for arg in os.args[1:] {
@@ -63,14 +63,14 @@ run :: proc(system: ^machine.Machine, data, ret: ^map[u32]Mark) -> (edges: u64) 
 	state := system.cpu_state
 	for edges < EDGE_LIMIT {
 		ran, retired: u32
-		event := cpu.cons32_machine_run(state, &system.ram[0], &system.rom[0], system.ram_bytes,
+		event := cpu.aevum_machine_run(state, &system.ram[0], &system.rom[0], system.ram_bytes,
 		                                &system.devices[0], 1, 0, &ran, &retired)
 		edges += u64(ran)
-		if cpu.cons32_cpu_observe(state, .Native_Mode) != 0 {
+		if cpu.aevum_cpu_observe(state, .Native_Mode) != 0 {
 			note(data, observe(state, .DS_Limit), observe(state, .DS_Base), observe(state, .DSP))
 			note(ret, observe(state, .RS_Limit), observe(state, .RS_Base), observe(state, .RSP))
 		}
-		if event == .Trapped || cpu.Phase(cpu.cons32_cpu_observe(state, .Phase)) == .Halted {
+		if event == .Trapped || cpu.Phase(cpu.aevum_cpu_observe(state, .Phase)) == .Halted {
 			return
 		}
 	}
@@ -78,7 +78,7 @@ run :: proc(system: ^machine.Machine, data, ret: ^map[u32]Mark) -> (edges: u64) 
 }
 
 observe :: proc(state: rawptr, signal: cpu.Signal) -> u32 {
-	return u32(cpu.cons32_cpu_observe(state, signal))
+	return u32(cpu.aevum_cpu_observe(state, signal))
 }
 
 note :: proc(marks: ^map[u32]Mark, limit, base, pointer: u32) {

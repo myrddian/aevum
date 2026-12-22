@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <cons32.h>
-#include <cons32_draw.h>
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum.h>
+#include <aevum_draw.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -53,13 +53,13 @@ static int check_job(CoreContext ctx)
     stale = frame;
     EXPECT(core_job_start(&frame, &job));
     int status = core_job_poll(ctx, job);
-    if ((status && status != CONS32_DEVICE_PENDING) || frame.token ||
-        core_begin(ctx, &frame) != CONS32_DEVICE_BUSY ||
-        core_discard(&stale) != CONS32_DEVICE_INVALID ||
-        core_release(ctx, memory) != CONS32_DEVICE_BUSY ||
-        core_job_dma(ctx, job, 0, 3, data, 0) != CONS32_DEVICE_INVALID ||
-        core_job_dma(ctx, job, 0, 4, (uint8_t *)data + 1, 0) != CONS32_DEVICE_INVALID ||
-        core_job_finish(ctx, job, 1559, 2, data) != CONS32_DEVICE_INVALID) {
+    if ((status && status != AEVUM_DEVICE_PENDING) || frame.token ||
+        core_begin(ctx, &frame) != AEVUM_DEVICE_BUSY ||
+        core_discard(&stale) != AEVUM_DEVICE_INVALID ||
+        core_release(ctx, memory) != AEVUM_DEVICE_BUSY ||
+        core_job_dma(ctx, job, 0, 3, data, 0) != AEVUM_DEVICE_INVALID ||
+        core_job_dma(ctx, job, 0, 4, (uint8_t *)data + 1, 0) != AEVUM_DEVICE_INVALID ||
+        core_job_finish(ctx, job, 1559, 2, data) != AEVUM_DEVICE_INVALID) {
         return __LINE__;
     }
     /* Work on private RAM while the PP owns the frozen working bank. */
@@ -69,7 +69,7 @@ static int check_job(CoreContext ctx)
     }
     uint32_t elapsed = TimeEdges() - start;
     uint32_t n = 0;
-    while (status == CONS32_DEVICE_PENDING && n < 10000) {
+    while (status == AEVUM_DEVICE_PENDING && n < 10000) {
         n++;
         status = core_job_poll(ctx, job);
     }
@@ -79,7 +79,7 @@ static int check_job(CoreContext ctx)
     }
     EXPECT(status);
     EXPECT(core_job_finish(ctx, job, 0, 0, NULL));
-    if (core_job_poll(ctx, job) != CONS32_DEVICE_INVALID) {
+    if (core_job_poll(ctx, job) != AEVUM_DEVICE_INVALID) {
         return __LINE__;
     }
     return 0;
@@ -101,7 +101,7 @@ static int sample(CoreContext ctx, uint32_t bytes, uint32_t mode)
     int status;
     do {
         status = core_job_poll(ctx, job);
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     EXPECT(status);
     uint32_t ready = TimeEdges();
     if (mode == 2) {
@@ -175,7 +175,7 @@ static int timed_download(CoreContext ctx, uint32_t bytes, bool dma)
     int status;
     do {
         status = core_job_poll(ctx, job);
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     EXPECT(status);
     uint32_t ready = TimeEdges();
     if (dma) {

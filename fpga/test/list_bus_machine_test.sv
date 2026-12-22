@@ -10,7 +10,7 @@ module list_bus_machine_test;
 	wire [31:0] cpu_address, cpu_data, cpu_waited, address, wdata, waited;
 	wire [2:0] phase;
 	wire deny_own, deny_prefetch, cpu_ready, list_owner;
-	cons32_cpu #(.ARBITRATED_BUS(1)) cpu (
+	aevum_cpu #(.ARBITRATED_BUS(1)) cpu (
 		.clk, .reset, .host_hold(1'b0), .control_we(1'b0), .dispatch_we(1'b0),
 		.program_addr(12'd0), .program_data(64'd0), .program_accepted(), .irq(1'b0),
 		.bus_ready(cpu_ready), .bus_error(!list_owner && port[7][1]), .bus_refused(1'b0), .refusal_reason(8'd0),
@@ -19,7 +19,7 @@ module list_bus_machine_test;
 		.external_addr(32'd0), .external_length(32'd0), .bus_command(cpu_command), .bus_addr(cpu_address),
 		.bus_wdata(cpu_data), .bus_waited(cpu_waited), .bus_lanes(cpu_lanes), .phase, .event_code
 	);
-	cons32_list_bus arbiter (
+	aevum_list_bus arbiter (
 		.clk, .reset, .advance(!cpu.stopped), .terminal_edge(cpu.halt || cpu.fatal),
 		.cpu_command, .cpu_address, .cpu_data, .cpu_lanes, .cpu_waited, .cpu_busy_next(cpu.busy_next),
 		.ready(port[7][0]), .lock_wait({port[7],port[6]} == 64'h200000000), .discard_after_tick(1'b0),

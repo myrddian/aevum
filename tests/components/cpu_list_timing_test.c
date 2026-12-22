@@ -22,27 +22,27 @@ static void rom_bound_across_wrap(void)
     assert(cpu->list.timed_edge == 2 && cpu->list.last_timed_edge == 2);
     assert(cpu->list.cooldown_valid);
     list_snapshot_replay(&bench, 0);
-    uint64_t snapshot[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(cpu, snapshot);
+    uint64_t snapshot[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(cpu, snapshot);
     snapshot[5552 + 5] += UINT64_C(1) << 32;
     snapshot[5552 + 6] += UINT64_C(1) << 32;
-    assert(!cons32_cpu_restore(cpu, snapshot));
+    assert(!aevum_cpu_restore(cpu, snapshot));
     assert(cpu->list.timed_edge == 2 && cpu->list.last_timed_edge == 2);
     while (cpu->exec.clocks != 1) {
         list_bench_step(&bench, NULL);
         assert(sound_voice_read(bench.devices, 0, VOICE_FREQ) == 0);
     }
     /* ROM occupies all three presented edges when R becomes eligible. */
-    cpu->bus = (BusState){.command = CONS32_BUS_READ, .address = CONS32_ROM_BASE,
+    cpu->bus = (BusState){.command = AEVUM_BUS_READ, .address = AEVUM_ROM_BASE,
                           .lanes = 15, .purpose = BUS_OWN};
     uint32_t words[8];
     for (uint32_t elapsed = 0; elapsed < 3; elapsed++) {
         list_bench_step(&bench, words);
-        assert(words[1] == CONS32_ROM_BASE && words[4] == elapsed && words[5] == 1);
+        assert(words[1] == AEVUM_ROM_BASE && words[4] == elapsed && words[5] == 1);
         assert(words[7] == (elapsed == 2 ? 1u : 0u));
         assert(sound_voice_read(bench.devices, 0, VOICE_FREQ) == 0);
     }
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 2);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 2);
     list_bench_step(&bench, words);
     assert(words[1] == VOICE && words[5] == 2 && words[7] == 1);
     assert(cpu->exec.clocks == 5 && sound_voice_read(bench.devices, 0, VOICE_FREQ) == 0x345678);
@@ -83,22 +83,22 @@ static void configure_pcm_stream(Bench *bench)
     le_write(bench->ram + DESCRIPTOR + 8, 2);
     le_write(bench->ram + DATA, UINT32_C(0x08000400));
     le_write(bench->ram + DATA + 4, UINT32_C(0x08000400));
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
     uint32_t base = LIST_CONTROL_BASE + 0x100;
-    assert(list_control_access(&cpu->list, NULL, &view, CONS32_BUS_WRITE, base + 0x24, 1, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+    assert(list_control_access(&cpu->list, NULL, &view, AEVUM_BUS_WRITE, base + 0x24, 1, 15,
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
     for (uint32_t i = 0; i < 32 && cpu->list.stream_channel == 0; i++) {
         list_bench_step(bench, NULL);
     }
     assert(cpu->list.stream_channel == 1);
-    assert(list_control_access(&cpu->list, NULL, &view, CONS32_BUS_WRITE, base + 0x48, 2, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+    assert(list_control_access(&cpu->list, NULL, &view, AEVUM_BUS_WRITE, base + 0x48, 2, 15,
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
 }
 
 static void expect_mix(Bench *bench, int16_t left, int16_t right)
 {
     int16_t mix[2];
-    assert(cons32_audio_read(bench->devices, mix, 1) == 1);
+    assert(aevum_audio_read(bench->devices, mix, 1) == 1);
     assert(mix[0] == left && mix[1] == right);
 }
 
@@ -132,10 +132,10 @@ static void exact_mixed_sample(void)
     /* A paused/zero-budget machine has no change of edge, phase or pending issue. */
     for (uint32_t i = 0; i < 4; i++) {
         uint32_t clocks, retired;
-        assert(cons32_machine_run(cpu, bench.ram, bench.rom, CONS32_RAM_BYTES, bench.devices,
-                                  0, 1, &clocks, &retired) == CONS32_IDLE);
+        assert(aevum_machine_run(cpu, bench.ram, bench.rom, AEVUM_RAM_BYTES, bench.devices,
+                                  0, 1, &clocks, &retired) == AEVUM_IDLE);
         assert(clocks == 0 && retired == 0 && cpu->exec.clocks == 714);
-        list_bench_expect_port(&bench, CONS32_BUS_WRITE, port, 3);
+        list_bench_expect_port(&bench, AEVUM_BUS_WRITE, port, 3);
         assert(sound_pcm_sample(bench.devices) == UINT32_MAX);
     }
     uint32_t words[8];
@@ -189,7 +189,7 @@ static void overlap_and_cooldown(void)
     ListRequest request;
     assert(engine.timed_channel == 2 && list_request(&engine, 1, &request));
     arm(&engine, 367, 1, 0);
-    list_complete(&engine, &request, CONS32_BUS_READY);
+    list_complete(&engine, &request, AEVUM_BUS_READY);
     assert(engine.timed_channel == 0 && engine.cooldown_valid);
     prepare(&engine, 2, 5, 382);
     arm(&engine, 369, 1, 0);
@@ -237,7 +237,7 @@ static void rejected_moves_never_present(void)
     for (uint32_t i = 0; i < 80; i++) {
         uint32_t words[8];
         list_bench_step(&bench, words);
-        assert(words[0] != CONS32_BUS_WRITE);
+        assert(words[0] != AEVUM_BUS_WRITE);
     }
     assert(cpu->list.channels[0].error == LIST_INVALID && cpu->list.timed_channel == 0);
     assert(cpu->list.channels[1].error == LIST_LATE);

@@ -7,9 +7,9 @@
 #include "runtime.h"
 #include "cart.h"
 #include "world.h"
-#include <cons32_draw.h>
-#include <cons32_scene2.h>
-#include <cons32_text.h>
+#include <aevum_draw.h>
+#include <aevum_scene2.h>
+#include <aevum_text.h>
 #include <string.h>
 
 /* Expand 8x8 art to a 32x32 cell on the managed raster page. */
@@ -20,7 +20,7 @@ static CoreResource map;
 static SceneId scene;
 static TextRun label;
 static uint32_t visible, drawn;
-static Cons32SceneSprite previous[32];
+static AevumSceneSprite previous[32];
 static bool failed;
 static World world;
 static uint16_t cells[64][128];
@@ -95,8 +95,8 @@ void spr(int slot, int art, int x, int y, int frame)
         return;
     }
     uint32_t side = a->side / 2;
-    Cons32SceneSprite sprite = {4 * x, 4 * y, bases[art] + frame * side * side, side, side, 0, 0};
-    Cons32SceneSprite *old = &previous[slot];
+    AevumSceneSprite sprite = {4 * x, 4 * y, bases[art] + frame * side * side, side, side, 0, 0};
+    AevumSceneSprite *old = &previous[slot];
     uint32_t bit = 1u << slot;
     bool live = ((visible | drawn) & bit) != 0;
     drawn |= bit;
@@ -194,7 +194,7 @@ static bool setup(void)
     CoreResource tiles;
     CoreSurface packed = {0, 64, n, 32, 4, CORE_INPUT, CORE_MANAGED, 0};
     CoreSurface grid = {0, 256, 64, 256, 8, CORE_MAP, CORE_MANAGED, 0};
-    SceneConfig cfg = {0, n, 1, 32, 1, {{0, 128, 64, 0, CONS32_SCENE_OPAQUE}}};
+    SceneConfig cfg = {0, n, 1, 32, 1, {{0, 128, 64, 0, AEVUM_SCENE_OPAQUE}}};
     CoreFrame frame;
     TextFont font;
     return !core_backbuffer(ctx, CORE_RASTER_BACK, &back) &&

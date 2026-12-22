@@ -15,24 +15,24 @@
 
 /* The bound driver and the memory sizes. Needs an open hardware or scene session of the caller's;
  * a pane session binds no driver and is refused. */
-Cons32DeviceStatus gfx_caps(Cons32GfxCaps *out)
+AevumDeviceStatus gfx_caps(AevumGfxCaps *out)
 {
-    if (!gfx_word_buffer(out, sizeof(*out)) || gfx_access() != CONS32_DEVICE_OK ||
+    if (!gfx_word_buffer(out, sizeof(*out)) || gfx_access() != AEVUM_DEVICE_OK ||
         !gfx_state.opened) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_state.pane) {
-        return CONS32_GFX_REFUSED;
+        return AEVUM_GFX_REFUSED;
     }
     if (GFX_V2()) {
         return gfx2_caps(out);
     }
 
     memset(out, 0, sizeof(*out));
-    out->driver = CONS32_GFX_DRIVER_V1;
+    out->driver = AEVUM_GFX_DRIVER_V1;
     out->tram_input = GFX_V1_TILE_RAM;
     out->tram_map = GFX_V1_MAP_RAM;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -3,9 +3,9 @@
 
 // Compact MiSTer PP fill rate. Run from the shell with exclusive graphics ownership.
 // Each iteration covers all 640x480 pixels. Only the last draw in each band is exported.
-#include <cons32.h>
-#include <cons32_g2.h>
-#include <cons32_gfx2.h>
+#include <aevum.h>
+#include <aevum_g2.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 
 #define WIDTH 640u
@@ -19,7 +19,7 @@ static uint32_t ticks[2][TRIALS][3];
 
 static void program(uint32_t gradient)
 {
-    volatile uint32_t *code = CONS32_GFX2_SLOT(PROGRAM);
+    volatile uint32_t *code = AEVUM_GFX2_SLOT(PROGRAM);
     // Fresh group registers read as zero. OUT alone writes index 0 in all four lanes.
     // LDX then OUT writes a repeating ramp. Neither matches NOP/LDI, NOP/OUT.
     code[0] = 0;
@@ -30,8 +30,8 @@ static void program(uint32_t gradient)
 
 static void list(uint32_t gradient, uint32_t count)
 {
-    volatile uint32_t *words = CONS32_GFX2_LIST;
-    CONS32_GFX2_SLOT(0)[5] = 0x11u;          // Existing G2 raster pair, flip on publish.
+    volatile uint32_t *words = AEVUM_GFX2_LIST;
+    AEVUM_GFX2_SLOT(0)[5] = 0x11u;          // Existing G2 raster pair, flip on publish.
     words[0] = 0x11000000u | (gradient << 8) | PROGRAM;
     words[1] = 0x22010001u;                 // BANDS on slot 1 (raster back).
     words[2] = 32768u / WIDTH;
@@ -46,38 +46,38 @@ static void list(uint32_t gradient, uint32_t count)
 
 static int measure(uint32_t *elapsed)
 {
-    uint32_t blank = *CONS32_VIDEO_FRAME;
-    uint32_t started = *CONS32_GFX2_FRAME_STARTED;
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
+    uint32_t started = *AEVUM_GFX2_FRAME_STARTED;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     uint32_t status, begin;
 
     // Validate with dispatch stopped. Time from release to retirement, excluding VBlank.
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
-    *CONS32_GFX2_COMMIT = 1;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
+    *AEVUM_GFX2_COMMIT = 1;
     do {
-        status = *CONS32_GFX2_STATUS;
-        if (CONS32_GFX2_COMMIT_STATE(status) == CONS32_GFX2_COMMIT_REFUSED ||
-            *CONS32_VIDEO_FRAME - blank > TIMEOUT) {
+        status = *AEVUM_GFX2_STATUS;
+        if (AEVUM_GFX2_COMMIT_STATE(status) == AEVUM_GFX2_COMMIT_REFUSED ||
+            *AEVUM_VIDEO_FRAME - blank > TIMEOUT) {
             return 1;
         }
-    } while (CONS32_GFX2_COMMIT_STATE(status) != CONS32_GFX2_COMMIT_PENDING);
+    } while (AEVUM_GFX2_COMMIT_STATE(status) != AEVUM_GFX2_COMMIT_PENDING);
 
     begin = TimeEdges();
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
-    while (*CONS32_GFX2_FRAME_STARTED == started) {
-        if (*CONS32_VIDEO_FRAME - blank > TIMEOUT) return 2;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
+    while (*AEVUM_GFX2_FRAME_STARTED == started) {
+        if (*AEVUM_VIDEO_FRAME - blank > TIMEOUT) return 2;
     }
-    while (CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_FRAME_RUNNING) {
-        if (*CONS32_VIDEO_FRAME - blank > TIMEOUT) return 3;
+    while (AEVUM_GFX2_FRAME_STATE(*AEVUM_GFX2_STATUS) == AEVUM_GFX2_FRAME_RUNNING) {
+        if (*AEVUM_VIDEO_FRAME - blank > TIMEOUT) return 3;
     }
     *elapsed = TimeEdges() - begin;
-    while (*CONS32_GFX2_FRAME_PUBLISHED == published) {
-        if ((*CONS32_GFX2_STATUS & CONS32_GFX2_LIST_ERROR) ||
-            *CONS32_VIDEO_FRAME - blank > TIMEOUT) return 4;
+    while (*AEVUM_GFX2_FRAME_PUBLISHED == published) {
+        if ((*AEVUM_GFX2_STATUS & AEVUM_GFX2_LIST_ERROR) ||
+            *AEVUM_VIDEO_FRAME - blank > TIMEOUT) return 4;
     }
-    if (*CONS32_GFX2_FRAME_STARTED != started + 1 ||
-        *CONS32_GFX2_FRAME_PUBLISHED != published + 1 ||
-        *CONS32_GFX2_PUBLISHED_COMMIT != *CONS32_GFX2_COMMIT_SEQ) return 5;
+    if (*AEVUM_GFX2_FRAME_STARTED != started + 1 ||
+        *AEVUM_GFX2_FRAME_PUBLISHED != published + 1 ||
+        *AEVUM_GFX2_PUBLISHED_COMMIT != *AEVUM_GFX2_COMMIT_SEQ) return 5;
     return 0;
 }
 
@@ -126,16 +126,16 @@ static void report(uint32_t gradient)
 
 int main(void)
 {
-    if (!(*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) ||
-        g2_open(CONS32_G2_640, 0) != CONS32_DEVICE_OK) return 10;
+    if (!(*AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP) ||
+        g2_open(AEVUM_G2_640, 0) != AEVUM_DEVICE_OK) return 10;
     for (uint32_t i = 0; i < 256; i++) {
         rgb[i] = (i << 16) | ((255u - i) << 8) | 0x80u;
     }
     int error = 0;
-    if (g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, rgb, 256) != CONS32_DEVICE_OK) error = 11;
+    if (g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, rgb, 256) != AEVUM_DEVICE_OK) error = 11;
     if (!error) error = run(0);
     if (!error) error = run(1);
-    if (g2_close() != CONS32_DEVICE_OK && !error) error = 12;
+    if (g2_close() != AEVUM_DEVICE_OK && !error) error = 12;
     if (error) {
         Print("PP fill failed %d\n", error);
         return error;

@@ -28,11 +28,11 @@ what was presented. Do not change the guest time while reading the current state
 
 The [tab-separated bus vectors](sequencer-bus-vectors.tsv) give a contiguous projection of
 the following C fixtures. `edge` is signed decimal relative to its case origin. The remaining
-eight columns are unsigned hexadecimal words in ABI 19 `cons32_machine_step` report order.
+eight columns are unsigned hexadecimal words in ABI 19 `aevum_machine_step` report order.
 Commands 1 and 2 are read and write. Source 1 is the CPU, sources 2 through 5 are list channels
 0 through 3, and an empty projection is eight zeros. The reply is `(reply_hi << 32) | reply_lo`.
 In the high word, `1` is READY and `2` is certified LOCK_WAIT in these vectors. Inspect the new
-latch after the step with `cons32_machine_bus_request` to distinguish issue from presentation.
+latch after the step with `aevum_machine_bus_request` to distinguish issue from presentation.
 [ABI 19 bus observation](../../spec/abi/c-odin-v19.md#edges-and-inspection)
 
 | Case | Origin and setup | Additional post-edge checks |

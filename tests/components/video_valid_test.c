@@ -35,38 +35,38 @@ static void video_valid_rejects_render_state(uint8_t *state)
         {VIDEO_DROPPED, 2},
     };
 
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
         enum video_word word = invalid[i].word;
         uint32_t previous = video_read(state, word);
         video_write(state, word, invalid[i].value);
-        assert(cons32_devices_valid(state) == 0);
+        assert(aevum_devices_valid(state) == 0);
         video_write(state, word, previous);
     }
 
     video_write(state, VIDEO_RENDER_EDGES, 512);
     video_write(state, VIDEO_STATE, VIDEO_BUSY);
     video_write(state, VIDEO_REMAINING, 512);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     video_write(state, VIDEO_REMAINING, 513);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     video_write(state, VIDEO_STATE, VIDEO_READY);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     video_write(state, VIDEO_REMAINING, 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static void video_valid_accepts_any_vram(uint8_t *state)
 {
     uint32_t random = 0x62d07fb1;
-    for (uint32_t i = CONS32_HIRES_OFFSET; i < CONS32_ADAPTER_OFFSET; i++) {
-        if (i >= CONS32_VIDEO_EXTENSION_OFFSET && i < CONS32_COPPER_PALETTE_OFFSET) {
+    for (uint32_t i = AEVUM_HIRES_OFFSET; i < AEVUM_ADAPTER_OFFSET; i++) {
+        if (i >= AEVUM_VIDEO_EXTENSION_OFFSET && i < AEVUM_COPPER_PALETTE_OFFSET) {
             continue;
         }
         random = random * UINT32_C(1664525) + UINT32_C(1013904223);
         state[i] = (uint8_t)(random >> 24);
     }
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 typedef struct {
@@ -76,12 +76,12 @@ typedef struct {
 
 static void reject_extension_words(uint8_t *state, const BadExtensionWord *changes, size_t count)
 {
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     for (size_t i = 0; i < count; i++) {
         enum video_extension_word word = changes[i].word;
         uint32_t previous = video_extension_read(state, word);
         video_extension_write(state, word, changes[i].value);
-        assert(cons32_devices_valid(state) == 0);
+        assert(aevum_devices_valid(state) == 0);
         video_extension_write(state, word, previous);
     }
 }
@@ -107,7 +107,7 @@ static void video_valid_checks_idle_extension(uint8_t *state)
         {VIDEO_BLIT_ACTIVE_SRC, 1},
         {VIDEO_EXTENSION_RESERVED, 1},
     };
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     // The low raster can have a pending flip while a disable is waiting for vertical blank.
     video_extension_write(state, VIDEO_BUFFER_ACTIVE, 1);
     video_extension_write(state, VIDEO_BUFFER_PENDING, 1);
@@ -120,27 +120,27 @@ static void video_valid_checks_idle_extension(uint8_t *state)
 
 static void video_valid_checks_effective_lists(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     video_extension_write(state, VIDEO_SCENE_COPPER_EFFECTIVE, 1);
     video_extension_write(state, VIDEO_DISPLAY_COPPER_EFFECTIVE, 3);
-    uint8_t *banks = state + CONS32_COPPER_BANK_OFFSET;
-    assert(cons32_devices_valid(state) == 1);
-    banks[3 * CONS32_COPPER_BANK_BYTES + 4] = 1;
-    assert(cons32_devices_valid(state) == 0);
-    banks[3 * CONS32_COPPER_BANK_BYTES + 4] = 0;
+    uint8_t *banks = state + AEVUM_COPPER_BANK_OFFSET;
+    assert(aevum_devices_valid(state) == 1);
+    banks[3 * AEVUM_COPPER_BANK_BYTES + 4] = 1;
+    assert(aevum_devices_valid(state) == 0);
+    banks[3 * AEVUM_COPPER_BANK_BYTES + 4] = 0;
 
     // A retired render may have an old effective selector for a bank the guest has edited.
     video_write(state, VIDEO_STATE, VIDEO_READY);
     banks[4] = 1;
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     video_write(state, VIDEO_STATE, VIDEO_BUSY);
     video_write(state, VIDEO_RENDER_EDGES, 513);
     video_write(state, VIDEO_REMAINING, 511);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     banks[4] = 0;
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     video_extension_write(state, VIDEO_SCENE_COPPER_ERROR, 0x100);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
 }
 
 static void video_valid_checks_active_blitter(uint8_t *state)
@@ -156,14 +156,14 @@ static void video_valid_checks_active_blitter(uint8_t *state)
         {VIDEO_BLIT_ACTIVE_DST, VIDEO_SURFACE_640_DIRECT},
         {VIDEO_BLIT_ACTIVE_DST, UINT32_MAX},
         {VIDEO_BLIT_ACTIVE_DST_OFFSET, 639},
-        {VIDEO_BLIT_ACTIVE_DST_OFFSET, CONS32_FRAME_BYTES - 2},
+        {VIDEO_BLIT_ACTIVE_DST_OFFSET, AEVUM_FRAME_BYTES - 2},
         {VIDEO_BLIT_ACTIVE_DST_STRIDE, 2},
         {VIDEO_BLIT_ACTIVE_SIZE, 0x20000},
         {VIDEO_BLIT_ACTIVE_SIZE, 0x20401},
         {VIDEO_BLIT_ACTIVE_COMMAND, 0xaa00},
         {VIDEO_BLIT_ACTIVE_COMMAND, 0xaa06},
     };
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     // The captured destination remains the draw page after the raster mode is disabled.
     video_extension_write(state, VIDEO_BUFFER_FRONT, 1);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST, VIDEO_SURFACE_640_PAGE0);
@@ -177,7 +177,7 @@ static void video_valid_checks_active_blitter(uint8_t *state)
     video_write(state, VIDEO_STATE, VIDEO_BUSY);
     video_write(state, VIDEO_RENDER_EDGES, 512);
     video_write(state, VIDEO_REMAINING, 512);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
 }
 
 /* A line from (0, 0) to (3, 0) on the 640 draw page: 4 pixels, 40 edges in replace mode. */
@@ -195,7 +195,7 @@ static void video_valid_checks_active_line(uint8_t *state)
         {VIDEO_BLIT_ACTIVE_COMMAND, 0xaa15}, /* XOR costs 48. */
         {VIDEO_BLIT_ACTIVE_COMMAND, 0x10aa05},
     };
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     video_extension_write(state, VIDEO_BUFFER_FRONT, 1);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST, VIDEO_SURFACE_640_PAGE0);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_SRC_STRIDE, 3);
@@ -208,20 +208,20 @@ static void video_valid_checks_active_line(uint8_t *state)
 
     video_extension_write(state, VIDEO_BLIT_ACTIVE_COMMAND, 0xaa15);
     video_extension_write(state, VIDEO_BLIT_EDGES, 48);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 
     /* A raw extent of 4 x 2 in scratch with stride 8; it must fit its region. */
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST, VIDEO_SURFACE_SCRATCH);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST_STRIDE, 8);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_SIZE, 0x20004);
-    assert(cons32_devices_valid(state) == 1);
-    video_extension_write(state, VIDEO_BLIT_ACTIVE_DST_OFFSET, CONS32_BLIT_SCRATCH_BYTES - 8);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 1);
+    video_extension_write(state, VIDEO_BLIT_ACTIVE_DST_OFFSET, AEVUM_BLIT_SCRATCH_BYTES - 8);
+    assert(aevum_devices_valid(state) == 0);
 }
 
 static void video_valid_checks_blitter_overlap(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_SRC, VIDEO_SURFACE_SCRATCH);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST, VIDEO_SURFACE_SCRATCH);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_DST_STRIDE, 4);
@@ -230,17 +230,17 @@ static void video_valid_checks_blitter_overlap(uint8_t *state)
     video_extension_write(state, VIDEO_BLIT_REMAINING, 55);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_SRC_STRIDE, 3);
     video_extension_write(state, VIDEO_BLIT_EDGES, 58);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     video_extension_write(state, VIDEO_BLIT_ACTIVE_SRC_STRIDE, 4);
     video_extension_write(state, VIDEO_BLIT_EDGES, 56);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 void test_video_valid(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     video_valid_rejects_render_state(state);
     video_valid_accepts_any_vram(state);
     video_valid_checks_idle_extension(state);

@@ -35,12 +35,12 @@ static uint32_t pending(uint8_t *state)
 
 static void ack(uint8_t *state, uint32_t bits)
 {
-    assert(gfx2_write(state, IRQ_ACK_ADDRESS, bits) == CONS32_BUS_READY);
+    assert(gfx2_write(state, IRQ_ACK_ADDRESS, bits) == AEVUM_BUS_READY);
 }
 
 static void control(uint8_t *state, uint32_t value)
 {
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, value) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, value) == AEVUM_BUS_READY);
 }
 
 /* Ticks up to, but not including, the next vertical-blank edge. */
@@ -72,15 +72,15 @@ static void publish_raises(void)
     put_fill_list(state, 1);
     assert(gfx2_commit(state) == 0);
     control(state, ONCE);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_frame_state(state) == 1 && (pending(state) & BIT_PUBLISHED) == 0);
     before_vblank(state);
     assert(gfx2_frame_state(state) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 0);
     assert((pending(state) & BIT_PUBLISHED) == 0);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && gfx2_frame_state(state) == 0);
     assert(pending(state) & BIT_PUBLISHED);
-    assert(gfx2_read(state, IRQ_ENABLE_ADDRESS) == CONS32_BUS_READY);
+    assert(gfx2_read(state, IRQ_ENABLE_ADDRESS) == AEVUM_BUS_READY);
 
     /* Sticky: a stopped vertical blank leaves it set, and only ACK clears it. */
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
@@ -98,7 +98,7 @@ static void publish_and_start_same_tick(void)
     put_fill_list(state, 1);
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1);
     assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
     ack(state, 0x7ff);
@@ -106,7 +106,7 @@ static void publish_and_start_same_tick(void)
     gfx2_le_put(gfx2_video_word(state, 25), 16000000 - remaining * 60);
     before_vblank(state);
     assert(gfx2_frame_state(state) == 1 && pending(state) == 0);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     uint32_t bits = BIT_PUBLISHED | BIT_START | BIT_VBLANK;
     assert((pending(state) & bits) == bits);
     assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 1);
@@ -121,9 +121,9 @@ static void publish_without_flip_and_after_stop(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_frame_state(state) == 1);
-    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && gfx2_frame_state(state) == 0);
     assert(gfx2_reg(state, FRAME_STARTED) == 1);
@@ -158,15 +158,15 @@ static void ack_same_edge(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && (pending(state) & BIT_PUBLISHED));
     before_vblank(state);
     ack(state, BIT_PUBLISHED);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 2 && (pending(state) & BIT_PUBLISHED));
     ack(state, BIT_PUBLISHED);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert((pending(state) & BIT_PUBLISHED) == 0);
     gfx2_free(state);
 }
@@ -188,7 +188,7 @@ static void counts_agree(void)
         control(state, ONCE);
         uint32_t target = gfx2_reg(state, FRAME_PUBLISHED) + 1;
         while (gfx2_reg(state, FRAME_PUBLISHED) != target) {
-            cons32_devices_tick(state);
+            aevum_devices_tick(state);
             if (pending(state) & BIT_PUBLISHED) {
                 rises++;
                 ack(state, BIT_PUBLISHED);
@@ -211,17 +211,17 @@ static void line_and_sequencer(void)
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     ack(state, 0x3ff);
     assert(pending(state) == BIT_PUBLISHED);
-    assert(cons32_devices_irq(state) == 0);
-    assert(gfx2_write(state, IRQ_ENABLE_ADDRESS, BIT_START) == CONS32_BUS_READY);
-    assert(cons32_devices_irq(state) == 0);
-    assert(gfx2_write(state, IRQ_ENABLE_ADDRESS, BIT_PUBLISHED) == CONS32_BUS_READY);
-    assert(cons32_devices_irq(state) == 1);
-    assert(cons32_devices_seq_irq_access(state, CONS32_BUS_READ, GFX2_IRQ_PENDING, 0, 15,
-                                         CONS32_BUS_PROFILE_V5_1) ==
-           (CONS32_BUS_READY | BIT_PUBLISHED));
-    assert(cons32_devices_seq_irq_access(state, CONS32_BUS_WRITE, IRQ_ACK_ADDRESS, BIT_PUBLISHED,
-                                         15, CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
-    assert(pending(state) == 0 && cons32_devices_irq(state) == 0);
+    assert(aevum_devices_irq(state) == 0);
+    assert(gfx2_write(state, IRQ_ENABLE_ADDRESS, BIT_START) == AEVUM_BUS_READY);
+    assert(aevum_devices_irq(state) == 0);
+    assert(gfx2_write(state, IRQ_ENABLE_ADDRESS, BIT_PUBLISHED) == AEVUM_BUS_READY);
+    assert(aevum_devices_irq(state) == 1);
+    assert(aevum_devices_seq_irq_access(state, AEVUM_BUS_READ, GFX2_IRQ_PENDING, 0, 15,
+                                         AEVUM_BUS_PROFILE_V5_1) ==
+           (AEVUM_BUS_READY | BIT_PUBLISHED));
+    assert(aevum_devices_seq_irq_access(state, AEVUM_BUS_WRITE, IRQ_ACK_ADDRESS, BIT_PUBLISHED,
+                                         15, AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
+    assert(pending(state) == 0 && aevum_devices_irq(state) == 0);
     gfx2_free(state);
 }
 

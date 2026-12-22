@@ -1,4 +1,4 @@
-CONS-32 games and demos
+AEVUM games and demos
 
 run railball  Three-on-three arena sports. Enter to play, arrows to skate,
               Space to shoot or dash, X to pass, M to mute, Esc to quit.

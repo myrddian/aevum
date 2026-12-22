@@ -91,11 +91,11 @@ are outside this comparison. [Raw deadline probes](sequencer-frame-deadline.tsv)
 ## Reproduce
 
 Run at the repository root with the ABI 19 C reference model. The benchmark
-uses the same `cons32_machine_step` and `cons32_machine_run` paths as the
+uses the same `aevum_machine_step` and `aevum_machine_run` paths as the
 emulator. The measurements are deterministic guest edges.
 
 ```sh
-make build/libcons32.a
+make build/libaevum.a
 sh tests/benchmarks/sequencer-present.sh
 cmp build/sequencer-present/matrix.tsv archive/research/sequencer-frame-publication.tsv
 cmp build/sequencer-present/deadline.tsv archive/research/sequencer-frame-deadline.tsv

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef CONS32_GFX2_PRODUCTS_H
-#define CONS32_GFX2_PRODUCTS_H
+#ifndef AEVUM_GFX2_PRODUCTS_H
+#define AEVUM_GFX2_PRODUCTS_H
 
 #include "gfx2_draw_test.h"
 

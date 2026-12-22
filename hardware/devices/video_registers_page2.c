@@ -71,7 +71,7 @@ uint64_t video_page2_write(uint8_t *state, uint32_t offset, uint32_t value)
         return BUS_REFUSAL(VALUE);
     }
     video_write(state, word, value);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

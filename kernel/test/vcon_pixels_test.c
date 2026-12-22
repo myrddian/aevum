@@ -181,20 +181,20 @@ static void theme_owner(void)
 /* Entries 16 to 255 are anyone's, 0 to 15 the graphics owner's alone. */
 bool test_palette_set(void)
 {
-    uint32_t saved16 = CONS32_PALETTE[16];
-    uint32_t saved3 = CONS32_PALETTE[3];
+    uint32_t saved16 = AEVUM_PALETTE[16];
+    uint32_t saved3 = AEVUM_PALETTE[3];
     int32_t task;
 
-    CHECK(PaletteSet(16, 0x123456u) == 0 && CONS32_PALETTE[16] == 0x123456u);
-    CHECK(PaletteSet(3, 0x111111u) == KERR_NOT_FOUND && CONS32_PALETTE[3] == saved3);
+    CHECK(PaletteSet(16, 0x123456u) == 0 && AEVUM_PALETTE[16] == 0x123456u);
+    CHECK(PaletteSet(3, 0x111111u) == KERR_NOT_FOUND && AEVUM_PALETTE[3] == saved3);
     CHECK(PaletteSet(256, 0) == KERR_INVALID && PaletteSet(-1, 0) == KERR_INVALID);
     CHECK(PaletteSet(17, 0x01000000u) == KERR_INVALID);
     results[0] = 1;
     task = TaskSpawnFn(&theme_owner, "theme", TASK_SYSTEM, 1);
     TaskWait(task);
-    CHECK(results[0] == 0 && CONS32_PALETTE[3] == 0x00ABCDEFu);
-    CONS32_PALETTE[3] = saved3;
-    CONS32_PALETTE[16] = saved16;
+    CHECK(results[0] == 0 && AEVUM_PALETTE[3] == 0x00ABCDEFu);
+    AEVUM_PALETTE[3] = saved3;
+    AEVUM_PALETTE[16] = saved16;
     return true;
 }
 

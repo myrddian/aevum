@@ -11,7 +11,7 @@ module mmu_retain_test #(parameter integer RAM_BITS=24);
 	wire [2:0] head_status, tail_status, data_status;
 	int walks;
 	localparam int CODE='h80001000, RW='h80003000, RO='h80004000, SPARE='h80006000;
-	cons32_mmu #(.RAM_BITS(RAM_BITS)) dut(.*);
+	aevum_mmu #(.RAM_BITS(RAM_BITS)) dut(.*);
 	always #5 clk=!clk;
 	task automatic tick;
 		@(posedge clk);

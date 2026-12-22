@@ -9,7 +9,7 @@
 #include "seq_internal.h"
 #include "seq_policy.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 enum { DISK_INVALID = 3, SEQ_DONE = 9 };
 
 #define DISK_WAIT_MS 20u
@@ -90,7 +90,7 @@ int32_t disk_read_file(uint32_t lba, uint8_t *out)
     if (SeqClose((uint32_t)handle) != 0) {
         Panic("disk: lost sequencer job");
     }
-    bool media_failed = *CONS32_DISK_STATUS >= DISK_INVALID;
+    bool media_failed = *AEVUM_DISK_STATUS >= DISK_INVALID;
     result = disk_idle_locked();
     kernel_unlock();
     if (result != 0 || media_failed) {

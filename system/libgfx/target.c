@@ -6,14 +6,14 @@
 
 #include "internal.h"
 
-#include <cons32_compact.h>
+#include <aevum_compact.h>
 
 /* Like gfx_driver_detect, check for the CPU control aperture before
  * SYSTEM_FEATURES, then the graphics device before its status port. */
 bool gfx2_target_allowed(void)
 {
-    return (*CONS32_IRQ_ENABLE & (1u << 8)) &&
-           CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    return (*AEVUM_IRQ_ENABLE & (1u << 8)) &&
+           AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

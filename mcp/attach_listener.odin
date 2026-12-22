@@ -11,7 +11,7 @@ import "core:bytes"
 import "core:fmt"
 import "core:sys/posix"
 import "core:time"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 Attach_Listener :: struct {
 	fd, peer: posix.FD,

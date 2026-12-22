@@ -14,7 +14,7 @@
 //  6 after freeing that block it can be allocated again
 // The sizes follow RAM_SIZE, because the heap ends below the stacks at the top of RAM
 // (spec/isa/native-v4.md): 16 MiB on emulator_2 and 32 MiB on the V2 profile.
-#include <cons32.h>
+#include <aevum.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -98,7 +98,7 @@ static int clearing(void)
 
 static int limits(void)
 {
-    uint32_t ram = *CONS32_RAM_SIZE;
+    uint32_t ram = *AEVUM_RAM_SIZE;
     uint32_t half = ram / 2u;
     char *big;
 

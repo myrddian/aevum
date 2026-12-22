@@ -8,34 +8,34 @@
 #include "internal.h"
 
 /* Keep the asset alive for every replay until g2_close releases the session. */
-static Cons32DeviceStatus upload(uint32_t handle, uint32_t offset, const uint8_t *bytes,
+static AevumDeviceStatus upload(uint32_t handle, uint32_t offset, const uint8_t *bytes,
                                  uint32_t length)
 {
     uint32_t done;
     SCENE_TRY(g2_asset_upload(handle, offset, bytes, length, &done));
-    return done == length ? CONS32_DEVICE_OK : CONS32_DEVICE_IO;
+    return done == length ? AEVUM_DEVICE_OK : AEVUM_DEVICE_IO;
 }
 
-static Cons32DeviceStatus stage(const Cons32Scene *config, uint32_t handle)
+static AevumDeviceStatus stage(const AevumScene *config, uint32_t handle)
 {
     uint32_t tile_bytes = config->tile_count * 32u;
     uint32_t map_offset = 0;
     SCENE_TRY(upload(handle, 0, config->tiles, tile_bytes));
-    SCENE_TRY(g2_raw_managed(SCENE_TILES, handle, 0, 64, config->tile_count, 32, CONS32_G2_INPUT4));
+    SCENE_TRY(g2_raw_managed(SCENE_TILES, handle, 0, 64, config->tile_count, 32, AEVUM_G2_INPUT4));
     for (uint32_t i = 0; i < config->layer_count; i++) {
-        const Cons32SceneLayer *layer = &config->layers[i];
+        const AevumSceneLayer *layer = &config->layers[i];
         uint32_t stride = layer->width * 2u;
         uint32_t bytes = stride * layer->height;
         uint32_t offset = tile_bytes + map_offset;
         SCENE_TRY(upload(handle, offset, (const uint8_t *)layer->cells, bytes));
         SCENE_TRY(g2_raw_managed(SCENE_TILES + 1u + i, handle, offset, stride, layer->height,
-                                 stride, CONS32_G2_MAP8));
+                                 stride, AEVUM_G2_MAP8));
         map_offset += bytes;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus scene_load(const Cons32Scene *config, const Cons32G2Caps *caps)
+AevumDeviceStatus scene_load(const AevumScene *config, const AevumG2Caps *caps)
 {
     uint32_t handle, map_bytes = 0;
     for (uint32_t i = 0; i < config->layer_count; i++) {
@@ -43,7 +43,7 @@ Cons32DeviceStatus scene_load(const Cons32Scene *config, const Cons32G2Caps *cap
     }
     uint32_t tile_bytes = config->tile_count * 32u;
     if (tile_bytes > caps->tram_input || map_bytes > caps->tram_map) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     SCENE_TRY(g2_asset_alloc(tile_bytes + map_bytes, 0, &handle));
     SCENE_TRY(g2_raw_begin());

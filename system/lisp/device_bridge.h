@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_DEVICE_BRIDGE_H
-#define CONS32_LISP_DEVICE_BRIDGE_H
+#ifndef AEVUM_LISP_DEVICE_BRIDGE_H
+#define AEVUM_LISP_DEVICE_BRIDGE_H
 
 #include <lisp_device_config.h>
 
@@ -19,7 +19,7 @@ void lisp_device_process_done(LispWorld *, const LispProcess *);
 void lisp_device_service(LispWorld *);
 bool lisp_device_pending(const LispWorld *);
 bool lisp_device_saveable(const LispWorld *);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 void lisp_device_wait_hardware(LispProcess *);
 bool lisp_device_wait_sound(LispProcess *, uint32_t lo, uint32_t hi);
 void lisp_device_idle(LispWorld *);

@@ -46,14 +46,14 @@ removes 64 CPU service calls.
 ## Reproduce
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/libsnd.o build/libsnd-sample-cpu.o build/kernel.c32n build/system.img
 python3 tests/benchmarks/sample-clip-bench.py build/sample-clip-bench
 ```
 
 The output directory contains `summary.tsv`, the per-run register and batch
 traces, whole-window PCM, and short stereo WAVs for listening. The measured
-guest executes in the CONS-32 reference emulator at the virtual 16 MHz clock.
+guest executes in the ÆVUM reference emulator at the virtual 16 MHz clock.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

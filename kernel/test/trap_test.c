@@ -136,7 +136,7 @@ bool test_trap_schedule(void)
 /* Reads an unmapped string inside the console export, which holds interrupts off. */
 static void puts_unmapped(void)
 {
-    ((PutsFn)SymLookup("cons32_puts"))((const char *)UNMAPPED);
+    ((PutsFn)SymLookup("aevum_puts"))((const char *)UNMAPPED);
 }
 
 /* Prints through the export, then sees a tick, which needs interrupts on. Exits 0 when both

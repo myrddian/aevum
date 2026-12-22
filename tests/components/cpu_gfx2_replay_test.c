@@ -76,7 +76,7 @@ static void watch_bank_write(void *context, uint32_t edge, uint32_t event, const
 {
     BankWrite *write = context;
     (void)event;
-    if (bus[0] == CONS32_BUS_WRITE && bus[1] == BANK_WORD && (bus[7] & 1) != 0) {
+    if (bus[0] == AEVUM_BUS_WRITE && bus[1] == BANK_WORD && (bus[7] & 1) != 0) {
         *write = (BankWrite){edge, bus[4], gfx2_word(machine->devices, GFX2_COPY_WINDOW)};
     }
 }
@@ -96,7 +96,7 @@ static void replay_long_access(uint32_t distance)
     const Cpu *cpu = bench.cpu;
     assert(replay_word(&bench, GFX2_COPY_WINDOW) == distance);
     assert(replay_word(&bench, GFX2_LONG_ACCESS) == 1);
-    assert(cpu->bus.command == CONS32_BUS_WRITE && cpu->bus.address == BANK_WORD);
+    assert(cpu->bus.command == AEVUM_BUS_WRITE && cpu->bus.address == BANK_WORD);
 
     BankWrite write = {UINT32_MAX, 0, 0};
     Replay replay;

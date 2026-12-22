@@ -10,7 +10,7 @@
 #include "refresh.h"
 
 /*
- * The hardware page walker of cons32_mmu.sv. A user TLB miss captures the VPN and wants the
+ * The hardware page walker of aevum_mmu.sv. A user TLB miss captures the VPN and wants the
  * directory word, then the leaf word unless the directory faults. Each read is a full-word
  * BUS_WALK transaction on the CPU bus, latched only on a free bus after the MIR's own access.
  * The result, a success or a fault status, fills the slot of the requesting TLB.
@@ -51,7 +51,7 @@ bool mmu_walk_latch(Cpu *cpu)
         refresh_note_ready(cpu);
         return false;
     }
-    bus_latch(cpu, BUS_WALK, CONS32_BUS_READ, mmu->walk_address, 0, WALK_FULL_LANES);
+    bus_latch(cpu, BUS_WALK, AEVUM_BUS_READ, mmu->walk_address, 0, WALK_FULL_LANES);
     mmu->walk_reads++;
     return true;
 }

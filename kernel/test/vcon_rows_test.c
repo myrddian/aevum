@@ -42,7 +42,7 @@ static bool rows_written(VConsole *c, ConRowsInfo *info)
     CHECK(read_rows(c->id, info, ROWS_BYTES, ROWS_BYTES, 1u << 2));
     CHECK(grid[2 * ROWS_ROW + 6] == 'Q' && grid[2 * ROWS_ROW + 7] == 0x1E);
     ConGoto(0, ROWS_H - 1);
-    cons32_puts("x\n");
+    aevum_puts("x\n");
     CHECK(c->top == 1 && read_rows(c->id, info, ROWS_BYTES, ROWS_BYTES, (1u << 3) | 1u));
     CHECK(info->top == 1 && grid[3 * ROWS_ROW] == 'x' && grid[0] == ' ');
     ConPutAt(0, 0, 'R', 0x07);
@@ -80,7 +80,7 @@ static bool history_rows(int32_t id)
     ConGoto(0, 1);
     for (int32_t i = 0; i <= CON_HISTORY_ROWS; i++) {
         ConPutAt(0, 0, (uint8_t)i, 0x1e);
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
     CHECK(history->serial == CON_HISTORY_ROWS + 1 && history->count == CON_HISTORY_ROWS);
     CHECK(history->rows[0][0] == CON_HISTORY_ROWS && history->rows[1][0] == 1);

@@ -4,10 +4,10 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STDINT_H
-#define CONS32_STDINT_H
+#ifndef AEVUM_STDINT_H
+#define AEVUM_STDINT_H
 
-/* CONS-32 has no 64-bit integers, so there are no int64_t types. */
+/* AEVUM has no 64-bit integers, so there are no int64_t types. */
 typedef signed char int8_t;
 typedef unsigned char uint8_t;
 typedef short int16_t;

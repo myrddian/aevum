@@ -43,7 +43,7 @@ module cp_store (
 		wire enable = !initialized || ((written || mirror) && active != i[0]);
 		wire [31:0] data = !initialized ? 32'd0 : mirror ? current : merged;
 		// No walker consumes a colliding edit. The edit result is ignored on writes.
-		`ifdef CONS32_QUARTUS
+		`ifdef AEVUM_QUARTUS
 		altsyncram #(
 			.operation_mode("BIDIR_DUAL_PORT"), .intended_device_family("Cyclone V"),
 			.ram_block_type("M10K"), .width_a(32), .width_b(32),

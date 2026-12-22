@@ -10,7 +10,7 @@
 
 static void scene_latch(uint8_t *state, uint8_t *pixels)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_write(state, 0xf005c014, 0x00040003);
     copper_write(state, 0xf005c018, 3);
     copper_write(state, 0xf005c040, 1);
@@ -35,7 +35,7 @@ static void scene_latch(uint8_t *state, uint8_t *pixels)
     copper_word(state, COPPER_SCENE_STATUS, 1);
     copper_word(state, 0xf005c024, 525);
     copper_word(state, COPPER_SCENE_BANK + 4, 4);
-    assert(vbyte(state, COPPER_SCENE_BANK + 4, 6) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    assert(vbyte(state, COPPER_SCENE_BANK + 4, 6) == (AEVUM_BUS_READY | AEVUM_BUS_ERROR));
 
     copper_move(state, COPPER_SCENE_BANK + COPPER_BANK_SIZE, 0, 0, 0, 6);
     copper_write(state, COPPER_SCENE_SELECT, 3);
@@ -68,7 +68,7 @@ static void scene_latch(uint8_t *state, uint8_t *pixels)
 
 static void scene_affine(uint8_t *state, uint8_t *pixels)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_write(state, 0xf005c014, 0x00030002);
     copper_write(state, 0xf005c018, 5);
     copper_write(state, 0xf005c060, 0x1001);
@@ -107,7 +107,7 @@ static void scene_bad_list(uint8_t *state)
         {0x80000000, 9},             /* decreasing row */
     };
     for (uint32_t i = 0; i < sizeof(bad_entry) / sizeof(bad_entry[0]); i++) {
-        cons32_devices_reset(state, CONS32_RAM_BYTES);
+        aevum_devices_reset(state, AEVUM_RAM_BYTES);
         copper_write(state, 0xf005c018, 3);
         copper_move(state, COPPER_SCENE_BANK, 0, 1, 0, 8);
         copper_write(state, COPPER_SCENE_BANK + 8, bad_entry[i][0]);
@@ -116,11 +116,11 @@ static void scene_bad_list(uint8_t *state)
         copper_write(state, 0xf005c004, 1);
         copper_word(state, COPPER_SCENE_STATUS, 0x00010100);
         copper_word(state, 0xf005c024, 514);
-        assert(state[CONS32_SCENE_OFFSET + CONS32_SCENE_BYTES + 640] == 3);
+        assert(state[AEVUM_SCENE_OFFSET + AEVUM_SCENE_BYTES + 640] == 3);
         copper_write(state, COPPER_SCENE_BANK + 4, 14);
     }
 
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     for (uint32_t i = 0; i < 9; i++) {
         copper_move(state, COPPER_SCENE_BANK, i, 0, 0, i);
     }
@@ -132,7 +132,7 @@ static void scene_bad_list(uint8_t *state)
 
 static void scene_maximum_cost(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     for (uint32_t i = 0; i < 1024; i++) {
         copper_move(state, COPPER_SCENE_BANK, i, i / 8, 0, i & 0xff);
     }
@@ -154,13 +154,13 @@ static void scene_maximum_cost(uint8_t *state)
     copper_word(state, COPPER_SCENE_STATUS, 1);
     copper_word(state, 0xf005c020, 393216);
     copper_word(state, 0xf005c024, 177663);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 void test_video_copper_scene(void)
 {
-    uint8_t *state = calloc(1, CONS32_DEVICE_BYTES);
-    uint8_t *pixels = malloc(CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *state = calloc(1, AEVUM_DEVICE_BYTES);
+    uint8_t *pixels = malloc(AEVUM_COMPOSE_MAX_BYTES);
     assert(state && pixels);
     scene_latch(state, pixels);
     scene_affine(state, pixels);

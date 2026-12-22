@@ -34,7 +34,7 @@ G2Asset *g2_asset_entry(uint32_t asset)
 
 static uint32_t heap_end(void)
 {
-    return *CONS32_GFX2_VRAM_SIZE;
+    return *AEVUM_GFX2_VRAM_SIZE;
 }
 
 uint32_t g2_assets_free(void)
@@ -85,7 +85,7 @@ static uint32_t first_fit(uint32_t size, uint32_t mask)
 
 uint32_t g2_asset_take(uint32_t bytes, uint32_t flags)
 {
-    bool paged = (flags & CONS32_G2_ASSET_PAGE) != 0;
+    bool paged = (flags & AEVUM_G2_ASSET_PAGE) != 0;
     uint32_t mask = paged ? PAGE_MASK : 3u;
     uint32_t slot = 0;
 
@@ -110,41 +110,41 @@ uint32_t g2_asset_take(uint32_t bytes, uint32_t flags)
 }
 
 /* No epoch test: an allocation works lent and lost (spec/abi/libg2-v1.md#holds-and-the-epoch). */
-Cons32DeviceStatus g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)
+AevumDeviceStatus g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)
 {
     if (!g2_state.open || g2_state.owner != TaskId()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    if (!g2_word_buffer(asset, sizeof(*asset)) || bytes == 0 || (flags & ~CONS32_G2_ASSET_PAGE)) {
-        return CONS32_DEVICE_INVALID;
+    if (!g2_word_buffer(asset, sizeof(*asset)) || bytes == 0 || (flags & ~AEVUM_G2_ASSET_PAGE)) {
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t handle = g2_asset_take(bytes, flags);
     if (handle == 0) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     *asset = handle;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* An asset that a committed, unpublished frame names stays (v2_flight.c), and so does one that a
  * raw list in force names (raw.c): the frame may still read or write it. */
-Cons32DeviceStatus g2_asset_free(uint32_t asset)
+AevumDeviceStatus g2_asset_free(uint32_t asset)
 {
-    Cons32DeviceStatus status = g2_access();
+    AevumDeviceStatus status = g2_access();
     uint32_t stamp;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     G2Asset *entry = g2_asset_entry(asset);
     if (entry == NULL) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx2_flight_names(entry->vram, &stamp) || g2_raw_names(entry->vram, entry->taken)) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     entry->handle = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 void g2_assets_lose(void)

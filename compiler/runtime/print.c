@@ -4,14 +4,14 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* Print: the HolyC print helper. Supports %d %u %x %c %s %% with an optional '-' (left align)
  * or '0' (zero fill) flag and a field width. A '%' followed by anything else is printed as
- * written, together with the character. cons32_vformat formats into a buffer of up to
- * CONS32_FORMAT_BUFFER characters and hands each full buffer, and the rest at the end, to its
- * write: the kernel's Print writes a buffer at once, and cons32_vprint, with a buffer of one,
- * writes each character with cons32_putc as it is formatted. */
+ * written, together with the character. aevum_vformat formats into a buffer of up to
+ * AEVUM_FORMAT_BUFFER characters and hands each full buffer, and the rest at the end, to its
+ * write: the kernel's Print writes a buffer at once, and aevum_vprint, with a buffer of one,
+ * writes each character with aevum_putc as it is formatted. */
 
 typedef struct Spec {
     int left;
@@ -20,10 +20,10 @@ typedef struct Spec {
 } Spec;
 
 typedef struct Out {
-    Cons32FormatWrite write;
+    AevumFormatWrite write;
     int size;
     int len;
-    char buf[CONS32_FORMAT_BUFFER];
+    char buf[AEVUM_FORMAT_BUFFER];
 } Out;
 
 static void emit(Out *out, char c)
@@ -149,13 +149,13 @@ static int print_conversion(Out *out, const char **fmt, va_list *ap)
     return 1;
 }
 
-int cons32_vformat(Cons32FormatWrite write, int size, const char *fmt, va_list ap)
+int aevum_vformat(AevumFormatWrite write, int size, const char *fmt, va_list ap)
 {
     Out out;
     int count = 0;
 
     out.write = write;
-    out.size = size < 1 || size > CONS32_FORMAT_BUFFER ? CONS32_FORMAT_BUFFER : size;
+    out.size = size < 1 || size > AEVUM_FORMAT_BUFFER ? AEVUM_FORMAT_BUFFER : size;
     out.len = 0;
     while (*fmt != '\0') {
         if (*fmt != '%') {
@@ -177,22 +177,22 @@ static void put_each(const char *text, int len)
     int i;
 
     for (i = 0; i < len; i++) {
-        cons32_putc(text[i]);
+        aevum_putc(text[i]);
     }
 }
 
-int cons32_vprint(const char *fmt, va_list ap)
+int aevum_vprint(const char *fmt, va_list ap)
 {
-    return cons32_vformat(&put_each, 1, fmt, ap);
+    return aevum_vformat(&put_each, 1, fmt, ap);
 }
 
-int cons32_print(const char *fmt, ...)
+int aevum_print(const char *fmt, ...)
 {
     va_list ap;
     int count;
 
     va_start(ap, fmt);
-    count = cons32_vprint(fmt, ap);
+    count = aevum_vprint(fmt, ap);
     va_end(ap);
     return count;
 }
@@ -203,7 +203,7 @@ int Print(const char *fmt, ...)
     int count;
 
     va_start(ap, fmt);
-    count = cons32_vprint(fmt, ap);
+    count = aevum_vprint(fmt, ap);
     va_end(ap);
     return count;
 }

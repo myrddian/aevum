@@ -15,7 +15,7 @@ The firmware, kernel and shell disk match build 62 byte for byte.
 The 63c failure was inside the 128 MHz memory controller. State decoding
 and command arbitration drove the SDRAM address register for A11. A11
 and A12 also select which bytes are masked on each 16-bit write. The
-[controller](../../fpga/memory/compact/cons32_sdram.sv) now prepares both bits
+[controller](../../fpga/memory/compact/aevum_sdram.sv) now prepares both bits
 on the even phase, between the command decision and the odd-phase pad
 launch. It takes row bits 26 and 25 for activation and the inverted byte
 enables for the first and second column writes. Power-up masks both
@@ -69,7 +69,7 @@ registers and nine M10Ks. The blitter accounts for 1,132 required ALMs,
 
 ## Live RAILBALL test
 
-The MiSTer booted the 64c bitstream as `CONS32_64.rbf` with the matching
+The MiSTer booted the 64c bitstream as `AEVUM_64.rbf` with the matching
 kernel, disk and v6 Native.uco. All five installation files including
 the MGL passed SHA-256 verification on the card. The guest reached the
 shell and `RUN RAILBALL` started an attract match. Framebuffer captures

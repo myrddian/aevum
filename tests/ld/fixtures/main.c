@@ -8,7 +8,7 @@
 // screen: linked 1131
 // The program object of a three-object program with count.c and table.c. memset, strlen and
 // Print stay undefined in the linked object: they are imports.
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 int bump(void);

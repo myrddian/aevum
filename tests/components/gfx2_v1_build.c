@@ -34,8 +34,8 @@
 /* The row tables follow the tiles in input TRAM, each sized for 480 rows. */
 #define ROW_WORD 4
 #define ROWS_BACKDROP_BASE TILE_BYTES
-#define ROWS_BG0_BASE (ROWS_BACKDROP_BASE + ROW_WORD * CONS32_SCREEN_HEIGHT)
-#define ROWS_BG1_BASE (ROWS_BG0_BASE + ROW_WORD * CONS32_SCREEN_HEIGHT)
+#define ROWS_BG0_BASE (ROWS_BACKDROP_BASE + ROW_WORD * AEVUM_SCREEN_HEIGHT)
+#define ROWS_BG1_BASE (ROWS_BG0_BASE + ROW_WORD * AEVUM_SCREEN_HEIGHT)
 #define ROWS_BG1_WORDS 8
 
 #define KEY0 GFX2_ALUI(GFX2_AOP_KEY, 0, 0, 0)
@@ -69,14 +69,14 @@ static void put_surface(uint8_t *v2, uint32_t slot, uint32_t base, uint32_t size
 
 static void copy_memories(const uint8_t *v1, uint8_t *v2)
 {
-    memcpy(v2 + gfx2_offset_tram_input(v2), v1 + CONS32_TILE_OFFSET, TILE_BYTES);
-    memcpy(v2 + gfx2_offset_tram_map(v2), v1 + CONS32_MAP_OFFSET, 2 * MAP_BYTES);
+    memcpy(v2 + gfx2_offset_tram_input(v2), v1 + AEVUM_TILE_OFFSET, TILE_BYTES);
+    memcpy(v2 + gfx2_offset_tram_map(v2), v1 + AEVUM_MAP_OFFSET, 2 * MAP_BYTES);
     for (uint32_t i = 0; i < VIDEO_PALETTE_BYTES / 4; i++) {
-        gfx2_bank_put(v2, SCENE_PALETTE + 4 * i, gfx2_le(v1 + CONS32_SCENE_PALETTE_OFFSET + 4 * i));
+        gfx2_bank_put(v2, SCENE_PALETTE + 4 * i, gfx2_le(v1 + AEVUM_SCENE_PALETTE_OFFSET + 4 * i));
     }
     for (uint32_t word = 0; word < PRESENT_WORDS; word++) {
         uint32_t value = video_read(v1, (enum video_word)(VIDEO_PRESENT_CONTROL + word));
-        assert(gfx2_write(v2, PRESENT_CONTROL + 4 * word, value) == CONS32_BUS_READY);
+        assert(gfx2_write(v2, PRESENT_CONTROL + 4 * word, value) == AEVUM_BUS_READY);
     }
 }
 
@@ -87,7 +87,7 @@ static void put_surfaces(uint8_t *v2, uint32_t size, bool row_tables)
     const uint32_t frame[6] = {0x00000000, 0x000C0000, 0x00180000, 0x001CB000, size, FRAME_FLAGS};
     uint32_t height = size >> 16;
     put_words(v2, 0, frame, 6);
-    put_surface(v2, GFX2_V1_TARGET, 0, size, CONS32_SCENE_STRIDE, SURFACE_TARGET);
+    put_surface(v2, GFX2_V1_TARGET, 0, size, AEVUM_SCENE_STRIDE, SURFACE_TARGET);
     put_surface(v2, GFX2_V1_MAP0, 0, 128 << 16 | 256, 256, SURFACE_MAP);
     put_surface(v2, GFX2_V1_MAP1, MAP_BYTES, 128 << 16 | 256, 256, SURFACE_MAP);
     put_surface(v2, GFX2_V1_TILES, 0, 4096 << 16 | 128, 64, SURFACE_TILES);
@@ -119,7 +119,7 @@ static void put_uniforms(const uint8_t *v1, uint8_t *v2)
 static void put_sprites(const uint8_t *v1, uint8_t *v2)
 {
     for (uint32_t i = 0; i < VIDEO_SPRITE_COUNT; i++) {
-        const uint8_t *descriptor = v1 + CONS32_SPRITE_OFFSET + VIDEO_SPRITE_BYTES * i;
+        const uint8_t *descriptor = v1 + AEVUM_SPRITE_OFFSET + VIDEO_SPRITE_BYTES * i;
         for (uint32_t word = 0; word < GFX2_SLOT_WORDS; word++) {
             uint32_t value = gfx2_le(descriptor + 4 * word);
             if (value != 0) {
@@ -133,7 +133,7 @@ static void put_sprites(const uint8_t *v1, uint8_t *v2)
  * values V1 drew row y with. BG1's LAYER is its control word, which no Copper move changes. */
 static void put_row_tables(const uint8_t *v1, uint8_t *v2, uint32_t height)
 {
-    VideoSceneRow rows[CONS32_SCREEN_HEIGHT];
+    VideoSceneRow rows[AEVUM_SCREEN_HEIGHT];
     video_copper_scene_rows(v1, rows, height);
     uint8_t *input = v2 + gfx2_offset_tram_input(v2);
     uint32_t layer = video_read(v1, VIDEO_BG1_CONTROL);
@@ -169,13 +169,13 @@ void gfx2_v1_build(const uint8_t *v1, uint8_t *v2, const Gfx2V1Options *options)
 
 const uint8_t *gfx2_v1_reference(uint8_t *v1)
 {
-    uint64_t published = cons32_devices_bus(v1, CONS32_BUS_READ, VIDEO_PUBLISHED_REG, 0, 15);
-    uint64_t reply = cons32_devices_bus(v1, CONS32_BUS_WRITE, VIDEO_SUBMIT, 1, 15);
-    assert(reply == CONS32_BUS_READY);
-    while (cons32_devices_bus(v1, CONS32_BUS_READ, VIDEO_PUBLISHED_REG, 0, 15) == published) {
-        cons32_devices_tick(v1);
+    uint64_t published = aevum_devices_bus(v1, AEVUM_BUS_READ, VIDEO_PUBLISHED_REG, 0, 15);
+    uint64_t reply = aevum_devices_bus(v1, AEVUM_BUS_WRITE, VIDEO_SUBMIT, 1, 15);
+    assert(reply == AEVUM_BUS_READY);
+    while (aevum_devices_bus(v1, AEVUM_BUS_READ, VIDEO_PUBLISHED_REG, 0, 15) == published) {
+        aevum_devices_tick(v1);
     }
-    return v1 + CONS32_SCENE_OFFSET + CONS32_SCENE_BYTES * video_read(v1, VIDEO_FRONT);
+    return v1 + AEVUM_SCENE_OFFSET + AEVUM_SCENE_BYTES * video_read(v1, VIDEO_FRONT);
 }
 
 /* The frame starts at the next vertical blank and is published by the first one at or after
@@ -202,7 +202,7 @@ bool gfx2_v1_equal(const uint8_t *reference, const uint8_t *v2, uint32_t scene_s
     }
     uint32_t width = scene_size & 0xffffu;
     for (uint32_t y = 0; y < scene_size >> 16; y++) {
-        uint32_t row = CONS32_SCENE_STRIDE * y;
+        uint32_t row = AEVUM_SCENE_STRIDE * y;
         if (memcmp(reference + row, front + row, width) != 0) {
             return false;
         }

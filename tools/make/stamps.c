@@ -9,7 +9,7 @@
 #include "sys.h"
 
 /* Stamps and the out-of-date rule (spec/tools/make-v1.md#rebuilding): the FAT v2 change stamp
- * on CONS-32 and the modification time on the host, through sys_stamp. */
+ * on AEVUM and the modification time on the host, through sys_stamp. */
 
 int stamps_exists(const char *path)
 {

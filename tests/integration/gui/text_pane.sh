@@ -110,7 +110,7 @@ has_line 8 "GUI open 0 $PANE /BIN/SHELL"
 result 9 | jq -e '.lines == [" /BIN/SHELL"]' >/dev/null ||
     fail "pane title: $(result 9 | jq -c .lines)"
 same 3 "$(glyphs 4)"
-result 3 | jq -e '(.lines[0] | startswith("CONS-32 shell")) and
+result 3 | jq -e '(.lines[0] | startswith("AEVUM shell")) and
     (.lines | index("/> /BIN/LS -1 /BIN") != null) and (.lines | index("GUI") != null)' >/dev/null ||
     fail "the pane's console shows no listing: $(result 3 | jq -c .lines)"
 # Friendly's textmap gives attribute 07 foreground 6 on background 1; the cursor cell is background

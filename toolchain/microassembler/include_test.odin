@@ -9,7 +9,7 @@ package microassembler
 import "core:os"
 import "core:strings"
 import "core:testing"
-import "cons32:microcode"
+import "aevum:microcode"
 
 INCLUDE_DIRECTORY :: "build/include-test"
 

@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_BUFFER_H
-#define CONS32_COMPILER_BUFFER_H
+#ifndef AEVUM_COMPILER_BUFFER_H
+#define AEVUM_COMPILER_BUFFER_H
 
 #include <stddef.h>
 
@@ -17,7 +17,7 @@ typedef struct Buffer {
 } Buffer;
 
 /* The name of the running tool, which the out-of-memory message starts with. Each tool's main
- * sets it: "cons32cc" or "ld". */
+ * sets it: "aevumcc" or "ld". */
 extern const char *buf_tool_name;
 
 /* Writes "TOOL: error: out of memory" and ends the program with status 1. */

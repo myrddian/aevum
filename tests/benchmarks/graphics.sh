@@ -7,7 +7,7 @@
 # The same volatile system disk and kernel on both devices. A guest prints "gb end 0" only
 # after the last measurement. Operational failures are fatal, edge counts have no thresholds.
 set -eu
-mcp=build/cons32-mcp
+mcp=build/aevum-mcp
 kernel=build/kernel.c32n
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -19,11 +19,11 @@ oracle=$GRAPHICS_ARGS
 . tests/integration/kernel/session.sh
 
 install_probe() {
-    build/cons32cc --isa=7 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
-    build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/compat/$2.o"
+    build/aevumcc --isa=7 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
+    build/aevum-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/compat/$2.o"
     system_img=$scratch/$1.img
     cp build/shell.img "$system_img"
-    build/cons32-disk "$system_img" put "$scratch/GB" /BIN/GB
+    build/aevum-disk "$system_img" put "$scratch/GB" /BIN/GB
 }
 
 read_screen() {
@@ -70,7 +70,7 @@ case $1 in
         measure oracle "$STEP_CLOCKS"
         cp build/shell.img "$scratch/duel.img"
         system_img=$scratch/duel.img
-        build/cons32-disk "$system_img" put build/bench-soccer/COST /BIN/GB
+        build/aevum-disk "$system_img" put build/bench-soccer/COST /BIN/GB
         measure oracle "$STEP_CLOCKS"
         install_probe gfx-scenes libgfx
         echo 'machine scene streamed submit_edges wait_edges submit_blanks wait_blanks starts final_cost'

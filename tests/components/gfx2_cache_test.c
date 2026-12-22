@@ -18,12 +18,12 @@ static void demand(Gfx2Cp *cp, uint32_t space, uint32_t address, uint32_t fills)
 static void conflicts(uint32_t ways)
 {
     uint8_t *state = gfx2_machine();
-    assert(cons32_gfx_cache_ways(state) == 2);
-    assert(!cons32_gfx_set_cache_ways(state, 0));
-    assert(!cons32_gfx_set_cache_ways(state, 3));
-    assert(cons32_gfx_set_cache_ways(state, ways));
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(cons32_gfx_cache_ways(state) == ways);
+    assert(aevum_gfx_cache_ways(state) == 2);
+    assert(!aevum_gfx_set_cache_ways(state, 0));
+    assert(!aevum_gfx_set_cache_ways(state, 3));
+    assert(aevum_gfx_set_cache_ways(state, ways));
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(aevum_gfx_cache_ways(state) == ways);
     Gfx2Cp cp = {.memory = state, .fill_limit = 100};
     uint32_t space = GFX2_SPACE_INPUT;
     demand(&cp, space, 0, 1);
@@ -33,7 +33,7 @@ static void conflicts(uint32_t ways)
     demand(&cp, space, 0, ways == 2 ? 3 : 5);
     demand(&cp, space, GFX2_MIN_INPUT, ways == 2 ? 4 : 6);
     gfx2_word_write(state, GFX2_FRAME_STARTED, 1);
-    assert(!cons32_gfx_set_cache_ways(state, ways));
+    assert(!aevum_gfx_set_cache_ways(state, ways));
     free(state);
 }
 

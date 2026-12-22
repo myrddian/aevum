@@ -9,7 +9,7 @@ package emacsbench
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 CLOCKS_PER_MS :: 16_000
 MODE_ROW :: 28
@@ -53,7 +53,7 @@ report :: proc(name: string, clocks: u64, actions: int) {
 
 main :: proc() {
 	if len(os.args) != 3 {
-		panic("usage: cons32-emacsbench KERNEL DISK")
+		panic("usage: aevum-emacsbench KERNEL DISK")
 	}
 	m: machine.Machine
 	assert(machine.init(&m))

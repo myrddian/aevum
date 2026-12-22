@@ -206,7 +206,7 @@ bool test_hold_lender_ends_saving(void)
     }
     lend_fx_tidy();
     return seen_saving && TaskWait(child_id) == -1 && lend_fx_no_hold(child_id) &&
-           lend_fx_pool_used() == before && graphics_owner() == NULL && *CONS32_MODE == 1;
+           lend_fx_pool_used() == before && graphics_owner() == NULL && *AEVUM_MODE == 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 
 #include "../devices/gfx2_internal.h"
 #include "../devices/video_list_storage.h"
@@ -16,7 +16,7 @@
 
 static bool unused_device_words_clear(const uint8_t *devices)
 {
-    for (uint32_t i = 281; i < CONS32_SEQ_DEVICE_WORDS; i++) {
+    for (uint32_t i = 281; i < AEVUM_SEQ_DEVICE_WORDS; i++) {
         if ((i < VIDEO_LIST_STAGE_VALUES || i >= VIDEO_LIST_STAGE_VALUES + VIDEO_LIST_STAGE_WORDS) &&
             le_read(devices + graphics_layout(devices)->seq_device + 4 * i) != 0) {
             return false;
@@ -40,7 +40,7 @@ static bool long_access_valid(const Cpu *cpu, const uint8_t *devices)
 /* The stage record against the video state and every channel's next beat under the selection
  * are snapshot_list_devices_valid's (list_video_state_valid, list_request_for, list_copy_valid
  * and list_move_valid, each given graphics_is_v2). */
-uint32_t cons32_machine_state_valid(const void *state, const uint8_t *devices, uint32_t ram_bytes)
+uint32_t aevum_machine_state_valid(const void *state, const uint8_t *devices, uint32_t ram_bytes)
 {
     const Cpu *cpu = state;
     uint32_t pending = reg_read(devices, IRQ_PENDING);
@@ -49,7 +49,7 @@ uint32_t cons32_machine_state_valid(const void *state, const uint8_t *devices, u
      * translates for the RAM size the machine has. */
     bool agree = cpu->bus_contract_9 == graphics_is_v2(devices);
     return agree && ram_size_valid(ram_bytes) && reg_read(devices, RAM_SIZE) == ram_bytes &&
-           cons32_devices_valid(devices) && devices_between_edges_valid(devices) &&
+           aevum_devices_valid(devices) && devices_between_edges_valid(devices) &&
            unused_device_words_clear(devices) && event_reasserted &&
            snapshot_list_devices_valid(cpu, devices, ram_bytes) && long_access_valid(cpu, devices) &&
            (!cpu->mmu.present || cpu->mmu.frame_limit == ram_bytes >> 12);

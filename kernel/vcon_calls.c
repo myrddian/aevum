@@ -143,7 +143,7 @@ void vcon_task_start(Task *task, Task *starter)
  * that waited for task. Called with the lock held as the task ends, with a window after each. */
 void vcon_task_end(Task *task)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     vcon_seq_task_end(task);
 #endif
     int32_t self = (int32_t)task->entry->id;

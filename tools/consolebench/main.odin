@@ -26,8 +26,8 @@ import "core:fmt"
 import "core:os"
 import "core:strconv"
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 PHASE_WORD :: 0x1100
 INPUT_COUNT_WORD :: 0x1104
@@ -60,8 +60,8 @@ traced: int
 phases := [PHASES]Phase {
 	{"setup", 0, 0, 0, 0},
 	{"idle (handlers only)", 1, 0, 0, 0},
-	{"cons32_putc, no scroll", 2000, 0, 0, 0},
-	{"cons32_puts of 40 chars", 40, 0, 0, 0},
+	{"aevum_putc, no scroll", 2000, 0, 0, 0},
+	{"aevum_puts of 40 chars", 40, 0, 0, 0},
 	{"scroll (newline at bottom)", 200, 0, 0, 0},
 	{"Print line, scrolls", 300, 0, 0, 0},
 	{"ConPutAt", 4800, 0, 0, 0},
@@ -108,7 +108,7 @@ input_due: u64 // the clock at which a waiting request is pushed, 0 for none
 
 main :: proc() {
 	if len(os.args) != 2 && len(os.args) != 3 {
-		fmt.eprintln("Usage: cons32-consolebench KERNEL-CONSOLE-BENCH.c32n [TRACE-CLOCKS]")
+		fmt.eprintln("Usage: aevum-consolebench KERNEL-CONSOLE-BENCH.c32n [TRACE-CLOCKS]")
 		os.exit(2)
 	}
 	if len(os.args) == 3 {
@@ -170,7 +170,7 @@ phase_of :: proc(system: ^machine.Machine) -> int {
 }
 
 benchmark_passed :: proc(state: rawptr, event: cpu.Event) -> bool {
-	tos := cpu.cons32_cpu_observe(state, .TOS)
+	tos := cpu.aevum_cpu_observe(state, .TOS)
 	if event == .Trapped || tos != PASSED {
 		fmt.eprintfln("The benchmark stopped with %v and TOS %x", event, tos)
 		return false
@@ -192,21 +192,21 @@ run :: proc(system: ^machine.Machine, traffic: ^Stack_Traffic) -> bool {
 	edges: u64
 	for edges < EDGE_LIMIT {
 		clocks, retired: u32
-		event := cpu.cons32_machine_run(
+		event := cpu.aevum_machine_run(
 			state, &system.ram[0], &system.rom[0], system.ram_bytes, &system.devices[0], 1, 0,
 			&clocks, &retired,
 		)
 		edges += u64(clocks)
-		now := cpu.cons32_cpu_observe(state, .Clocks)
-		ie := cpu.cons32_cpu_observe(state, .IE) != 0
+		now := cpu.aevum_cpu_observe(state, .Clocks)
+		ie := cpu.aevum_cpu_observe(state, .IE) != 0
 		if !ie && !masked {
 			masked, masked_from, masked_pc, traced = true, now, 0, 0
 		} else if !ie && masked_pc == 0 && now - masked_from >= MASKED_SAMPLE {
-			masked_pc = u32(cpu.cons32_cpu_observe(state, .NPC))
+			masked_pc = u32(cpu.aevum_cpu_observe(state, .NPC))
 		}
 		if !ie && trace_from != 0 && traced < TRACE_SAMPLES &&
 		   now - masked_from >= u64(traced) * TRACE_STEP {
-			trace[traced] = u32(cpu.cons32_cpu_observe(state, .NPC))
+			trace[traced] = u32(cpu.aevum_cpu_observe(state, .NPC))
 			traced += 1
 		}
 		if ie && masked {
@@ -224,9 +224,9 @@ run :: proc(system: ^machine.Machine, traffic: ^Stack_Traffic) -> bool {
 		phases[current].clocks += u64(clocks)
 		if current == 0 && next == 1 && booted == 0 {
 			booted = now
-			traffic.buffered = cpu.cons32_cpu_observe(state, .Buffered)
+			traffic.buffered = cpu.aevum_cpu_observe(state, .Buffered)
 		} else if booted != 0 && clocks != 0 {
-			buffered := cpu.cons32_cpu_observe(state, .Buffered)
+			buffered := cpu.aevum_cpu_observe(state, .Buffered)
 			count_stack_edge(traffic, buffered, retired)
 		}
 		current = next

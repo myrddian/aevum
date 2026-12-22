@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Busy queue writes and cancelling, peripherals v11 (ADR 0031 §3).
 
@@ -35,7 +35,7 @@ queue_write_while_busy_records_result_1 :: proc(t: ^testing.T) {
 	rises, _ := queue_ticks(t, state, SIGNAL_FILL_EDGES + 5 * entry)
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, queue_draw_byte(state, 0, 300), u8(0))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 
 	// A second write while a queue runs leaves that queue running and reports 1.
 	signal_reg(t, state, QUEUE_REG, queue_descriptor_at(0))
@@ -44,7 +44,7 @@ queue_write_while_busy_records_result_1 :: proc(t: ^testing.T) {
 	signal_reg(t, state, QUEUE_REG, queue_descriptor_at(2))
 	testing.expect_value(t, queue_status(state), u32(1) << 16 | 1 << 4 | 1)
 	testing.expect_value(t, signal_peek(state, QUEUE_REG), queue_descriptor_at(0))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	rises, _ = queue_ticks(t, state, 4 * entry)
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, queue_status(state), u32(5) << 16)
@@ -53,7 +53,7 @@ queue_write_while_busy_records_result_1 :: proc(t: ^testing.T) {
 	// Addresses that are not descriptor addresses are refused and change nothing.
 	strict :: proc(state: ^u8, offset, value: u32, lanes := u32(15)) -> u64 {
 		address := cpu.VIDEO_BASE + offset
-		return cpu.cons32_devices_bus_profile(state, .Write, address, value, lanes, cpu.BUS_PROFILE_V5_1)
+		return cpu.aevum_devices_bus_profile(state, .Write, address, value, lanes, cpu.BUS_PROFILE_V5_1)
 	}
 	refusal :: proc(reason: u64) -> u64 {
 		return cpu.BUS_READY | cpu.BUS_REFUSED | reason << cpu.BUS_REFUSAL_SHIFT
@@ -82,7 +82,7 @@ queue_release_lets_the_running_entry_retire :: proc(t: ^testing.T) {
 	testing.expect_value(t, signal_peek(state, 0x0cc), entry - 50)
 	signal_reg(t, state, 0x0b0, 1)
 	testing.expect_value(t, queue_status(state), u32(2) << 16 | 4 | 1)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	rises, _ := queue_ticks(t, state, entry - 51)
 	testing.expect_value(t, rises, u32(0))
 	testing.expect_value(t, signal_peek(state, 0x0c0) & 1, u32(1))
@@ -108,7 +108,7 @@ queue_release_between_entries_or_while_waiting :: proc(t: ^testing.T) {
 	// Entry 1 has retired and entry 2 is due on the next tick.
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
 	testing.expect_value(t, signal_peek(state, 0x0c0) & 1, u32(1))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	signal_reg(t, state, 0x0b0, 1)
 	testing.expect(t, signal_pending_blit(state))
 	signal_write(t, state, SIGNAL_ACK, SIGNAL_BLIT)

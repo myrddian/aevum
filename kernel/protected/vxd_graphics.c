@@ -8,7 +8,7 @@
 #include "../gfx_device.h"
 #include "../seq_internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The graphics trapped-device driver (ADR 0076): single-word loads and stores to the graphics
  * register page, the palette, the Copper banks and the slot and list windows, performed for the
@@ -21,7 +21,7 @@
  * 0070 has checked them, and GFX_CONTROL bits other than STOP, ONCE and LOST_ACK. Slot words
  * are checked by that tracker at the commit, as for a privileged program. */
 
-#define CONTROL_KEPT (CONS32_GFX2_STOP | CONS32_GFX2_ONCE | CONS32_GFX2_LOST_ACK)
+#define CONTROL_KEPT (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE | AEVUM_GFX2_LOST_ACK)
 
 static bool owner(const PProcess *process)
 {
@@ -52,7 +52,7 @@ static bool register_store_allowed(uint32_t va, uint32_t value)
     case 0xF005C344u: /* UPLOAD_LENGTH */
         return false;
     case 0xF005C348u: /* UPLOAD_CONTROL */
-        return value == CONS32_GFX2_UPLOAD_ABORT;
+        return value == AEVUM_GFX2_UPLOAD_ABORT;
     case 0xF005C304u: /* GFX_CONTROL */
         return (value & ~CONTROL_KEPT) == 0;
     default:
@@ -69,17 +69,17 @@ static bool graphics_load(PProcess *process, uint32_t va, uint32_t *value)
             return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
         }
         /* Frame counters stay readable during an epoch transition. */
-        if (va == 0xF005C008u || (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_FRAME_PUBLISHED)) {
+        if (va == 0xF005C008u || (gfx_device_v2 && va == (uint32_t)AEVUM_GFX2_FRAME_PUBLISHED)) {
             return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
         }
         /* LIBG2 must be able to select the right register set before
          * GraphicsAcquire. Only expose static capabilities. */
         *value = 0;
-        if (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_STATUS) {
-            *value = *CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP;
+        if (gfx_device_v2 && va == (uint32_t)AEVUM_GFX2_STATUS) {
+            *value = *AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP;
         }
-        if (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_PP_CAPS) {
-            *value = *CONS32_GFX2_PP_CAPS;
+        if (gfx_device_v2 && va == (uint32_t)AEVUM_GFX2_PP_CAPS) {
+            *value = *AEVUM_GFX2_PP_CAPS;
         }
         return true;
     }

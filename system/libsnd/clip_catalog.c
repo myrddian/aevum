@@ -21,20 +21,20 @@ static bool overlaps(const void *first, uint32_t first_bytes, const void *second
     return a < b + second_bytes && b < a + first_bytes;
 }
 
-static Cons32DeviceStatus clip_storage(SndSynthClip *out, uint32_t count)
+static AevumDeviceStatus clip_storage(SndSynthClip *out, uint32_t count)
 {
     uint32_t bytes = count * sizeof(SndSynthEvent);
 
     if (!snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (out->capacity < count) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     if (!snd_buffer(out->events, bytes, 4) || overlaps(out, sizeof(*out), out->events, bytes)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static bool clip_ticks(uint32_t tick_edges, uint32_t count)
@@ -49,30 +49,30 @@ static void finish_clip(SndSynthClip *out, const SndVoiceSpec *voice, uint32_t c
     out->count = count;
 }
 
-Cons32DeviceStatus snd_clip_arpeggio(const SndVoiceSpec *voice, const uint32_t *notes,
+AevumDeviceStatus snd_clip_arpeggio(const SndVoiceSpec *voice, const uint32_t *notes,
                                     uint32_t note_count, uint32_t repeats,
                                     uint32_t tick_edges, SndSynthClip *out)
 {
     if (!snd_valid_voice(voice) || note_count < 2 || note_count > SND_SYNTH_CLIP_MAX_EVENTS ||
         repeats == 0 || repeats > SND_SYNTH_CLIP_MAX_EVENTS / note_count ||
         !snd_buffer(notes, note_count * sizeof(*notes), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t count = note_count * repeats;
     if (!clip_ticks(tick_edges, count)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t index = 0; index < note_count; index++) {
         if (notes[index] >= 128) {
-            return CONS32_DEVICE_INVALID;
+            return AEVUM_DEVICE_INVALID;
         }
     }
-    Cons32DeviceStatus status = clip_storage(out, count);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = clip_storage(out, count);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (overlaps(out->events, count * sizeof(*out->events), notes, note_count * sizeof(*notes))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     SndVoiceSpec start = *voice;
     snd_voice_freq_note(notes[0], &start.frequency);
@@ -82,10 +82,10 @@ Cons32DeviceStatus snd_clip_arpeggio(const SndVoiceSpec *voice, const uint32_t *
         out->events[tick - 1] = (SndSynthEvent){tick * tick_edges, SND_SYNTH_FREQUENCY, frequency};
     }
     finish_clip(out, &start, count, count * tick_edges);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus sweep(const SndVoiceSpec *voice, uint32_t target, uint32_t steps,
+static AevumDeviceStatus sweep(const SndVoiceSpec *voice, uint32_t target, uint32_t steps,
                                uint32_t tick_edges, uint32_t kind, SndSynthClip *out)
 {
     bool pulse = kind == SND_SYNTH_PULSE_WIDTH;
@@ -93,11 +93,11 @@ static Cons32DeviceStatus sweep(const SndVoiceSpec *voice, uint32_t target, uint
     if (!snd_valid_voice(voice) || target > limit || steps == 0 ||
         steps >= SND_SYNTH_CLIP_MAX_EVENTS || !clip_ticks(tick_edges, steps + 1) ||
         (pulse && (voice->control & VOICE_WAVE_MASK) != SND_VOICE_PULSE)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t count = steps + 1;
-    Cons32DeviceStatus status = clip_storage(out, count);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = clip_storage(out, count);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     SndVoiceSpec start = *voice;
@@ -111,16 +111,16 @@ static Cons32DeviceStatus sweep(const SndVoiceSpec *voice, uint32_t target, uint
         out->events[tick - 1] = (SndSynthEvent){tick * tick_edges, kind, value};
     }
     finish_clip(out, &start, count, count * tick_edges);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_clip_portamento(const SndVoiceSpec *voice, uint32_t target_frequency,
+AevumDeviceStatus snd_clip_portamento(const SndVoiceSpec *voice, uint32_t target_frequency,
                                       uint32_t steps, uint32_t tick_edges, SndSynthClip *out)
 {
     return sweep(voice, target_frequency, steps, tick_edges, SND_SYNTH_FREQUENCY, out);
 }
 
-Cons32DeviceStatus snd_clip_pulse_sweep(const SndVoiceSpec *voice, uint32_t target_width,
+AevumDeviceStatus snd_clip_pulse_sweep(const SndVoiceSpec *voice, uint32_t target_width,
                                        uint32_t steps, uint32_t tick_edges, SndSynthClip *out)
 {
     return sweep(voice, target_width, steps, tick_edges, SND_SYNTH_PULSE_WIDTH, out);
@@ -138,20 +138,20 @@ static uint32_t modulation_value(uint32_t kind, uint32_t base, uint32_t depth, u
     return quarter == 3 ? base - depth : base;
 }
 
-static Cons32DeviceStatus modulate(const SndVoiceSpec *voice, uint32_t depth, uint32_t cycles,
+static AevumDeviceStatus modulate(const SndVoiceSpec *voice, uint32_t depth, uint32_t cycles,
                                   uint32_t tick_edges, uint32_t kind, SndSynthClip *out)
 {
     if (!snd_valid_voice(voice) || depth == 0 || cycles == 0 ||
         cycles > SND_SYNTH_CLIP_MAX_EVENTS / 4u || !clip_ticks(tick_edges, 4u * cycles)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t base = kind == SND_SYNTH_VOLUME ? voice->volume : voice->frequency;
     if (depth > base || (kind == SND_SYNTH_FREQUENCY && depth > VOICE_FREQUENCY_MAX - base)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t count = cycles * 4;
-    Cons32DeviceStatus status = clip_storage(out, count);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = clip_storage(out, count);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     SndVoiceSpec start = *voice;
@@ -160,40 +160,40 @@ static Cons32DeviceStatus modulate(const SndVoiceSpec *voice, uint32_t depth, ui
         out->events[tick - 1] = (SndSynthEvent){tick * tick_edges, kind, value};
     }
     finish_clip(out, &start, count, count * tick_edges);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_clip_vibrato(const SndVoiceSpec *voice, uint32_t depth,
+AevumDeviceStatus snd_clip_vibrato(const SndVoiceSpec *voice, uint32_t depth,
                                    uint32_t cycles, uint32_t tick_edges, SndSynthClip *out)
 {
     return modulate(voice, depth, cycles, tick_edges, SND_SYNTH_FREQUENCY, out);
 }
 
-Cons32DeviceStatus snd_clip_tremolo(const SndVoiceSpec *voice, uint32_t depth,
+AevumDeviceStatus snd_clip_tremolo(const SndVoiceSpec *voice, uint32_t depth,
                                    uint32_t cycles, uint32_t tick_edges, SndSynthClip *out)
 {
     return modulate(voice, depth, cycles, tick_edges, SND_SYNTH_VOLUME, out);
 }
 
-Cons32DeviceStatus snd_clip_tone_noise(const SndVoiceSpec *voice, uint32_t switch_edges,
+AevumDeviceStatus snd_clip_tone_noise(const SndVoiceSpec *voice, uint32_t switch_edges,
                                       uint32_t duration_edges, SndSynthClip *out)
 {
     if (!snd_valid_voice(voice) || switch_edges == 0 || switch_edges >= duration_edges ||
         duration_edges > CLIP_LAST_EDGE) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t wave = voice->control & VOICE_WAVE_MASK;
     if (wave == 0 || wave == SND_VOICE_NOISE) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = clip_storage(out, 2);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = clip_storage(out, 2);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     SndVoiceSpec start = *voice;
     out->events[0] = (SndSynthEvent){switch_edges, SND_SYNTH_WAVE, SND_VOICE_NOISE};
     finish_clip(out, &start, 2, duration_edges);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

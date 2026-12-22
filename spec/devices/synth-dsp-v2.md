@@ -15,7 +15,7 @@ support, decode, memories and DSP arithmetic. Measure separately from the GUS an
 
 The compact emulator implements the device for [kernel v13](../abi/kernel-v13.md).
 [Assemble and play a patch](../../toolchain/dsp/README.md) with the supplied shell disk.
-The [board endpoint](../../fpga/sound/compact/cons32_audio_endpoint.sv) implements the same register window.
+The [board endpoint](../../fpga/sound/compact/aevum_audio_endpoint.sv) implements the same register window.
 
 ## Boundary and ownership
 

@@ -91,7 +91,7 @@ After step 2 of [peripherals v4 composition](../../spec/devices/mmio-v4.md#prese
 
   | Call | Effect |
   | --- | --- |
-  | `gfx_glyphs(Cons32GfxGlyphs *config)` | Sets enable, cell size, font base and origin |
+  | `gfx_glyphs(AevumGfxGlyphs *config)` | Sets enable, cell size, font base and origin |
   | `gfx_glyph_cells(x, y, const uint32_t *cells, count)` | Writes a run of cells, using MOVEW through libc `memcpy` where it pays |
   | `gfx_glyph_load(first, const uint8_t *bits, count)` | Loads glyph bitmaps |
 

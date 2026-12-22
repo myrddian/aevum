@@ -4,19 +4,19 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
 
 /* identity_fills (Graphics V2 Stage 7, Task 4): filled drawing in each raster mode in turn,
  * buffered 1024, buffered 640, direct 1024 and direct 640, with two checkpoints a mode, eight in
- * all, that cons32-gfxdiff compares between a V1 and a V2 machine. Every checkpoint follows a
+ * all, that aevum-gfxdiff compares between a V1 and a V2 machine. Every checkpoint follows a
  * gfx_present and begins with a fill of the whole page: a buffered session draws the page the
  * last flip freed, and neither device promises what an earlier session left there. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #define IS(call, status) do { if ((call) != (status)) return __LINE__; } while (0)
 
 typedef struct {
@@ -26,10 +26,10 @@ typedef struct {
 } Mode;
 
 static const Mode modes[4] = {
-    {CONS32_GFX_BUFFERED_1024, 1024, 768, 1},
-    {CONS32_GFX_BUFFERED_640, 640, 480, 1},
-    {CONS32_GFX_DIRECT_1024, 1024, 768, 0},
-    {CONS32_GFX_DIRECT_640, 640, 480, 0},
+    {AEVUM_GFX_BUFFERED_1024, 1024, 768, 1},
+    {AEVUM_GFX_BUFFERED_640, 640, 480, 1},
+    {AEVUM_GFX_DIRECT_1024, 1024, 768, 0},
+    {AEVUM_GFX_DIRECT_640, 640, 480, 0},
 };
 
 /* Every index gets its own colour, so the result of a logic mode is told from both operands. */
@@ -71,10 +71,10 @@ static int32_t fills(const Mode *m)
 static int32_t outlines(const Mode *m)
 {
     /* Edges that fall between pixels, so the rounding at the half shows. */
-    Cons32GfxBand band = {100 * 256 + 130, 220 * 256 + 90, -300, 411, 300, 3, 0x3C};
+    AevumGfxBand band = {100 * 256 + 130, 220 * 256 + 90, -300, 411, 300, 3, 0x3C};
 
     OK(gfx_fill(0, 0, (uint32_t)m->width, (uint32_t)m->height, 0x21));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_rect(10, 10, 1, 1, 0x0F));
     OK(gfx_rect(20, 10, 2, 2, 0x0F));
     OK(gfx_rect(50, 60, 300, 200, 0x0F));
@@ -85,8 +85,8 @@ static int32_t outlines(const Mode *m)
     OK(gfx_rect(410, 110, 100, 100, 0x55));
     OK(gfx_fill(390, 120, 200, 8, 0xAA));
     OK(gfx_clip(0, 0, (uint32_t)m->width, (uint32_t)m->height));
-    IS(gfx_buffered_bands(&band, 1), m->buffered ? CONS32_DEVICE_OK : CONS32_DEVICE_INVALID);
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    IS(gfx_buffered_bands(&band, 1), m->buffered ? AEVUM_DEVICE_OK : AEVUM_DEVICE_INVALID);
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     return 0;
 }
 
@@ -95,7 +95,7 @@ static int32_t session(uint32_t index)
     const Mode *m = &modes[index];
     int32_t status = gfx_open(m->mode, 0);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         Print("GFXID drawing: gfx_open of mode %u refused with status %d\n", m->mode, status);
         return __LINE__;
     }

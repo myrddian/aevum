@@ -9,7 +9,7 @@ package machine
 import "core:encoding/endian"
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The v19 container of a V2 machine (spec/snapshots/format-v19.md): its layout, exact replay
 // through it, and the files a V2 machine refuses. Offsets are spelled out so that the tests state

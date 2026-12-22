@@ -23,8 +23,8 @@ static const char usage[] = "usage: ld [--libc FILE | --nostdlib | --library] [-
                             "-o OUT OBJ...\n";
 
 /* The C library that a program links when no option names one (spec/abi/elf-v1.md#the-c-library):
- * the system disk's on CONS-32, and none on the host, where a link must name it or opt out. */
-#ifdef __CONS32__
+ * the system disk's on AEVUM, and none on the host, where a link must name it or opt out. */
+#ifdef __AEVUM__
 #define DEFAULT_LIBC "/SYS/LIB/LIBC.O"
 #else
 #define DEFAULT_LIBC NULL

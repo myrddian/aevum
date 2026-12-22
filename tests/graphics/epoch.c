@@ -4,10 +4,10 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfxcore.h>
-#include <cons32_scene2.h>
-#include <cons32_text.h>
+#include <aevum.h>
+#include <aevum_gfxcore.h>
+#include <aevum_scene2.h>
+#include <aevum_text.h>
 #include <kernel.h>
 #include <stddef.h>
 #include <string.h>
@@ -18,7 +18,7 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define RUN(call)                                                                                  \
     do {                                                                                           \
         int error = (call);                                                                        \
@@ -56,7 +56,7 @@ static int prepare(CoreContext ctx, World *w)
 {
     static const uint32_t keyed[] = {0x30000000, 0x40080000, 0, 0x5c000000};
     SceneConfig config = {0};
-    Cons32SceneSprite sprite = {0, 0, 0, 1, 1, 0, 0};
+    AevumSceneSprite sprite = {0, 0, 0, 1, 1, 0, 0};
     OK(core_alloc(ctx, CORE_VRAM, 32, 0, &w->vram));
     OK(core_alloc(ctx, CORE_INPUT, 32, 0, &w->input));
     RUN(views(ctx, w));
@@ -101,7 +101,7 @@ static uint32_t graphics_event(void)
 {
     for (;;) {
         int32_t event = GetEvent();
-        if (event < 0 || ((uint32_t)event >> 24) == CONS32_EVENT_GRAPHICS) {
+        if (event < 0 || ((uint32_t)event >> 24) == AEVUM_EVENT_GRAPHICS) {
             return (uint32_t)event & 255u;
         }
     }
@@ -129,17 +129,17 @@ static int lend(CoreContext ctx, World *w, CoreFence old)
     CHECK(GraphicsLend(1) == 0);
     int32_t child = TaskRunWith("/BIN/GC", "borrower", TASK_INTERACTIVE, 0);
     CHECK(child > 0 && graphics_event() == 1);
-    CHECK(core_submit(&frame, &rejected) == CONS32_DEVICE_CONFLICT);
-    CHECK(core_restore(ctx) == CONS32_DEVICE_CONFLICT);
-    CHECK(scene_set_position(w->scene, 0, 4, 0) == CONS32_DEVICE_BUSY);
-    CHECK(text_set(w->run, NULL, 0) == CONS32_DEVICE_BUSY);
+    CHECK(core_submit(&frame, &rejected) == AEVUM_DEVICE_CONFLICT);
+    CHECK(core_restore(ctx) == AEVUM_DEVICE_CONFLICT);
+    CHECK(scene_set_position(w->scene, 0, 4, 0) == AEVUM_DEVICE_BUSY);
+    CHECK(text_set(w->run, NULL, 0) == AEVUM_DEVICE_BUSY);
     CHECK(graphics_event() == 3 && TaskWait(child) == 0);
     CHECK(GraphicsLend(0) == 0);
-    CHECK(core_submit(&frame, &rejected) == CONS32_DEVICE_LOST);
+    CHECK(core_submit(&frame, &rejected) == AEVUM_DEVICE_LOST);
     CHECK(rejected == 123);
-    CHECK(core_discard(&frame) == CONS32_DEVICE_INVALID);
-    CHECK(core_view_info(ctx, mask.view, &info) == CONS32_DEVICE_INVALID);
-    CHECK(core_wait(ctx, old, CORE_PUBLISHED, 0) == CONS32_DEVICE_LOST);
+    CHECK(core_discard(&frame) == AEVUM_DEVICE_INVALID);
+    CHECK(core_view_info(ctx, mask.view, &info) == AEVUM_DEVICE_INVALID);
+    CHECK(core_wait(ctx, old, CORE_PUBLISHED, 0) == AEVUM_DEVICE_LOST);
     OK(scene_set_position(w->scene, 0, 4, 0));
     OK(text_set(w->run, (const uint8_t *)"B", 1));
     return 0;
@@ -160,10 +160,10 @@ int test_epoch(CoreContext ctx)
     OK(core_discard(&frame));
     RUN(lend(ctx, &w, old));
     OK(core_restore(ctx));
-    CHECK(core_begin_list(ctx, list, &frame) == CONS32_DEVICE_INVALID);
-    CHECK(core_wait(ctx, old, CORE_PUBLISHED, 0) == CONS32_DEVICE_LOST);
-    CHECK(core_view_info(ctx, w.tiles, &info) == CONS32_DEVICE_INVALID);
-    CHECK(core_bind_uniform(ctx, w.effect, 0, 0) == CONS32_DEVICE_INVALID);
+    CHECK(core_begin_list(ctx, list, &frame) == AEVUM_DEVICE_INVALID);
+    CHECK(core_wait(ctx, old, CORE_PUBLISHED, 0) == AEVUM_DEVICE_LOST);
+    CHECK(core_view_info(ctx, w.tiles, &info) == AEVUM_DEVICE_INVALID);
+    CHECK(core_bind_uniform(ctx, w.effect, 0, 0) == AEVUM_DEVICE_INVALID);
     RUN(views(ctx, &w));
     OK(scene_rebind(w.scene, w.tiles, NULL, 0));
     OK(core_bind(ctx, w.code, &w.effect));

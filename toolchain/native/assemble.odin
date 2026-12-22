@@ -9,7 +9,7 @@ package native_tool
 import "base:runtime"
 import "core:reflect"
 import "core:strings"
-import "cons32:native"
+import "aevum:native"
 
 Diagnostic :: struct {
 	line:    int,

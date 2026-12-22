@@ -5,13 +5,13 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 mixed-mode graphics design
+# ÆVUM mixed-mode graphics design
 
 **Date:** 2026-11-26 · **Status:** reference implementation complete under [Plan G1](../plans/2026-11-26-graphics-device.md) · **ADR:** [0013](../adr/0013-graphics-device.md) (proposed)
 
 ## Intent
 
-CONS-32 has one 640 × 480 indexed framebuffer and an 80 × 30 text plane ([peripherals v2](../../spec/devices/mmio-v2.md)). Games written in HolyC32 and C need moving scenery and large animated objects without redrawing every pixel through the CPU. A desktop needs more room than 640 × 480. This design adds both and keeps every existing program, image and observable behavior unchanged:
+ÆVUM has one 640 × 480 indexed framebuffer and an 80 × 30 text plane ([peripherals v2](../../spec/devices/mmio-v2.md)). Games written in HolyC32 and C need moving scenery and large animated objects without redrawing every pixel through the CPU. A desktop needs more room than 640 × 480. This design adds both and keeps every existing program, image and observable behavior unchanged:
 
 - **A second raster mode** at 1024 × 768, using the same raster palette.
 - **A scene engine.** It is inspired by the Game Boy Advance but uses an original register layout. Two tilemap backgrounds and up to 128 sprites built from shared 8 × 8 4-bit tiles are rendered into a double-buffered scene of up to 640 × 480 with its own palette.
@@ -249,7 +249,7 @@ The backdrop, scene palette entry BACKDROP, lies behind everything. One valid im
 
 ### Presentation and composition
 
-The composition `cons32_video_compose` runs in C and is the only path that turns device state into RGB. The raster is R × R' (640 × 480 or 1024 × 768). Pixel (rx, ry) is computed as follows:
+The composition `aevum_video_compose` runs in C and is the only path that turns device state into RGB. The raster is R × R' (640 × 480 or 1024 × 768). Pixel (rx, ry) is computed as follows:
 
 1. Start with the raster pixel: index i from the selected framebuffer, colored through the raster palette.
 2. Replace it with the scene pixel when all of these hold, using display copies throughout:
@@ -279,7 +279,7 @@ The block medium and sample RAM are still preserved.
 
 ### Device payload v4 and snapshot v7
 
-The graphics block is appended after sample RAM, so every v3 offset is unchanged. `CONS32_DEVICE_BYTES` grows from 10,821,120 to **12,560,128**.
+The graphics block is appended after sample RAM, so every v3 offset is unchanged. `AEVUM_DEVICE_BYTES` grows from 10,821,120 to **12,560,128**.
 
 | Payload offset | Bytes | Contents |
 | --- | --- | --- |
@@ -327,49 +327,49 @@ Every byte pattern is valid in the framebuffers, VRAM, sprite table, palettes an
 
 ### ABI v9
 
-Odin checks `cons32_cpu_abi_version() == 9`.
+Odin checks `aevum_cpu_abi_version() == 9`.
 
 ```c
-#define CONS32_GFX_BASE UINT32_C(0xf0100000)
-#define CONS32_GFX_END UINT32_C(0xf0300000)
-#define CONS32_VIDEO_BASE UINT32_C(0xf005c000)
-#define CONS32_COMPOSE_MAX_BYTES (UINT32_C(3) * 1024 * 768)
+#define AEVUM_GFX_BASE UINT32_C(0xf0100000)
+#define AEVUM_GFX_END UINT32_C(0xf0300000)
+#define AEVUM_VIDEO_BASE UINT32_C(0xf005c000)
+#define AEVUM_COMPOSE_MAX_BYTES (UINT32_C(3) * 1024 * 768)
 
-uint64_t cons32_video_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
+uint64_t aevum_video_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
                           uint32_t lanes, uint32_t waited);
-uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
+uint32_t aevum_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
                               uint32_t *width, uint32_t *height);
-uint32_t cons32_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
+uint32_t aevum_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
 ```
 
-- `cons32_video_bus` serves the graphics window with the `cons32_memory_cycle` wait protocol: it returns 0 until `waited ≥ 1`. The video registers stay behind `cons32_devices_bus`.
-- `cons32_video_compose` writes 3 × width × height RGB bytes, row-major, and returns 1. It returns 0 and writes nothing when capacity is too small.
-- `cons32_video_peek` returns a register's value as a read would, without side effects, or 0 for an invalid offset.
+- `aevum_video_bus` serves the graphics window with the `aevum_memory_cycle` wait protocol: it returns 0 until `waited ≥ 1`. The video registers stay behind `aevum_devices_bus`.
+- `aevum_video_compose` writes 3 × width × height RGB bytes, row-major, and returns 1. It returns 0 and writes nothing when capacity is too small.
+- `aevum_video_peek` returns a register's value as a read would, without side effects, or 0 for an invalid offset.
 
 ### Compiler platform header
 
-`compiler/runtime/include/cons32.h` gains the following:
+`compiler/runtime/include/aevum.h` gains the following:
 
 - volatile pointers for every video register and window;
-- `CONS32_IRQ_VBLANK (1u << 6)`;
-- packing macros for descriptor words, such as `CONS32_PACK_XY(x, y)`, `CONS32_SPRITE_SIZE(base, w, h)` and `CONS32_SPRITE_CTRL(...)`, and for `CONS32_BG_CTRL(...)`.
+- `AEVUM_IRQ_VBLANK (1u << 6)`;
+- packing macros for descriptor words, such as `AEVUM_PACK_XY(x, y)`, `AEVUM_SPRITE_SIZE(base, w, h)` and `AEVUM_SPRITE_CTRL(...)`, and for `AEVUM_BG_CTRL(...)`.
 
-Include `<cons32_affine.h>` in the C translation units that call `cons32_sprite_affine_box`.
+Include `<aevum_affine.h>` in the C translation units that call `aevum_sprite_affine_box`.
 The helper computes a covering box from the matrix and source size using integer arithmetic.
-`<cons32_affine.h>` includes the platform declarations and macros from `<cons32.h>`.
+`<aevum_affine.h>` includes the platform declarations and macros from `<aevum.h>`.
 
 HolyC32 programs use the same addresses through its fixed-address devices.
 
 ### Hosts
 
 - **Machine.** `clock_edge` moves to `clock.odin` and routes `GFX_BASE..GFX_END` to
-  `cons32_video_bus` with `waited`. `frame_size` returns the active raster width and height.
-  `frame_rgb` fills the caller's buffer through `cons32_video_compose` and returns whether
+  `aevum_video_bus` with `waited`. `frame_size` returns the active raster width and height.
+  `frame_rgb` fills the caller's buffer through `aevum_video_compose` and returns whether
   composition succeeded. `run_vblanks(n)` runs until FRAME has advanced n times, or the machine
   halts or faults.
 - **Desktop.** The texture and logical size follow the raster and are recreated when it changes. Pointer coordinates are clamped to the raster. New options `--vblanks N` (with `--once`) and `--frame FILE` write the exact bytes uploaded to the texture as a PPM. The host loop is unchanged: CLOCK_HZ / 60 edges per presented frame.
 - **Monitor.** `--vblanks N` runs to the Nth VB and prints `Video: frames=… published=… render_edges=… sprite_samples=…`. `--frame` writes the composed size, 640 × 480 or 1024 × 768. `--save` and `--restore` work with `--vblanks`.
-- **Measurement.** Guest timing is RENDER_EDGES, FRAME and PUBLISHED, exact and portable. Host cost is reported by `cons32-videobench`, which builds the worst-case scene, then times submit and compose in nanoseconds over N iterations. `make bench-video` runs it outside `make test`, and `make test-graphics` smoke-runs it with one iteration.
+- **Measurement.** Guest timing is RENDER_EDGES, FRAME and PUBLISHED, exact and portable. Host cost is reported by `aevum-videobench`, which builds the worst-case scene, then times submit and compose in nanoseconds over N iterations. `make bench-video` runs it outside `make test`, and `make test-graphics` smoke-runs it with one iteration.
 
 ### Worst-case workload and footprint
 

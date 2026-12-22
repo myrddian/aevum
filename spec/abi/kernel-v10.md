@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v10 · Task message ports and shared memory
+# ÆVUM kernel ABI v10 · Task message ports and shared memory
 
 This extension to [kernel v9](kernel-v9.md) is identical on both graphics
 devices. It appends nine shims to the profile build, preserving every earlier

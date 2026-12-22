@@ -17,9 +17,9 @@ FUNC_SOFT=60
 FUNC_HARD=100
 LINE_HARD=120
 # HDL files whose procedural blocks the standard exempts from FUNC_HARD until a refit splits them.
-BLOCK_EXEMPT="fpga/memory/compact/cons32_psx96.sv fpga/processor/compact/cons32_csc.sv"
+BLOCK_EXEMPT="fpga/memory/compact/aevum_psx96.sv fpga/processor/compact/aevum_csc.sv"
 # HDL files the standard exempts from FILE_HARD until a refit splits them.
-FILE_EXEMPT="fpga/processor/compact/cons32_cpu.sv"
+FILE_EXEMPT="fpga/processor/compact/aevum_cpu.sv"
 
 files=$(find hardware simulator microcode native toolchain mcp compiler kernel boot system examples tools tests \
     scripts fpga \( -path 'fpga/sys' -o -path 'fpga/*/sys' \) -prune -o -type f \

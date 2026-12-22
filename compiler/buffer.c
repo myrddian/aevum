@@ -13,7 +13,7 @@
 
 #define FIRST_CAPACITY 64u
 
-const char *buf_tool_name = "cons32cc";
+const char *buf_tool_name = "aevumcc";
 
 void buf_out_of_memory(void)
 {

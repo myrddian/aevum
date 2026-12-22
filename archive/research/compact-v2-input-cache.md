@@ -20,7 +20,7 @@ No board pins, standalone virtual pins, guest commands or MMIO fields change.
 | vr_pp | 133 / 132 | 149 / 207 |
 | vr_scratch | 126 / 103 | 313 / 156 |
 | vr_refill inside vr_scratch | 97 / 37 | 343 / 88 |
-| cons32_input_tram | 156 / 35 | 156 / 35 |
+| aevum_input_tram | 156 / 35 | 156 / 35 |
 | vr_fabric | 322 / 201 | 322 / 218 |
 | risk_refill | 96 / 41 | removed |
 

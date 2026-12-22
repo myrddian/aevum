@@ -19,8 +19,8 @@ static const uint32_t affine_sprite[16] = {
 static void reset_sprite(uint8_t *state, uint32_t words[16])
 {
     memcpy(words, affine_sprite, sizeof(affine_sprite));
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(vwrite(state, 0xf005c018, 77) == CONS32_BUS_READY);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(vwrite(state, 0xf005c018, 77) == AEVUM_BUS_READY);
     for (uint32_t y = 0; y < 16; y++) {
         for (uint32_t x = 0; x < 16; x++) {
             put_tile_pixel(state, 40 + 2 * (y / 8) + x / 8, x % 8, y % 8, 1 + (x + 3 * y) % 15);
@@ -30,8 +30,8 @@ static void reset_sprite(uint8_t *state, uint32_t words[16])
 
 static const uint8_t *submit(uint8_t *state)
 {
-    assert(vwrite(state, 0xf005c004, 1) == CONS32_BUS_READY);
-    return state + CONS32_SCENE_OFFSET + CONS32_SCENE_BYTES;
+    assert(vwrite(state, 0xf005c004, 1) == AEVUM_BUS_READY);
+    return state + AEVUM_SCENE_OFFSET + AEVUM_SCENE_BYTES;
 }
 
 static void sprite_affine_identity_matches_plain(uint8_t *state)
@@ -46,7 +46,7 @@ static void sprite_affine_identity_matches_plain(uint8_t *state)
     const uint8_t *back = submit(state);
     uint8_t plain[24][24];
     for (uint32_t y = 0; y < 24; y++) {
-        memcpy(plain[y], back + (38 + y) * CONS32_SCENE_STRIDE + 88, 24);
+        memcpy(plain[y], back + (38 + y) * AEVUM_SCENE_STRIDE + 88, 24);
     }
 
     reset_sprite(state, words);
@@ -56,7 +56,7 @@ static void sprite_affine_identity_matches_plain(uint8_t *state)
     assert(box.left == 88 && box.top == 38 && box.right == 112 && box.bottom == 62);
     back = submit(state);
     for (uint32_t y = 0; y < 24; y++) {
-        assert(memcmp(plain[y], back + (38 + y) * CONS32_SCENE_STRIDE + 88, 24) == 0);
+        assert(memcmp(plain[y], back + (38 + y) * AEVUM_SCENE_STRIDE + 88, 24) == 0);
     }
 }
 
@@ -75,9 +75,9 @@ static void sprite_rotate_90(uint8_t *state)
     rotate_90(words);
     assert(put_sprite(state, 0, words));
     const uint8_t *back = submit(state);
-    assert(back[50 * CONS32_SCENE_STRIDE + 100] == 34); /* Source (7, 8). */
-    assert(back[42 * CONS32_SCENE_STRIDE + 92] == 33);  /* Source (15, 0). */
-    assert(back[57 * CONS32_SCENE_STRIDE + 107] == 33); /* Source (0, 15). */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 100] == 34); /* Source (7, 8). */
+    assert(back[42 * AEVUM_SCENE_STRIDE + 92] == 33);  /* Source (15, 0). */
+    assert(back[57 * AEVUM_SCENE_STRIDE + 107] == 33); /* Source (0, 15). */
 }
 
 static void sprite_rotate_45(uint8_t *state)
@@ -90,11 +90,11 @@ static void sprite_rotate_45(uint8_t *state)
     words[7] = 46341;
     assert(put_sprite(state, 0, words));
     const uint8_t *back = submit(state);
-    assert(back[50 * CONS32_SCENE_STRIDE + 100] == 35); /* Source (8, 8). */
-    assert(back[50 * CONS32_SCENE_STRIDE + 103] == 43); /* Source (10, 10). */
-    assert(back[53 * CONS32_SCENE_STRIDE + 100] == 38); /* Source (5, 10). */
-    assert(back[50 * CONS32_SCENE_STRIDE + 91] == 40);  /* Source (1, 2). */
-    assert(back[38 * CONS32_SCENE_STRIDE + 88] == 77);  /* Negative source Y. */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 100] == 35); /* Source (8, 8). */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 103] == 43); /* Source (10, 10). */
+    assert(back[53 * AEVUM_SCENE_STRIDE + 100] == 38); /* Source (5, 10). */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 91] == 40);  /* Source (1, 2). */
+    assert(back[38 * AEVUM_SCENE_STRIDE + 88] == 77);  /* Negative source Y. */
 }
 
 static void sprite_scale_2(uint8_t *state)
@@ -105,7 +105,7 @@ static void sprite_scale_2(uint8_t *state)
     words[7] = 0x8000;
     assert(put_sprite(state, 0, words));
     const uint8_t *back = submit(state);
-    assert(back[47 * CONS32_SCENE_STRIDE + 105] == 46); /* Source (10, 6). */
+    assert(back[47 * AEVUM_SCENE_STRIDE + 105] == 46); /* Source (10, 6). */
 }
 
 static void sprite_floor_not_truncate(uint8_t *state)
@@ -115,8 +115,8 @@ static void sprite_floor_not_truncate(uint8_t *state)
     words[1] = 0x00080000;
     assert(put_sprite(state, 0, words));
     const uint8_t *back = submit(state);
-    assert(back[50 * CONS32_SCENE_STRIDE + 99] == 77);  /* Source X is -1. */
-    assert(back[50 * CONS32_SCENE_STRIDE + 100] == 42); /* Source (0, 8). */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 99] == 77);  /* Source X is -1. */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 100] == 42); /* Source (0, 8). */
 }
 
 static void sprite_affine_flip(uint8_t *state)
@@ -127,12 +127,12 @@ static void sprite_affine_flip(uint8_t *state)
     words[3] = 0x207;
     assert(put_sprite(state, 0, words));
     const uint8_t *back = submit(state);
-    assert(back[50 * CONS32_SCENE_STRIDE + 100] == 35); /* Source (8, 8). */
+    assert(back[50 * AEVUM_SCENE_STRIDE + 100] == 35); /* Source (8, 8). */
 }
 
 static void sprite_512_source(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     uint32_t words[16] = {0, 0, 0x3f3f1000, 0x201};
     put_tile_pixel(state, 7935, 7, 7, 7);
     const uint8_t *descriptor = put_sprite(state, 0, words);
@@ -141,15 +141,15 @@ static void sprite_512_source(uint8_t *state)
     assert(video_sprite_box(descriptor, 0x01e00280, &box) == 245760);
     assert(box.left == 0 && box.top == 0 && box.right == 512 && box.bottom == 480);
     const uint8_t *back = submit(state);
-    assert(back[479 * CONS32_SCENE_STRIDE + 511] == 39);
-    assert(back[479 * CONS32_SCENE_STRIDE + 512] == 0);
+    assert(back[479 * AEVUM_SCENE_STRIDE + 511] == 39);
+    assert(back[479 * AEVUM_SCENE_STRIDE + 512] == 0);
 
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     words[2] = 0x3f3f1f40;
     put_tile_pixel(state, 0, 0, 0, 9);
     assert(put_sprite(state, 0, words));
     back = submit(state);
-    assert(back[24 * CONS32_SCENE_STRIDE] == 41);
+    assert(back[24 * AEVUM_SCENE_STRIDE] == 41);
 }
 
 static void sprite_affine_extreme_matrix(uint8_t *state)
@@ -170,14 +170,14 @@ static void sprite_affine_extreme_matrix(uint8_t *state)
     for (uint32_t y = 0; y < 480; y++) {
         for (uint32_t x = 0; x < 640; x++) {
             /* The matrix maps x + y = 149 to (8, 8), and every other point outside the source. */
-            assert(back[y * CONS32_SCENE_STRIDE + x] == (x + y == 149 ? 35 : 77));
+            assert(back[y * AEVUM_SCENE_STRIDE + x] == (x + y == 149 ? 35 : 77));
         }
     }
 }
 
 void test_video_rotate(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
     sprite_affine_identity_matches_plain(state);
     sprite_rotate_90(state);

@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Blitter line operation, peripherals v11 (ADR 0031 §2). The expected pixels come from the
 // closed form in mmio-v11.md (nearest pixel per major-axis step, exact halves toward +x and +y),
@@ -106,7 +106,7 @@ start_line :: proc(
 	signal_reg(t, state, 0x0c4, LINE, loc)
 	result := signal_peek(state, 0x0c0) >> 4
 	edges := signal_peek(state, 0x0c8)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1), loc)
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1), loc)
 	signal_ticks(state, edges)
 	return result, edges
 }
@@ -114,7 +114,7 @@ start_line :: proc(
 @(private = "file")
 rig :: proc(t: ^testing.T) -> []byte {
 	devices := make([]byte, cpu.DEVICE_BYTES)
-	cpu.cons32_devices_reset(&devices[0], cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(&devices[0], cpu.RAM_BYTES)
 	signal_buffered(t, &devices[0])
 	return devices
 }
@@ -275,7 +275,7 @@ line_operands_and_admission :: proc(t: ^testing.T) {
 	state := &devices[0]
 	signal_reg(t, state, END_REG, 0x8001_7fff)
 	testing.expect_value(t, signal_peek(state, END_REG), u32(0x8001_7fff))
-	reply := cpu.cons32_video_bus(state, .Write, cpu.VIDEO_BASE + END_REG, 0, 3, 1)
+	reply := cpu.aevum_video_bus(state, .Write, cpu.VIDEO_BASE + END_REG, 0, 3, 1)
 	testing.expect(t, reply != cpu.BUS_READY)
 	testing.expect_value(t, signal_peek(state, END_REG), u32(0x8001_7fff))
 
@@ -299,13 +299,13 @@ line_operands_and_admission :: proc(t: ^testing.T) {
 	signal_reg(t, state, 0x0c4, LINE)
 	testing.expect_value(t, signal_peek(state, 0x0c0) >> 4, u32(0))
 	testing.expect_value(t, signal_peek(state, 0x0c8), u32(32 + 2 * 4))
-	locked := cpu.cons32_video_bus(state, .Read, SIGNAL_DRAW, 0, 15, 1)
+	locked := cpu.aevum_video_bus(state, .Read, SIGNAL_DRAW, 0, 15, 1)
 	testing.expect(t, locked & ~u64(0xffff_ffff) != cpu.BUS_READY)
 	signal_reg(t, state, 0x0c4, LINE)
 	testing.expect_value(t, signal_peek(state, 0x0c0) >> 4, u32(1))
 	signal_ticks(state, 40)
 	testing.expect_value(t, page_byte(state, {3, 3}), u8(1))
-	testing.expect(t, cpu.cons32_video_bus(state, .Write, cpu.VIDEO_BASE + 0x0c4, 6, 15, 1) != cpu.BUS_READY)
+	testing.expect(t, cpu.aevum_video_bus(state, .Write, cpu.VIDEO_BASE + 0x0c4, 6, 15, 1) != cpu.BUS_READY)
 }
 
 // Ruling B-R9: a raw destination's extent is BLIT_SIZE at BLIT_DST with BLIT_DST_STRIDE, and the

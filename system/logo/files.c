@@ -255,10 +255,10 @@ void recovery(void)
         if (FileWrite(path, sheet->ink, AREA)) {
             break;
         }
-        cons32_puts("Logo recovered work in /WORK/LOGO.\n");
+        aevum_puts("Logo recovered work in /WORK/LOGO.\n");
         return;
     }
-    cons32_puts("Logo could not save recovery files.\n");
+    aevum_puts("Logo could not save recovery files.\n");
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

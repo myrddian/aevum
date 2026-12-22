@@ -14,10 +14,10 @@ How to use the Lisp REPL, EMACS, the media modules and saved worlds. [Languages]
 From the repository root, build the kernel and open the ÆVUM desktop.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/kernel.o build/default.img
-mkdir -p "$HOME/.cons32"
-test -e "$HOME/.cons32/work.img" || cp build/default.img "$HOME/.cons32/work.img"
-build/cons32-desktop --disk "$HOME/.cons32/work.img" --symbols build/kernel.o build/kernel.c32n
+make build/aevum-desktop build/kernel.c32n build/kernel.o build/default.img
+mkdir -p "$HOME/.aevum"
+test -e "$HOME/.aevum/work.img" || cp build/default.img "$HOME/.aevum/work.img"
+build/aevum-desktop --disk "$HOME/.aevum/work.img" --symbols build/kernel.o build/kernel.c32n
 ```
 
 In the desktop window, type this at the guest `/>` prompt to open the native REPL.

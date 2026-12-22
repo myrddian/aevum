@@ -15,15 +15,15 @@
 #define FRONT_INDEX() ((*GFX_STATUS >> 12) & 1u)
 #define ASSETS 14u
 
-Cons32G2Cmd pool[POOL];
-Cons32G2List list;
+AevumG2Cmd pool[POOL];
+AevumG2List list;
 
-Cons32G2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color)
+AevumG2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color)
 {
-    Cons32G2Cmd cmd;
+    AevumG2Cmd cmd;
 
     memset(&cmd, 0, sizeof(cmd));
-    cmd.op = CONS32_G2_OP_FILL;
+    cmd.op = AEVUM_G2_OP_FILL;
     cmd.x = x;
     cmd.y = y;
     cmd.w = w;
@@ -57,13 +57,13 @@ bool published(uint32_t fence)
 
 uint32_t bank_words(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
 
-    return g2_frame_status(&frame) == CONS32_DEVICE_OK ? frame.bank_words : 0xffffffffu;
+    return g2_frame_status(&frame) == AEVUM_DEVICE_OK ? frame.bank_words : 0xffffffffu;
 }
 
 /* A measure of `count` fills of `size` pixels. */
-static Cons32DeviceStatus measured(uint32_t count, int16_t size, Cons32G2Measure *out)
+static AevumDeviceStatus measured(uint32_t count, int16_t size, AevumG2Measure *out)
 {
     fills(count, size);
     return g2_list_measure(&list, out);
@@ -74,7 +74,7 @@ static Cons32DeviceStatus measured(uint32_t count, int16_t size, Cons32G2Measure
  * with a page fill, so it runs for several frames after the first is published. */
 static int32_t whole_or_nothing(void)
 {
-    Cons32G2Measure m;
+    AevumG2Measure m;
     uint32_t fence, between = 0;
 
     fills(300u, 4);
@@ -84,7 +84,7 @@ static int32_t whole_or_nothing(void)
     CHECK(m.passes == 2u && m.commands == 300u && m.transfers == 300u);
     uint32_t front = FRONT_INDEX();
     uint32_t sequence = *COMMIT_SEQ;
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     CHECK(fence == sequence + 2u && *COMMIT_SEQ == sequence + 2u);
     while (!published(fence)) {
         uint32_t seen = *FRAME_PUBLISHED;
@@ -103,7 +103,7 @@ static int32_t assets_take(uint32_t *assets, uint32_t count)
 {
     for (uint32_t i = 0; i < count; i++) {
         OK(g2_asset_alloc(64u, 0, &assets[i]));
-        OK(g2_asset_surface(assets[i], 8u, 8u, 8u, CONS32_G2_8BPP));
+        OK(g2_asset_surface(assets[i], 8u, 8u, 8u, AEVUM_G2_8BPP));
     }
     return 0;
 }
@@ -119,11 +119,11 @@ static int32_t assets_free(const uint32_t *assets, uint32_t count)
 /* `count` copies, each from its own asset. */
 static int32_t copies_measure(const uint32_t *assets, uint32_t count, uint32_t *passes)
 {
-    Cons32G2Measure m;
+    AevumG2Measure m;
 
     for (uint32_t i = 0; i < count; i++) {
         pool[i] = fill_cmd((int16_t)(10u * i), 400, 8, 8, 0);
-        pool[i].op = CONS32_G2_OP_COPY;
+        pool[i].op = AEVUM_G2_OP_COPY;
         pool[i].source = assets[i];
     }
     link(count);
@@ -136,7 +136,7 @@ static int32_t copies_measure(const uint32_t *assets, uint32_t count, uint32_t *
  * does not. */
 static int32_t cost_limit(void)
 {
-    Cons32G2Measure one, before, m;
+    AevumG2Measure one, before, m;
 
     OK(measured(1u, 1024, &one));
     uint32_t fill_cost = one.cost - FULL_FIXED;
@@ -156,7 +156,7 @@ static int32_t cost_limit(void)
 static int32_t pass_limits(void)
 {
     uint32_t assets[ASSETS], passes;
-    Cons32G2Measure m;
+    AevumG2Measure m;
     uint32_t fence = 0;
 
     OK(measured(224u, 4, &m));
@@ -170,9 +170,9 @@ static int32_t pass_limits(void)
     CHECK(cost_limit() == 0);
     OK(measured(1784u, 1, &m));
     CHECK(m.passes == 8u && m.transfers == 1784u);
-    CHECK(measured(1785u, 1, &m) == CONS32_DEVICE_NO_SPACE);
+    CHECK(measured(1785u, 1, &m) == AEVUM_DEVICE_NO_SPACE);
     uint32_t sequence = *COMMIT_SEQ;
-    CHECK(g2_submit(&list, CONS32_G2_FLIP, &fence) == CONS32_DEVICE_NO_SPACE);
+    CHECK(g2_submit(&list, AEVUM_G2_FLIP, &fence) == AEVUM_DEVICE_NO_SPACE);
     CHECK(*COMMIT_SEQ == sequence && fence == 0);
     return 0;
 }
@@ -185,51 +185,51 @@ static int32_t no_sleep(uint32_t flags, bool off)
     uint32_t running, pending, fence = 0;
 
     fills(5u, 8);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &pending));
-    OK(g2_frame_wait(pending, CONS32_G2_STARTED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &pending));
+    OK(g2_frame_wait(pending, AEVUM_G2_STARTED, FOREVER));
     if (off) {
         __builtin_di();
     }
-    Cons32DeviceStatus started = g2_submit(&list, flags, &fence);
+    AevumDeviceStatus started = g2_submit(&list, flags, &fence);
     __builtin_ei();
     OK(started);
     pool[0] = fill_cmd(0, 0, 1024, 768, 3u);
     pool[1] = fill_cmd(0, 0, 1024, 768, 4u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &running));
-    OK(g2_submit(&list, CONS32_G2_FLIP, &pending));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &running));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &pending));
     uint32_t sequence = *COMMIT_SEQ;
     fence = 0;
     if (off) {
         __builtin_di();
     }
-    Cons32DeviceStatus waiting = g2_submit(&list, flags, &fence);
-    Cons32DeviceStatus waits = g2_submit(&list, flags | CONS32_G2_WAIT, &fence);
+    AevumDeviceStatus waiting = g2_submit(&list, flags, &fence);
+    AevumDeviceStatus waits = g2_submit(&list, flags | AEVUM_G2_WAIT, &fence);
     __builtin_ei();
-    CHECK(waiting == CONS32_DEVICE_BUSY && waits == CONS32_DEVICE_BUSY);
+    CHECK(waiting == AEVUM_DEVICE_BUSY && waits == AEVUM_DEVICE_BUSY);
     CHECK(*COMMIT_SEQ == sequence && fence == 0);
-    OK(g2_frame_wait(pending, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(pending, AEVUM_G2_STARTED, FOREVER));
     fills(230u, 2);
     if (off) {
         __builtin_di();
     }
-    Cons32DeviceStatus two = g2_submit(&list, flags, &fence);
+    AevumDeviceStatus two = g2_submit(&list, flags, &fence);
     __builtin_ei();
-    CHECK(two == CONS32_DEVICE_BUSY && *COMMIT_SEQ == sequence && fence == 0);
-    OK(g2_frame_wait(pending, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(two == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == sequence && fence == 0);
+    OK(g2_frame_wait(pending, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
-/* submit_irq_off: with interrupts off, and with CONS32_G2_NOWAIT with them on. */
+/* submit_irq_off: with interrupts off, and with AEVUM_G2_NOWAIT with them on. */
 static int32_t submit_irq_off(void)
 {
     /* Under the MMU only the explicit NOWAIT flag suppresses sleep. */
     bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
-    int32_t result = user ? 0 : no_sleep(CONS32_G2_FLIP, true);
+    int32_t result = user ? 0 : no_sleep(AEVUM_G2_FLIP, true);
 
-    return result != 0 ? result : no_sleep(CONS32_G2_FLIP | CONS32_G2_NOWAIT, false);
+    return result != 0 ? result : no_sleep(AEVUM_G2_FLIP | AEVUM_G2_NOWAIT, false);
 }
 
-/* submit_wait: with CONS32_G2_WAIT each call returns once its frame is published, so a loop of
+/* submit_wait: with AEVUM_G2_WAIT each call returns once its frame is published, so a loop of
  * 30 short submissions can publish on consecutive blanks. */
 static int32_t submit_wait(void)
 {
@@ -237,13 +237,13 @@ static int32_t submit_wait(void)
 
     fills(5u, 8);
     WaitFrame();
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     for (uint32_t i = 0; i < 30u; i++) {
         pool[i % 5u].x = (int16_t)(pool[i % 5u].x + 1);
-        OK(g2_submit(&list, CONS32_G2_FLIP | CONS32_G2_WAIT, &fence));
+        OK(g2_submit(&list, AEVUM_G2_FLIP | AEVUM_G2_WAIT, &fence));
         CHECK(published(fence));
     }
-    uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
+    uint32_t blanks = *AEVUM_VIDEO_FRAME - blank;
     if (blanks != 30u) {
         Print("submit_wait: 30 submits took %u blanks\n", blanks);
         return __LINE__;
@@ -259,8 +259,8 @@ int32_t main(void)
     int32_t result = 0;
     uint32_t test = 0;
 
-    if (g2_open(CONS32_G2_1024, 0) != CONS32_DEVICE_OK ||
-        g2_list_init(&list) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK ||
+        g2_list_init(&list) != AEVUM_DEVICE_OK) {
         result = -1;
     }
     for (; result == 0 && test < sizeof(tests) / sizeof(tests[0]); test++) {

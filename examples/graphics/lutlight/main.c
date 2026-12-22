@@ -4,13 +4,13 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_math_pp.h>
+#include <aevum.h>
+#include <aevum_math_pp.h>
 #include <kernel.h>
 
 #define TRY(call)                                                                                  \
     do {                                                                                           \
-        Cons32DeviceStatus status = (call);                                                        \
+        AevumDeviceStatus status = (call);                                                        \
         if (status) {                                                                              \
             return status;                                                                         \
         }                                                                                          \
@@ -51,7 +51,7 @@ static void materials(void)
     }
 }
 
-static Cons32DeviceStatus prepare(void)
+static AevumDeviceStatus prepare(void)
 {
     CoreResource vram;
     CoreView view;
@@ -65,7 +65,7 @@ static Cons32DeviceStatus prepare(void)
     TRY(core_alloc(ctx, CORE_VRAM, sizeof(shape), 0, &vram));
     TRY(core_upload(ctx, vram, 0, shape, sizeof(shape), &done));
     if (done != sizeof(shape)) {
-        return CONS32_DEVICE_IO;
+        return AEVUM_DEVICE_IO;
     }
     TRY(core_view(ctx, vram, &map, &view));
     PPProgram p;
@@ -79,7 +79,7 @@ static Cons32DeviceStatus prepare(void)
     return core_bind_surface(ctx, knot, 0, view);
 }
 
-static Cons32DeviceStatus draw(uint32_t phase)
+static AevumDeviceStatus draw(uint32_t phase)
 {
     MathVector light;
     light.x = math_cos127(&sine, phase) * 3 / 4;
@@ -104,7 +104,7 @@ static Cons32DeviceStatus draw(uint32_t phase)
     return core_wait(ctx, fence, CORE_PUBLISHED, 2000);
 }
 
-static Cons32DeviceStatus play(void)
+static AevumDeviceStatus play(void)
 {
     TRY(prepare());
     uint32_t phase = 0;
@@ -115,7 +115,7 @@ static Cons32DeviceStatus play(void)
             if (KeyAvail()) {
                 int32_t key = GetChar();
                 if (key == 'q' || key == 'Q' || key == 3) {
-                    return CONS32_DEVICE_OK;
+                    return AEVUM_DEVICE_OK;
                 }
                 if (key == ' ') {
                     paused = !paused;
@@ -135,10 +135,10 @@ int main(void)
         Print("Missing LUTLIGHT.DAT\n");
         return 1;
     }
-    Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
+    AevumDeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
         status = play();
-        Cons32DeviceStatus closed = core_close(ctx);
+        AevumDeviceStatus closed = core_close(ctx);
         if (!status) {
             status = closed;
         }

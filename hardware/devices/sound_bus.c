@@ -39,8 +39,8 @@ bool sound_register_mapped(const uint8_t *state, uint32_t offset)
     }
     /* The board checks width before decoding any word within the sound page. */
     return graphics_is_compact(state) ? offset < 0x1000 :
-           offset <= FILTER_MODE || in_bank(offset, CHANNEL, CONS32_SOUND_CHANNEL_COUNT, 0x20) ||
-           in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24);
+           offset <= FILTER_MODE || in_bank(offset, CHANNEL, AEVUM_SOUND_CHANNEL_COUNT, 0x20) ||
+           in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x24);
 }
 
 static uint64_t sound_read_register(const uint8_t *state, uint32_t offset)
@@ -50,42 +50,42 @@ static uint64_t sound_read_register(const uint8_t *state, uint32_t offset)
     }
     switch (offset) {
     case SRAM_ADDR:
-        return CONS32_BUS_READY | sound_read(state, SOUND_SRAM_ADDR);
+        return AEVUM_BUS_READY | sound_read(state, SOUND_SRAM_ADDR);
     case SRAM_DATA:
-        return CONS32_BUS_READY |
+        return AEVUM_BUS_READY |
                le_read(state + sound_sram_offset(state) + sound_read(state, SOUND_SRAM_ADDR));
     case MASTER:
     case STATUS:
     case CUTOFF:
     case RESONANCE:
     case FILTER_MODE:
-        return CONS32_BUS_READY | sound_read(state, offset / 4 - 1);
+        return AEVUM_BUS_READY | sound_read(state, offset / 4 - 1);
     default:
         break;
     }
     uint32_t reg = offset % BANK_STRIDE / 4;
     if (graphics_is_compact(state)) {
-        if (dsp_port(offset) || in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24)) {
+        if (dsp_port(offset) || in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x24)) {
             return sound_dsp_read(state, offset);
         }
         if (offset == RAMP_STATUS) {
-            return CONS32_BUS_READY | sound_read(state, SOUND_RAMP_STATUS);
+            return AEVUM_BUS_READY | sound_read(state, SOUND_RAMP_STATUS);
         }
         if (compact_channel(offset)) {
-            return CONS32_BUS_READY | sound_compact_read(state, (offset - CHANNEL) / BANK_STRIDE, reg);
+            return AEVUM_BUS_READY | sound_compact_read(state, (offset - CHANNEL) / BANK_STRIDE, reg);
         }
-    } else if (in_bank(offset, CHANNEL, CONS32_SOUND_CHANNEL_COUNT, 0x20)) {
-        return CONS32_BUS_READY | sound_channel_read(state, (offset - CHANNEL) / BANK_STRIDE, reg);
+    } else if (in_bank(offset, CHANNEL, AEVUM_SOUND_CHANNEL_COUNT, 0x20)) {
+        return AEVUM_BUS_READY | sound_channel_read(state, (offset - CHANNEL) / BANK_STRIDE, reg);
     }
-    if (in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24)) {
-        return CONS32_BUS_READY | sound_voice_read(state, (offset - VOICE) / BANK_STRIDE, reg);
+    if (in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x24)) {
+        return AEVUM_BUS_READY | sound_voice_read(state, (offset - VOICE) / BANK_STRIDE, reg);
     }
     return BUS_FAILURE;
 }
 
 static uint32_t sample_bytes(const uint8_t *state)
 {
-    return graphics_is_compact(state) ? COMPACT_PCM_BYTES : CONS32_SOUND_RAM_BYTES;
+    return graphics_is_compact(state) ? COMPACT_PCM_BYTES : AEVUM_SOUND_RAM_BYTES;
 }
 
 static bool sample_word_address(const uint8_t *state, uint32_t address)
@@ -147,7 +147,7 @@ uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint
     if (offset & 3u) {
         return BUS_FAILURE;
     }
-    if (compact && (dsp_port(offset) || in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24))) {
+    if (compact && (dsp_port(offset) || in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x24))) {
         return sound_dsp_write(state, offset, data);
     }
     bool accepted;
@@ -156,29 +156,29 @@ uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint
         accepted = sound_write_global(state, offset, data);
     } else if (compact && offset == RAMP_STATUS) {
         sound_write(state, SOUND_RAMP_STATUS, sound_read(state, SOUND_RAMP_STATUS) & ~data);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     } else if (compact && compact_channel(offset)) {
         if (reg == 8 || reg == 11) {
             return BUS_REFUSAL(DIRECTION);
         }
         accepted = sound_compact_write(state, (offset - CHANNEL) / BANK_STRIDE, reg, data);
-    } else if (!compact && in_bank(offset, CHANNEL, CONS32_SOUND_CHANNEL_COUNT, 0x1c)) {
+    } else if (!compact && in_bank(offset, CHANNEL, AEVUM_SOUND_CHANNEL_COUNT, 0x1c)) {
         accepted = sound_channel_write(state, (offset - CHANNEL) / BANK_STRIDE, reg, data);
-    } else if (in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x1c)) {
+    } else if (in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x1c)) {
         accepted = sound_voice_write(state, (offset - VOICE) / BANK_STRIDE, reg, data);
-    } else if (in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24) ||
-               (!compact && in_bank(offset, CHANNEL, CONS32_SOUND_CHANNEL_COUNT, 0x20))) {
+    } else if (in_bank(offset, VOICE, AEVUM_SOUND_VOICE_COUNT, 0x24) ||
+               (!compact && in_bank(offset, CHANNEL, AEVUM_SOUND_CHANNEL_COUNT, 0x20))) {
         return BUS_REFUSAL(DIRECTION);
     } else {
         return BUS_FAILURE;
     }
-    return accepted ? CONS32_BUS_READY : BUS_REFUSAL(VALUE);
+    return accepted ? AEVUM_BUS_READY : BUS_REFUSAL(VALUE);
 }
 
-uint32_t cons32_sound_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
+uint32_t aevum_sound_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
 {
     uint64_t result = sound_read_register(state, offset);
-    if (result & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) {
+    if (result & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)) {
         return 0;
     }
     *value = (uint32_t)result;
@@ -195,7 +195,7 @@ void sound_reset(uint8_t *state)
         sound_compact_reset(state);
         sound_dsp_reset(state);
     }
-    for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
+    for (uint32_t voice = 0; voice < AEVUM_SOUND_VOICE_COUNT; voice++) {
         sound_write(state, sound_voice_index(voice) + VOICE_LFSR, SOUND_LFSR_MASK);
     }
 }
@@ -209,8 +209,8 @@ uint32_t sound_valid(const uint8_t *state)
         sound_read(state, SOUND_CUTOFF) > 2047 || sound_read(state, SOUND_RESONANCE) > 15 ||
         sound_read(state, SOUND_FILTER_MODE) > 7 ||
         sound_read(state, SOUND_ACCUMULATOR) >= SOUND_CLOCK_RATE ||
-        sound_read(state, SOUND_RING_HEAD) >= CONS32_SAMPLE_CAPACITY ||
-        sound_read(state, SOUND_RING_COUNT) > CONS32_SAMPLE_CAPACITY) {
+        sound_read(state, SOUND_RING_HEAD) >= AEVUM_SAMPLE_CAPACITY ||
+        sound_read(state, SOUND_RING_COUNT) > AEVUM_SAMPLE_CAPACITY) {
         return 0;
     }
     uint32_t last = compact ? SOUND_NEXT_FRAME : SOUND_FILTER_BAND;

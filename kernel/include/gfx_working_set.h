@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX_WORKING_SET_H
-#define CONS32_GFX_WORKING_SET_H
+#ifndef AEVUM_GFX_WORKING_SET_H
+#define AEVUM_GFX_WORKING_SET_H
 
 /* LIBGFX and the graphics driver share the layout of the two gated
  * lists. These are slot and list offsets, not new device registers. */

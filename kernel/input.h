@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_INPUT_H
-#define CONS32_KERNEL_INPUT_H
+#ifndef AEVUM_KERNEL_INPUT_H
+#define AEVUM_KERNEL_INPUT_H
 
 /* Console input inside the kernel (spec/abi/kernel-v5.md#console-input). Each console has a
  * queue of 256 event words, a foreground task, which alone reads the queue, and a home task,

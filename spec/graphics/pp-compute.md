@@ -103,7 +103,7 @@ For CONFIG the payload is zero, a 9-bit address and a 32-bit data word.
 Address 28 loads final PC in 7..0 and restarts the program write cursor.
 Addresses 32..63 stream ordered FETCH/ALU pairs, wrapping every 16 pairs and
 incrementing the write page on address 63. Address 29 sets band format in 1..0.
-Both cross vr_pp into cons32_pp on the existing 7-bit configuration address,
+Both cross vr_pp into aevum_pp on the existing 7-bit configuration address,
 32-bit configuration data and write enable. GROUP retains the low four bits of
 the final PC. High PC bits stay local. The CP supplies the first output word
 of each group. For a halfword result the PP returns two consecutive masked
@@ -149,7 +149,7 @@ requests cannot expose prior data. Poll the available count before popping.
 ### Job port ownership
 
 On the same graphics rising edge, vr_control registers one additional dispatch
-bit, job, to vr_cp, cons32_cp and cp_walk. It selects the frozen working bank
+bit, job, to vr_cp, aevum_cp and cp_walk. It selects the frozen working bank
 during execution. Metadata validation still runs before permit. No bank swap,
 frame interrupt or publication occurs. The 34-bit event bus carries the job
 layout during execution only. Kind 1 carries byte base and kind 2 carries

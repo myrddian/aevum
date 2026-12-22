@@ -7,7 +7,7 @@
 #include "../timing.h"
 
 #define ARM_CORRECTION_BASE 19u
-#ifdef __CONS32_FRAMES__
+#ifdef __AEVUM_FRAMES__
 #define ARM_FETCH_SLOT(slot) ((slot) ^ 1u)
 #else
 #define ARM_FETCH_SLOT(slot) (slot)
@@ -23,9 +23,9 @@ void timer_arm(uint32_t deadline)
     uint32_t delay = deadline - __builtin_rdctx(15);
 
     if ((int32_t)delay > (int32_t)correction) {
-        *CONS32_TIMER_PERIOD(1) = delay - correction;
+        *AEVUM_TIMER_PERIOD(1) = delay - correction;
     } else {
-        *CONS32_TIMER_PERIOD(1) = 1;
+        *AEVUM_TIMER_PERIOD(1) = 1;
     }
 
     __builtin_wrctx(17, saved);

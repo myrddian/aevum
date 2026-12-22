@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v16 · Protected programs and system calls (ADR 0069, first release)
+# ÆVUM kernel ABI v16 · Protected programs and system calls (ADR 0069, first release)
 
 **First release.** This is stage 3 of [ADR 0069](../../archive/adr/0069-resumable-protected-entry.md),
 step 1 and the start of steps 3 to 5 of the [migration plan](../../archive/research/compact-mmu-software.md).
@@ -62,9 +62,9 @@ These exports are services. Every other export is refused.
 
 | Index | Export | Pointer arguments |
 | ---: | --- | --- |
-| 3 | `cons32_putc` | |
-| 4 | `cons32_puts` | String copied in, 63 bytes at a time, up to the first unreadable page |
-| 5 | `cons32_set_attr` | |
+| 3 | `aevum_putc` | |
+| 4 | `aevum_puts` | String copied in, 63 bytes at a time, up to the first unreadable page |
+| 5 | `aevum_set_attr` | |
 | 7 | `TaskExit` | |
 | 9 | `TaskYield` | |
 | 10 | `TaskSleep` | |
@@ -89,7 +89,7 @@ The exports are refused for these reasons until each has a wrapper:
 | Hands a user address to a device, or to the kernel unchecked | `DiskRead`, `PairArenaConfigure`, the `Sound`, `Graphics`, `Scene`, `Seq`, `Palette` and `Blit` calls, `ConCells`, `ConCreatePixels`, `ConSurface`, `ConDamage` and `ConDamageTake` |
 | Returns or takes a kernel or physical address | `KernelRelease`, `DirCurrent`, `TaskArgv`, `SessionPath`, `SymLookup`, `SymName`, `TaskSpawnFn`, `PagesTake`, `PagesTakeCode`, `PagesGive`, `TaskMem`, `TrapGuard`, `TrapTake` and their v2 forms, `DeviceFaultStrict` |
 | Acts on another task | `TaskKill`, `TaskWait`, `TaskForeground`, the `TaskRun` calls, the pipe, port, message and shared memory calls, `ProgramLock`, `ProgramUnlock`, `ConPush`, `ConShow`, `ConPointer`, `ConFree`, `ConChildren` |
-| Variadic, or a buffer not yet wrapped | `Print`, `cons32_print`, `cons32_vprint`, the file calls but `FileSize`, the directory calls, `GetChar`, `GetEvent`, the remaining console calls, the timing calls `TimeEdges` to `SoundWait` |
+| Variadic, or a buffer not yet wrapped | `Print`, `aevum_print`, `aevum_vprint`, the file calls but `FileSize`, the directory calls, `GetChar`, `GetEvent`, the remaining console calls, the timing calls `TimeEdges` to `SoundWait` |
 
 ## Pointers
 

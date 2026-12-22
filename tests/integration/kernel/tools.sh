@@ -211,7 +211,7 @@ line 'run LS /LST/Z/Zed /LST/Z/apple /LST/W /LST/E'
 line 'run LS -l /LST/R'
 finish "$img"
 
-# ls -l: kind, size and stamp as cons32-disk shows them, in directory order. The sanity checks
+# ls -l: kind, size and stamp as aevum-disk shows them, in directory order. The sanity checks
 # below read these rows; the expected listing is ls_long's.
 "$disk_tool" "$img" ls -l /BIN | awk -F '\t' '{
     name = $1; size = $2; kind = "-"

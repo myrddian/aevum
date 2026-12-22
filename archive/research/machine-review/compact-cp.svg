@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1490" viewBox="0 0 1800 1490"
      role="img" aria-labelledby="title desc">
-  <title id="title">CONS-32 command processor · Compact V2 build 51</title>
+  <title id="title">AEVUM command processor · Compact V2 build 51</title>
   <desc id="desc">A single walker checks frame and surface metadata, then decodes commands
     from the active slot. The scoreboard gates configuration, pixel group, row and blitter
     requests. One registered 45-bit word feeds both engines. Ready releases that register,
@@ -48,7 +48,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
       <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
   </defs>
   <rect width="1800" height="1490" fill="#fff"/>
-  <text x="48" y="54" class="title">CONS-32  /  Command processor</text>
+  <text x="48" y="54" class="title">AEVUM  /  Command processor</text>
   <text x="50" y="86" class="small">MiSTer Compact V2   ·   64 MHz   ·   Build 51   ·   33b5caff</text>
   <path d="M802 47h43" class="control"/><text x="859" y="53">Command / PP</text>
   <path d="M1022 47h43" class="copy"/><text x="1079" y="53">Blitter</text>
@@ -82,7 +82,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
     <text x="537" y="300" class="mono mid">A13</text>
     <text x="537" y="370" class="mono mid blue">D32</text>
     <rect x="573" y="254" width="590" height="144" rx="7" class="ctl"/>
-    <text x="595" y="286" class="name">One walker · cons32_cp + cp_walk</text>
+    <text x="595" y="286" class="name">One walker · aevum_cp + cp_walk</text>
     <text x="595" y="318">Check the frame and 31 surface descriptors on the idle walker.</text>
     <text x="595" y="347" class="small">On permit, select the queued slot or replay the active slot.</text>
     <text x="595" y="375" class="small">After issue_hold clears, read the frame and initialise U0–U27.</text>

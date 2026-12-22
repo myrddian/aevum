@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// mem: print a snapshot of CONS-32 memory usage.
+// mem: print a snapshot of AEVUM memory usage.
 #include "tool.HC"
 
 #define MEM_USAGE "mem"
@@ -23,7 +23,7 @@ I32 main(I32 argc, U8 **argv)
         "mem: %s\n", ErrorText(result);
         return 1;
     }
-    "RAM: %u MiB\n", *CONS32_RAM_SIZE >> 20;
+    "RAM: %u MiB\n", *AEVUM_RAM_SIZE >> 20;
     "Page pool: %u / %u KiB used, %u KiB free\n",
         info.pool_pages_used * MEM_PAGE_KIB, info.pool_pages_total * MEM_PAGE_KIB,
         (info.pool_pages_total - info.pool_pages_used) * MEM_PAGE_KIB;

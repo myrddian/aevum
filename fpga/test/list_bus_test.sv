@@ -16,7 +16,7 @@ module list_bus_test;
 	wire [31:0] list_address = 32'hf0000000 + (tick << 4) + {28'd0, selected, 2'b0};
 	wire list_write = tick[0] ^ selected[0];
 	wire [31:0] list_data = list_write ? ~list_address : 0;
-	cons32_list_bus dut (
+	aevum_list_bus dut (
 		.clk, .reset, .advance, .terminal_edge, .ready, .lock_wait, .discard_after_tick,
 		.cpu_busy_next(after_cpu.command != 0), .cpu_command(cpu.command), .cpu_address(cpu.address),
 		.cpu_data(cpu.data), .cpu_lanes(cpu.lanes), .cpu_waited(cpu.waited),

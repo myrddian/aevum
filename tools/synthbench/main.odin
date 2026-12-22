@@ -9,8 +9,8 @@ package synthbench
 import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 RESULT :: 0x1100
 READY :: 1
@@ -130,7 +130,7 @@ capture_audio :: proc(system: ^machine.Machine, trial: ^Trial) {
 }
 
 trace_phrase :: proc(system: ^machine.Machine, trial: ^Trial) -> bool {
-	current := u32(cpu.cons32_cpu_observe(system.cpu_state, .Clocks))
+	current := u32(cpu.aevum_cpu_observe(system.cpu_state, .Clocks))
 	if current >= CAPTURE_START {
 		return false
 	}
@@ -146,9 +146,9 @@ trace_phrase :: proc(system: ^machine.Machine, trial: ^Trial) -> bool {
 	capture_end := u32(0)
 	limit := PHRASE_ORIGIN - CAPTURE_START + (len(trial.notes) + 1) * NOTE_INTERVAL + 1_000_000
 	for edge in 1 ..= limit {
-		phase := cpu.Phase(cpu.cons32_cpu_observe(system.cpu_state, .Phase))
+		phase := cpu.Phase(cpu.aevum_cpu_observe(system.cpu_state, .Phase))
 		bus: cpu.Machine_Bus_Report
-		event := cpu.cons32_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
+		event := cpu.aevum_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
 			system.ram_bytes, &system.devices[0], &bus)
 		if event == .Idle || event == .Trapped {
 			return false
@@ -254,7 +254,7 @@ run :: proc() -> bool {
 
 main :: proc() {
 	if !run() {
-		fmt.eprintln("Usage: cons32-synthbench KERNEL DISK cpu|library|list sleep|busy PCM_OUTPUT [long]")
+		fmt.eprintln("Usage: aevum-synthbench KERNEL DISK cpu|library|list sleep|busy PCM_OUTPUT [long]")
 		os.exit(1)
 	}
 }

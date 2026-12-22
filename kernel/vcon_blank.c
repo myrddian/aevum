@@ -36,15 +36,15 @@ static void clear_row(VConsole *c, int32_t row)
     int32_t y = row - c->top;
 
     y = VCON_SCREEN_ROW(y < 0 ? y + c->height : y);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (c->shown && vcon_seq_row == y) {
         vcon_seq_cancel();
     }
 #endif
     vcon_blank_row(c, row);
-    if (c->shown && (uint32_t)y < CONS32_TEXT_ROWS) {
-        vcon_blank_cells((uint8_t *)CONS32_TEXT_RAM + VCON_CELL_BYTES * y * CONS32_TEXT_COLUMNS,
-                         c->attr, c->width < CONS32_TEXT_COLUMNS ? c->width : CONS32_TEXT_COLUMNS);
+    if (c->shown && (uint32_t)y < AEVUM_TEXT_ROWS) {
+        vcon_blank_cells((uint8_t *)AEVUM_TEXT_RAM + VCON_CELL_BYTES * y * AEVUM_TEXT_COLUMNS,
+                         c->attr, c->width < AEVUM_TEXT_COLUMNS ? c->width : AEVUM_TEXT_COLUMNS);
     }
 }
 

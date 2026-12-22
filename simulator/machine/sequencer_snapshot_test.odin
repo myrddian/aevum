@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private = "file")
 CHANNEL0 :: 0xf005e100
@@ -96,9 +96,9 @@ sequencer_disk_latch_snapshot_and_debug_edit :: proc(t: ^testing.T) {
 	testing.expect_value(t, active.list_base, 0)
 	peek: u32
 	devices := &system.devices[0]
-	testing.expect_value(t, cpu.cons32_machine_seq_peek(system.cpu_state, devices, CHANNEL0 + 0x28, &peek), 1)
+	testing.expect_value(t, cpu.aevum_machine_seq_peek(system.cpu_state, devices, CHANNEL0 + 0x28, &peek), 1)
 	testing.expect_value(t, peek, u32(Sequencer_State.Running))
-	testing.expect_value(t, cpu.cons32_machine_seq_peek(system.cpu_state, devices, CHANNEL0 + 0x24, &peek), 0)
+	testing.expect_value(t, cpu.aevum_machine_seq_peek(system.cpu_state, devices, CHANNEL0 + 0x24, &peek), 0)
 	testing.expect_value(t, peek, u32(Sequencer_State.Running))
 	testing.expect_value(t, write_memory(&system, DISK_DEST - 4, {1, 2}, 4), Debug_Error.Sequencer_Overlap)
 	expect_ram(t, &system, DISK_DEST - 4, {0, 0})

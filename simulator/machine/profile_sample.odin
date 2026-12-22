@@ -7,7 +7,7 @@
 package machine
 
 import "core:slice"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The sampled native profile: IR_ADDRESS every period edges, taken by the C batch loop
 // (watch.odin) and on single edges (clock_edge). It costs the batch loop a countdown per edge,
@@ -71,7 +71,7 @@ start_samples :: proc(machine: ^Machine, period: u32) {
 	sampler.active = true
 	sampler.period = period
 	sampler.countdown = period
-	sampler.start_clock = cpu.cons32_cpu_observe(machine.cpu_state, .Clocks)
+	sampler.start_clock = cpu.aevum_cpu_observe(machine.cpu_state, .Clocks)
 }
 
 // The sampled report, rows allocated with allocator. False when no sampled profile has started.
@@ -90,7 +90,7 @@ profile_samples :: proc(machine: ^Machine, allocator := context.allocator) -> (S
 		rows = make([]Sample_Row, sampler.sampled, allocator),
 	}
 	if sampler.active {
-		report.end_clock = cpu.cons32_cpu_observe(machine.cpu_state, .Clocks)
+		report.end_clock = cpu.aevum_cpu_observe(machine.cpu_state, .Clocks)
 	}
 	count := 0
 	for slot in sampler.slots {

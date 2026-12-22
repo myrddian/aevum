@@ -23,28 +23,28 @@ static uint32_t word(uint8_t *state, uint32_t index)
 
 static void push(uint8_t *state, uint32_t value)
 {
-    assert(cons32_video_bus(state, CONS32_BUS_WRITE, WINDOW, value, 15, 1) == CONS32_BUS_READY);
+    assert(aevum_video_bus(state, AEVUM_BUS_WRITE, WINDOW, value, 15, 1) == AEVUM_BUS_READY);
 }
 
 static void open_upload(uint8_t *state, uint32_t length)
 {
-    assert(gfx2_write(state, GFX2_PAGE + 0x340, 0) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + 0x344, length) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + 0x348, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x340, 0) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x344, length) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x348, 1) == AEVUM_BUS_READY);
 }
 
 /* A frame RUNNING, then an upload open with a word draining and a copy window open. */
 static uint8_t *busy_machine(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     gfx2_ticks(state, 100);
     assert(gfx2_frame_state(state) == 1);
     open_upload(state, 4096);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     push(state, 0x11223344);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(word(state, 16) == 5120 && word(state, 41) == 2);
     return state;
 }
@@ -52,9 +52,9 @@ static uint8_t *busy_machine(void)
 static void bounds(void)
 {
     uint8_t *state = gfx2_machine();
-    uint8_t *v1 = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *v1 = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(v1 != NULL);
-    cons32_devices_reset(v1, CONS32_RAM_BYTES);
+    aevum_devices_reset(v1, AEVUM_RAM_BYTES);
     assert(device_quiet_edges(state) == device_quiet_edges(v1));
     assert(gfx2_next_event(state) == 0);
     free(v1);
@@ -62,20 +62,20 @@ static void bounds(void)
     /* The tick after a push is the drain edge's predecessor: at most 1 quiet edge. */
     open_upload(state, 64);
     push(state, 1);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(word(state, 41) == 2 && device_quiet_edges(state) <= 1);
     gfx2_free(state);
 
     state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
     assert(word(state, 16) == 5120 && device_quiet_edges(state) <= 5119);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 0) != CONS32_BUS_READY || 1);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 0) != AEVUM_BUS_READY || 1);
     assert(gfx2_next_event(state) == 5120);
     gfx2_free(state);
 
     state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_frame_state(state) == 1);
     uint32_t remaining = word(state, GFX2_FRAME_REMAINING);
@@ -94,12 +94,12 @@ static void advance_equals_ticks(void)
         memcpy(ticked, state, GFX2_MIN_BYTES);
         uint32_t quiet = device_quiet_edges(state);
         device_advance_quiet(state, quiet);
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
         for (uint32_t i = 0; i < quiet + 1; i++) {
-            cons32_devices_tick(ticked);
+            aevum_devices_tick(ticked);
         }
         assert(memcmp(state, ticked, GFX2_MIN_BYTES) == 0);
-        assert(cons32_devices_valid(state) == 1);
+        assert(aevum_devices_valid(state) == 1);
     }
     assert(gfx2_frame_state(state) == 1 && word(state, GFX2_FRAME_STARTED) == 2);
     assert(word(state, GFX2_READY) && word(state, GFX2_FRAME_PUBLISHED) == 0);

@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 V2 on MiSTer
+# ÆVUM V2 on MiSTer
 
 The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../archive/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
 
@@ -103,7 +103,7 @@ two-way sets. The 512-byte line size and 128-byte demand transfers are
 implementation details. Explicit writes reserve their physical lines until
 reset. Managed reads still return VRAM data if both ways are reserved.
 
-Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 24. Bit 3 selects V2 and bit 4 reports the I/O adapter of [peripherals v15](mmio-v15.md). The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 24 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
+Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 24. Bit 3 selects V2 and bit 4 reports the I/O adapter of [peripherals v15](mmio-v15.md). The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 24 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `AEVUM_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 
 ## Graphics submission and errors
 
@@ -236,7 +236,7 @@ targeting earlier hardware must use operand zero.
 Build 51 implements the sound interface below. The [programmable synthesizer](synth-dsp-v1.md)
 is specified for the next MiSTer audio revision. Check its boot signature before accessing DSP registers.
 
-Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
+Use [aevum_compact.h](../../compiler/runtime/include/aevum_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
 
 Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is `3FFFFF` for 8-bit or `1FFFFF` for 16-bit. Stop before changing the active pointers.
 

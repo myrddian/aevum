@@ -124,7 +124,7 @@ def run(m):
 def verify(disk, root):
     def get(name):
         path = root / name
-        subprocess.run(["build/cons32-disk", disk, "get", "/WORK/" + name, str(path)], check=True)
+        subprocess.run(["build/aevum-disk", disk, "get", "/WORK/" + name, str(path)], check=True)
         return path.read_bytes()
 
     for size in (8, 32):
@@ -143,7 +143,7 @@ with tempfile.TemporaryDirectory() as directory:
     for graphics in ("v1", "v2"):
         image = str(Path(directory) / f"{graphics}.img")
         disk = "build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img"
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-out", image) as machine:
             run(machine)
         verify(image, Path(directory))

@@ -26,7 +26,7 @@ static const Op ops[] = {
 };
 enum { OP_COUNT = sizeof ops / sizeof ops[0] };
 
-bool cons32_dsp_integer(const char *s, int64_t min, int64_t max, uint32_t *out)
+bool aevum_dsp_integer(const char *s, int64_t min, int64_t max, uint32_t *out)
 {
     const char *digits = s + (*s == '-' || *s == '+');
     int base = digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'X') ? 16 : 10;
@@ -50,7 +50,7 @@ static uint32_t mask(char field)
     return field == 'l' ? 0x7fffff : field == 'k' ? 0x1ffff : 7;
 }
 
-const char *cons32_dsp_encode(char **tokens, unsigned count, uint32_t *word)
+const char *aevum_dsp_encode(char **tokens, unsigned count, uint32_t *word)
 {
     unsigned code = 0;
     while (code < OP_COUNT && strcmp(tokens[0], ops[code].name) != 0) {
@@ -69,11 +69,11 @@ const char *cons32_dsp_encode(char **tokens, unsigned count, uint32_t *word)
         const char *text = tokens[i + 1];
         uint32_t value;
         if (field == 'l') {
-            if (!cons32_dsp_integer(text, -4194304, 4194303, &value)) {
+            if (!aevum_dsp_integer(text, -4194304, 4194303, &value)) {
                 return "expected signed 23-bit literal";
             }
         } else if (field == 'k') {
-            if (!cons32_dsp_integer(text, 0, 131071, &value)) {
+            if (!aevum_dsp_integer(text, 0, 131071, &value)) {
                 return "expected unsigned 17-bit immediate";
             }
         } else {
@@ -87,7 +87,7 @@ const char *cons32_dsp_encode(char **tokens, unsigned count, uint32_t *word)
     return NULL;
 }
 
-void cons32_dsp_decode(FILE *out, uint32_t word)
+void aevum_dsp_decode(FILE *out, uint32_t word)
 {
     Op op = ops[word >> 26];
     fputs(op.name, out);
@@ -109,7 +109,7 @@ void cons32_dsp_decode(FILE *out, uint32_t word)
 static const char *check_operands(const DspImage *img, unsigned pc)
 {
     unsigned w = img->program[pc], code = w >> 26, k = w & 0x1ffff;
-    DspSection section = cons32_dsp_part(img, pc);
+    DspSection section = aevum_dsp_part(img, pc);
     if (code >= OP_COUNT || (img->version == 1 && code > 24)) {
         return "opcode unavailable in this revision";
     }
@@ -129,7 +129,7 @@ static const char *check_operands(const DspImage *img, unsigned pc)
     if (code >= 32 && section != FX) {
         return "delay and INPUT operations require the FX section";
     }
-    unsigned stride = cons32_dsp_stride(img->voices);
+    unsigned stride = aevum_dsp_stride(img->voices);
     unsigned states = section == VOICE ? stride : 16;
     unsigned params = section == VOICE ? stride : 256;
     if (code == 2 && k >= params) {
@@ -182,7 +182,7 @@ static const char *check_history(const DspImage *img, unsigned pc, unsigned *wid
 
 static bool reject(const char *message)
 {
-    fprintf(stderr, "cons32-dsp: %s\n", message);
+    fprintf(stderr, "aevum-dsp: %s\n", message);
     return false;
 }
 
@@ -200,26 +200,26 @@ static bool check_layout(const DspImage *img)
     if (img->length[CONTROL] % 4 || img->length[FX] % 4) {
         return reject("control and FX lengths must be multiples of four");
     }
-    if (img->version == 1 && cons32_dsp_gaps(img)) {
+    if (img->version == 1 && aevum_dsp_gaps(img)) {
         return reject("global sections require revision 2");
     }
-    if (cons32_dsp_words(img) > cons32_dsp_code_limit(img)) {
+    if (aevum_dsp_words(img) > aevum_dsp_code_limit(img)) {
         return reject("program exceeds instruction memory");
     }
-    if (cons32_dsp_issues(img) + cons32_dsp_gaps(img) > DSP_BUDGET) {
+    if (aevum_dsp_issues(img) + aevum_dsp_gaps(img) > DSP_BUDGET) {
         return reject("issue and handoff cost exceeds 1280 clocks");
     }
     return true;
 }
 
-bool cons32_dsp_validate(const DspImage *img)
+bool aevum_dsp_validate(const DspImage *img)
 {
     if (!check_layout(img)) {
         return false;
     }
     unsigned width[SECTION_COUNT][4] = {{0}};
-    for (unsigned pc = 0; pc < cons32_dsp_words(img); pc++) {
-        DspSection section = cons32_dsp_part(img, pc);
+    for (unsigned pc = 0; pc < aevum_dsp_words(img); pc++) {
+        DspSection section = aevum_dsp_part(img, pc);
         unsigned lane = section == VOICE ? 0 : (pc - img->length[VOICE]) % 4;
         const char *error = check_operands(img, pc);
         if (!error) {
@@ -233,12 +233,12 @@ bool cons32_dsp_validate(const DspImage *img)
             return false;
         }
     }
-    for (unsigned i = cons32_dsp_words(img); i < DSP_PROGRAM; i++) {
+    for (unsigned i = aevum_dsp_words(img); i < DSP_PROGRAM; i++) {
         if (img->program[i]) {
             return reject("nonzero program padding");
         }
     }
-    unsigned used = cons32_dsp_gaps(img) ? DSP_PARAMS : img->voices * cons32_dsp_stride(img->voices);
+    unsigned used = aevum_dsp_gaps(img) ? DSP_PARAMS : img->voices * aevum_dsp_stride(img->voices);
     for (unsigned i = 0; i < DSP_PARAMS; i++) {
         if (img->param[i] > 0xffffff || (i >= used && img->param[i])) {
             return reject("noncanonical or unused parameter word");
@@ -247,7 +247,7 @@ bool cons32_dsp_validate(const DspImage *img)
     for (unsigned i = 0; i < DSP_TABLE; i++) {
         uint32_t word = img->table[i];
         if ((word > 32767 && word < 0xffff8000u) ||
-            (i >= cons32_dsp_table_limit(img) && word)) {
+            (i >= aevum_dsp_table_limit(img) && word)) {
             return reject("noncanonical or unused table entry");
         }
     }

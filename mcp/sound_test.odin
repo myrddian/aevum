@@ -8,7 +8,7 @@ package mcp
 
 import "core:encoding/json"
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 @(private = "file")
 capture_sound :: proc(data: rawptr, frame: []byte) -> bool {

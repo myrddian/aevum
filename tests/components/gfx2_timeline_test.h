@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_TIMELINE_TEST_H
-#define CONS32_GFX2_TIMELINE_TEST_H
+#ifndef AEVUM_GFX2_TIMELINE_TEST_H
+#define AEVUM_GFX2_TIMELINE_TEST_H
 
 #include "gfx2_draw_test.h"
 
@@ -15,8 +15,8 @@
 #define SET_PENDING 10u
 #define SET_ACTIVE 12u
 #define NO_BAND UINT32_C(0xffffffff)
-#define EVENT_WORDS CONS32_GFX_TIMELINE_EVENT_WORDS
-#define EVENTS_MAX CONS32_GFX_TIMELINE_EVENTS_MAX
+#define EVENT_WORDS AEVUM_GFX_TIMELINE_EVENT_WORDS
+#define EVENTS_MAX AEVUM_GFX_TIMELINE_EVENTS_MAX
 
 enum { EV_START, EV_DURATION, EV_KIND, EV_INDEX, EV_HEADER, EV_BAND, EV_BYTES, EV_SPANS };
 enum { K_FRAME_BASE, K_COMMAND, K_SKIPPED, K_MEM_LATENCY, K_MEM_TRANSFER };
@@ -30,7 +30,7 @@ enum { K_FRAME_BASE, K_COMMAND, K_SKIPPED, K_MEM_LATENCY, K_MEM_TRANSFER };
 static inline uint32_t timeline_all(const uint8_t *state, uint32_t set, uint32_t *words,
                                     uint32_t *summary)
 {
-    return cons32_gfx_timeline(state, set, 0, words, EVENTS_MAX, summary);
+    return aevum_gfx_timeline(state, set, 0, words, EVENTS_MAX, summary);
 }
 
 /* Each event starts where the previous one ends, event 0 at 0, and the last ends at C. Bytes sum

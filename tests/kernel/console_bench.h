@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TESTS_KERNEL_CONSOLE_BENCH_H
-#define CONS32_TESTS_KERNEL_CONSOLE_BENCH_H
+#ifndef AEVUM_TESTS_KERNEL_CONSOLE_BENCH_H
+#define AEVUM_TESTS_KERNEL_CONSOLE_BENCH_H
 
 /* What the console benchmark's files share (console_bench.c, console_bench_hold.c). */
 

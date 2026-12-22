@@ -11,10 +11,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-CONS-32's application language is a Common Lisp subset. A person or an agent should be able
+ÆVUM's application language is a Common Lisp subset. A person or an agent should be able
 to edit a definition in a live session and see it used on the next call. Errors such as a bad
 argument belong in a debugger with conditions and restarts. The Lisp world follows the CADR
-model and runs on CONS-32. [ADR 0010](0010-phase5a-platform-and-compiler.md) · [CADR research](../research/cadr.md)
+model and runs on ÆVUM. [ADR 0010](0010-phase5a-platform-and-compiler.md) · [CADR research](../research/cadr.md)
 
 The OS rework delivered the page-pool and stack layout of ADR 0016. The system utilities
 decision, ADR 0015, continues to cover self-hosting, boot sessions and the FAT disk. Phase 5e
@@ -23,7 +23,7 @@ targets the delivered interfaces, including M2's per-program libc and page owner
 
 ## Decision
 
-- **Bootstrap on CONS-32.** `cons32cc` builds a small C core including an interpreter. The core
+- **Bootstrap on ÆVUM.** `aevumcc` builds a small C core including an interpreter. The core
   interprets the Lisp compiler's seed sources once. The compiler emits native code for itself,
   then independently rebuilds itself and compares canonical output bytes. The interactive world
   uses compiled Lisp. The C core is an explicit exception to the languages-by-layer decision in

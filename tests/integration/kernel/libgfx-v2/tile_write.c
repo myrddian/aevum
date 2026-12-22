@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_block.h>
+#include <aevum.h>
+#include <aevum_block.h>
 #include <kernel.h>
 
 /* block_tile_write (Graphics V2 Stage 7, Task 8): one tile moved to V1's tile RAM with MOVER,
@@ -15,10 +15,10 @@
 int32_t main(void)
 {
     static uint32_t tile[8];
-    Cons32Rect rectangle;
+    AevumRect rectangle;
 
-    cons32_rect_set(&rectangle, (void *)0xF0200000u, tile, 32, 32, 32, 1);
-    if (cons32_copy_rect(&rectangle) == 0) {
+    aevum_rect_set(&rectangle, (void *)0xF0200000u, tile, 32, 32, 32, 1);
+    if (aevum_copy_rect(&rectangle) == 0) {
         Print("tile RAM written\n");
     }
     for (;;) {

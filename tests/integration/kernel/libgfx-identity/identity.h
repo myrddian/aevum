@@ -4,20 +4,20 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_IDENTITY_H
-#define CONS32_TEST_LIBGFX_IDENTITY_H
+#ifndef AEVUM_TEST_LIBGFX_IDENTITY_H
+#define AEVUM_TEST_LIBGFX_IDENTITY_H
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
 
 /* What the identity programs of Graphics V2 Stage 7, Task 5 share. The calls are the same on a
- * V1 and a V2 machine, and cons32-gfxdiff compares the composed frames at each checkpoint. What
+ * V1 and a V2 machine, and aevum-gfxdiff compares the composed frames at each checkpoint. What
  * only the V2 device has is read under the V2 driver alone, at addresses written out here. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #define IS(call, status) do { if ((call) != (status)) return __LINE__; } while (0)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 
@@ -27,9 +27,9 @@
 
 static int32_t v2_driver(void)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
 
-    return gfx_caps(&caps) == CONS32_DEVICE_OK && caps.driver == CONS32_GFX_DRIVER_V2;
+    return gfx_caps(&caps) == AEVUM_DEVICE_OK && caps.driver == AEVUM_GFX_DRIVER_V2;
 }
 
 /* Every index gets its own colour, so the result of a logic mode is told from both operands. */

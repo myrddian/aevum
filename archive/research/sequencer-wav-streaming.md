@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Streaming a WAV from the CONS-32 disk
+# Streaming a WAV from the ÆVUM disk
 
 The experiment plays a 12-second uncompressed PCM WAV from the guest's FAT
 volume. The source is a generated stereo melody at 44,100 Hz with signed 16-bit
@@ -111,7 +111,7 @@ prefill chunks. These intervals overlap hardware playback and include
 kernel work in the file path. The experiment uses the same PCM ring on
 both runs, isolating the storage choice. The sound SRAM is 2 MiB and
 this source alone is 2,116,800 bytes, so it exceeds a full resident
-load even before any other sound allocation. [Device storage sizes](../../hardware/include/cons32_devices.h)
+load even before any other sound allocation. [Device storage sizes](../../hardware/include/aevum_devices.h)
 
 | Disk | Layout | Chunk KiB | Controller data DONE total / playing | List sector DONE total / playing | PCM replies in live read windows | Live refills |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -171,7 +171,7 @@ fixture. [Same-build experiment controls](sequencer-wav-buffer-and-load.md)
 Run from the repository root on sequencer merge `a28ee4d` plus this benchmark.
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/system.img build/kernel.c32n build/kernel-seq-bench.c32n
 mkdir -p build/seqwav
 sh tests/benchmarks/sequencer-wav.sh build/seqwav 32768 > build/seqwav/summary.tsv

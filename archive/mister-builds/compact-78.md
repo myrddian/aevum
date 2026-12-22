@@ -12,8 +12,8 @@ the RBF off the board.**
 
 ## What changed
 
-The [machine](../../fpga/mister/compact/cons32_machine.sv) samples a stop request and parks
-both sides of the CPU port together. The [CSC](../../fpga/processor/compact/cons32_csc.sv)
+The [machine](../../fpga/mister/compact/aevum_machine.sv) samples a stop request and parks
+both sides of the CPU port together. The [CSC](../../fpga/processor/compact/aevum_csc.sv)
 finishes outstanding traffic and cleans the write-back cache. It registers
 the grant only when idle and clean. The supervisor samples the grant before
 resetting the guest or admitting an upload. A failed write-back retains the
@@ -72,8 +72,8 @@ synthesis to fix the indexed dispatch fault check. Four-worker synthesis
 of 78a hit the internal opt_arm_carry.cpp error. The first manual stage
 78b omitted the template build ID. For 78c run the template build_id.tcl
 pre-flow, use one worker for quartus_map as in [71b](compact-71b.md),
-then restore four for quartus_fit and quartus_asm. Run quartus_sta CONS32
--c CONS32 followed by the normal post-fit scripts. The clocks, seed and
+then restore four for quartus_fit and quartus_asm. Run quartus_sta AEVUM
+-c AEVUM followed by the normal post-fit scripts. The clocks, seed and
 timing constraints are unchanged.
 
 | Full board | 77 | 78c | Capacity |

@@ -8,7 +8,7 @@ module fixed_dma_test;
 	wire [1:0] command;
 	wire [31:0] address, write_data, readback;
 	wire [2:0] refusal;
-	cons32_compact_seq #(.BURST_BITS(24)) dut (.*);
+	aevum_compact_seq #(.BURST_BITS(24)) dut (.*);
 	always #5 clk = !clk;
 
 	task automatic put(input bit [4:0] index, input int value);

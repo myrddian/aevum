@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 
 /* Read the first word past installed RAM to trigger a bus error (reason 12). The MCP debug
  * test (tests/integration/kernel/debug.sh) then inspects the crash and runs PATCHME. */
 
 int main(void)
 {
-    return *(volatile int *)*CONS32_RAM_SIZE;
+    return *(volatile int *)*AEVUM_RAM_SIZE;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -6,7 +6,7 @@
 
 # make tests. Usage: sh tests/make/run.sh MAKE
 #
-# MAKE is build/cons32-make (spec/tools/make-v1.md). Each case writes a MAKEFILE and its files in
+# MAKE is build/aevum-make (spec/tools/make-v1.md). Each case writes a MAKEFILE and its files in
 # a fresh directory, sets their modification times with touch -t, so that no case depends on the
 # timestamp resolution, runs MAKE there and compares its exact standard output, standard error
 # and exit status. On the host a bare command name is found in PATH, which starts with small

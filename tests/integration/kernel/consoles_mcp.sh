@@ -38,7 +38,7 @@ GLYPHS_CLOCKS=50000000 # three of these: the glyph checks up to their wait for E
 # run_session ERROR-IDS: finish's run, where the tool calls 2000 + n for each n in ERROR-IDS, a
 # JSON array, must be tool errors and every other request must succeed.
 run_session() {
-    "$mcp" "$kernel" --disk "$disk" <"$requests" >"$out" || fail "cons32-mcp failed"
+    "$mcp" "$kernel" --disk "$disk" <"$requests" >"$out" || fail "aevum-mcp failed"
     jq -e -s --argjson errors "$1" '
         ($errors | map(. + 2000)) as $want |
         all(.[]; .error == null and ((.result.isError // false) == (.id as $id | $want | index($id) != null)))

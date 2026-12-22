@@ -103,7 +103,7 @@ phase.
 ## Reproduction
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/system.img build/kernel.c32n build/kernel-seq-bench.c32n
 sh tests/benchmarks/sequencer-wav-experiments.sh build/seqwav-experiments
 ```

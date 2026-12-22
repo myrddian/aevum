@@ -24,7 +24,7 @@ static void capture_output(VConsole *c, const uint8_t *bytes, uint32_t length)
  * the shown console is written to the screen too, and a scroll asks the presenter for a repaint.
  * These paths run for every character a program prints, so the cursor carries its cell's
  * addresses (vcon_aim) and a character costs two stores to each. Called with the lock held, but
- * for cons32_putc and ConPutAt, the exports, which take it themselves and so save a call. */
+ * for aevum_putc and ConPutAt, the exports, which take it themselves and so save a call. */
 
 #define TAB_WIDTH 8
 
@@ -56,10 +56,10 @@ void vcon_aim(VConsole *c)
     c->stamp_at = &c->stamps[row];
     c->screen_end = 0;
     y = VCON_SCREEN_ROW(y);
-    if (c->shown && (uint32_t)y < CONS32_TEXT_ROWS) {
-        c->screen_end = c->width < CONS32_TEXT_COLUMNS ? c->width : CONS32_TEXT_COLUMNS;
-        c->screen_at = (uint8_t *)CONS32_TEXT_RAM +
-                       VCON_CELL_BYTES * (y * CONS32_TEXT_COLUMNS + c->cursor_x);
+    if (c->shown && (uint32_t)y < AEVUM_TEXT_ROWS) {
+        c->screen_end = c->width < AEVUM_TEXT_COLUMNS ? c->width : AEVUM_TEXT_COLUMNS;
+        c->screen_at = (uint8_t *)AEVUM_TEXT_RAM +
+                       VCON_CELL_BYTES * (y * AEVUM_TEXT_COLUMNS + c->cursor_x);
     }
 }
 
@@ -145,7 +145,7 @@ static uint8_t *show_run(uint8_t *screen, const uint8_t *cells, int32_t from, in
     return screen + VCON_CELL_BYTES * (end - from);
 }
 
-/* Writes up to n bytes of s at the cursor as the runtime's cons32_putc writes the screen:
+/* Writes up to n bytes of s at the cursor as the runtime's aevum_putc writes the screen:
  * newline, carriage return, tab to the next multiple of eight and backspace move the cursor, and
  * any other byte is stored with the current attribute. Output past the last column wraps, and
  * past the last row scrolls. It stops after a byte that scrolls, so it scrolls at most once, and
@@ -163,7 +163,7 @@ uint32_t vcon_write(VConsole *c, const uint8_t *s, uint32_t n, bool string, bool
     bool scrolled = false;
     uint32_t i = 0;
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     /* A run can wrap into another row before returning. */
     if (c->shown && vcon_seq_row >= 0) {
         vcon_seq_cancel();
@@ -207,7 +207,7 @@ uint32_t vcon_write(VConsole *c, const uint8_t *s, uint32_t n, bool string, bool
         capture_output(c, s, i);
     }
     if (c->shown) {
-        *CONS32_CURSOR = VCON_CURSOR_WORD(x, c->cursor_y);
+        *AEVUM_CURSOR = VCON_CURSOR_WORD(x, c->cursor_y);
     }
     return i;
 }
@@ -218,11 +218,11 @@ void vcon_put(VConsole *c, uint8_t ch)
     vcon_write(c, &ch, 1, false, NULL);
 }
 
-/* cons32_putc (spec/abi/kernel-v5.md#console-output): writes c at the caller's cursor. It takes
+/* aevum_putc (spec/abi/kernel-v5.md#console-output): writes c at the caller's cursor. It takes
  * the lock itself, and stores a printable character that leaves the cursor on its row, its usual
  * case, without a further call. Any other goes through vcon_write, and a scroll of the shown
  * console is repainted before it returns. */
-void cons32_putc(int c)
+void aevum_putc(int c)
 {
     uint8_t ch = (uint8_t)c;
     Task *task = sched_running;
@@ -248,7 +248,7 @@ void cons32_putc(int c)
             capture_output(con, &ch, 1);
         }
         if (x < con->screen_end) {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
             if (vcon_seq_row == VCON_SCREEN_ROW(con->cursor_y)) {
                 vcon_seq_cancel();
             }
@@ -258,7 +258,7 @@ void cons32_putc(int c)
             con->screen_at += VCON_CELL_BYTES;
         }
         if (con->shown) {
-            *CONS32_CURSOR = VCON_CURSOR_WORD(x + 1, con->cursor_y);
+            *AEVUM_CURSOR = VCON_CURSOR_WORD(x + 1, con->cursor_y);
         }
     }
     kernel_unlock();
@@ -290,13 +290,13 @@ void ConPutAt(int32_t x, int32_t y, uint8_t ch, uint8_t attr)
     cell[0] = ch;
     cell[1] = attr;
     y = VCON_SCREEN_ROW(y);
-    if (c->shown && x < CONS32_TEXT_COLUMNS && (uint32_t)y < CONS32_TEXT_ROWS) {
-#if __CONS32_PROFILE__
+    if (c->shown && x < AEVUM_TEXT_COLUMNS && (uint32_t)y < AEVUM_TEXT_ROWS) {
+#if __AEVUM_PROFILE__
         if (vcon_seq_row == y) {
             vcon_seq_cancel();
         }
 #endif
-        cell = (uint8_t *)CONS32_TEXT_RAM + VCON_CELL_BYTES * (y * CONS32_TEXT_COLUMNS + x);
+        cell = (uint8_t *)AEVUM_TEXT_RAM + VCON_CELL_BYTES * (y * AEVUM_TEXT_COLUMNS + x);
         cell[0] = ch;
         cell[1] = attr;
     }

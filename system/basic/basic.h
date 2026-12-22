@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BASIC_H
-#define CONS32_BASIC_H
+#ifndef AEVUM_BASIC_H
+#define AEVUM_BASIC_H
 
 #include <stdbool.h>
 #include <stdint.h>

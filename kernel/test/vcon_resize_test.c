@@ -42,7 +42,7 @@ static int32_t make_rows(void)
         return id;
     }
     sched_current()->vcon = vcon_get(id);
-    for (y = 0; y < CONS32_TEXT_ROWS; y++) {
+    for (y = 0; y < AEVUM_TEXT_ROWS; y++) {
         ConGoto(0, y);
         Print("R%d", y);
     }
@@ -125,15 +125,15 @@ static uint32_t take(int32_t id)
  * blank. */
 static bool screen_shows(int32_t id, int32_t w, int32_t h)
 {
-    const uint8_t *screen = (const uint8_t *)CONS32_TEXT_RAM;
+    const uint8_t *screen = (const uint8_t *)AEVUM_TEXT_RAM;
     int32_t x;
     int32_t y;
 
     vcon_settle();
     CHECK(ConCells(id, cells, BIG_BYTES) == w * h * VCON_CELL_BYTES);
-    for (y = 0; y < CONS32_TEXT_ROWS; y++) {
-        for (x = 0; x < CONS32_TEXT_COLUMNS; x++) {
-            const uint8_t *at = screen + VCON_CELL_BYTES * (y * CONS32_TEXT_COLUMNS + x);
+    for (y = 0; y < AEVUM_TEXT_ROWS; y++) {
+        for (x = 0; x < AEVUM_TEXT_COLUMNS; x++) {
+            const uint8_t *at = screen + VCON_CELL_BYTES * (y * AEVUM_TEXT_COLUMNS + x);
             bool on = x < w && y < h;
             uint8_t ch = on ? cells[VCON_CELL_BYTES * (y * w + x)] : (uint8_t)' ';
 
@@ -159,7 +159,7 @@ bool test_vcon_resize_shrink(void)
     for (y = 0; y < 10; y++) {
         CHECK(row_number(40, y, 20 + y));
     }
-    CHECK(cursor_at(id, 39, 9) && *CONS32_CURSOR == (39u | (9u << 8)));
+    CHECK(cursor_at(id, 39, 9) && *AEVUM_CURSOR == (39u | (9u << 8)));
     CHECK(pending(id) == 1u && take(id) == RESIZE_EVENT_40_10);
     CHECK(screen_shows(id, 40, 10));
     CHECK(drop(id));

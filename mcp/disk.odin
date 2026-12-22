@@ -7,7 +7,7 @@
 package mcp
 
 import "core:encoding/json"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 DISK_TOOL_COUNT :: 2
 

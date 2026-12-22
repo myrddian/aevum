@@ -42,10 +42,10 @@ static int check_header(Link *l, const Object *o)
     if (o->size < EHDR_SIZE || memcmp(h, ident, sizeof ident) != 0) {
         return bad(l, o, "not an ELF32 little-endian object");
     }
-    if (ld_u16(h + 16) != 1u || ld_u16(h + 18) != E_MACHINE_CONS32 || ld_u32(h + 20) != 1u) {
+    if (ld_u16(h + 16) != 1u || ld_u16(h + 18) != E_MACHINE_AEVUM || ld_u32(h + 20) != 1u) {
         return bad(l, o, "not an ET_REL object for e_machine 0xC032");
     }
-    if (ld_u32(h + 36) != E_FLAGS_CONS32) {
+    if (ld_u32(h + 36) != E_FLAGS_AEVUM) {
         return bad(l, o, "expected packed native ELF v2");
     }
     if (ld_u16(h + 46) != SHDR_SIZE || ld_u16(h + 48) != SEC_COUNT ||
@@ -230,9 +230,9 @@ static int valid_relocation(const Object *o, int target, uint32_t offset, uint32
         return 0;
     }
     if (target == SEC_DATA) {
-        return type == R_CONS32_32 && offset % 4u == 0;
+        return type == R_AEVUM_32 && offset % 4u == 0;
     }
-    if (type != R_CONS32_N32 || !elf_text_operand(&o->text, offset, &op)) {
+    if (type != R_AEVUM_N32 || !elf_text_operand(&o->text, offset, &op)) {
         return 0;
     }
     if (elf_text_transfer(op)) {

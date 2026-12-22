@@ -8,7 +8,7 @@ package main
 
 import "core:fmt"
 import "core:strings"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 check_pilot :: proc(g: ^Game, text: string) {
 	send(g, "e")

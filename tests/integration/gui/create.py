@@ -35,7 +35,7 @@ def fixtures(folder, disk):
     song += bytes([69, 1, 1, 1]) * 4 + bytes(240)
     for path, data in [("PIXEL.SPR", sprite), ("T.TIL", bytes([0xcc]) * 32), ("M.MUS", song)]:
         (folder / path).write_bytes(data)
-        subprocess.run(["build/cons32-disk", disk, "put", folder / path, "/WORK/" + path], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", folder / path, "/WORK/" + path], check=True)
 
 
 def launch(desk, command):
@@ -116,7 +116,7 @@ class Studio(Desk):
 def saved(folder, dst, lang):
     source = "GAME." + ("LSP" if lang == "lisp" else lang.upper())
     for name in (source, "WORLD.DAT"):
-        subprocess.run(["build/cons32-disk", dst, "get", "/WORK/TEST/" + name, folder / name], check=True)
+        subprocess.run(["build/aevum-disk", dst, "get", "/WORK/TEST/" + name, folder / name], check=True)
     assert ("*x* 2)" if lang == "lisp" else "x = 2,") in (folder / source).read_text()
     world = (folder / "WORLD.DAT").read_bytes()
     # The painted map, the tiles from tile 1 (and in C tile F), the hero's first frame and the score
@@ -136,7 +136,7 @@ def test(lang):
         src, dst = folder / "in.img", folder / "out.img"
         shutil.copyfile(IMAGE, src)
         fixtures(folder, src)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", src, "--graphics", "v2", "--disk-out", dst) as m:
+        with Machine("build/aevum-mcp", "build/kernel.c32n", src, "--graphics", "v2", "--disk-out", dst) as m:
             Studio(m).step(8)
             Studio(m).run(lang)
         saved(folder, dst, lang)
@@ -178,9 +178,9 @@ def broken_project(folder, disk):
     world = b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280)
     (folder / "GAME.C").write_text("".join("@\n" if n == 50 else "// line %d\n" % n for n in range(1, 61)))
     (folder / "WORLD.DAT").write_bytes(world)
-    subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/BROKEN"], check=True)
+    subprocess.run(["build/aevum-disk", disk, "mkdir", "/WORK/BROKEN"], check=True)
     for name in ("GAME.C", "WORLD.DAT"):
-        subprocess.run(["build/cons32-disk", disk, "put", folder / name, "/WORK/BROKEN/" + name], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", folder / name, "/WORK/BROKEN/" + name], check=True)
 
 
 def failed_build(desk):
@@ -300,7 +300,7 @@ def broken_image(folder):
 
 
 def studio():
-    with tempfile.TemporaryDirectory() as tmp, Machine("build/cons32-mcp", "build/kernel.c32n",
+    with tempfile.TemporaryDirectory() as tmp, Machine("build/aevum-mcp", "build/kernel.c32n",
                                                        broken_image(Path(tmp)), "--graphics", "v2",
                                                        "--disk-volatile") as m:
         desk = Desk(m)
@@ -326,7 +326,7 @@ def studio():
 def desktop_game():
     """The desktop's CREATE icon opens Gem Run; F5 lends the display to the game and Q or Escape
     returns it to the studio, whose Quit gives the shell back its focus."""
-    with Machine("build/cons32-mcp", "build/kernel.c32n", IMAGE, "--graphics", "v2", "--disk-volatile") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", IMAGE, "--graphics", "v2", "--disk-volatile") as m:
         desk = Desk(m)
         desk.step(8)
         desk.click(60, 388, ticks=3)

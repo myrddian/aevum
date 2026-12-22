@@ -11,7 +11,7 @@
 static int32_t raster_calls(void)
 {
     static const uint8_t bytes[32] = {1, 2, 3, 4};
-    Cons32GfxBlit copy = {0, 0, 0, 0, 16, 16, 8, 8, 0};
+    AevumGfxBlit copy = {0, 0, 0, 0, 16, 16, 8, 8, 0};
     uint32_t handle = 0;
 
     OK(gfx_font_reload());
@@ -20,17 +20,17 @@ static int32_t raster_calls(void)
     OK(gfx_blit(&copy));
     OK(gfx_blit_key(&copy));
     OK(gfx_blit_begin(&copy, 0));
-    CHECK(gfx_expand(0, 0, 0, 8, 8, 1, 2) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_expand(0, 0, 0, 8, 8, 1, 2) == AEVUM_DEVICE_INVALID);
     OK(gfx_bitmap_alloc(8, 4, &handle));
-    CHECK(gfx_bitmap_upload(handle, bytes, 31, 8) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_bitmap_upload(handle, bytes, 31, 8) == AEVUM_DEVICE_INVALID);
     OK(gfx_bitmap_upload(handle, bytes, 32, 8));
     OK(gfx_expand(3, 3, handle, 64, 4, 1, 2));
     copy.source = handle;
     OK(gfx_blit(&copy));
     OK(gfx_raster_copy(0, 0, bytes, 4, 4, 4));
-    CHECK(gfx_raster_copy(1021, 0, bytes, 4, 4, 4) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_raster_copy(1021, 0, bytes, 4, 4, 4) == AEVUM_DEVICE_INVALID);
     OK(gfx_bitmap_free(handle));
-    CHECK(gfx_bitmap_free(handle) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_bitmap_free(handle) == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
@@ -40,8 +40,8 @@ static int32_t scene_calls(void)
 {
     static const uint32_t tile[8] = {0x11111111u};
     static const uint16_t entries[2] = {1, 2};
-    Cons32GfxBackground background = {0, 0, 0, {0x10000, 0, 0, 0x10000}, 0, 0};
-    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, {0x10000, 0, 0, 0x10000}, {0, 0, 0, 0}};
+    AevumGfxBackground background = {0, 0, 0, {0x10000, 0, 0, 0x10000}, 0, 0};
+    AevumGfxSprite sprite = {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, {0x10000, 0, 0, 0x10000}, {0, 0, 0, 0}};
     uint32_t fence = 0, job = 0;
 
     OK(gfx_tile_upload(0, (const uint8_t *)tile, 32));
@@ -50,21 +50,21 @@ static int32_t scene_calls(void)
     OK(gfx_scene_background(0, &background));
     OK(gfx_scene_sprite(0, &sprite));
     OK(gfx_sprites_disable(0, 1));
-    CHECK(gfx_scene_poll(0) == CONS32_DEVICE_CONFLICT);
+    CHECK(gfx_scene_poll(0) == AEVUM_DEVICE_CONFLICT);
     OK(gfx_scene_submit(&fence));
-    CHECK(gfx_scene_poll(fence) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_scene_poll(fence) == AEVUM_DEVICE_PENDING);
     OK(gfx_scene_wait(fence));
     CHECK(gfx_tile_upload_prepare(0, (const uint8_t *)tile, 32, &job) ==
-          CONS32_DEVICE_FAULT_UNAVAILABLE);
+          AEVUM_DEVICE_FAULT_UNAVAILABLE);
     /* The scene Copper is drafted in RAM as under V1; committing it needs the row tables. */
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(4, CONS32_COPPER_BACKDROP, 3));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(4, AEVUM_COPPER_BACKDROP, 3));
     OK(gfx_copper_commit(NULL));
-    CHECK(gfx_copper_commit_begin() == CONS32_DEVICE_INVALID);
-    OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    CHECK(gfx_copper_commit_begin() == AEVUM_DEVICE_INVALID);
+    OK(gfx_copper_disable(AEVUM_GFX_COPPER_SCENE, NULL));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
     OK(gfx_copper_commit_begin());
-    OK(gfx_copper_off_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_off_begin(AEVUM_GFX_COPPER_SCENE));
     CHECK(job == 0);
     return 0;
 }
@@ -72,10 +72,10 @@ static int32_t scene_calls(void)
 /* The shared code: memories and registers both devices keep at the same addresses. */
 static int32_t shared_calls(void)
 {
-    Cons32GfxComposition placed = {0, 0, 0, {0, 0, 640, 480}, 0};
-    Cons32GfxRegion region = {8, 8, 64, 48, 0, 0, 1, 1}, off = {0, 0, 0, 0, 0, 0, 0, 0};
-    Cons32GfxGlyphs glyphs = {0, CONS32_GFX_GLYPH_8X16, 0, 0, 0};
-    Cons32GfxRect mark = {10, 20, 4, 5}, areas[CONS32_GFX_DAMAGE_LIMIT];
+    AevumGfxComposition placed = {0, 0, 0, {0, 0, 640, 480}, 0};
+    AevumGfxRegion region = {8, 8, 64, 48, 0, 0, 1, 1}, off = {0, 0, 0, 0, 0, 0, 0, 0};
+    AevumGfxGlyphs glyphs = {0, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
+    AevumGfxRect mark = {10, 20, 4, 5}, areas[AEVUM_GFX_DAMAGE_LIMIT];
     uint32_t rgb = 0, prior = 0, count = 0, generation = 0, frame = 0;
 
     OK(gfx_palette_get(92, &prior));
@@ -93,15 +93,15 @@ static int32_t shared_calls(void)
     OK(gfx_region_set(1, &region));
     OK(gfx_region_set(1, &off));
     OK(gfx_glyphs(&glyphs));
-    CHECK(gfx_reveal() == CONS32_DEVICE_INVALID);
+    CHECK(gfx_reveal() == AEVUM_DEVICE_INVALID);
     OK(gfx_damage_add(&mark));
-    OK(gfx_damage_read(areas, CONS32_GFX_DAMAGE_LIMIT, &count, &generation));
+    OK(gfx_damage_read(areas, AEVUM_GFX_DAMAGE_LIMIT, &count, &generation));
     OK(gfx_damage_ack(generation));
 
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY));
-    OK(gfx_copper_move(100, CONS32_COPPER_RASTER_RGB(3), 0x102030u));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY));
+    OK(gfx_copper_move(100, AEVUM_COPPER_RASTER_RGB(3), 0x102030u));
     OK(gfx_copper_commit(&frame));
-    OK(gfx_copper_disable(CONS32_GFX_COPPER_DISPLAY, &frame));
+    OK(gfx_copper_disable(AEVUM_GFX_COPPER_DISPLAY, &frame));
     return 0;
 }
 
@@ -110,33 +110,33 @@ static int32_t shared_calls(void)
 static int32_t prepared_calls(void)
 {
     static const uint8_t glyph[16] = {0x81, 0x42, 0x24, 0x18};
-    static Cons32GfxDisplayBank bank;
-    Cons32GfxPreparedStatus status = {0, 0, 0, 0, 0};
+    static AevumGfxDisplayBank bank;
+    AevumGfxPreparedStatus status = {0, 0, 0, 0, 0};
     uint32_t cells[4] = {0x101u, 0x102u, 0x103u, 0x104u};
     uint32_t job = 0;
 
     OK(gfx_glyph_load(200, glyph, 16));
     OK(gfx_glyph_rows(10, 60, cells, 4, 4, 1));
     OK(gfx_glyph_move(10, 61, 10, 60, 4, 1));
-    CHECK(CONS32_GLYPH_MAP[61u * 128u + 13u] == 0x104u);
+    CHECK(AEVUM_GLYPH_MAP[61u * 128u + 13u] == 0x104u);
 
     OK(gfx_display_capture(&bank));
     bank.palette[7] = 0x0D0E0Fu;
-    OK(gfx_display_prepare(&bank, *CONS32_VIDEO_FRAME + 6u, &job));
+    OK(gfx_display_prepare(&bank, *AEVUM_VIDEO_FRAME + 6u, &job));
     OK(gfx_prepared_status(job, &status));
-    CHECK(status.state == CONS32_GFX_PREPARED_STAGED);
+    CHECK(status.state == AEVUM_GFX_PREPARED_STAGED);
     OK(gfx_prepared_start(job));
     OK(gfx_prepared_wait(job, 2000, &status));
-    CHECK(status.state == CONS32_GFX_PREPARED_DONE && status.published == 1u);
+    CHECK(status.state == AEVUM_GFX_PREPARED_DONE && status.published == 1u);
     OK(gfx_prepared_close(job));
-    CHECK(gfx_prepared_close(job) == CONS32_DEVICE_INVALID);
-    CHECK(CONS32_SCENE_PALETTE[7] == 0x0D0E0Fu);
+    CHECK(gfx_prepared_close(job) == AEVUM_DEVICE_INVALID);
+    CHECK(AEVUM_SCENE_PALETTE[7] == 0x0D0E0Fu);
     return 0;
 }
 
 int32_t session_calls(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     static int32_t (*const groups[])(void) = {raster_calls, scene_calls, shared_calls, prepared_calls};
     int32_t result = 0;
 

@@ -21,7 +21,7 @@ shared = {
 
 
 def stage(build):
-    if (build / "CONS32.qsf").is_file():
+    if (build / "AEVUM.qsf").is_file():
         pipeline_scaler(build / "sys/ascal.vhd")
     font = (fpga.parent / "build/font8x16.bin").read_bytes()
     if len(font) != 4096:
@@ -30,7 +30,7 @@ def stage(build):
         target = build / "core" / group
         target.mkdir(parents=True)
         for name in names.split():
-            shutil.copyfile(fpga / group / ("cons32_" + name + ".sv"), target / ("cons32_" + name + ".sv"))
+            shutil.copyfile(fpga / group / ("aevum_" + name + ".sv"), target / ("aevum_" + name + ".sv"))
         for unit in (fpga / group / "compact").glob("*.sv"):
             shutil.copyfile(unit, target / unit.name)
     for unit in (fpga / "processor/split").glob("*.sv"):
@@ -38,7 +38,7 @@ def stage(build):
     for unit in (fpga / "sound/synth").glob("*.sv*"):
         shutil.copyfile(unit, build / "core/sound" / unit.name)
     shutil.copytree(fpga / "graphic/compact", build / "gfx")
-    shutil.copyfile(fpga / "mister/cons32.sdc", build / "core/mister/cons32.sdc")
+    shutil.copyfile(fpga / "mister/aevum.sdc", build / "core/mister/aevum.sdc")
     shutil.copyfile(fpga / "mister/files.qip", build / "files.qip")
     (build / "boot_font.hex").write_bytes("".join(f"{b:02x}\n" for b in font).encode())
 

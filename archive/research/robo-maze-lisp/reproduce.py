@@ -56,9 +56,9 @@ def runtime(folder, pairs=False):
 
 
 def compiler(folder, guard=False):
-    cache = root/'build/cons32-lispcache'
+    cache = root/'build/aevum-lispcache'
     if guard:
-        commands = subprocess.check_output(['make', '-Bn', 'build/cons32-lispcache'], text=True)
+        commands = subprocess.check_output(['make', '-Bn', 'build/aevum-lispcache'], text=True)
         line = next(s for s in commands.replace('\\\n',' ').splitlines() if '-DLISP_HOST_COMPILER' in s)
         args = shlex.split(line)
         for i, arg in enumerate(args):
@@ -87,7 +87,7 @@ def firmware(name, stack, pair):
             main.write_text(main.read_text()+'\n'+body.read_text())
     path = directory/'boot.c32u'
     with path.open('wb') as target:
-        run('build/cons32-microasm', main, stdout=target)
+        run('build/aevum-microasm', main, stdout=target)
     return path
 
 
@@ -110,7 +110,7 @@ def image(name, source, modules, pair, stack):
     disk = folder/'disk.img'
     shutil.copyfile('build/system.img', disk)
     def put(file, path):
-        run('build/cons32-disk', disk, 'write', file, path)
+        run('build/aevum-disk', disk, 'write', file, path)
     if name != 'stock':
         put(exe, '/BIN/ROBOMAZE')
     if modules:
@@ -151,9 +151,9 @@ if __name__ == '__main__':
     parser.add_argument('images', nargs='*', help='run only these named images')
     requested = parser.parse_args().images
     out.mkdir(parents=True, exist_ok=True)
-    run('make', 'build/system.img', 'build/kernel.c32n', 'build/cons32-native', 'build/cons32-microasm',
-        'build/native-stack-v6.c32u', 'build/cons32-lispcache')
-    run('odin', 'build', src/'guest', '-collection:cons32=.', '-o:speed', '-out:'+str(out/'probe'))
+    run('make', 'build/system.img', 'build/kernel.c32n', 'build/aevum-native', 'build/aevum-microasm',
+        'build/native-stack-v6.c32u', 'build/aevum-lispcache')
+    run('odin', 'build', src/'guest', '-collection:aevum=.', '-o:speed', '-out:'+str(out/'probe'))
     slots = runtime(prepare('slots-src', [src/'slots.patch']))
     both = [src/'slots.patch', src/'vectors.patch']
     vectors = runtime(prepare('vector-src', both))

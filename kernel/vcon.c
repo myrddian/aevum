@@ -14,7 +14,7 @@
  * one. vcon_grid.c writes their grids. Called with the lock held. */
 
 static VConsole consoles[VCON_CAPACITY];
-static uint32_t system_cells[CONS32_TEXT_COLUMNS * CONS32_TEXT_ROWS * VCON_CELL_BYTES / 4];
+static uint32_t system_cells[AEVUM_TEXT_COLUMNS * AEVUM_TEXT_ROWS * VCON_CELL_BYTES / 4];
 static uint32_t serials; /* the consoles opened since boot */
 
 /* Makes slot c console id, with its cursor at 0, 0 and the default attribute, its cells as they
@@ -40,7 +40,7 @@ void vcon_init(void)
 
     memset(consoles, 0, sizeof consoles);
     con_record_init();
-    setup(c, VCON_SYSTEM, CONS32_TEXT_COLUMNS, CONS32_TEXT_ROWS, (uint8_t *)system_cells);
+    setup(c, VCON_SYSTEM, AEVUM_TEXT_COLUMNS, AEVUM_TEXT_ROWS, (uint8_t *)system_cells);
     vcon_clear(c);
     c->changes = 1;
     vcon_stamp_all(c);

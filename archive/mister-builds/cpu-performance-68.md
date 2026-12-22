@@ -39,7 +39,7 @@ All three returned 16,384 fetch words in the first test and 16,640 in the second
 
 ### Where those clocks go
 
-Build 66 could prepare a new fetch on the completion edge. In the [CSC](../../fpga/processor/compact/cons32_csc.sv), grant is issued only in IDLE. A RAM hit still passes through ROUTE and RETURN_CPU. [The CPU wrapper](../../fpga/processor/compact/cons32_csc_cpu.sv) denies new requests while grant is low. After consuming a reply, the bus needs a launch edge before CSC can accept the next command.
+Build 66 could prepare a new fetch on the completion edge. In the [CSC](../../fpga/processor/compact/aevum_csc.sv), grant is issued only in IDLE. A RAM hit still passes through ROUTE and RETURN_CPU. [The CPU wrapper](../../fpga/processor/compact/aevum_csc_cpu.sv) denies new requests while grant is low. After consuming a reply, the bus needs a launch edge before CSC can accept the next command.
 
 | Rising edge | Example in a continuous stream of cache hits |
 |---|---|

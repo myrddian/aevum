@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SEQBENCH_AV_DATA_H
-#define CONS32_SEQBENCH_AV_DATA_H
+#ifndef AEVUM_SEQBENCH_AV_DATA_H
+#define AEVUM_SEQBENCH_AV_DATA_H
 
 #include "cpu_test.h"
 

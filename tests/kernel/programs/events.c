@@ -7,7 +7,7 @@
 #include <kernel.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* EVENTS, for the shell's input tests: it reads two events with GetEvent, then one character
  * with GetChar, which skips any key event before it, and prints the three words in hex. All
@@ -19,7 +19,7 @@ int main(void)
     int32_t second = GetEvent();
     int32_t c = GetChar();
 
-    cons32_print("EVENTS %08x %08x %08x\n", first, second, c);
+    aevum_print("EVENTS %08x %08x %08x\n", first, second, c);
     return 0;
 }
 

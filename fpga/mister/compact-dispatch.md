@@ -130,7 +130,7 @@ The probes used temporary benches and did not change production RTL.
 
 1. **A fatal engine fault can leave the two devices disagreeing.**
    [The walker](../graphic/compact/cp_walk.sv) pulses failed for one
-   graphics clock and parks in ABORTED. [The CP](../graphic/compact/cons32_cp.sv)
+   graphics clock and parks in ABORTED. [The CP](../graphic/compact/aevum_cp.sv)
    remembers the fatal condition. [The controller](../graphic/compact/vr_control.sv)
    sees the pulse but has no persistent fault or acknowledged start.
    Injecting a scoreboard fault at each of four phases produced a second

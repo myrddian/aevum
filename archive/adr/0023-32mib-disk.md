@@ -41,8 +41,8 @@ The owner noted that compatibility with old formats is not required yet.
   - The boot block's geometry words (total sectors, table start and size, root start and size, data start) hold these values. Readers check them.
   - Everything else is FAT v2: the 64-byte entries, the 40-byte names, the change stamps and every order of effects.
   - This gives 65,245 data clusters, about 31.9 MiB.
-- **Old images.** A FAT v2 image is rejected with a message that names `cons32-disk IMAGE upgrade`. `upgrade` converts a v2 image to v3, keeping its names, data and stamps (*ruling*: it is cheap, because the tool already upgrades v1 to v2). Compatibility is not otherwise kept.
-- **The kernel and `cons32-disk` both implement v3** and keep their byte-for-byte cross-check. `/BIN/FSCK` checks v3.
+- **Old images.** A FAT v2 image is rejected with a message that names `aevum-disk IMAGE upgrade`. `upgrade` converts a v2 image to v3, keeping its names, data and stamps (*ruling*: it is cheap, because the tool already upgrades v1 to v2). Compatibility is not otherwise kept.
+- **The kernel and `aevum-disk` both implement v3** and keep their byte-for-byte cross-check. `/BIN/FSCK` checks v3.
 - **The C–Odin ABI and the snapshot format get new versions,** the next numbers after the current ones.
 
 ## Consequences
@@ -62,10 +62,10 @@ The owner noted that compatibility with old formats is not required yet.
 
 ## Amendment: geometry is data, not constants (2026-11-28)
 
-Moving from 8 to 32 MiB meant editing the same sizes and offsets in the device, `cons32-disk`, the kernel, `fsck` and about a dozen test scripts, although the boot block already records the geometry. The owner asked for that to stop being an issue:
+Moving from 8 to 32 MiB meant editing the same sizes and offsets in the device, `aevum-disk`, the kernel, `fsck` and about a dozen test scripts, although the boot block already records the geometry. The owner asked for that to stop being an issue:
 
 - **The device reports its size.** A read-only word `SECTORS` at `F005420C` holds the medium's sector count, 65,536. Writes and partial-lane accesses return ERROR. Peripherals v9 records it.
-- **The boot block is authoritative.** The kernel, `cons32-disk` and `fsck` take every region from the boot block's geometry words, and check them against the medium before use:
+- **The boot block is authoritative.** The kernel, `aevum-disk` and `fsck` take every region from the boot block's geometry words, and check them against the medium before use:
   - total sectors must equal the medium's;
   - the table must hold one entry per sector;
   - the regions must be in order and must not overlap.
@@ -82,7 +82,7 @@ Moving from 8 to 32 MiB meant editing the same sizes and offsets in the device, 
 
   For 65,536 sectors this gives the FAT v3 values above.
 - **Tests derive offsets** from the boot block through one shared helper. No test hard-codes a sector number.
-- **The 32 MiB size stays fixed.** The size lives in two places only: the hardware model's sector count and `cons32-disk format`'s default.
+- **The 32 MiB size stays fixed.** The size lives in two places only: the hardware model's sector count and `aevum-disk format`'s default.
 
 The owner also noted that FAT may be outgrown: an ext2-like file system is a possible later ADR. Keeping the kernel's file calls as the only interface to the format leaves room for that.
 

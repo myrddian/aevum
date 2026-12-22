@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lisp_demos import Machine  # noqa: E402
 from term import Term, gui_consoles  # noqa: E402
 
-BANNER = "CONS-32 shell"
+BANNER = "AEVUM shell"
 
 
 def opened(t):
@@ -153,7 +153,7 @@ def lost(t):
 
 @contextmanager
 def boot(image, seconds=8, kernel="build/kernel.c32n"):
-    with Machine("build/cons32-mcp", kernel, image, "--graphics", "v2") as m:
+    with Machine("build/aevum-mcp", kernel, image, "--graphics", "v2") as m:
         t = Term(m)
         t.step(seconds)
         yield t
@@ -169,20 +169,20 @@ def main():
         with boot(disk) as t:
             term_focus_kept(t)
         print("PASS term_focus_kept")
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-flash", "/BIN/FLASH"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-flash", "/BIN/FLASH"], check=True)
         for kernel in ("build/kernel.c32n", "build/kernel-supervisor.c32n"):
             with boot(disk, kernel=kernel) as t:
                 term_flash_textures(t)
         print("PASS term_flash_textures")
-        subprocess.run(["build/cons32-disk", disk, "rm", "/BIN/TERM"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "rm", "/BIN/TERM"], check=True)
         with boot(disk) as t:
             term_fallback(t)
         print("PASS term_fallback")
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-quits", "/BIN/TERM"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-quits", "/BIN/TERM"], check=True)
         with boot(disk) as t:
             term_lost_shell(t)
         print("PASS term_lost_shell")
-        subprocess.run(["build/cons32-disk", disk, "write", "build/term-slow", "/BIN/TERM"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "write", "build/term-slow", "/BIN/TERM"], check=True)
         with boot(disk, 3) as t:
             term_slow_tile(t)
         print("PASS term_slow_tile")

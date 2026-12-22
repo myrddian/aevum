@@ -20,7 +20,7 @@ uint32_t g2_dma_plan(uint8_t *out, uint32_t bytes, bool fixed)
 
 /* Outside the guard. Sets moved to the words now in out: all of them, or fewer when the PP
  * paused, which the caller asks for again; BUSY when none arrived. */
-Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved)
+AevumDeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved)
 {
     int32_t result;
 
@@ -29,9 +29,9 @@ Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint
     result = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DOWNLOAD, (uint32_t)out, words, 0);
     if (result > 0) {
         *moved = (uint32_t)result;
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    return result == KERR_BUSY ? CONS32_DEVICE_BUSY : CONS32_DEVICE_IO;
+    return result == KERR_BUSY ? AEVUM_DEVICE_BUSY : AEVUM_DEVICE_IO;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -25,7 +25,7 @@ each of which may take several 64 MHz clocks.
    Each of two slots holds 1,024 list words and 256 descriptors of 16 words each.
    The walker addresses this 20 KiB store with a 13-bit word index.
 2. COMMIT requests a metadata check. Once execution and slot copying are idle,
-   [cons32_cp](../../../fpga/graphic/compact/cons32_cp.sv) uses the walker to check
+   [aevum_cp](../../../fpga/graphic/compact/aevum_cp.sv) uses the walker to check
    frame slot 0 and surface slots 1–31. The controller receives frame words, VRAM
    page ranges for upload locks and a verdict. Command checks happen during execution.
 3. On permit, the CP switches to a validated slot or replays the active one. A switch

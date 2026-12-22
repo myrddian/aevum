@@ -7,13 +7,13 @@
 #ifndef AFTERGLOW_H
 #define AFTERGLOW_H
 
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 
 #define TRY(call)                                                                                  \
     do {                                                                                           \
-        Cons32DeviceStatus result = (call);                                                        \
-        if (result != CONS32_DEVICE_OK) {                                                          \
+        AevumDeviceStatus result = (call);                                                        \
+        if (result != AEVUM_DEVICE_OK) {                                                          \
             return result;                                                                         \
         }                                                                                          \
     } while (0)
@@ -57,14 +57,14 @@ extern CoreContext ctx;
 extern CoreView view[FIELDS];
 extern CoreFrame frame;
 
-Cons32DeviceStatus stream_start(const uint32_t *data, uint32_t bytes, uint32_t offset);
-Cons32DeviceStatus stream_position(uint32_t *position);
+AevumDeviceStatus stream_start(const uint32_t *data, uint32_t bytes, uint32_t offset);
+AevumDeviceStatus stream_position(uint32_t *position);
 int32_t wave(uint32_t angle);
-Cons32DeviceStatus effects(void);
-Cons32DeviceStatus scene(uint32_t section, uint32_t t, uint32_t remaining);
-Cons32DeviceStatus crystal(uint32_t t, CoreBinding shader);
-Cons32DeviceStatus uniform(CoreBinding b, uint32_t i, uint32_t value);
-Cons32DeviceStatus paint(CoreBinding b, CoreRect area);
+AevumDeviceStatus effects(void);
+AevumDeviceStatus scene(uint32_t section, uint32_t t, uint32_t remaining);
+AevumDeviceStatus crystal(uint32_t t, CoreBinding shader);
+AevumDeviceStatus uniform(CoreBinding b, uint32_t i, uint32_t value);
+AevumDeviceStatus paint(CoreBinding b, CoreRect area);
 
 #endif
 

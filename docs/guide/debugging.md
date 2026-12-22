@@ -14,8 +14,8 @@ How to use the desktop debugger, profile native code, and pause and resume a mac
 The desktop has a debugger in a second window ([ADR 0014](../../archive/adr/0014-host-debugger.md)). Press F12 to open or close it. `--debug` opens it at start, paused before the first instruction:
 
 ```sh
-make build/kernel.c32n build/kernel.o build/default.img build/cons32-desktop
-build/cons32-desktop --debug --disk build/default.img --symbols build/kernel.o build/kernel.c32n
+make build/kernel.c32n build/kernel.o build/default.img build/aevum-desktop
+build/aevum-desktop --debug --disk build/default.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 Right-click a disassembly row and choose **Symbol details**. The details show the symbol and
@@ -54,15 +54,15 @@ you close the emulator. You can open the report alongside the debugger. Provide
 the matching kernel object to see private functions such as the scheduler.
 
 ```sh
-build/cons32-desktop --hotspots build/hotspots.txt --symbols build/kernel.o --disk build/default.img build/kernel.c32n
+build/aevum-desktop --hotspots build/hotspots.txt --symbols build/kernel.o --disk build/default.img build/kernel.c32n
 ```
 
 The monitor accepts the same flags. For a repeatable measurement window, boot
 the kernel once, save a snapshot, then profile a fixed number of guest vblanks.
 
 ```sh
-build/cons32-monitor --graphics emulator_2 --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
-build/cons32-monitor --restore build/shell.c32s --vblanks 600 --symbols build/kernel.o --hotspots build/shell-hotspots.txt
+build/aevum-monitor --graphics emulator_2 --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
+build/aevum-monitor --restore build/shell.c32s --vblanks 600 --symbols build/kernel.o --hotspots build/shell-hotspots.txt
 ```
 
 The sampler picks one pseudorandom edge in every 16,000 emulated clocks using a
@@ -84,8 +84,8 @@ explicit budget runs untraced until halt, fault, or the default 4,294,967,295-ed
 Use `--max-clocks N`, `--clocks N` or `--vblanks N` to choose a different endpoint.
 
 ```sh
-make build/cons32-monitor build/profile-fib.c32n
-build/cons32-monitor --native build/profile-fib.c32n --profile build/fib-profile.json
+make build/aevum-monitor build/profile-fib.c32n
+build/aevum-monitor --native build/profile-fib.c32n --profile build/fib-profile.json
 make bench-native-profile
 ```
 
@@ -125,8 +125,8 @@ remain separate from `attributed_clocks`. For the mean clocks per completed inte
 An explicit clock budget lets the monitor stop and save between any two edges. This example stops in `Bus_Wait` with a pending write after 5 clocks and resumes it in a new process.
 
 ```sh
-build/cons32-monitor --graphics emulator_2 --clocks 5 --save build/pending.c32s build/memory-demo.c32u
-build/cons32-monitor --restore build/pending.c32s
+build/aevum-monitor --graphics emulator_2 --clocks 5 --save build/pending.c32s build/memory-demo.c32u
+build/aevum-monitor --restore build/pending.c32s
 ```
 
 Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On the obsolete

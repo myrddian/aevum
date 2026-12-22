@@ -14,9 +14,9 @@ static void reject_word(uint8_t *state, uint32_t word, uint32_t bad)
     uint8_t *field = snapshot_sound_word(state, word);
     uint32_t saved = snapshot_read_word(field);
     snapshot_write_word(field, bad);
-    assert(!cons32_devices_valid(state));
+    assert(!aevum_devices_valid(state));
     snapshot_write_word(field, saved);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 static void sound_valid_globals_and_output(uint8_t *state)
@@ -59,14 +59,14 @@ static void sound_valid_channels(uint8_t *state)
     set_word(state, CHANNEL(0) + CH_LENGTH, 8);
     set_word(state, CHANNEL(0) + CH_LOOP_LENGTH, 8);
     set_word(state, CHANNEL(0) + CH_CONTROL, CH_PLAY | CH_PCM16);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
     reject_word(state, channel + 0, 1);        /* Playing 16-bit sample at an odd address */
     reject_word(state, channel + 0, 0x1ffffe); /* Playing sample extends beyond SRAM */
     reject_word(state, channel + 2, 1);        /* Loop point at 1 makes the end exceed length */
     reject_word(state, channel + 12, 8);       /* Playing position must precede the end */
 
     set_word(state, CHANNEL(0) + CH_START, 4);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
     reject_word(state, channel + 14, 0);        /* Distinct staged fields require a pending flag. */
     reject_word(state, channel + 11, CH_PCM16); /* A stopped channel cannot have pending fields. */
 }
@@ -95,21 +95,21 @@ static void sound_valid_voices(uint8_t *state)
     set_word(state, VOICE(7) + V_ATTACK_DECAY, 0x10);
     set_word(state, VOICE(7) + V_CONTROL, V_GATE);
     tick_frames(state, 0, 1);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
     reject_word(state, voice + 13, 2); /* Attack period is 2, so count can be only 0 or 1. */
 }
 
 void test_sound_validation(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    uint8_t *copy = malloc(CONS32_DEVICE_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    uint8_t *copy = malloc(AEVUM_DEVICE_BYTES);
     assert(copy != NULL);
-    memcpy(copy, state, CONS32_DEVICE_BYTES);
-    assert(cons32_devices_valid(copy));
+    memcpy(copy, state, AEVUM_DEVICE_BYTES);
+    assert(aevum_devices_valid(copy));
     sound_valid_globals_and_output(copy);
     sound_valid_channels(copy);
     sound_valid_voices(copy);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
     free(copy);
 }
 

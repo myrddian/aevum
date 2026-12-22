@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_PARSE_INIT_H
-#define CONS32_COMPILER_PARSE_INIT_H
+#ifndef AEVUM_COMPILER_PARSE_INIT_H
+#define AEVUM_COMPILER_PARSE_INIT_H
 
 /* Shared state of parse_init.c and parse_init_list.c. */
 

@@ -4,16 +4,16 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 
 I32 main()
 {
     U32 frequency = 0;
-    if (snd_voice_freq_note(69, &frequency) != CONS32_DEVICE_OK || frequency != 167392) {
+    if (snd_voice_freq_note(69, &frequency) != AEVUM_DEVICE_OK || frequency != 167392) {
         return 3;
     }
-    if (snd_init() != CONS32_DEVICE_OK || snd_set_master(100, 150) != CONS32_DEVICE_OK ||
-        snd_shutdown() != CONS32_DEVICE_OK) {
+    if (snd_init() != AEVUM_DEVICE_OK || snd_set_master(100, 150) != AEVUM_DEVICE_OK ||
+        snd_shutdown() != AEVUM_DEVICE_OK) {
         return 4;
     }
     return 79;

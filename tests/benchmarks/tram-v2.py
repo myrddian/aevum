@@ -22,7 +22,7 @@ SETUP = (0, 8, 32)
 def read_replay(root, name):
     path = root / f"{name}.csv"
     with path.open("w") as out:
-        subprocess.run(["build/cons32-trambench", root / f"{name}.tram"], stdout=out, check=True)
+        subprocess.run(["build/aevum-trambench", root / f"{name}.tram"], stdout=out, check=True)
     by_frame = defaultdict(dict)
     with path.open() as stream:
         for record in csv.DictReader(stream):

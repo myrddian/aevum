@@ -6,7 +6,7 @@
 
 #include "v2_hold.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Scenes under the V2 driver (spec/abi/libgfx-v3.md#the-calls-under-the-v2-driver):
  * gfx_scene_submit applies the sprite budget to the scene record (v2_scene_record.c), plans
@@ -56,46 +56,46 @@ bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer)
 /* A scene joins the batch only while its transfers lie in the owner's own slots: a batch that
  * has reached the sprite slots is committed first, without a flip, and the scene waits for its
  * frame. */
-static Cons32DeviceStatus batch_ready(void)
+static AevumDeviceStatus batch_ready(void)
 {
     if (replaying || gfx2_batch_count() <= GFX2_OWNER_SLOTS) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32DeviceStatus status = gfx2_flush_full(false);
+    AevumDeviceStatus status = gfx2_flush_full(false);
 
-    return status == CONS32_DEVICE_OK ? CONS32_DEVICE_BUSY : status;
+    return status == AEVUM_DEVICE_OK ? AEVUM_DEVICE_BUSY : status;
 }
 
 /* The working set is reusable at STARTED. Legacy scene submission additionally
  * requires publication (item 9 of "What callers observe"). Disarm the gate so
  * that a part left half written is never carried by a later commit. */
-static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
+static AevumDeviceStatus admit(uint32_t event, uint32_t timeout)
 {
-    uint32_t flags = GFX_TAKE_SCENE | (event == CONS32_GFX_FRAME_PUBLISHED ? GFX_TAKE_PUBLISHED : 0);
+    uint32_t flags = GFX_TAKE_SCENE | (event == AEVUM_GFX_FRAME_PUBLISHED ? GFX_TAKE_PUBLISHED : 0);
     if (!replaying && gfx2_batch_count() <= GFX2_OWNER_SLOTS && gfx2_session_take(flags)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32DeviceStatus status = gfx2_wait(gfx2_state.issued, event, timeout);
+    AevumDeviceStatus status = gfx2_wait(gfx2_state.issued, event, timeout);
 
-    if (status == CONS32_DEVICE_PENDING) {
-        return CONS32_DEVICE_BUSY;
+    if (status == AEVUM_DEVICE_PENDING) {
+        return AEVUM_DEVICE_BUSY;
     }
     /* A commit that was discarded will not start: the session draws on, if it has its display. */
-    if (status != CONS32_DEVICE_OK && status != CONS32_DEVICE_CONFLICT) {
+    if (status != AEVUM_DEVICE_OK && status != AEVUM_DEVICE_CONFLICT) {
         return status;
     }
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     status = batch_ready();
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
         status = gfx_scene_owned();
-        if (status == CONS32_DEVICE_OK &&
+        if (status == AEVUM_DEVICE_OK &&
             (gfx2_slot_busy() || (gfx_state.scene && gfx2_lease_busy()))) {
-            status = CONS32_DEVICE_BUSY;
+            status = AEVUM_DEVICE_BUSY;
         }
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             gfx2_gate_disarm(GFX2_PART_SCENE);
         }
         gfx_irq_restore(enabled);
@@ -107,15 +107,15 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
  * session's drawing flips the raster, as at any flush. The batch is closed either way, so the
  * next drawing waits for this frame to start before it takes slots that the scene part names.
  * A step commits without the wait for the copy window, which its later steps see through. */
-static Cons32DeviceStatus commit(uint32_t flips, bool step, uint32_t *stamp)
+static AevumDeviceStatus commit(uint32_t flips, bool step, uint32_t *stamp)
 {
     if (replaying) {
         return gfx2_commit(GFX2_PART_SCENE, flips != 0, stamp);
     }
     if (gfx2_batch_count() == 0 && !(flips & FLIP_RASTER)) {
-        Cons32DeviceStatus status = step ? gfx2_commit_start(GFX2_PART_SCENE, flips != 0, stamp)
+        AevumDeviceStatus status = step ? gfx2_commit_start(GFX2_PART_SCENE, flips != 0, stamp)
                                          : gfx2_commit(GFX2_PART_SCENE, flips != 0, stamp);
-        if (status != CONS32_DEVICE_BUSY) {
+        if (status != AEVUM_DEVICE_BUSY) {
             gfx2_batch_close();
         }
         return status;
@@ -127,12 +127,12 @@ static Cons32DeviceStatus commit(uint32_t flips, bool step, uint32_t *stamp)
 /* A frame of the scene part alone, without the scene flip, once the part is the session's to
  * write: the COPYs that place the staged map entries and, with `loads`, the loads of a plan that
  * has more of them than a part has transfers. Never sleeps. */
-static Cons32DeviceStatus only_frame(const Gfx2Plan *loads, bool step, uint32_t *stamp)
+static AevumDeviceStatus only_frame(const Gfx2Plan *loads, bool step, uint32_t *stamp)
 {
     Gfx2Part part;
-    Cons32DeviceStatus status = admit(CONS32_GFX_FRAME_STARTED, 0);
+    AevumDeviceStatus status = admit(AEVUM_GFX_FRAME_STARTED, 0);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     gfx2_part_begin(&part);
@@ -141,10 +141,10 @@ static Cons32DeviceStatus only_frame(const Gfx2Plan *loads, bool step, uint32_t 
         gfx2_part_loads(&part, loads, 0, loads->loads);
     }
     if (!gfx2_part_end(&part)) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     status = commit(0, step, stamp);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         gfx2_stores_placed();
     }
     return status;
@@ -153,32 +153,32 @@ static Cons32DeviceStatus only_frame(const Gfx2Plan *loads, bool step, uint32_t 
 /* The same with the wait for the frame's publication, after which scene staging is free again
  * and the scene part can be written anew. A caller with interrupts off cannot wait: the frame
  * is committed, so that it is not asked for again, and the call is busy. */
-static Cons32DeviceStatus load_frame(const Gfx2Plan *loads)
+static AevumDeviceStatus load_frame(const Gfx2Plan *loads)
 {
     bool sleeps = GFX_CAN_SLEEP();
     uint32_t stamp;
-    Cons32DeviceStatus status = only_frame(loads, false, &stamp);
+    AevumDeviceStatus status = only_frame(loads, false, &stamp);
 
-    while (status == CONS32_DEVICE_BUSY && sleeps) {
+    while (status == AEVUM_DEVICE_BUSY && sleeps) {
         gfx_wait(GFX2_WAIT_HINT());
         status = only_frame(loads, false, &stamp);
     }
     if (loads != NULL) {
-        gfx2_plan_done(status == CONS32_DEVICE_OK);
+        gfx2_plan_done(status == AEVUM_DEVICE_OK);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    return sleeps ? gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, NO_LIMIT) : CONS32_DEVICE_BUSY;
+    return sleeps ? gfx2_wait(stamp, AEVUM_GFX_FRAME_PUBLISHED, NO_LIMIT) : AEVUM_DEVICE_BUSY;
 }
 
 /* The commit of a frame that only places the staged map entries, for a step. */
-Cons32DeviceStatus gfx2_scene_place_step(uint32_t *stamp)
+AevumDeviceStatus gfx2_scene_place_step(uint32_t *stamp)
 {
     return only_frame(NULL, true, stamp);
 }
 
-Cons32DeviceStatus gfx2_scene_place(void)
+AevumDeviceStatus gfx2_scene_place(void)
 {
     return load_frame(NULL);
 }
@@ -192,25 +192,25 @@ static uint32_t budget_drawn, budget_dropped, budget_samples;
  * scene, lists what it samples, applies the sprite budget and plans. A plan with more loads
  * than a part has transfers, or with no transfers left beside the staged map entries, first
  * commits a frame that only loads or places, and the next turn plans what is left. */
-static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *result,
+static AevumDeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *result,
                                   uint32_t event, uint32_t flags)
 {
     for (;;) {
         /* A requested raster flip needs an owner part even without drawing.
          * A load-only frame can close that part, so take it on each pass. */
-        Cons32DeviceStatus status = CONS32_DEVICE_OK;
-        if (flags & CONS32_GFX_FLIP) {
+        AevumDeviceStatus status = AEVUM_DEVICE_OK;
+        if (flags & AEVUM_GFX_FLIP) {
             status = gfx2_reserve(0, 0, false);
         }
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = admit(event, 0);
         }
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         gfx2_reclaim_scene();
         status = gfx2_rowtabs(scene);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         gfx2_needs_begin();
@@ -220,13 +220,13 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
         plan->transfers = gfx2_stores_staged();
         *result = listed && painter.listed ? gfx2_plan(plan, scene, &painter) : GFX2_PLAN_REFUSED;
         if (*result == GFX2_PLAN_REFUSED) {
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         if (plan->load_frames == 0) {
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         status = load_frame(*result == GFX2_PLAN_RESIDENT ? plan : NULL);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
@@ -234,14 +234,14 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
 
 /* A resident plan's loads are in TRAM once its frame is committed. A streamed frame's bands
  * write over TRAM, so after it only what the frame itself left in place is resident. */
-static Cons32DeviceStatus submit(Gfx2Scene *scene, uint32_t event, uint32_t flags,
+static AevumDeviceStatus submit(Gfx2Scene *scene, uint32_t event, uint32_t flags,
                                   uint32_t *fence)
 {
     Gfx2Plan plan;
     uint32_t result, stamp;
-    Cons32DeviceStatus status = planned(scene, &plan, &result, event, flags);
+    AevumDeviceStatus status = planned(scene, &plan, &result, event, flags);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     bool streamed = result == GFX2_PLAN_STREAMED;
@@ -249,12 +249,12 @@ static Cons32DeviceStatus submit(Gfx2Scene *scene, uint32_t event, uint32_t flag
         gfx2_state.scene_size = scene->size;
         status = commit(FLIP_SCENE | flags, false, &stamp);
     } else {
-        status = CONS32_DEVICE_NO_SPACE;
+        status = AEVUM_DEVICE_NO_SPACE;
     }
     if (!streamed) {
-        gfx2_plan_done(status == CONS32_DEVICE_OK);
+        gfx2_plan_done(status == AEVUM_DEVICE_OK);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (streamed) {
@@ -268,18 +268,18 @@ static Cons32DeviceStatus submit(Gfx2Scene *scene, uint32_t event, uint32_t flag
     scenes.fence = stamp;
     scenes.live = true;
     *fence = stamp;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus submit_record(uint32_t event, uint32_t flags, uint32_t *fence)
+static AevumDeviceStatus submit_record(uint32_t event, uint32_t flags, uint32_t *fence)
 {
     Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    AevumDeviceStatus status = gfx2_scene_record(&scene);
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = submit(scene, event, flags, fence);
     }
-    if (status == CONS32_DEVICE_OK && !gfx_state.scene) {
+    if (status == AEVUM_DEVICE_OK && !gfx_state.scene) {
         gfx2_hold_scene(scene);
     }
     return status;
@@ -287,45 +287,45 @@ static Cons32DeviceStatus submit_record(uint32_t event, uint32_t flags, uint32_t
 
 /* Rebuild only the published scene. The owner's next batch and its next scene are
  * independent drafts. Neither may be committed by a hold. */
-Cons32DeviceStatus gfx2_replay_scene(Gfx2Scene *scene)
+AevumDeviceStatus gfx2_replay_scene(Gfx2Scene *scene)
 {
     uint32_t stamp;
     replaying = true;
-    Cons32DeviceStatus status = submit(scene, CONS32_GFX_FRAME_PUBLISHED, 0, &stamp);
+    AevumDeviceStatus status = submit(scene, AEVUM_GFX_FRAME_PUBLISHED, 0, &stamp);
     replaying = false;
     scenes.live = false;
     gfx2_state.sprites_stale = true;
-    return status == CONS32_DEVICE_OK ? gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, NO_LIMIT)
+    return status == AEVUM_DEVICE_OK ? gfx2_wait(stamp, AEVUM_GFX_FRAME_PUBLISHED, NO_LIMIT)
                                       : status;
 }
 
-Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
+AevumDeviceStatus gfx2_scene_submit(uint32_t *fence)
 {
-    return submit_record(CONS32_GFX_FRAME_PUBLISHED, 0, fence);
+    return submit_record(AEVUM_GFX_FRAME_PUBLISHED, 0, fence);
 }
 
-Cons32DeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence)
+AevumDeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence)
 {
-    if (flags > CONS32_GFX_FLIP || !gfx_word_pointer(fence)) {
-        return CONS32_DEVICE_INVALID;
+    if (flags > AEVUM_GFX_FLIP || !gfx_word_pointer(fence)) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_scene_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!GFX_V2() || gfx_state.scene || gfx_state.route == 0) {
-        return CONS32_GFX_REFUSED;
+        return AEVUM_GFX_REFUSED;
     }
-    return submit_record(CONS32_GFX_FRAME_STARTED, flags, fence);
+    return submit_record(AEVUM_GFX_FRAME_STARTED, flags, fence);
 }
 
 /* Only the last submitted scene's fence is live, as under V1. */
-Cons32DeviceStatus gfx2_scene_poll(uint32_t fence)
+AevumDeviceStatus gfx2_scene_poll(uint32_t fence)
 {
     if (!scenes.live || fence != scenes.fence || !gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    return gfx2_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0);
+    return gfx2_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

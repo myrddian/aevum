@@ -5,15 +5,15 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Utilities Plan U2: Linker, Compiler on CONS-32, make, Self-Hosting — Implementation Plan
+# Utilities Plan U2: Linker, Compiler on ÆVUM, make, Self-Hosting — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** CONS-32 rebuilds its own compiler from its own disk with `make`, `CC` and `LD`. The result is byte-for-byte identical to the host's per-file build of the same sources.
+**Goal:** ÆVUM rebuilds its own compiler from its own disk with `make`, `CC` and `LD`. The result is byte-for-byte identical to the host's per-file build of the same sources.
 
 **Architecture:**
-- **Shared tool sources.** `ld` and `make` are new tools written in the compiler's C subset behind `compiler/sys.h`, like the compiler itself. Each source builds twice: with the host C compiler into `build/cons32-ld` and `build/cons32-make`, and with `cons32cc`, per file, plus `cons32-ld` into `/BIN/LD` and `/BIN/MAKE` on the system disk.
-- **CONS-32 sys layer.** `compiler/sys_cons32.c` implements `sys.h` with the kernel's file calls.
+- **Shared tool sources.** `ld` and `make` are new tools written in the compiler's C subset behind `compiler/sys.h`, like the compiler itself. Each source builds twice: with the host C compiler into `build/aevum-ld` and `build/aevum-make`, and with `aevumcc`, per file, plus `aevum-ld` into `/BIN/LD` and `/BIN/MAKE` on the system disk.
+- **ÆVUM sys layer.** `compiler/sys_aevum.c` implements `sys.h` with the kernel's file calls.
 - **Heap requests.** A program object can ask for a heap size, so `CC` gets the megabytes it needs.
 
 **Tech Stack:** C (compiler subset), the kernel API, the Makefile, POSIX sh tests, and the monitor for the long self-host run.
@@ -23,13 +23,13 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - `main(argc, argv)`;
 - `FileStat` stamps and `FileRename`;
 - FAT v2 with long names;
-- per-file `cons32cc`;
+- per-file `aevumcc`;
 - `run` with arguments.
 
 ## Global Constraints
 
 - Read AGENTS.md, CLAUDE.md, `docs/coding-standard.md` and ADR 0015 before each task. `LC_ALL=C make test` and `make test-desktop` pass at every commit.
-- `ld` and `make` live in `tools/ld/` and `tools/make/`. They obey the compiler's subset rules and are checked like `compiler-selfcheck` (a self-build plus the forbidden-call scan). They reach the host only through `compiler/sys.h`. `sys.h` may grow; every new entry is implemented in `sys_host.c`, `sys_stub.c` and `sys_cons32.c`.
+- `ld` and `make` live in `tools/ld/` and `tools/make/`. They obey the compiler's subset rules and are checked like `compiler-selfcheck` (a self-build plus the forbidden-call scan). They reach the host only through `compiler/sys.h`. `sys.h` may grow; every new entry is implemented in `sys_host.c`, `sys_stub.c` and `sys_aevum.c`.
 - **Deterministic output.** The same inputs give byte-identical output on host and machine. No timestamps, paths or memory addresses go into any output.
 - **Heap requests (ruling):** a program object may define a global 32-bit data word `__cc_heap_pages`. `TaskRunWith` uses the larger of the caller's `heap_pages` and that value, a request above the pool fails with -3, as `TaskRunWith` does. kernel-v1.md and elf-v1.md record the rule. `CC` asks for 768 pages, `LD` for 128 and `MAKE` for 32.
   - *Note:* Ruling R3 raised `LD`'s request to 768 pages after measurement: linking CC's 73 objects in Task 4 needed 640 to 704 pages, as ld holds every input and the output in memory. With its merged buffers sized up front, the need is now 497 to 512 pages, and the request stays 768.
@@ -41,7 +41,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   | `/BIN/CC`, `/BIN/LD`, `/BIN/MAKE` | The tools |
   | `/SYS/INCLUDE/` | The runtime headers from `compiler/runtime/include` plus `kernel/include/kernel.h` |
 
-  `cons32cc` on CONS-32 searches `/SYS/INCLUDE` after the `-I` directories.
+  `aevumcc` on ÆVUM searches `/SYS/INCLUDE` after the `-I` directories.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
@@ -65,7 +65,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - `tools/ld/*.c` and `tools/ld/*.h` (reading, merging, resolving, writing, main)
 - `tests/ld/*.sh`
 - `spec/abi/elf-v1.md` (the merged-object rules)
-- `Makefile` (`build/cons32-ld`, `test-ld`, the self-build check)
+- `Makefile` (`build/aevum-ld`, `test-ld`, the self-build check)
 - README
 
 **Interfaces:**
@@ -90,24 +90,24 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - [ ] **Step 4: Run** `make test`. Expected: PASS.
 - [ ] **Step 5: Commit** `tools: ld, the object linker`.
 
-### Task 2: The compiler and the linker on CONS-32
+### Task 2: The compiler and the linker on ÆVUM
 
 **Files:**
-- `compiler/sys_cons32.c`
+- `compiler/sys_aevum.c`
 - `kernel/load.c` (heap requests)
-- `compiler/options.c` (default `/SYS/INCLUDE` on CONS-32, selected by a define the CONS-32 build sets)
+- `compiler/options.c` (default `/SYS/INCLUDE` on ÆVUM, selected by a define the ÆVUM build sets)
 - `Makefile` (`build/programs/CC`, `LD` and the `system.img` additions)
 - `spec/abi/kernel-v1.md`, `spec/abi/elf-v1.md`
 - tests
 
 **Interfaces:**
-- **`sys_cons32.c`:**
+- **`sys_aevum.c`:**
   - `sys_read_file` uses `FileSize` and `FileRead`, into `malloc`.
   - `sys_write_file` uses `FileWrite`. The path `"-"` prints to the console.
   - `sys_diag` uses `Print`.
   - `sys_getenv` returns NULL.
   - `sys_exit` uses `exit`.
-- **Building `/BIN/CC`:** every compiler source except `sys_host.c` and `sys_stub.c`, plus `sys_cons32.c`, compiled per file with `build/cons32cc`, then linked with `build/cons32-ld`. `/BIN/LD` is built the same way from `tools/ld`.
+- **Building `/BIN/CC`:** every compiler source except `sys_host.c` and `sys_stub.c`, plus `sys_aevum.c`, compiled per file with `build/aevumcc`, then linked with `build/aevum-ld`. `/BIN/LD` is built the same way from `tools/ld`.
 
 - [ ] **Step 1: Write failing tests.** An MCP shell session on the real kernel:
   1. `cd /SRC/T`, where the image ships `hello.c`, `util.HC` with a long name, and a header.
@@ -115,18 +115,18 @@ See LICENSE for the terms governing use, modification, and redistribution.
   3. `run LD -o HELLO hello.o util.o`.
   4. `run HELLO` prints the expected text.
 
-  Also check that the objects CC writes on the machine are byte-identical to `build/cons32cc` output for the same files: extract them with the monitor's `--disk-out`, or read them back through MCP and compare.
+  Also check that the objects CC writes on the machine are byte-identical to `build/aevumcc` output for the same files: extract them with the monitor's `--disk-out`, or read them back through MCP and compare.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `make test`. Expected: PASS.
-- [ ] **Step 5: Commit** `system: CC and LD run on CONS-32`.
+- [ ] **Step 5: Commit** `system: CC and LD run on AEVUM`.
 
 ### Task 3: `make`
 
 **Files:**
 - `tools/make/*.c` and `tools/make/*.h` (parse, graph, stamps, run, main)
-- `compiler/sys.h`: `sys_stamp(path, &stamp)` and `sys_run(argv)`, implemented in `sys_host.c` (mtime and `posix_spawn`), in `sys_cons32.c` (`FileStat` and `TaskRunWith` plus `TaskWait`) and in `sys_stub.c`
-- `Makefile` (`build/cons32-make`, `test-make`, `/BIN/MAKE`)
+- `compiler/sys.h`: `sys_stamp(path, &stamp)` and `sys_run(argv)`, implemented in `sys_host.c` (mtime and `posix_spawn`), in `sys_aevum.c` (`FileStat` and `TaskRunWith` plus `TaskWait`) and in `sys_stub.c`
+- `Makefile` (`build/aevum-make`, `test-make`, `/BIN/MAKE`)
 - `spec/tools/make-v1.md` (new)
 - tests
 
@@ -142,7 +142,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Failure:** the first command that exits nonzero stops `make` with `make: TARGET: command failed (N)`. `make` then exits 1.
 
 - [ ] **Step 1: Write failing tests.**
-  - Host tests with `build/cons32-make` on temporary directories: rebuild only what changed, missing dependency, cycle, failing command, variables.
+  - Host tests with `build/aevum-make` on temporary directories: rebuild only what changed, missing dependency, cycle, failing command, variables.
   - A machine test that runs a two-file `MAKEFILE` in `/SRC/T` through MCP.
 - [ ] **Step 2: Run** `make test-make`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -161,7 +161,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Interfaces:**
 - **The image:** `build/selfhost.img` is `system.img` plus `/SRC/CC/` holding every compiler source and header, and the `MAKEFILE`.
 - **The run:** the monitor runs the self-host test kernel with `--disk build/selfhost.img --disk-out build/selfhost-out.img` and a large `--max-clocks`.
-- **The check:** `selfhost.sh` extracts `/SRC/CC/CC`, and every `.o`, with `cons32-disk get`. Each must be byte-identical to the host per-file build and to `cons32-ld`'s link.
+- **The check:** `selfhost.sh` extracts `/SRC/CC/CC`, and every `.o`, with `aevum-disk get`. Each must be byte-identical to the host per-file build and to `aevum-ld`'s link.
 - **Second step:** the test then boots `build/selfhost-out.img` with the machine-built compiler installed as `/BIN/CC`. It compiles and runs `/SRC/T/hello.c`.
 - **Placement:** `make test-selfhost` is not part of `make test`. Its expected run time is recorded in the README.
 
@@ -169,7 +169,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run** `make test-selfhost`. Expected: PASS. Record the clock count and wall time.
 - [ ] **Step 4: Run** `make test`. Expected: PASS.
-- [ ] **Step 5: Commit** `selfhost: CONS-32 rebuilds its compiler`.
+- [ ] **Step 5: Commit** `selfhost: AEVUM rebuilds its compiler`.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

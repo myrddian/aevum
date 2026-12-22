@@ -6,7 +6,7 @@
 
 package desktop
 
-import "cons32:simulator/debugui"
+import "aevum:simulator/debugui"
 import sdl "vendor:sdl2"
 
 // The debug window's SDL side (archive/adr/0014-host-debugger.md): the window and its renderer, the
@@ -18,7 +18,7 @@ import sdl "vendor:sdl2"
 // samples its nearest texel, so every glyph pixel is a sharp square of device pixels. Layout, clip
 // rectangles and mouse positions stay in points.
 
-DEBUG_TITLE :: "CONS-32 Debugger"
+DEBUG_TITLE :: "AEVUM Debugger"
 DEBUG_WIDTH :: 1600
 DEBUG_HEIGHT :: 1000
 DEBUG_MIN_WIDTH :: 640

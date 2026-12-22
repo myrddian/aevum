@@ -98,9 +98,9 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
         I32 *r = rects + i * 4;
         U8 *src = p->surface + r[1] * p->surface_w + r[0];
         I32 offset = vertical ? column * w / 4 : column / 4;
-        Cons32Rect part;
-        cons32_rect_set(&part, packed_patch + offset, src, w, p->surface_w, r[2], r[3]);
-        if (cons32_copy_rect(&part)) {
+        AevumRect part;
+        aevum_rect_set(&part, packed_patch + offset, src, w, p->surface_w, r[2], r[3]);
+        if (aevum_copy_rect(&part)) {
             failure = KERR_IO;
             return true;
         }

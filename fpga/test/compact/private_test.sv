@@ -22,7 +22,7 @@ module private_test;
 	wire bus_error=(bus_command!=0 && bus_addr[1:0]!=0) || (fail_store && bus_addr=='heffff8 && bus_command==2) ||
 		(fail_tail && bus_addr==4 && bus_command==1) ||
 		(fail_return && bus_addr=='hfffffc && bus_command==1);
-	cons32_cpu #(.CSC(1),.PIPELINE(1)) cpu (
+	aevum_cpu #(.CSC(1),.PIPELINE(1)) cpu (
 		.clk,.reset,.edge_time(64'd0),.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.bus_command,.bus_addr,.bus_wdata,.bus_lanes,.bus_waited,.bus_rdata,.bus_ready,.bus_error,
 		.irq,.phase,.host_hold(freeze),.bus_refused(1'b0),.deny_own(1'b0),.deny_prefetch(1'b0),

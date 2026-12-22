@@ -71,7 +71,7 @@ encode :: proc(m: Micro) -> u64 {
 	return word
 }
 
-// Unpacks a microword. It accepts exactly the words the C cons32_decode accepts, and with protected
+// Unpacks a microword. It accepts exactly the words the C aevum_decode accepts, and with protected
 // also the context selectors of the protected profile, as a CPU configured with it does.
 decode :: proc(word: u64, protected := false) -> (Micro, bool) {
 	m := Micro {
@@ -143,8 +143,8 @@ validate_sequencing :: proc(m: Micro) -> string {
 	return ""
 }
 
-// The microassembler built with -define:CONS32_MMU=true assembles the protected handlers.
-MMU_ASSEMBLER :: #config(CONS32_MMU, false)
+// The microassembler built with -define:AEVUM_MMU=true assembles the protected handlers.
+MMU_ASSEMBLER :: #config(AEVUM_MMU, false)
 
 indexed_context_valid :: proc(m: Micro, writes: bool, protected := false) -> bool {
 	if m.alu != .PASS_M || m.l != .A || m.mem != .NONE || m.m == .RPOP ||

@@ -10,11 +10,11 @@ FluxTables flux_tables;
 
 /* FLUX.DAT holds the tables, the planet texture, then the contiguous tunnel
  * payload (wall texture, angles and depths). Read only the selected payload. */
-Cons32DeviceStatus flux_start(bool tunnel)
+AevumDeviceStatus flux_start(bool tunnel)
 {
     if (FileRead(FLUX_ART, (uint8_t *)&flux_tables, sizeof(flux_tables)) !=
         sizeof(flux_tables) + FLUX_TEXTURE + FLUX_TUNNEL_BYTES) {
-        return CONS32_DEVICE_IO;
+        return AEVUM_DEVICE_IO;
     }
     return flux_open(tunnel);
 }

@@ -52,12 +52,12 @@ module emu (
 		assign {sd_lba[disk],buffer_q[disk],block_count[disk]} = {disk_lba,disk_q,6'd0};
 	end endgenerate
 	wire input_reset = !initialized || !loaded || board_reset || status[0] || buttons[1];
-	cons32_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
-	cons32_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
+	aevum_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
+	aevum_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
 		.packet(mouse), .valid(mouse_valid), .word(mouse_word));
-	cons32_gamepads gamepads (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid && !mouse_valid),
+	aevum_gamepads gamepads (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid && !mouse_valid),
 		.buttons(joy_buttons), .left_stick(stick_l), .right_stick(stick_r), .triggers, .valid(pad_valid), .word(pad_word));
-	localparam CONFIG = {"CONS32;;F1,UCO,Load microcode;F2,C3N,Load native image;F3,ROM,Load ROM;",
+	localparam CONFIG = {"AEVUM;;F1,UCO,Load microcode;F2,C3N,Load native image;F3,ROM,Load ROM;",
 	                     "S0,IMGVHD,Boot disk;SC1,IMGVHD,System disk;SC2,IMGVHD,User disk;",
 	                     "SC3,IMGVHD,Disk 3;SC4,IMGVHD,Disk 4;SC5,IMGVHD,Disk 5;SC6,IMGVHD,Disk 6;",
 	                     "SC7,IMGVHD,Disk 7;SC8,IMGVHD,Disk 8;SC9,IMGVHD,Disk 9;",
@@ -85,7 +85,7 @@ module emu (
 	assign {DDRAM_CLK,DDRAM_BURSTCNT,DDRAM_ADDR,DDRAM_RD,DDRAM_DIN,DDRAM_BE,DDRAM_WE}=ddram_fwd;
 	assign scaler_rev={FB_VBL,FB_LL};
 	assign {FB_EN,FB_FORMAT,FB_WIDTH,FB_HEIGHT,FB_BASE,FB_STRIDE,FB_FORCE_BLANK}=scaler_fwd;
-	cons32_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
+	aevum_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
 		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,
 		.clk_mem(mem_clk), .clk_pin, .cold(cold_pipe[2]),
 		.warm(board_reset || status[0] || buttons[1]),
@@ -104,7 +104,7 @@ module emu (
 	assign VIDEO_ARY = 3;
 	assign {VGA_SL,VGA_F1,VGA_SCALER,VGA_DISABLE} = '0;
 	assign {HDMI_FREEZE,HDMI_BLACKOUT,HDMI_BOB_DEINT} = '0;
-	cons32_board_sync board_sync (
+	aevum_board_sync board_sync (
 		.cpu_clk, .clk_50(CLK_50M), .reset_request(RESET), .board_reset,
 		.user_active(initialized && loaded && phase == 3), .disk_active(|{sd_rd,sd_wr,ack}),
 		.user_led(LED_USER), .disk_led(LED_DISK[0]));

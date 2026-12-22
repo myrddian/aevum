@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <string.h>
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 
 static PPProgram p;
 
@@ -29,7 +29,7 @@ static int reuse(CoreContext ctx, CoreView input, CoreView output, CoreView copy
     CoreList list;
     CoreMeasure before, after;
     OK(core_begin(ctx, &frame));
-    if (core_compute(&frame, output, second, 8) != CONS32_DEVICE_INVALID) {
+    if (core_compute(&frame, output, second, 8) != AEVUM_DEVICE_INVALID) {
         return __LINE__;
     }
     OK(core_compute(&frame, copy, second, 8));
@@ -140,7 +140,7 @@ int test_compute(CoreContext ctx)
         CoreFrame frame;
         OK(core_begin(ctx, &frame));
         OK(core_compute(&frame, output, binding, 16));
-        if (core_readback(&frame, 1, 30, result) != CONS32_DEVICE_INVALID) {
+        if (core_readback(&frame, 1, 30, result) != AEVUM_DEVICE_INVALID) {
             return __LINE__;
         }
         OK(core_readback(&frame, n, 30 - 2 * n, result + n));
@@ -156,7 +156,7 @@ int test_compute(CoreContext ctx)
     OK(core_compute(&frame, output, binding, 16));
     OK(core_measure(&frame, &measure));
     OK(core_palette_load(&frame, lut, 1));
-    if (measure.vram_bytes != 286 || core_readback(&frame, 0, 30, result) != CONS32_DEVICE_INVALID) {
+    if (measure.vram_bytes != 286 || core_readback(&frame, 0, 30, result) != AEVUM_DEVICE_INVALID) {
         return __LINE__;
     }
     OK(core_discard(&frame));

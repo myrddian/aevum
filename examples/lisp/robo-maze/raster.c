@@ -25,9 +25,9 @@ bool rm_raster_start(bool title)
      * title art, floor and sprites. LIBGFX direct mode carries dirty areas
      * forward between physical flips so all passes share one logical page. */
     rm_compact =
-        (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
-    uint32_t mode = rm_compact ? CONS32_GFX_DIRECT_1024 : CONS32_GFX_BUFFERED_1024;
-    if (gfx_open(mode, 0) != CONS32_DEVICE_OK) {
+        (*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
+    uint32_t mode = rm_compact ? AEVUM_GFX_DIRECT_1024 : AEVUM_GFX_BUFFERED_1024;
+    if (gfx_open(mode, 0) != AEVUM_DEVICE_OK) {
         return false;
     }
     if (!rm_compact) {
@@ -56,7 +56,7 @@ bool rm_raster_start(bool title)
 
 uint8_t rm_font_byte(uint32_t offset)
 {
-    return rm_compact ? font[offset / 16][offset % 16] : CONS32_GLYPH_RAM[offset];
+    return rm_compact ? font[offset / 16][offset % 16] : AEVUM_GLYPH_RAM[offset];
 }
 
 static void dirty(uint32_t x, uint32_t y)
@@ -69,13 +69,13 @@ static void dirty(uint32_t x, uint32_t y)
     }
 }
 
-Cons32DeviceStatus rm_font_load(uint32_t first, const uint8_t *data, uint32_t bytes)
+AevumDeviceStatus rm_font_load(uint32_t first, const uint8_t *data, uint32_t bytes)
 {
     if (!rm_compact) {
         return gfx_glyph_load(first, data, bytes);
     }
     if (first >= GLYPHS || bytes > (GLYPHS - first) * 16) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     memcpy(font[first], data, bytes);
     for (uint32_t y = 0; y < ROWS; y++) {
@@ -86,10 +86,10 @@ Cons32DeviceStatus rm_font_load(uint32_t first, const uint8_t *data, uint32_t by
             }
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)
+AevumDeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)
 {
     if (!rm_compact) {
         /* Full-profile glyphs have a separate map. This program is its
@@ -113,21 +113,21 @@ Cons32DeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint3
             count--;
         }
         if (!count) {
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
-        Cons32DeviceStatus status = gfx_glyph_cells(x, y, cells, count);
+        AevumDeviceStatus status = gfx_glyph_cells(x, y, cells, count);
         if (!status) {
             memcpy(row, cells, count * 4u);
         }
         return status;
     }
     if (y >= ROWS || x >= COLS || count > COLS - x) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t i = 0; i < count; i++) {
         uint32_t cell = cells[i];
         if ((cell & 4095) >= GLYPHS) {
-            return CONS32_DEVICE_INVALID;
+            return AEVUM_DEVICE_INVALID;
         }
         if (cell == grid[y][x + i]) {
             continue;
@@ -138,7 +138,7 @@ Cons32DeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint3
         }
         grid[y][x + i] = cell;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Closing the editor or manual restores the floor from the tile atlas.
@@ -158,7 +158,7 @@ static bool row_pixels(uint32_t y, uint32_t begin, uint32_t end)
         for (uint32_t x = 0; x < COLS; x++) {
             caption[x] = grid[y][x];
         }
-        return gfx_text(0, y * 16, caption, COLS, 35, CONS32_GFX_TRANSPARENT) == CONS32_DEVICE_OK;
+        return gfx_text(0, y * 16, caption, COLS, 35, AEVUM_GFX_TRANSPARENT) == AEVUM_DEVICE_OK;
     }
     for (uint32_t x = begin; x < end; x++) {
         uint32_t cell = grid[y][x];
@@ -181,7 +181,7 @@ static bool row_pixels(uint32_t y, uint32_t begin, uint32_t end)
         }
     }
     return gfx_raster_copy(begin * 8, y * 16, (const uint8_t *)strip, width, width, 16) ==
-           CONS32_DEVICE_OK;
+           AEVUM_DEVICE_OK;
 }
 
 bool rm_flush(void)
@@ -208,7 +208,7 @@ bool rm_flush(void)
             right[y] = 0;
         }
     }
-    return !changed || gfx_present(NULL) == CONS32_DEVICE_OK;
+    return !changed || gfx_present(NULL) == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -15,7 +15,7 @@
  * Ctrl+Alt+F1 shows the system console. A task is started on the second console by giving the
  * test task that console while it starts the task. */
 
-#define GRID_WORDS (CONS32_TEXT_COLUMNS * CONS32_TEXT_ROWS * VCON_CELL_BYTES / 4)
+#define GRID_WORDS (AEVUM_TEXT_COLUMNS * AEVUM_TEXT_ROWS * VCON_CELL_BYTES / 4)
 #define KEY(code, down) (0x01000000u | ((down) ? 0x10000u : 0u) | (code))
 #define CHARACTER_X 0x07000078u
 #define SCANCODE_A 4u
@@ -33,7 +33,7 @@ static VConsole *open_second(void)
     VConsole *c;
 
     kernel_lock();
-    c = vcon_open(CONS32_TEXT_COLUMNS, CONS32_TEXT_ROWS, (uint8_t *)second_cells, false);
+    c = vcon_open(AEVUM_TEXT_COLUMNS, AEVUM_TEXT_ROWS, (uint8_t *)second_cells, false);
     if (c != NULL) {
         input_console_open(c->id, &second_input);
     }

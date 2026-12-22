@@ -8,8 +8,8 @@
 #include "tiles.h"
 #include "factory-art.h"
 #include "view.h"
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -23,36 +23,36 @@ static struct {
 
 bool rm_scene_open(void)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
     memset(&motion, 0, sizeof(motion));
-    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+    if (gfx_caps(&caps) != AEVUM_DEVICE_OK) {
         return false;
     }
     if (rm_compact) {
         return rm_atlas(pixels, rotor_frames, palette);
     }
-    motion.pipeline = caps.driver == CONS32_GFX_DRIVER_V2;
-    Cons32GfxBackground factory = {0}, off = {0};
+    motion.pipeline = caps.driver == AEVUM_GFX_DRIVER_V2;
+    AevumGfxBackground factory = {0}, off = {0};
     factory.control = 1u | (3u << 1) | (2u << 4) | (1u << 6);
-    Cons32GfxComposition window = {1, BAY_X, BAY_Y, {BAY_X, BAY_Y, 640, 480}, BAY_KEY};
+    AevumGfxComposition window = {1, BAY_X, BAY_Y, {BAY_X, BAY_Y, 640, 480}, BAY_KEY};
     for (uint32_t i = 0; i < 16; i++) {
-        if (gfx_scene_palette_set(i, palette[i]) != CONS32_DEVICE_OK ||
-            gfx_scene_palette_set(16u + i, palette[i]) != CONS32_DEVICE_OK) {
+        if (gfx_scene_palette_set(i, palette[i]) != AEVUM_DEVICE_OK ||
+            gfx_scene_palette_set(16u + i, palette[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
     for (uint32_t at = 0; at < sizeof(pixels); at += 512u) {
         uint32_t bytes = sizeof(pixels) - at;
         if (gfx_tile_upload(at / 32u, pixels + at, bytes < 512u ? bytes : 512u) !=
-            CONS32_DEVICE_OK) {
+            AEVUM_DEVICE_OK) {
             return false;
         }
     }
-    return gfx_scene_size(640, 480, 0) == CONS32_DEVICE_OK &&
-           gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
-           gfx_scene_background(0, &factory) == CONS32_DEVICE_OK &&
-           gfx_scene_background(1, &off) == CONS32_DEVICE_OK &&
-           gfx_scene_compose(&window) == CONS32_DEVICE_OK;
+    return gfx_scene_size(640, 480, 0) == AEVUM_DEVICE_OK &&
+           gfx_sprites_disable(0, 128) == AEVUM_DEVICE_OK &&
+           gfx_scene_background(0, &factory) == AEVUM_DEVICE_OK &&
+           gfx_scene_background(1, &off) == AEVUM_DEVICE_OK &&
+           gfx_scene_compose(&window) == AEVUM_DEVICE_OK;
 }
 
 static int32_t relay_cell, lift_cell;
@@ -88,7 +88,7 @@ bool rm_scene_board(const uint8_t *board)
                 lift_cell = cell;
             }
         }
-        if (gfx_map_upload(0, (uint32_t)y * 128u, row, sizeof(aligned)) != CONS32_DEVICE_OK) {
+        if (gfx_map_upload(0, (uint32_t)y * 128u, row, sizeof(aligned)) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -101,7 +101,7 @@ static bool sprite(int slot, int x, int y, int tile, int extent)
         rm_tiles_sprite(slot, x, y, tile);
         return true;
     }
-    Cons32GfxSprite item = {0};
+    AevumGfxSprite item = {0};
     item.x = x;
     item.y = y;
     item.pivot_x = extent * 4;
@@ -109,8 +109,8 @@ static bool sprite(int slot, int x, int y, int tile, int extent)
     item.tile = (uint32_t)tile;
     item.width = (uint32_t)extent;
     item.height = (uint32_t)extent;
-    item.flags = CONS32_GFX_SPRITE_ENABLE;
-    return gfx_scene_sprite((uint32_t)slot, &item) == CONS32_DEVICE_OK;
+    item.flags = AEVUM_GFX_SPRITE_ENABLE;
+    return gfx_scene_sprite((uint32_t)slot, &item) == AEVUM_DEVICE_OK;
 }
 
 static uint32_t parked_cell, phase_shown;
@@ -122,10 +122,10 @@ static bool machinery(uint32_t phase)
         0x72e7c2, 0x65d6b3, 0x56bfa0, 0x48a78e, 0x40947f, 0x48a78e, 0x56bfa0, 0x65d6b3,
     };
     if (rm_compact) {
-        return gfx_palette_set(80 + 7, glow[phase % 8]) == CONS32_DEVICE_OK;
+        return gfx_palette_set(80 + 7, glow[phase % 8]) == AEVUM_DEVICE_OK;
     }
-    return gfx_scene_palette_set(16 + 7, glow[phase % 8]) == CONS32_DEVICE_OK &&
-           gfx_tile_upload(16 * GEAR, rotor_frames + (phase % 16) * 512u, 512) == CONS32_DEVICE_OK;
+    return gfx_scene_palette_set(16 + 7, glow[phase % 8]) == AEVUM_DEVICE_OK &&
+           gfx_tile_upload(16 * GEAR, rotor_frames + (phase % 16) * 512u, 512) == AEVUM_DEVICE_OK;
 }
 
 bool rm_scene_idle(void)
@@ -142,7 +142,7 @@ bool rm_scene_idle(void)
            sprite(0, (int)(parked_cell % FLOOR_W) * 32 + 16,
                   (int)(parked_cell / FLOOR_W) * 32 + 16 + bob[phase % 8], art, 4) &&
            (rm_compact ? rm_tiles_present(phase) :
-            gfx_scene_submit(&fence) == CONS32_DEVICE_OK && gfx_scene_wait(fence) == CONS32_DEVICE_OK);
+            gfx_scene_submit(&fence) == AEVUM_DEVICE_OK && gfx_scene_wait(fence) == AEVUM_DEVICE_OK);
 }
 
 static void slide(uint32_t from, uint32_t to)
@@ -170,21 +170,21 @@ static bool advance(void)
         return rm_tiles_present(phase_shown);
     }
     if (motion.pipeline) {
-        uint32_t event = motion.next < motion.count ? CONS32_GFX_FRAME_STARTED : CONS32_GFX_FRAME_PUBLISHED;
-        return gfx_scene_submit_next(0, &fence) == CONS32_DEVICE_OK &&
-               gfx_frame_wait(fence, event, 1000) == CONS32_DEVICE_OK;
+        uint32_t event = motion.next < motion.count ? AEVUM_GFX_FRAME_STARTED : AEVUM_GFX_FRAME_PUBLISHED;
+        return gfx_scene_submit_next(0, &fence) == AEVUM_DEVICE_OK &&
+               gfx_frame_wait(fence, event, 1000) == AEVUM_DEVICE_OK;
     }
-    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
-           gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+    return gfx_scene_submit(&fence) == AEVUM_DEVICE_OK &&
+           gfx_scene_wait(fence) == AEVUM_DEVICE_OK;
 }
 
 /* Let the HUD and the next pilot evaluation run between positions. The
  * last position is published before switching floors or entering an editor. */
 void rm_motion_tick(void)
 {
-    if (!motion.failed && motion.next < motion.count && motion.blank != *CONS32_VIDEO_FRAME) {
+    if (!motion.failed && motion.next < motion.count && motion.blank != *AEVUM_VIDEO_FRAME) {
         motion.failed = !advance();
-        motion.blank = *CONS32_VIDEO_FRAME;
+        motion.blank = *AEVUM_VIDEO_FRAME;
     }
 }
 
@@ -237,7 +237,7 @@ bool rm_scene_draw(const FactoryView *view, uint32_t previous)
     if (!view->running || !motion.pipeline) {
         return rm_motion_finish();
     }
-    motion.blank = *CONS32_VIDEO_FRAME - 1;
+    motion.blank = *AEVUM_VIDEO_FRAME - 1;
     rm_motion_tick();
     return !motion.failed;
 }

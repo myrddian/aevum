@@ -6,7 +6,7 @@
 
 #include "fixed.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 static LispWorld world;
 
@@ -79,7 +79,7 @@ int main(void)
         lisp_fixnum(-32768) || world.error != NULL) {
         return 4;
     }
-    cons32_puts("Lisp fixed-point boundaries and sine samples passed.\n");
+    aevum_puts("Lisp fixed-point boundaries and sine samples passed.\n");
     return 0;
 }
 

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -68,18 +68,18 @@ static bool drive(const SndSampleClip *clip, uint32_t capture_end)
     CHECK(snd_sample_clip_at(clip, 0, &origin, &handle) == 0 && handle != 0);
     for (;;) {
         SndEdge deadline;
-        Cons32DeviceStatus status = snd_next_deadline(&deadline);
-        if (status == CONS32_DEVICE_PENDING) {
+        AevumDeviceStatus status = snd_next_deadline(&deadline);
+        if (status == AEVUM_DEVICE_PENDING) {
             break;
         }
-        CHECK(status == CONS32_DEVICE_OK);
+        CHECK(status == AEVUM_DEVICE_OK);
         status = snd_wait(&deadline);
-        CHECK(status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING);
+        CHECK(status == AEVUM_DEVICE_OK || status == AEVUM_DEVICE_PENDING);
         RESULT[DEADLINE_LO] = deadline.low;
         RESULT[DEADLINE_HI] = deadline.high;
         RESULT[UPDATE]++;
         status = snd_update();
-        CHECK(status == CONS32_DEVICE_OK);
+        CHECK(status == AEVUM_DEVICE_OK);
     }
     CHECK(snd_sample_free(clip->play.sample) == 0);
     RESULT[END_EDGE] = TimeEdges();
@@ -100,9 +100,9 @@ int main(void)
     if (prepare(&clip, steps)) {
         RESULT[READY_EDGE] = TimeEdges();
         RESULT[PHASE] = READY;
-        while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+        while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
         }
-        uint32_t end = *CONS32_MAILBOX_RECEIVE;
+        uint32_t end = *AEVUM_MAILBOX_RECEIVE;
         RESULT[PHASE] = RUNNING;
         if (drive(&clip, end)) {
             SndEdge deadline = {end + 160000u, 0};

@@ -8,8 +8,8 @@ package debugui
 
 import "core:fmt"
 import "core:strings"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 IO_ROWS :: 23
 

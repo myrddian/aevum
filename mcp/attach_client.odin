@@ -24,19 +24,19 @@ forward_call :: proc(path: string, call: Reply, frame: []byte, long_run: bool) -
 	defer posix.close(fd)
 	start := time.tick_now()
 	if !connect_desktop(fd, &address, length, start) {
-		return tool_error(call, "CONS-32 desktop is unavailable. Open it with --listen for this socket")
+		return tool_error(call, "AEVUM desktop is unavailable. Open it with --listen for this socket")
 	}
 	if !send_request(fd, frame, start) {
-		return tool_error(call, "Could not send the complete request to the CONS-32 desktop")
+		return tool_error(call, "Could not send the complete request to the AEVUM desktop")
 	}
 	buffer: [MAX_RESPONSE_BYTES]byte
 	timeout := GUEST_RUN_WALL if long_run else ATTACH_TIMEOUT
 	response, ok := receive_response(fd, buffer[:], start, timeout)
 	if !ok {
-		return tool_error(call, "CONS-32 desktop did not reply. The request may have run")
+		return tool_error(call, "AEVUM desktop did not reply. The request may have run")
 	}
 	if !response_matches(response, call.id) {
-		return tool_error(call, "CONS-32 desktop returned an invalid reply. The request may have run")
+		return tool_error(call, "AEVUM desktop returned an invalid reply. The request may have run")
 	}
 	return write_frame(call, response)
 }

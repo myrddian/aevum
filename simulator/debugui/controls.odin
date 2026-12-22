@@ -7,7 +7,7 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 import mu "vendor:microui"
 
 // The word buttons at the right end of the command row (archive/adr/0014-host-debugger.md,

@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `/BIN/VI`, a small vim-style full-screen editor for CONS-32, as ADR 0015 lists it. It has normal, insert and command modes, the listed motions and edits, one level of undo, search, and `:w`, `:q`, `:wq` and `:q!`.
+**Goal:** `/BIN/VI`, a small vim-style full-screen editor for ÆVUM, as ADR 0015 lists it. It has normal, insert and command modes, the listed motions and edits, one level of undo, search, and `:w`, `:q`, `:wq` and `:q!`.
 
 **Architecture:**
 - **Program.** A HolyC32 program in `system/tools/vi/`, split by responsibility:

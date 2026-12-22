@@ -66,14 +66,14 @@ static void run_to_vector(Bench *bench)
 {
     for (uint32_t edge = 0; edge < 200; edge++) {
         assert(run_edges(bench, 1) == 1);
-        if (bench_observe(bench, CONS32_MICRO_PC) == FAULT_VECTOR_ADDRESS) {
+        if (bench_observe(bench, AEVUM_MICRO_PC) == FAULT_VECTOR_ADDRESS) {
             break;
         }
     }
-    assert(bench_observe(bench, CONS32_MICRO_PC) == FAULT_VECTOR_ADDRESS);
-    assert(bench_observe(bench, CONS32_PHASE) == CONS32_EXECUTE);
-    assert(bench_observe(bench, CONS32_FAULT) == CONS32_NO_FAULT);
-    assert(bench_observe(bench, CONS32_FAULT_VECTOR) == 1);
+    assert(bench_observe(bench, AEVUM_MICRO_PC) == FAULT_VECTOR_ADDRESS);
+    assert(bench_observe(bench, AEVUM_PHASE) == AEVUM_EXECUTE);
+    assert(bench_observe(bench, AEVUM_FAULT) == AEVUM_NO_FAULT);
+    assert(bench_observe(bench, AEVUM_FAULT_VECTOR) == 1);
 }
 
 /* The last logged transaction got ERROR at address on the edge that entered the vector. */
@@ -81,15 +81,15 @@ static void expect_error_edge(const Bench *bench, uint32_t address)
 {
     assert(bench->logged > 0);
     const BusEvent *last = &bench->log[bench->logged - 1];
-    assert(last->address == address && (last->response & CONS32_BUS_ERROR));
-    assert(last->clock == bench_observe(bench, CONS32_CLOCKS));
+    assert(last->address == address && (last->response & AEVUM_BUS_ERROR));
+    assert(last->clock == bench_observe(bench, AEVUM_CLOCKS));
 }
 
 static void expect_halt_at_vector(Bench *bench, uint32_t address)
 {
     run_edges(bench, 50);
-    assert(bench_observe(bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(bench, CONS32_MICRO_PC) == VECTOR_HALT);
+    assert(bench_observe(bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(bench, AEVUM_MICRO_PC) == VECTOR_HALT);
     assert(bench_a(bench, 2) == address);
 }
 
@@ -100,18 +100,18 @@ static void fault_own_load_enters_vector7(void)
     start(&bench, code, sizeof code / sizeof *code);
     run_to_vector(&bench);
     expect_error_edge(&bench, UNMAPPED);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == UNMAPPED);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == UNMAPPED);
     /* The LOAD microword is suppressed: no destination write, no NATIVE dispatch. */
-    assert(bench_observe(&bench, CONS32_TOS) == UNMAPPED);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 3);
-    assert(bench_observe(&bench, CONS32_IR) == OP_LOAD);
-    assert(bench_observe(&bench, CONS32_IR_ADDRESS) == 8);
-    assert(bench_observe(&bench, CONS32_NPC) == 10);
+    assert(bench_observe(&bench, AEVUM_TOS) == UNMAPPED);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 3);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_LOAD);
+    assert(bench_observe(&bench, AEVUM_IR_ADDRESS) == 8);
+    assert(bench_observe(&bench, AEVUM_NPC) == 10);
     uint32_t value = 1;
-    assert(cons32_cpu_stack_buffer(bench.cpu, 0, &value) && value == UNMAPPED);
-    assert(!cons32_cpu_stack_buffer(bench.cpu, 1, &value) && value == 0);
-    assert(!cons32_cpu_stack_buffer(bench.cpu, CONS32_STACK_BUFFER_WORDS, &value));
+    assert(aevum_cpu_stack_buffer(bench.cpu, 0, &value) && value == UNMAPPED);
+    assert(!aevum_cpu_stack_buffer(bench.cpu, 1, &value) && value == 0);
+    assert(!aevum_cpu_stack_buffer(bench.cpu, AEVUM_STACK_BUFFER_WORDS, &value));
     expect_halt_at_vector(&bench, UNMAPPED);
     bench_free(&bench);
 }
@@ -125,10 +125,10 @@ static void fault_after_write_back_resets_coherence(void)
     run_to_vector(&bench);
     expect_error_edge(&bench, 0x3EFFFD);
     assert(peek(&bench, 0x3EFFFC) == 5);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
     assert(words);
-    cons32_cpu_save(bench.cpu, words);
+    aevum_cpu_save(bench.cpu, words);
     assert(words[29] == 0 && words[30] == 0);
     free(words);
     bench_free(&bench);
@@ -141,10 +141,10 @@ static void fault_poisoned_prefetch_enters_vector7(void)
     const uint16_t code[] = {OP_FV, LONG_SLOTS(OP_JMP, UNMAPPED)};
     start(&bench, code, sizeof code / sizeof *code);
     run_to_vector(&bench);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == UNMAPPED);
-    assert(bench_observe(&bench, CONS32_NPC) == UNMAPPED);
-    assert(bench_observe(&bench, CONS32_IR) == OP_JMP);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 2);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == UNMAPPED);
+    assert(bench_observe(&bench, AEVUM_NPC) == UNMAPPED);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_JMP);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 2);
     expect_halt_at_vector(&bench, UNMAPPED);
     bench_free(&bench);
 
@@ -153,11 +153,11 @@ static void fault_poisoned_prefetch_enters_vector7(void)
     start(&bench, edge, sizeof edge / sizeof *edge);
     poke(&bench, 0xFFFFFC, 0x01fe);
     run_to_vector(&bench);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == UNMAPPED);
-    assert(bench_observe(&bench, CONS32_NPC) == 0xFFFFFC);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3F0000);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 2);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == UNMAPPED);
+    assert(bench_observe(&bench, AEVUM_NPC) == 0xFFFFFC);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3F0000);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 2);
     bench_free(&bench);
 }
 
@@ -170,9 +170,9 @@ static void fault_stack_fill_enters_vector7(void)
     start(&bench, fill_code, sizeof fill_code / sizeof *fill_code);
     run_to_vector(&bench);
     expect_error_edge(&bench, 0x3EFFFA);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == 0x3EFFFA);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
-    assert(bench_observe(&bench, CONS32_IR) == OP_PEEK);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == 0x3EFFFA);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_PEEK);
     assert(bench_a(&bench, 1) == 0);
     bench_free(&bench);
 }
@@ -182,7 +182,7 @@ static void m_source_28_reads_latch(void)
     Bench bench;
     start(&bench, fill_code, sizeof fill_code / sizeof *fill_code);
     expect_halt_at_vector(&bench, 0x3EFFFA);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == 0x3EFFFA);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == 0x3EFFFA);
     bench_free(&bench);
 }
 
@@ -192,7 +192,7 @@ static void m_source_29_reads_ir_address(void)
     const uint16_t code[] = {SHORT_SLOT(OP_LIT, 7), OP_READIR, OP_HALT};
     start(&bench, code, sizeof code / sizeof *code);
     run_edges(&bench, 100);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(bench_a(&bench, 1) == 2);
     bench_free(&bench);
 }
@@ -200,9 +200,9 @@ static void m_source_29_reads_ir_address(void)
 static void expect_stopped(Bench *bench, uint32_t fault)
 {
     run_edges(bench, 200);
-    assert(bench_observe(bench, CONS32_PHASE) == CONS32_FAULTED);
-    assert(bench_observe(bench, CONS32_FAULT) == fault);
-    assert(bench_observe(bench, CONS32_FAULT_ADDRESS) == 0);
+    assert(bench_observe(bench, AEVUM_PHASE) == AEVUM_FAULTED);
+    assert(bench_observe(bench, AEVUM_FAULT) == fault);
+    assert(bench_observe(bench, AEVUM_FAULT_ADDRESS) == 0);
 }
 
 /* FAULT_VECTOR clear in native mode: the v1 and v2 behaviour. */
@@ -211,16 +211,16 @@ static void fault_vector_clear_still_faults(void)
     Bench bench;
     const uint16_t code[] = {LONG_SLOTS(OP_LIT, UNMAPPED), OP_LOAD, OP_HALT};
     start(&bench, code, sizeof code / sizeof *code);
-    expect_stopped(&bench, CONS32_MEMORY_ERROR);
-    assert(bench_observe(&bench, CONS32_FAULT_VECTOR) == 0);
-    assert(bench_observe(&bench, CONS32_TOS) == UNMAPPED);
+    expect_stopped(&bench, AEVUM_MEMORY_ERROR);
+    assert(bench_observe(&bench, AEVUM_FAULT_VECTOR) == 0);
+    assert(bench_observe(&bench, AEVUM_TOS) == UNMAPPED);
     /* With FAULT_VECTOR set, that Memory_Error would have entered vector 7. */
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
     assert(words);
-    cons32_cpu_save(bench.cpu, words);
-    assert(cons32_cpu_restore(bench.cpu, words) == 1);
+    aevum_cpu_save(bench.cpu, words);
+    assert(aevum_cpu_restore(bench.cpu, words) == 1);
     words[40] = 1;
-    assert(cons32_cpu_restore(bench.cpu, words) == 0);
+    assert(aevum_cpu_restore(bench.cpu, words) == 0);
     free(words);
     bench_free(&bench);
 }
@@ -238,10 +238,10 @@ static void fault_outside_native_mode_still_faults(void)
     emit(&program, load);
     Bench bench;
     bench_init(&bench, &program);
-    expect_stopped(&bench, CONS32_MEMORY_ERROR);
-    assert(bench_observe(&bench, CONS32_FAULT_VECTOR) == 1);
-    assert(bench_observe(&bench, CONS32_NATIVE_MODE) == 0);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == 3);
+    expect_stopped(&bench, AEVUM_MEMORY_ERROR);
+    assert(bench_observe(&bench, AEVUM_FAULT_VECTOR) == 1);
+    assert(bench_observe(&bench, AEVUM_NATIVE_MODE) == 0);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == 3);
     bench_free(&bench);
 }
 
@@ -250,28 +250,28 @@ static void fault_other_faults_unchanged(void)
     Bench bench;
     const uint16_t missing[] = {OP_FV, OP_UNSET};
     start(&bench, missing, sizeof missing / sizeof *missing);
-    expect_stopped(&bench, CONS32_DISPATCH_MISSING);
+    expect_stopped(&bench, AEVUM_DISPATCH_MISSING);
     bench_free(&bench);
 
     const uint16_t trap[] = {OP_FV, OP_TRAPOP};
     start(&bench, trap, sizeof trap / sizeof *trap);
-    expect_stopped(&bench, CONS32_MICRO_TRAP);
-    assert(bench_observe(&bench, CONS32_FAULT_VECTOR) == 1);
+    expect_stopped(&bench, AEVUM_MICRO_TRAP);
+    assert(bench_observe(&bench, AEVUM_FAULT_VECTOR) == 1);
     bench_free(&bench);
 }
 
 static void fault_decode_and_signals(void)
 {
     Microinstruction out;
-    assert(cons32_cpu_abi_version() == 23);
-    assert(cons32_decode(mw((Microinstruction){.m = 28, .width = 1}), &out));
+    assert(aevum_cpu_abi_version() == 23);
+    assert(aevum_decode(mw((Microinstruction){.m = 28, .width = 1}), &out));
     assert(out.m == M_FAULT_ADDRESS);
-    assert(cons32_decode(mw((Microinstruction){.m = 29, .width = 1}), &out));
+    assert(aevum_decode(mw((Microinstruction){.m = 29, .width = 1}), &out));
     assert(out.m == M_IR_ADDRESS);
-    assert(!cons32_decode(mw((Microinstruction){.m = 30, .width = 1}), &out));
-    assert(cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 27)), &out));
+    assert(!aevum_decode(mw((Microinstruction){.m = 30, .width = 1}), &out));
+    assert(aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 27)), &out));
     assert(out.dest == DEST_FAULT_VECTOR);
-    assert(!cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
+    assert(!aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
 
     /* ONE -> FAULT_VECTOR sets it, FOUR (bit 0 clear) clears it, reset clears it. */
     Program program;
@@ -281,11 +281,11 @@ static void fault_decode_and_signals(void)
     Bench bench;
     bench_init(&bench, &program);
     assert(run_edges(&bench, 2) == 2);
-    assert(bench_observe(&bench, CONS32_FAULT_VECTOR) == 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_VECTOR) == 1);
     assert(run_edges(&bench, 1) == 1);
-    assert(bench_observe(&bench, CONS32_FAULT_VECTOR) == 0);
+    assert(bench_observe(&bench, AEVUM_FAULT_VECTOR) == 0);
     assert(run_edges(&bench, 2) == 1);
-    assert(bench_observe(&bench, CONS32_BUS_PROFILE) == 1);
+    assert(bench_observe(&bench, AEVUM_BUS_PROFILE) == 1);
     bench_free(&bench);
 }
 
@@ -295,36 +295,36 @@ static void snapshot_v5_round_trip_keeps_latch(void)
     Bench bench;
     start(&bench, fill_code, sizeof fill_code / sizeof *fill_code);
     run_to_vector(&bench);
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
-    void *copy = calloc(1, cons32_cpu_size());
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
+    void *copy = calloc(1, aevum_cpu_size());
     assert(words && copy);
-    cons32_cpu_save(bench.cpu, words);
+    aevum_cpu_save(bench.cpu, words);
     assert(words[39] == 0x3EFFFA && words[40] == 1);
-    cons32_cpu_init(copy);
-    assert(cons32_cpu_restore(copy, words) == 1);
-    assert(cons32_cpu_observe(copy, CONS32_FAULT_ADDRESS) == 0x3EFFFA);
-    assert(cons32_cpu_observe(copy, CONS32_FAULT_VECTOR) == 1);
-    assert(cons32_cpu_observe(copy, CONS32_MICRO_PC) == FAULT_VECTOR_ADDRESS);
+    aevum_cpu_init(copy);
+    assert(aevum_cpu_restore(copy, words) == 1);
+    assert(aevum_cpu_observe(copy, AEVUM_FAULT_ADDRESS) == 0x3EFFFA);
+    assert(aevum_cpu_observe(copy, AEVUM_FAULT_VECTOR) == 1);
+    assert(aevum_cpu_observe(copy, AEVUM_MICRO_PC) == FAULT_VECTOR_ADDRESS);
 
     words[40] = 2;
-    assert(cons32_cpu_restore(copy, words) == 0);
+    assert(aevum_cpu_restore(copy, words) == 0);
     words[40] = 1;
     words[39] = UINT64_C(1) << 32;
-    assert(cons32_cpu_restore(copy, words) == 0);
+    assert(aevum_cpu_restore(copy, words) == 0);
     words[39] = 0x3EFFFA;
     words[53] = 1;
-    assert(cons32_cpu_restore(copy, words) == 0);
+    assert(aevum_cpu_restore(copy, words) == 0);
 
     /* A reset CPU holds neither. */
-    cons32_cpu_reset(copy);
-    cons32_cpu_save(copy, words);
+    aevum_cpu_reset(copy);
+    aevum_cpu_save(copy, words);
     assert(words[39] == 0 && words[40] == 0);
     words[39] = 4;
-    assert(cons32_cpu_restore(copy, words) == 0);
+    assert(aevum_cpu_restore(copy, words) == 0);
     words[39] = 0;
     words[40] = 1;
-    assert(cons32_cpu_restore(copy, words) == 0);
-    assert(cons32_cpu_observe(copy, CONS32_FAULT_ADDRESS) == 0);
+    assert(aevum_cpu_restore(copy, words) == 0);
+    assert(aevum_cpu_observe(copy, AEVUM_FAULT_ADDRESS) == 0);
     free(copy);
     free(words);
     bench_free(&bench);

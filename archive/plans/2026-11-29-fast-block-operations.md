@@ -21,7 +21,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Task 5** records the results in the ADR.
 
 **Tech Stack:**
-- microcode (`.uasm`, assembled by `cons32-microasm`);
+- microcode (`.uasm`, assembled by `aevum-microasm`);
 - C17 hardware model;
 - Odin tests and bench tools;
 - the C compiler subset;
@@ -60,7 +60,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   | MOVEK, each further byte | ≤ 10 |
   | Longest span without an interrupt point | ≤ 937 |
   | `test-emulator-performance` guest MHz | no lower than before |
-- **Program code stays high-level.** Programs reach the new operations only through `system/include/cons32_block.h`. Only that header and libc's `profile/memory.c` use the block builtins.
+- **Program code stays high-level.** Programs reach the new operations only through `system/include/aevum_block.h`. Only that header and libc's `profile/memory.c` use the block builtins.
 - **Size limits:** split `.uasm` files along operations, following the coding standard's file limits.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
@@ -173,24 +173,24 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - **Compiler:** `compiler/builtins.c`, adding `__builtin_mover`, `__builtin_fillr` and `__builtin_movek`, each `unsigned (void *desc)`.
-- **Arch header:** `system/include/cons32_block.h` (new).
+- **Arch header:** `system/include/aevum_block.h` (new).
 - **libc:** `compiler/runtime/profile/memory.c`, for the crossover constants.
 - **Tests:** `tests/kernel/programs/blockrect.c` (new), run by a new `tests/integration/kernel/block_rect.sh` in `test-block-access`.
 
 **Interfaces:**
 - **Consumes:** Task 3's opcodes and descriptor.
 - **Produces:**
-  - **`Cons32Rect`**, a struct whose 8 fields match the descriptor words in order;
-  - **`int32_t cons32_copy_rect(Cons32Rect *r)`**, **`int32_t cons32_fill_rect(Cons32Rect *r)`** and **`int32_t cons32_copy_rect_key(Cons32Rect *r)`**, each returning the operation's result;
-  - **`void cons32_rect_set(Cons32Rect *r, void *dst, const void *src, uint32_t dst_stride, uint32_t src_stride, uint32_t width, uint32_t rows)`**, which zeroes word 6.
+  - **`AevumRect`**, a struct whose 8 fields match the descriptor words in order;
+  - **`int32_t aevum_copy_rect(AevumRect *r)`**, **`int32_t aevum_fill_rect(AevumRect *r)`** and **`int32_t aevum_copy_rect_key(AevumRect *r)`**, each returning the operation's result;
+  - **`void aevum_rect_set(AevumRect *r, void *dst, const void *src, uint32_t dst_stride, uint32_t src_stride, uint32_t width, uint32_t rows)`**, which zeroes word 6.
 
   These are static inline functions in the header, so programs never name a builtin.
 
-- [ ] **Step 1: Write the failing test.** `blockrect.c`, run under the kernel, copies a 64 × 48 RAM sprite onto a RAM surface with `cons32_copy_rect_key` and checks the bytes.
+- [ ] **Step 1: Write the failing test.** `blockrect.c`, run under the kernel, copies a 64 × 48 RAM sprite onto a RAM surface with `aevum_copy_rect_key` and checks the bytes.
 - [ ] **Step 2: Run** `LC_ALL=C make test-block-access`. Expect FAIL.
 - [ ] **Step 3: Implement.** Run `make bench-libc-profile`, a measurement and not a test, and set `COPY_MIN`, `OVERLAP_MIN` and `FILL_MIN` from the crossover it prints.
 - [ ] **Step 4: Run** `LC_ALL=C make test`. Expect PASS.
-- [ ] **Step 5: Commit** `c: rectangle builtins, cons32_block.h, libc crossovers retuned`.
+- [ ] **Step 5: Commit** `c: rectangle builtins, aevum_block.h, libc crossovers retuned`.
 
 ### Task 5: Record the results
 

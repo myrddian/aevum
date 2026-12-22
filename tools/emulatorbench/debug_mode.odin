@@ -8,9 +8,9 @@ package emulatorbench
 
 import "core:fmt"
 import "core:os"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
-// CONS32_EMULATOR_DEBUG measures the machine as a debugger or profiler drives it. Unset, the
+// AEVUM_EMULATOR_DEBUG measures the machine as a debugger or profiler drives it. Unset, the
 // bench runs frames as the desktop does with no debugger attached.
 Debug_Mode :: enum {
 	None,
@@ -25,7 +25,7 @@ UNUSED_BREAKPOINT :: 0x00fffffe
 FRAME_CLOCKS :: 266_667
 
 debug_mode :: proc() -> (Debug_Mode, bool) {
-	switch os.get_env("CONS32_EMULATOR_DEBUG", context.temp_allocator) {
+	switch os.get_env("AEVUM_EMULATOR_DEBUG", context.temp_allocator) {
 	case "":
 		return .None, true
 	case "breakpoint":
@@ -35,7 +35,7 @@ debug_mode :: proc() -> (Debug_Mode, bool) {
 	case "exact-profile":
 		return .Exact_Profile, true
 	}
-	fmt.eprintln("CONS32_EMULATOR_DEBUG must be breakpoint, profile or exact-profile")
+	fmt.eprintln("AEVUM_EMULATOR_DEBUG must be breakpoint, profile or exact-profile")
 	return .None, false
 }
 

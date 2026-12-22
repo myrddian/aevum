@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add the ADR 0013 graphics device to CONS-32:
+**Goal:** Add the ADR 0013 graphics device to ÆVUM:
 - a 1024 × 768 raster mode beside the unchanged 640 × 480 one;
 - a tile and sprite scene engine with two backgrounds (one affine), 128 sprites up to 512 × 512 and a budgeted, double-buffered render published at virtual vertical blank;
 - keyed, clipped and scaled scene presentation, built in one C composition path that SDL and the headless export share.
@@ -17,9 +17,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Architecture:**
 - **Hardware model.** Device state and every rendered pixel come from new C17 files `hardware/devices/video_*.c`. They work on a graphics block appended to the canonical device array.
 - **Odin.** The host routes the new bus window, schedules edges, presents in SDL and writes PPM files. It never draws.
-- **Composition.** `cons32_video_compose` is the single path from device state to RGB. The Odin text drawing moves into it.
+- **Composition.** `aevum_video_compose` is the single path from device state to RGB. The Odin text drawing moves into it.
 
-**Tech Stack:** C17 (Apple clang), Odin `dev-2026-06`, SDL2, POSIX sh, jq, and `cons32cc` for the guest fixture and the demo.
+**Tech Stack:** C17 (Apple clang), Odin `dev-2026-06`, SDL2, POSIX sh, jq, and `aevumcc` for the guest fixture and the demo.
 
 **Spec:** The [graphics design](../designs/2026-11-26-graphics-design.md) is normative for every value below, and [ADR 0013](../adr/0013-graphics-device.md) explains why. Read both, then `spec/devices/mmio-v2.md`, `spec/devices/mmio-v3.md`, `spec/snapshots/format-v6.md`, `spec/abi/c-odin-v8.md`, `hardware/devices/` and `simulator/machine/`.
 
@@ -28,11 +28,11 @@ and independent review decisions.
 
 ## Global Constraints
 
-- **Versions:** ABI **v9** (`CONS32_ABI_VERSION` 9, Odin `ABI_VERSION :: 9`), snapshot **v7** (header `43 33 32 53 07 00 00 00`, 29,512,840 bytes), peripherals **v4** and bus memory **v3**. `CONS32_DEVICE_BYTES` is 12,560,128 and the graphics block starts at device offset 10,821,120.
+- **Versions:** ABI **v9** (`AEVUM_ABI_VERSION` 9, Odin `ABI_VERSION :: 9`), snapshot **v7** (header `43 33 32 53 07 00 00 00`, 29,512,840 bytes), peripherals **v4** and bus memory **v3**. `AEVUM_DEVICE_BYTES` is 12,560,128 and the graphics block starts at device offset 10,821,120.
 - **Do not touch** `hardware/cpu/`, `microcode/`, the native ISA or the sound files, except for the IRQ mask. Do not change any legacy offset, address, reset value or timing.
 - **Windows:**
-  - The video registers are at `F005C000–F005C0FF` in the 0-wait peripheral window. They are aligned full-word accesses served by `cons32_devices_bus`.
-  - The graphics window `F0100000–F02FFFFF` takes one wait edge, so an access takes 3 edges. Its regions take byte lanes and are served by `cons32_video_bus`. Unclaimed addresses return ERROR.
+  - The video registers are at `F005C000–F005C0FF` in the 0-wait peripheral window. They are aligned full-word accesses served by `aevum_devices_bus`.
+  - The graphics window `F0100000–F02FFFFF` takes one wait edge, so an access takes 3 edges. Its regions take byte lanes and are served by `aevum_video_bus`. Unclaimed addresses return ERROR.
 - **Refusals:** tile and map RAM writes return ERROR while STATUS is busy (1). SUBMIT returns ERROR unless the state is idle (0) and the value is 1. Out-of-range register values and set reserved bits return ERROR and change nothing.
 - **Clock:** the video accumulator adds 60 per device tick and completes a VB at 16,000,000. VBs fall on edges 266,667, 533,334 and 800,000 after reset, and 60 VBs on edge 16,000,000.
 - **Render duration:** `D = 512 + ceil(B / 8) + ceil(S / 4)`. The maximum is 175,616. The submit edge's tick counts as the first edge.
@@ -59,16 +59,16 @@ and independent review decisions.
 | File | Responsibility |
 | --- | --- |
 | `spec/bus/memory-v3.md`, `spec/devices/mmio-v4.md`, `spec/snapshots/format-v7.md`, `spec/abi/c-odin-v9.md` | Normative specifications, transcribed from the design |
-| `hardware/include/cons32_devices.h` | Public layout constants, ABI v9 declarations |
+| `hardware/include/aevum_devices.h` | Public layout constants, ABI v9 declarations |
 | `hardware/devices/video_internal.h` | Video word indices, offsets, `Video_Box`, `Sprite_Plan`, internal prototypes |
-| `hardware/devices/video_registers.c` | Register decode, write validation, `cons32_video_peek` |
-| `hardware/devices/video_window.c` | `cons32_video_bus`: graphics window regions, wait edge, busy refusal |
+| `hardware/devices/video_registers.c` | Register decode, write validation, `aevum_video_peek` |
+| `hardware/devices/video_window.c` | `aevum_video_bus`: graphics window regions, wait edge, busy refusal |
 | `hardware/devices/video_frame.c` | `video_reset`, `video_tick` (countdown, VB latch and publish, IRQ 6), `video_submit` |
 | `hardware/devices/video_tile.c` | `video_tile_pixel`, `video_floor_div17`, `video_mod` |
 | `hardware/devices/video_background.c` | Text and affine background sampling |
 | `hardware/devices/video_sprite.c` | Sprite box, cost and sampling |
 | `hardware/devices/video_render.c` | Sprite acceptance, duration, painter's order into the back buffer |
-| `hardware/devices/video_compose.c` | `cons32_video_compose`: raster, keyed scene window |
+| `hardware/devices/video_compose.c` | `aevum_video_compose`: raster, keyed scene window |
 | `hardware/devices/video_text.c` | Text plane and cursor composition, moved from `simulator/machine/text.odin` |
 | `hardware/devices/video_valid.c` | `video_valid` for snapshot restore |
 | `tests/components/video_test.h`, `video_*_test.c`, `video_main.c` | C fixtures, built as `build/video-tests` |
@@ -77,8 +77,8 @@ and independent review decisions.
 | `simulator/machine/video_test.odin` | Wait edges, legacy frame, snapshot replay |
 | `simulator/desktop/options.odin` | Desktop option parsing (`--once`, `--vblanks`, `--frame`) |
 | `tools/videobench/main.odin` | Host wall-clock benchmark |
-| `compiler/runtime/include/cons32.h` | Guest register and window macros and descriptor packing |
-| `compiler/runtime/include/cons32_affine.h` | Opt-in affine box helper |
+| `compiler/runtime/include/aevum.h` | Guest register and window macros and descriptor packing |
+| `compiler/runtime/include/aevum_affine.h` | Opt-in affine box helper |
 | `tests/integration/graphics/fixture.c` | Compiled guest fixture: priority, clip, budget and counters |
 | `examples/graphics/{demo.h,desktop.c,scenery.c,emblem.c,trig.c}` | The end-to-end demo |
 | `tests/integration/graphics.sh` | Monitor export, probes, replay and benchmark smoke run |
@@ -92,15 +92,15 @@ Settle every version number before any behavior exists, while keeping legacy beh
 **Files:**
 - Create: `spec/bus/memory-v3.md`, `spec/devices/mmio-v4.md`, `spec/snapshots/format-v7.md`, `spec/abi/c-odin-v9.md`
 - Create: `hardware/devices/video_internal.h`, `hardware/devices/video_frame.c` (reset only), `hardware/devices/video_valid.c` (register words only)
-- Modify: `hardware/include/cons32.h` (ABI 9), `hardware/include/cons32_devices.h`, `hardware/devices/internal.h` (`IRQ_MASK` `7F`, `IRQ_VBLANK`), `hardware/devices/devices.c` (reset and valid call video), `simulator/bindings/cpu.odin`, `simulator/machine/snapshot.odin` (header `\x07`)
+- Modify: `hardware/include/aevum.h` (ABI 9), `hardware/include/aevum_devices.h`, `hardware/devices/internal.h` (`IRQ_MASK` `7F`, `IRQ_VBLANK`), `hardware/devices/devices.c` (reset and valid call video), `simulator/bindings/cpu.odin`, `simulator/machine/snapshot.odin` (header `\x07`)
 - Modify: `tests/components/test_devices.c:236-237` (expect `0x65`), `simulator/machine/snapshot_test.odin` and `sound_snapshot_test.odin` (sizes and offsets), `tests/integration/*.sh` (any snapshot size)
 - Test: `tests/components/video_main.c`, `tests/components/video_layout_test.c`, Makefile target `build/video-tests` added to `test-devices`
 
 **Interfaces:**
-- Produces, in `cons32_devices.h`:
-  - `CONS32_VIDEO_OFFSET` (10821120), `CONS32_VIDEO_WORDS` (64), `CONS32_HIRES_OFFSET`, `CONS32_TILE_OFFSET`, `CONS32_MAP_OFFSET`, `CONS32_SPRITE_OFFSET`, `CONS32_SCENE_PALETTE_OFFSET`, `CONS32_SCENE_OFFSET`, all at the design's payload offsets
-  - `CONS32_HIRES_WIDTH` 1024, `CONS32_HIRES_HEIGHT` 768, `CONS32_SCENE_STRIDE` 640, `CONS32_SCENE_BYTES` 307200
-  - `CONS32_GFX_BASE`, `CONS32_GFX_END`, `CONS32_VIDEO_BASE`, `CONS32_COMPOSE_MAX_BYTES`, `CONS32_SPRITE_BUDGET` 393216
+- Produces, in `aevum_devices.h`:
+  - `AEVUM_VIDEO_OFFSET` (10821120), `AEVUM_VIDEO_WORDS` (64), `AEVUM_HIRES_OFFSET`, `AEVUM_TILE_OFFSET`, `AEVUM_MAP_OFFSET`, `AEVUM_SPRITE_OFFSET`, `AEVUM_SCENE_PALETTE_OFFSET`, `AEVUM_SCENE_OFFSET`, all at the design's payload offsets
+  - `AEVUM_HIRES_WIDTH` 1024, `AEVUM_HIRES_HEIGHT` 768, `AEVUM_SCENE_STRIDE` 640, `AEVUM_SCENE_BYTES` 307200
+  - `AEVUM_GFX_BASE`, `AEVUM_GFX_END`, `AEVUM_VIDEO_BASE`, `AEVUM_COMPOSE_MAX_BYTES`, `AEVUM_SPRITE_BUDGET` 393216
 - Produces, in `video_internal.h`:
   - `enum video_word`, using the design's word table: `VIDEO_RASTER` = 0 … `VIDEO_PRESENT_KEY` = 17, `VIDEO_DISPLAY_CONTROL` = 18 … `VIDEO_DISPLAY_KEY` = 22, `VIDEO_STATE` = 23, `VIDEO_REMAINING`, `VIDEO_ACCUMULATOR`, `VIDEO_FRAME`, `VIDEO_PUBLISHED`, `VIDEO_FRONT`, `VIDEO_SPRITE_RESULT`, `VIDEO_SPRITE_SAMPLES`, `VIDEO_RENDER_EDGES`, `VIDEO_BACK_SIZE`, `VIDEO_FRONT_SIZE` and `VIDEO_DROPPED` = 34
   - `uint32_t video_read(const uint8_t *state, enum video_word word)` and `void video_write(uint8_t *state, enum video_word word, uint32_t value)`
@@ -108,8 +108,8 @@ Settle every version number before any behavior exists, while keeping legacy beh
 
 - [ ] **Step 1: Write the four spec files.** Transcribe the design. Each names its predecessor (memory v2, mmio v3, format v6, c-odin v8) and lists only what changes. `mmio-v4.md` carries the register map, the tile, map and descriptor formats, the transform formulas, priority, the budget, timing and composition. `format-v7.md` carries the payload table, the video words and restore validation.
 - [ ] **Step 2: Write the failing layout tests** in `video_layout_test.c`:
-  - `layout_constants`: `CONS32_DEVICE_BYTES == 12560128`, `CONS32_SCENE_OFFSET + 2 * CONS32_SCENE_BYTES == CONS32_DEVICE_BYTES` and `cons32_cpu_abi_version() == 9`.
-  - `video_reset_values`: after `cons32_devices_reset` on a zeroed array:
+  - `layout_constants`: `AEVUM_DEVICE_BYTES == 12560128`, `AEVUM_SCENE_OFFSET + 2 * AEVUM_SCENE_BYTES == AEVUM_DEVICE_BYTES` and `aevum_cpu_abi_version() == 9`.
+  - `video_reset_values`: after `aevum_devices_reset` on a zeroed array:
     - `video_read` SCENE_SIZE = `0x01E00280`, BG1_PA = BG1_PD = `0x00010000` and CLIP_SIZE = `0x03000400`;
     - display CLIP_SIZE = `0x03000400`, and the back and front sizes = `0x01E00280`;
     - scene palette entry 255 = `0x00FFFFFF` and entry 3 = `0x000000FF`, the RGB332 rule;
@@ -117,7 +117,7 @@ Settle every version number before any behavior exists, while keeping legacy beh
   - `video_reset_clears_vram`: set a byte in each region, reset, and expect 0 everywhere except the palettes. The disk and sample RAM bytes survive.
   - `irq_enable_seven_bits`: an IRQ ENABLE write of `0xFFFFFFE5` reads back `0x65`.
 - [ ] **Step 3: Run `make build/video-tests && build/video-tests`.** Expected: a compile failure on the missing constants.
-- [ ] **Step 4: Implement the constants, `video_reset` and register-word `video_valid`.** For now, valid means reset-shaped ranges for words 0–34 and reserved words zero, and Task 10 completes it. `devices.c` calls `video_reset` from `cons32_devices_reset` and `video_valid` from `cons32_devices_valid`. Update the Odin bindings: `DEVICE_BYTES :: 12_560_128` as a formula, and `ABI_VERSION :: 9`.
+- [ ] **Step 4: Implement the constants, `video_reset` and register-word `video_valid`.** For now, valid means reset-shaped ranges for words 0–34 and reserved words zero, and Task 10 completes it. `devices.c` calls `video_reset` from `aevum_devices_reset` and `video_valid` from `aevum_devices_valid`. Update the Odin bindings: `DEVICE_BYTES :: 12_560_128` as a formula, and `ABI_VERSION :: 9`.
 - [ ] **Step 5: Run `make test`.** Expected: PASS. The legacy frame tests (`devices.sh` 921,615-byte PPM) and `text_test.odin` are unchanged.
 - [ ] **Step 6: Commit** `video: ABI v9, snapshot v7 and the graphics device layout`.
 
@@ -125,17 +125,17 @@ Settle every version number before any behavior exists, while keeping legacy beh
 
 **Files:**
 - Create: `hardware/devices/video_registers.c`, `hardware/devices/video_window.c`, `simulator/machine/clock.odin`
-- Modify: `hardware/devices/bus.c` (route `F005C000–F005C0FF` to `video_register_access`), `simulator/machine/machine.odin` (remove `clock_edge`), `simulator/bindings/cpu.odin` (foreign `cons32_video_bus` and `cons32_video_peek`, constants)
+- Modify: `hardware/devices/bus.c` (route `F005C000–F005C0FF` to `video_register_access`), `simulator/machine/machine.odin` (remove `clock_edge`), `simulator/bindings/cpu.odin` (foreign `aevum_video_bus` and `aevum_video_peek`, constants)
 - Test: `tests/components/video_bus_test.c`, `simulator/machine/video_test.odin`
 
 **Interfaces:**
 - Consumes: `video_read` and `video_write` (Task 1).
 - Produces:
   - `uint64_t video_register_access(uint8_t *state, uint32_t offset, bool write, uint32_t data)`
-  - `uint64_t cons32_video_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data, uint32_t lanes, uint32_t waited)`, which returns 0 while `waited < 1` and the `cons32_memory_cycle` encodings otherwise
-  - `uint32_t cons32_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value)`
+  - `uint64_t aevum_video_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data, uint32_t lanes, uint32_t waited)`, which returns 0 while `waited < 1` and the `aevum_memory_cycle` encodings otherwise
+  - `uint32_t aevum_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value)`
   - `uint64_t video_submit(uint8_t *state)`, declared here as a stub that sets busy with D = 512, and finished in Task 3
-- Test header `video_test.h`: `vwrite(state, address, value)` and `vread(state, address)`. Addresses below `CONS32_GFX_BASE` go through `cons32_devices_bus`, and others through `cons32_video_bus` with `waited = 1`. Also `vbyte(state, address, value)` for a single lane.
+- Test header `video_test.h`: `vwrite(state, address, value)` and `vread(state, address)`. Addresses below `AEVUM_GFX_BASE` go through `aevum_devices_bus`, and others through `aevum_video_bus` with `waited = 1`. Also `vbyte(state, address, value)` for a single lane.
 
 - [ ] **Step 1: Write the failing tests** in `video_bus_test.c`:
   - `register_write_rules`:
@@ -167,7 +167,7 @@ Settle every version number before any behavior exists, while keeping legacy beh
   - `void video_tick(uint8_t *state)`
   - `uint32_t video_render_edges(uint32_t background_samples, uint32_t sprite_samples)`
   - the full `video_submit`, which calls `video_render(state)`. `video_render` is a stub here: it fills the back buffer with BACKDROP, computes B from the enabled BG controls and SCENE_SIZE, and reports S = 0. It is completed in Tasks 6 and 8.
-- Test helper: `tick(state, n)`, which calls `cons32_devices_tick` n times.
+- Test helper: `tick(state, n)`, which calls `aevum_devices_tick` n times.
 
 - [ ] **Step 1: Write the failing tests:**
   - `vblank_edges`: after reset, FRAME is 0 after 266,666 ticks and 1 after 266,667, with IRQ PENDING bit 6 set. It is 2 after 533,334 ticks in total and 3 after 800,000. After 16,000,000 ticks in total it is exactly 60.
@@ -363,12 +363,12 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
 
 **Files:**
 - Create: `hardware/devices/video_compose.c`, `hardware/devices/video_text.c`, `simulator/machine/video.odin`
-- Modify: `simulator/machine/devices.odin` (remove `frame_rgb` and `draw_framebuffer`), `simulator/machine/text.odin` (remove `draw_text`, `draw_cell`, `draw_cursor`, `palette_rgb` and `put_pixel`), `simulator/monitor/devices.odin` (`export_frame` uses `frame_size`), `simulator/bindings/cpu.odin` (`cons32_video_compose`)
+- Modify: `simulator/machine/devices.odin` (remove `frame_rgb` and `draw_framebuffer`), `simulator/machine/text.odin` (remove `draw_text`, `draw_cell`, `draw_cursor`, `palette_rgb` and `put_pixel`), `simulator/monitor/devices.odin` (`export_frame` uses `frame_size`), `simulator/bindings/cpu.odin` (`aevum_video_compose`)
 - Test: `tests/components/video_compose_test.c`; the existing `simulator/machine/text_test.odin` runs unchanged
 
 **Interfaces:**
 - Produces:
-  - `uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity, uint32_t *width, uint32_t *height)`
+  - `uint32_t aevum_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity, uint32_t *width, uint32_t *height)`
   - Odin: `frame_size :: proc(machine: ^Machine) -> (width, height: int)` and `frame_rgb :: proc(machine: ^Machine, pixels: []byte) -> bool`, which fills `pixels[:3 * width * height]` and is false when the buffer is too small
   - `MAX_RGB_BYTES :: 3 * 1024 * 768`. `RGB_BYTES` stays the 640 × 480 size.
 
@@ -388,7 +388,7 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
   - `compose_uses_front_size`: publish a 4 × 4 scene, then write SCENE_SIZE 640 × 480 without submitting. The composition still treats the scene as 4 × 4.
   - `compose_text_over_scene`: raster 0 with MODE 2. A glyph pixel draws over a scene pixel. In MODE 1 the scene is hidden.
 - [ ] **Step 2: Run `build/video-tests`.** Expected: FAIL.
-- [ ] **Step 3: Implement** `video_compose.c`, and move the text plane and cursor rules verbatim from `text.odin` into `video_text.c`. Replace the Odin drawing with calls to `cons32_video_compose`.
+- [ ] **Step 3: Implement** `video_compose.c`, and move the text plane and cursor rules verbatim from `text.odin` into `video_text.c`. Replace the Odin drawing with calls to `aevum_video_compose`.
 - [ ] **Step 4: Run `make test`.** Expected: PASS, and specifically:
   - `text_test.odin`, untouched, proves the legacy text and cursor pixels;
   - `devices.sh` checks the 921,615-byte PPM and its first bytes;
@@ -408,7 +408,7 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
   - the monitor's `--vblanks N` (1–100,000), mutually exclusive with `--max-clocks`. It prints `Video: frames=%d published=%d render_edges=%d sprite_samples=%d dropped=%d`.
 
 - [ ] **Step 1: Write the failing C tests:**
-  - `video_valid_rejects_render_state`: starting from a valid reset state, set one word at a time, check `cons32_devices_valid == 0` and restore it. The cases:
+  - `video_valid_rejects_render_state`: starting from a valid reset state, set one word at a time, check `aevum_devices_valid == 0` and restore it. The cases:
     - state 3;
     - busy with remaining 0;
     - idle with remaining 5;
@@ -426,7 +426,7 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
     - dropped flag 2.
   - `video_valid_accepts_any_vram`: random bytes (seeded LCG) in every VRAM region, framebuffer and scene buffer keep the state valid.
 - [ ] **Step 2: Write the failing Odin test** `snapshot_busy_replay`:
-  - A looping native program (`L: BR L`) and host-side `cons32_devices_bus` writes set up BG0 and one rotated sprite. SUBMIT is written on clock 1,000.
+  - A looping native program (`L: BR L`) and host-side `aevum_devices_bus` writes set up BG0 and one rotated sprite. SUBMIT is written on clock 1,000.
   - Run 300 more clocks, which is mid-busy, and `save_snapshot`.
   - Machine A runs to 2 VBs and composes. Machine B restores, runs the same clocks and composes.
   - The PUBLISHED edge (the first clock at which `video_peek(0x00C) == 1`), the RGB bytes and the full device arrays are equal.
@@ -438,21 +438,21 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
 ### Task 11: The guest platform header and compiled fixture
 
 **Files:**
-- Modify: `compiler/runtime/include/cons32.h`
-- Create: `compiler/runtime/include/cons32_affine.h`
+- Modify: `compiler/runtime/include/aevum.h`
+- Create: `compiler/runtime/include/aevum_affine.h`
 - Create: `tests/integration/graphics/fixture.c`, `tests/integration/graphics.sh` (fixture part)
 - Modify: `Makefile` (`build/graphics-fixture.c32n`, `test-graphics` added to `test`)
 
 **Interfaces:**
-- Produces the following macros in `cons32.h`, and Tasks 12 and 13 use them:
-  - `CONS32_VIDEO_STATUS`, `_SUBMIT`, `_FRAME`, `_PUBLISHED`, `_RASTER`, `_SCENE_SIZE`, `_BACKDROP`, `_SPRITE_RESULT`, `_SPRITE_SAMPLES`, `_RENDER_EDGES`, `CONS32_BG_CONTROL(n)`, `CONS32_BG_SCROLL(n)`, `CONS32_BG1_MATRIX` (4 words), `CONS32_BG1_REF_X`, `_Y` and `CONS32_PRESENT_CONTROL`, `_ORIGIN`, `_CLIP_ORIGIN`, `_CLIP_SIZE`, `_KEY`, all `volatile uint32_t *`
-  - `CONS32_HIRES_FRAMEBUFFER`, `CONS32_TILE_RAM`, `CONS32_MAP(n)` and `CONS32_SCENE_PALETTE`, plus `CONS32_SPRITE(n)` (`volatile uint32_t *` to 16 words)
-  - `CONS32_IRQ_VBLANK (1u << 6)`
-  - the packers `CONS32_PACK_XY(x, y)`, `CONS32_SPRITE_SIZE(base, w, h)`, `CONS32_SPRITE_CTRL(enable, affine, hflip, vflip, priority, bank)`, `CONS32_BOX_SIZE(w, h)` and `CONS32_BG_CTRL(enable, priority, wcode, hcode, block, affine, wrap)`
-- `cons32_affine.h` provides `void cons32_sprite_affine_box(const int32_t m[4], uint32_t w_px, uint32_t h_px, int32_t px, int32_t py, uint32_t words[2])` as a `static inline` function. Include it in the translation units that call the helper.
+- Produces the following macros in `aevum.h`, and Tasks 12 and 13 use them:
+  - `AEVUM_VIDEO_STATUS`, `_SUBMIT`, `_FRAME`, `_PUBLISHED`, `_RASTER`, `_SCENE_SIZE`, `_BACKDROP`, `_SPRITE_RESULT`, `_SPRITE_SAMPLES`, `_RENDER_EDGES`, `AEVUM_BG_CONTROL(n)`, `AEVUM_BG_SCROLL(n)`, `AEVUM_BG1_MATRIX` (4 words), `AEVUM_BG1_REF_X`, `_Y` and `AEVUM_PRESENT_CONTROL`, `_ORIGIN`, `_CLIP_ORIGIN`, `_CLIP_SIZE`, `_KEY`, all `volatile uint32_t *`
+  - `AEVUM_HIRES_FRAMEBUFFER`, `AEVUM_TILE_RAM`, `AEVUM_MAP(n)` and `AEVUM_SCENE_PALETTE`, plus `AEVUM_SPRITE(n)` (`volatile uint32_t *` to 16 words)
+  - `AEVUM_IRQ_VBLANK (1u << 6)`
+  - the packers `AEVUM_PACK_XY(x, y)`, `AEVUM_SPRITE_SIZE(base, w, h)`, `AEVUM_SPRITE_CTRL(enable, affine, hflip, vflip, priority, bank)`, `AEVUM_BOX_SIZE(w, h)` and `AEVUM_BG_CTRL(enable, priority, wcode, hcode, block, affine, wrap)`
+- `aevum_affine.h` provides `void aevum_sprite_affine_box(const int32_t m[4], uint32_t w_px, uint32_t h_px, int32_t px, int32_t py, uint32_t words[2])` as a `static inline` function. Include it in the translation units that call the helper.
 - About the box helper: it maps the four source corners relative to the pivot through the inverse of the matrix. It uses the adjugate, divides once by the determinant with integer division, and pads by 2 pixels. That needs no floating point and no 64-bit types. Because the compiler has no `long long`, it splits the multiplications into 16-bit halves. A zero determinant returns a 1 × 1 box.
 
-- [ ] **Step 1: Write the fixture program** `fixture.c`, using `cons32_affine.h` for the helper and platform macros.
+- [ ] **Step 1: Write the fixture program** `fixture.c`, using `aevum_affine.h` for the helper and platform macros.
   - Set MODE 0, because runtime startup selects text mode 1, which would hide the scene. Keep raster 0, BACKDROP 0, PRESENT_CONTROL 1 and key 0, with the default origin and clip. Both backgrounds stay disabled.
   - Tile 1 has every nibble 4, and tile 2 every nibble 5.
   - Sprite 0: affine identity, X = Y = 0, PX = PY = 0, a 1 × 1-tile source at tile 1, bank 3, box (0, 0) of 640 × 480. Its cost is 307,200.
@@ -460,7 +460,7 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
   - Sprite 2: plain, 1 × 1 tile at (0, 0). Its cost is 64, so it is dropped.
   - Submit, then spin until PUBLISHED = 1. Halt with TOS = `(SPRITE_SAMPLES == 393216) | (SPRITE_RESULT == 0x00010002) << 1 | (RENDER_EDGES == 98816) << 2 | (STATUS == 4) << 3`. The device is idle and retains the dropped-sprite flag. A pass is TOS `0000000F`.
 - [ ] **Step 2: Add to `graphics.sh`:**
-  - Compile with `build/cons32cc` and run `build/cons32-monitor --native build/graphics-fixture.c32n --max-clocks 20000000 --frame "$scratch/fixture.ppm"`. Expect `Halted`, `TOS=0000000F` and a 921,615-byte PPM.
+  - Compile with `build/aevumcc` and run `build/aevum-monitor --native build/graphics-fixture.c32n --max-clocks 20000000 --frame "$scratch/fixture.ppm"`. Expect `Halted`, `TOS=0000000F` and a 921,615-byte PPM.
   - Probe at PPM offset `15 + 3 × (640y + x)`. Scene palette entries keep their RGB332 boot colors.
 
     | Pixel | Expected | Why |
@@ -469,18 +469,18 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
     | (9, 9) | `24b655` | Index 53: sprite 1 only |
     | (20, 20) | `000000` | The backdrop |
 - [ ] **Step 3: Run `make test-graphics`.** Expected: FAIL before the header exists and PASS after.
-- [ ] **Step 4: Run `make compiler-selfcheck`.** Expected: PASS. The compiler sources do not include `cons32.h`.
-- [ ] **Step 5: Commit** `runtime: graphics registers and sprite helpers in cons32.h`.
+- [ ] **Step 4: Run `make compiler-selfcheck`.** Expected: PASS. The compiler sources do not include `aevum.h`.
+- [ ] **Step 5: Commit** `runtime: graphics registers and sprite helpers in aevum.h`.
 
 ### Task 12: The desktop and the benchmark
 
 **Files:**
 - Create: `simulator/desktop/options.odin`, `tools/videobench/main.odin`
-- Modify: `simulator/desktop/main.odin` (texture per raster size, `--vblanks`, `--frame`), `simulator/desktop/input.odin:55` (clamp the pointer to `frame_size`), `Makefile` (`build/cons32-videobench`, `bench-video`)
+- Modify: `simulator/desktop/main.odin` (texture per raster size, `--vblanks`, `--frame`), `simulator/desktop/input.odin:55` (clamp the pointer to `frame_size`), `Makefile` (`build/aevum-videobench`, `bench-video`)
 
 **Interfaces:**
-- The desktop usage becomes `cons32-desktop [--once] [--vblanks N] [--frame FILE] PROGRAM.c32n`. With `--vblanks N` the run stops after N VBs instead of at a halt. It requires `--once`. With `--frame`, the desktop writes the bytes it last passed to `SDL_UpdateTexture` as a binary PPM using the monitor's header format.
-- `cons32-videobench [--iterations N]` builds the worst-case scene host-side:
+- The desktop usage becomes `aevum-desktop [--once] [--vblanks N] [--frame FILE] PROGRAM.c32n`. With `--vblanks N` the run stops after N VBs instead of at a halt. It requires `--once`. With `--frame`, the desktop writes the bytes it last passed to `SDL_UpdateTexture` as a binary PPM using the monitor's header format.
+- `aevum-videobench [--iterations N]` builds the worst-case scene host-side:
   - 640 × 480, both backgrounds with BG1 affine at 30°;
   - sprites totalling 393,216 samples, with an affine 512 × 512 source;
   - raster 1 with a full-scene window at 2× clipped.
@@ -492,9 +492,9 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
   - Allocate `MAX_RGB_BYTES` once.
 - [ ] **Step 2: Write `videobench`.** It uses `machine` and the bindings, so it can only run host-side writes.
 - [ ] **Step 3: Run the checks.**
-  - `make desktop build/cons32-videobench`.
-  - `build/cons32-videobench --iterations 1` prints `render_edges=175616`.
-  - `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/cons32-desktop --once build/devices-demo.c32n` still prints `Presented 640 x 480 framebuffer…`.
+  - `make desktop build/aevum-videobench`.
+  - `build/aevum-videobench --iterations 1` prints `render_edges=175616`.
+  - `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/aevum-desktop --once build/devices-demo.c32n` still prints `Presented 640 x 480 framebuffer…`.
 - [ ] **Step 4: Commit** `desktop: raster-sized presentation, vblank runs and frame dumps; add videobench`.
 
 ### Task 13: The end-to-end demo
@@ -520,10 +520,10 @@ The fixture is a 2 × 2-tile sprite with the Task 6 pattern, X = 100, Y = 50, PX
 
 The frame loop waits for STATUS idle, writes the scroll, the matrix and the box, submits, then waits for FRAME to change. All animation derives from FRAME, so the run is deterministic.
 
-- [ ] **Step 1: Write the demo.** Keep each file under 300 lines. Use `cons32.h` for device access and include `cons32_affine.h` where the demo computes the affine box.
-- [ ] **Step 2: Measure the setup time.** Run `build/cons32-monitor --native build/graphics-demo.c32n --vblanks 600` and record the frame at which PUBLISHED first becomes nonzero, as F0. Choose N = F0 + 60, rounded up to a multiple of 30. Write N into the Makefile as `GRAPHICS_VBLANKS` and record it in the README.
+- [ ] **Step 1: Write the demo.** Keep each file under 300 lines. Use `aevum.h` for device access and include `aevum_affine.h` where the demo computes the affine box.
+- [ ] **Step 2: Measure the setup time.** Run `build/aevum-monitor --native build/graphics-demo.c32n --vblanks 600` and record the frame at which PUBLISHED first becomes nonzero, as F0. Choose N = F0 + 60, rounded up to a multiple of 30. Write N into the Makefile as `GRAPHICS_VBLANKS` and record it in the README.
 - [ ] **Step 3: Add the integration checks** to `graphics.sh`:
-  - `build/cons32-monitor --native build/graphics-demo.c32n --vblanks $N --frame "$scratch/demo.ppm"` gives a 2,359,312-byte PPM with header `P6\n1024 768\n255\n`, and the summary has `published=` at least 60 and `dropped=0`.
+  - `build/aevum-monitor --native build/graphics-demo.c32n --vblanks $N --frame "$scratch/demo.ppm"` gives a 2,359,312-byte PPM with header `P6\n1024 768\n255\n`, and the summary has `published=` at least 60 and `dropped=0`.
   - The probes are read with the existing `hex_bytes` helper. Index `0x49` is (2 × 255 / 7, 2 × 255 / 7, 1 × 255 / 3) = (72, 72, 85), index `0x92` is (145, 145, 170) and index `0x6D` is (109, 109, 85).
 
     | Pixel | Expected | Why |
@@ -534,9 +534,9 @@ The frame loop waits for STATUS idle, writes the scroll, the matrix and the box,
     | (424, 352) | `f0d040` | The hub at scene (160, 120) |
     | (100, 100) | `6d6d55` | The window frame |
   - Replay: `--vblanks 60 --save "$scratch/mid.c32s"`, then `--restore "$scratch/mid.c32s" --vblanks $((N - 60)) --frame "$scratch/replay.ppm"`, then `cmp "$scratch/demo.ppm" "$scratch/replay.ppm"`.
-  - `build/cons32-videobench --iterations 1` exits with 0.
-- [ ] **Step 4: Extend `test-desktop`.** After the existing command, run `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/cons32-desktop --once --vblanks $N --frame build/desktop-graphics.ppm build/graphics-demo.c32n`, then `cmp build/desktop-graphics.ppm build/graphics-export.ppm`. `test-desktop` depends on `build/graphics-export.ppm`, which the `export-graphics` recipe writes. That proves SDL and the export share the composed bytes.
-- [ ] **Step 5: Add the Make targets.** `demo-graphics` runs `build/cons32-desktop build/graphics-demo.c32n`. `export-graphics` runs `build/cons32-monitor --native build/graphics-demo.c32n --vblanks $(GRAPHICS_VBLANKS) --frame build/graphics-export.ppm`.
+  - `build/aevum-videobench --iterations 1` exits with 0.
+- [ ] **Step 4: Extend `test-desktop`.** After the existing command, run `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/aevum-desktop --once --vblanks $N --frame build/desktop-graphics.ppm build/graphics-demo.c32n`, then `cmp build/desktop-graphics.ppm build/graphics-export.ppm`. `test-desktop` depends on `build/graphics-export.ppm`, which the `export-graphics` recipe writes. That proves SDL and the export share the composed bytes.
+- [ ] **Step 5: Add the Make targets.** `demo-graphics` runs `build/aevum-desktop build/graphics-demo.c32n`. `export-graphics` runs `build/aevum-monitor --native build/graphics-demo.c32n --vblanks $(GRAPHICS_VBLANKS) --frame build/graphics-export.ppm`.
 - [ ] **Step 6: Run `make test` and `make test-desktop`.** Expected: PASS.
 - [ ] **Step 7: Commit** `examples: 1024x768 desktop with a keyed, rotating game window`.
 
@@ -545,7 +545,7 @@ The frame loop waits for STATUS idle, writes the scroll, the matrix and the box,
 **Files:**
 - Modify: `README.md` (a graphics section with the demo commands, the status table and spec links), `docs/fpga-and-verification.md` (a graphics section from the design's FPGA mapping, plus differential step 7 additions: scene buffer, publish edge, IRQ 6), `archive/adr/0008-personal-computer-devices.md` (amendment line), `archive/adr/0013-graphics-device.md` (status Accepted, once the owner approves), `docs/provenance/sources.md`
 - Add these provenance rows:
-  - The Game Boy Advance is a reference for tiles, palette banks, affine backgrounds and sprites, and for the PA–PD names. CONS-32 defines its own register layout and encodings.
+  - The Game Boy Advance is a reference for tiles, palette banks, affine backgrounds and sprites, and for the PA–PD names. ÆVUM defines its own register layout and encodings.
   - The demo artwork is original and generated procedurally in `examples/graphics`.
 
 - [ ] **Step 1: Run `make bench-video` three times.** Record the median `render_ns` and `compose_ns`, with the machine, toolchain and date, in the design's "Open measurements" section. Do not assert them in tests.
@@ -568,7 +568,7 @@ The frame loop waits for STATUS idle, writes the scroll, the matrix and the box,
 | Exact budget boundaries | Task 8 `budget_exact_fit` and `budget_one_over` |
 | Snapshot replay | Task 10 `snapshot_busy_replay`; Task 13 monitor replay `cmp` |
 | Shared SDL and headless path | Task 13 `test-desktop` `cmp` |
-| Independent timing measurement | RENDER_EDGES, FRAME and PUBLISHED (Tasks 3 and 8); `cons32-videobench` (Tasks 12 and 14) |
+| Independent timing measurement | RENDER_EDGES, FRAME and PUBLISHED (Tasks 3 and 8); `aevum-videobench` (Tasks 12 and 14) |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -275,7 +275,7 @@ LispValue lisp_wait_eval(LispWorld *world)
             if (process->state == LISP_WAIT_DEBUG) {
                 world->debugger(world, process);
             } else if (!lisp_run_ready(world)) {
-#if __CONS32_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
+#if __AEVUM_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
                 lisp_device_idle(world);
 #else
                 TaskSleep(1);

@@ -11,13 +11,13 @@ The owner asked where the emulator's host time goes and for the clear, low-risk 
 
 ## Method
 
-- Host profiles with macOS `sample` (1 ms) on `cons32-emulatorbench` (the Robo-Soccer duel and the 1024 × 768 panel), on `cons32-monitor` booting `build/bench-lisp-repl.img`, and on `cons32-videobench`.
-- Speed from `make test-emulator-performance` (guest MHz over 120 measured frames), alternating the base build and the candidate, each run on its own; Lisp as wall time of `cons32-monitor --vblanks 600` on the REPL image.
+- Host profiles with macOS `sample` (1 ms) on `aevum-emulatorbench` (the Robo-Soccer duel and the 1024 × 768 panel), on `aevum-monitor` booting `build/bench-lisp-repl.img`, and on `aevum-videobench`.
+- Speed from `make test-emulator-performance` (guest MHz over 120 measured frames), alternating the base build and the candidate, each run on its own; Lisp as wall time of `aevum-monitor --vblanks 600` on the REPL image.
 - Behaviour: `PATH=/usr/bin:$PATH LC_ALL=C make test` for each change, including the snapshot round-trip and scalar-against-batched edge tests, plus 600-vblank monitor runs of the duel, panel and Lisp images whose snapshot, frame, WAV, text and console output were compared byte for byte with the base build. Every landed change matched.
 
 ## Where the time goes
 
-Before the changes, the duel's top-of-stack samples (5,635 in 8 s) were spread over the CPU model: `cons32_sequencer_edge` 9 %, `run_edges` 7 %, `retire` 7 %, `unit_poll` 6 %, `stack_apply` 5 %, `fetch_dispatch` 4 %, `fetch_prefetch` 4 %, `cons32_alu` 3.5 %, `cons32_memory_cycle` 3.5 %, and some 30 more routines of 1–3 % each. libc `memmove`, `memset` and their stubs, called from `stack_apply`, took 3.3 %. The Lisp REPL boot had the same shape. Device work did not appear: the quiet-edge window already defers the device counters on running edges as well as parked ones, and `sound_voice_frame` and the video tick were each under 0.2 %.
+Before the changes, the duel's top-of-stack samples (5,635 in 8 s) were spread over the CPU model: `aevum_sequencer_edge` 9 %, `run_edges` 7 %, `retire` 7 %, `unit_poll` 6 %, `stack_apply` 5 %, `fetch_dispatch` 4 %, `fetch_prefetch` 4 %, `aevum_alu` 3.5 %, `aevum_memory_cycle` 3.5 %, and some 30 more routines of 1–3 % each. libc `memmove`, `memset` and their stubs, called from `stack_apply`, took 3.3 %. The Lisp REPL boot had the same shape. Device work did not appear: the quiet-edge window already defers the device counters on running edges as well as parked ones, and `sound_voice_frame` and the video tick were each under 0.2 %.
 
 So the cost was not one hot spot but the call overhead and lost optimisation between many small routines in separate translation units, which the compiler could not inline across.
 
@@ -39,7 +39,7 @@ With one breakpoint set the duel and panel now run at 47–49 MHz, and with the 
 
 | # | Idea | Expected gain | Risk | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Profile-guided optimisation of the CPU unit (`-fprofile-instr-generate`, then `-fprofile-instr-use` from a duel and Lisp run) | 5–15 % | Low for behaviour, medium for the build: a two-stage build and a profile that must stay out of the repository | The best next step. Branch layout in `cons32_sequencer_edge` and `unit_poll` is what is left on top. |
+| 1 | Profile-guided optimisation of the CPU unit (`-fprofile-instr-generate`, then `-fprofile-instr-use` from a duel and Lisp run) | 5–15 % | Low for behaviour, medium for the build: a two-stage build and a profile that must stay out of the repository | The best next step. Branch layout in `aevum_sequencer_edge` and `unit_poll` is what is left on top. |
 | 2 | The exact opcode profile in C, as the sampled one is | exact mode 25 → about 45 MHz | Low–medium: an ABI addition and a histogram buffer | Only matters for `--profile` and `{"mode": "exact"}`. |
 | 3 | A ring-buffer data stack instead of shifting entries on every push and pop | 2–4 % | Medium: the home-address, coherence write-back and spill logic index by depth, and the snapshot must keep its TOS-first layout through a mapping | The pop shift is gone already; the push shift is a short loop. |
 | 4 | `-mcpu=apple-m1` (or `native`) for the CPU unit | 1–4 %, unmeasured | Low for behaviour, but the binaries stop being portable | Only behind an opt-in variable. |
@@ -47,7 +47,7 @@ With one breakpoint set the duel and panel now run at 47–49 MHz, and with the 
 | 6 | Devices in the unit too, or full LTO | under 1 % | Low | Devices are not hot. LTO cannot be used today: Odin's linker fails on Apple clang bitcode ("Unsupported stack probing method"), and `clang -r -flto` keeps bitcode. The unity build gets the same inlining. |
 | 7 | Pointer to the decoded microword instead of copying it into the MIR | negligible | Medium | `Microinstruction` is 18 bytes, and the copy keeps the latched MIR right if the control store is rewritten under it. Not worth it. |
 
-Checked and found not to matter: the C/Odin boundary (one `cons32_machine_run` call per batch, per frame in the desktop; per-edge observation only on single steps, bus traces and the exact profile), avoidable work per vblank in the machine (none found beyond composition), and the sound mixer (under 0.2 % of the duel).
+Checked and found not to matter: the C/Odin boundary (one `aevum_machine_run` call per batch, per frame in the desktop; per-edge observation only on single steps, bus traces and the exact profile), avoidable work per vblank in the machine (none found beyond composition), and the sound mixer (under 0.2 % of the duel).
 
 ## JIT-compiling the microcode
 
@@ -59,8 +59,8 @@ The duel on this branch's build (unity, `-O3`), 3,200 top-of-stack samples in 8 
 
 | Bucket | Routines | Share |
 | --- | --- | ---: |
-| Microword sequencing and execute | `cons32_sequencer_edge`, `retire`, `unit_apply`, `cons32_alu`, `retire_fault` | 46 % |
-| Bus unit and memory | `unit_poll`, `unit_read_m`, `unit_sample`, `latch_own`, `cons32_memory_cycle` | 23 % |
+| Microword sequencing and execute | `aevum_sequencer_edge`, `retire`, `unit_apply`, `aevum_alu`, `retire_fault` | 46 % |
+| Bus unit and memory | `unit_poll`, `unit_read_m`, `unit_sample`, `latch_own`, `aevum_memory_cycle` | 23 % |
 | Native fetch and decode | `fetch_dispatch`, `operand_kind`, `fetch_bad_instruction`, `unit_prefetch` | 14 % |
 | Batch loop (bus response, quiet window, idle counters inlined) | `run_edges` | 9 % |
 | Data stack buffer | `stack_apply` and its `memmove`/`bzero` | 8 % |
@@ -70,7 +70,7 @@ At 49 MHz an edge costs about 20 ns, some 65 host cycles. No composition runs in
 
 ### 1. Pre-decoded dispatch
 
-This exists already. `cpu->decoded_control[]` holds the decoded `Microinstruction` of every control-store address, `cons32_cpu_write_control` and the loaders refresh it, and `load_mir` copies the 18-byte entry into the MIR. Nothing decodes a microword on the per-edge path, and the copy is cheap; it also keeps the latched MIR right when the control store is rewritten under it. The dispatch table is read directly. **Gain: none left.** A step further, a handler pointer per control-store address chosen by `seq`, `alu`, `dest_kind`, `stack` and `mem` (threaded code in C), would replace the switches in `retire`, `unit_apply` and `write_destination` with one indirect call. Estimate 5–10 % of the 46 % bucket, so 3–5 % overall. Low risk and a few hundred lines, but profile-guided optimisation (row 1 above) gets much of the same branch layout for less.
+This exists already. `cpu->decoded_control[]` holds the decoded `Microinstruction` of every control-store address, `aevum_cpu_write_control` and the loaders refresh it, and `load_mir` copies the 18-byte entry into the MIR. Nothing decodes a microword on the per-edge path, and the copy is cheap; it also keeps the latched MIR right when the control store is rewritten under it. The dispatch table is read directly. **Gain: none left.** A step further, a handler pointer per control-store address chosen by `seq`, `alu`, `dest_kind`, `stack` and `mem` (threaded code in C), would replace the switches in `retire`, `unit_apply` and `write_destination` with one indirect call. Estimate 5–10 % of the 46 % bucket, so 3–5 % overall. Low risk and a few hundred lines, but profile-guided optimisation (row 1 above) gets much of the same branch layout for less.
 
 ### 2. Fused superblocks
 
@@ -80,7 +80,7 @@ The devices can be batched over a block with the existing quiet-edge window. It 
 
 It must also preserve:
 - the bus-idle counters, as a count per fused edge;
-- `CONS32_CLOCKS` and the retired count;
+- `AEVUM_CLOCKS` and the retired count;
 - the write-back state of the stack;
 - mid-microword snapshots, by ending blocks at every host return.
 
@@ -94,7 +94,7 @@ Host machine code per native opcode, or per native basic block, on macOS ARM thr
 
 It must also handle invalidation:
 - on control-store and dispatch-table writes;
-- on guest RAM writes to native code, which the CPU already snoops for its prefetch queue, through `cons32_cpu_snoop_ram_write` from host debugger writes;
+- on guest RAM writes to native code, which the CPU already snoops for its prefetch queue, through `aevum_cpu_snoop_ram_write` from host debugger writes;
 - on any change of native mode.
 
 Snapshots, breakpoints, the sampled profile and the bus-idle counters need exits at every edge boundary they can observe.

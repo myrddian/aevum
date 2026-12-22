@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The five pixel programs of a V1 scene (spec/graphics/pixel-processor-v1.md#v1-equivalence,
  * ruling L13), two words each, a FETCH slot and an ALU slot a word: the sample, KEY R0, 0, and
@@ -37,7 +37,7 @@ static const uint32_t programs[5][4] = {
 void gfx2_programs_write(void)
 {
     for (uint32_t i = 0; i < 5u; i++) {
-        uint32_t words[CONS32_GFX2_SLOT_WORDS] = {programs[i][0], programs[i][1], programs[i][2],
+        uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {programs[i][0], programs[i][1], programs[i][2],
                                                   programs[i][3]};
         gfx2_slot_write(GFX2_PROGRAM_BACKDROP + i, words);
     }

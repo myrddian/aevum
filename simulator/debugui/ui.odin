@@ -6,7 +6,7 @@
 
 package debugui
 
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 import mu "vendor:microui"
 
 // The microui context, the monochrome style, and the frame (archive/adr/0014-host-debugger.md).

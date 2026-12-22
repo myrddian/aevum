@@ -11,7 +11,7 @@
  * Submit includes any internal wait for a load-only frame. The final wait is separate. */
 static int32_t measure(const char *name, bool warm, uint32_t delay)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     uint32_t fence;
 
     if (warm) {
@@ -22,15 +22,15 @@ static int32_t measure(const char *name, bool warm, uint32_t delay)
     uint32_t origin = TimeEdges();
     while (TimeEdges() - origin < delay) {
     }
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     uint32_t started = *FRAME_STARTED;
     uint32_t start = TimeEdges();
     OK(gfx_scene_submit(&fence));
     uint32_t submitted = TimeEdges();
-    uint32_t before_wait = *CONS32_VIDEO_FRAME;
+    uint32_t before_wait = *AEVUM_VIDEO_FRAME;
     OK(gfx_scene_wait(fence));
     uint32_t published = TimeEdges();
-    uint32_t end = *CONS32_VIDEO_FRAME;
+    uint32_t end = *AEVUM_VIDEO_FRAME;
     OK(gfx_frame_status(&frame));
     Print("gb %s %u %u %u %u %u %u %u\n", name, frame.streamed, submitted - start,
           published - submitted, before_wait - blank, end - before_wait,
@@ -40,7 +40,7 @@ static int32_t measure(const char *name, bool warm, uint32_t delay)
 
 static int32_t sprites(uint32_t count, uint32_t side, uint32_t base, uint32_t stride)
 {
-    Cons32GfxSprite sprite = {0, 0, 0, 0, base, side, side, CONS32_GFX_SPRITE_ENABLE, 0, 1,
+    AevumGfxSprite sprite = {0, 0, 0, 0, base, side, side, AEVUM_GFX_SPRITE_ENABLE, 0, 1,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(0, 128));
@@ -59,7 +59,7 @@ static int32_t thirty(uint32_t delay, bool split)
 {
     static uint8_t tiles[128];
     uint32_t fence;
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(sprites(30, 2, 4200, 24));
     for (uint32_t i = 0; i < 30; i++) {
@@ -78,9 +78,9 @@ static int32_t thirty(uint32_t delay, bool split)
     int32_t status = gfx_scene_submit(&fence);
     __builtin_ei();
     uint32_t issued = TimeEdges();
-    CHECK(status == CONS32_DEVICE_BUSY);
+    CHECK(status == AEVUM_DEVICE_BUSY);
     OK(gfx_frame_status(&frame));
-    OK(gfx_frame_wait(frame.issued, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_frame_wait(frame.issued, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     uint32_t loaded = TimeEdges();
     OK(gfx_frame_status(&frame));
     uint32_t cost = frame.cost;
@@ -96,12 +96,12 @@ static int32_t thirty(uint32_t delay, bool split)
 
 static int32_t run(void)
 {
-    Cons32GfxBackground bg = {CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
+    AevumGfxBackground bg = {AEVUM_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
                               {65536, 0, 0, 65536}, 0, 0};
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_scene_size(640, 480, 7));
     OK(gfx_scene_background(0, &bg));
-    bg.control = CONS32_BG_CTRL(1, 2, 0, 0, 1, 0, 0);
+    bg.control = AEVUM_BG_CTRL(1, 2, 0, 0, 1, 0, 0);
     OK(gfx_scene_background(1, &bg));
     PART(measure("layers", true, 0));
     PART(sprites(16, 2, 2100, 0));

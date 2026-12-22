@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // RAM size at run time (spec/bus/memory-v5.md): whole MiB from 16 MiB to 256 MiB.
 

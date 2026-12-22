@@ -11,11 +11,11 @@ cd $output
 project_new single_sequencer
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_single_cpu_port
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_single_cpu_port
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
-set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl cons32_single_dma.sv]
-set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl cons32_single_sequencer.sv]
-set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl .. processor cons32_single_cpu_port.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl aevum_single_dma.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl aevum_single_sequencer.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $rtl .. processor aevum_single_cpu_port.sv]
 set_location_assignment PIN_V11 -to clk
 foreach port {reset advance terminal_edge cpu_busy_next ready bus_fault next_edge prefetch_hold cpu_command cpu_waited cpu_address
               cpu_data rdata cpu_lanes list_owner cpu_hold cpu_ready cpu_error refusal cpu_rdata address wdata

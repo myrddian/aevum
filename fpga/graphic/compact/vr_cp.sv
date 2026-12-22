@@ -32,7 +32,7 @@ module vr_cp (
 		group_valid ? {1'b1,2'd1,group_x,group_y,group_mask,group_word,last_pc} :
 		row_valid ? {1'b1,2'd2,17'b0,row_managed,row_addr} :
 		blit_valid ? {1'b1,2'd3,10'b0,blit_data} : 45'd0;
-	cons32_cp cp (
+	aevum_cp cp (
 		.clk,.reset,
 		.host_req(editing_fwd.request && host_fwd.word_index < 5120),
 		.host_commit(editing_fwd.commit_io),

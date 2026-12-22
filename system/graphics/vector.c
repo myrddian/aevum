@@ -8,7 +8,7 @@
 #include "mesh.h"
 #include "solid.h"
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 
 #define ONE 256
 #define CENTER_X 320
@@ -20,12 +20,12 @@ typedef struct Edge {
 } Edge;
 
 /* The shadow contributes one band per row and each face contributes up to two. */
-static Cons32GfxBand bands[2 * SHADOW_RADIUS + 1 + 2 * DEMO_FACES];
+static AevumGfxBand bands[2 * SHADOW_RADIUS + 1 + 2 * DEMO_FACES];
 static uint32_t band_count;
 
 bool demo_fill(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
 {
-    return gfx_fill(x, y, width, height, color) == CONS32_DEVICE_OK;
+    return gfx_fill(x, y, width, height, color) == AEVUM_DEVICE_OK;
 }
 
 static Edge edge(DemoPoint first, DemoPoint last)
@@ -38,7 +38,7 @@ static Edge edge(DemoPoint first, DemoPoint last)
 
 static void add_band(Edge left, Edge right, int32_t y, int32_t end, uint32_t color)
 {
-    Cons32GfxBand *band = bands + band_count++;
+    AevumGfxBand *band = bands + band_count++;
     band->left = left.x;
     band->right = right.x;
     band->left_step = left.dx;
@@ -104,7 +104,7 @@ static void draw_faces(uint32_t frame)
     }
 }
 
-const Cons32GfxBand *demo_face_bands(uint32_t frame, uint32_t *count)
+const AevumGfxBand *demo_face_bands(uint32_t frame, uint32_t *count)
 {
     band_count = 0;
     draw_faces(frame);
@@ -117,7 +117,7 @@ bool demo_draw_object(uint32_t frame)
     band_count = 0;
     draw_shadow();
     draw_faces(frame);
-    return gfx_buffered_bands(bands, band_count) == CONS32_DEVICE_OK;
+    return gfx_buffered_bands(bands, band_count) == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

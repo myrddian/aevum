@@ -198,7 +198,7 @@ set of entries.
 - **Lifetime.** The creator owns an object and destroys it. There is no reference counting
   this round. The builder may add it if embedding needs it.
 - **HolyC32.** The interface is a C99 header. HolyC32 applications already include C
-  runtime headers (`cons32_gui.h`), so they use the same header.
+  runtime headers (`aevum_gui.h`), so they use the same header.
 
 ### Class registry
 

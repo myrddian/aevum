@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # C calling convention v1
 
-This is the calling convention, frame layout and program memory layout of C and HolyC32 code compiled by `cons32cc` for [native ISA v2](../isa/native-v2.md). Every function the compiler emits, every runtime routine written in C, and every hand-written native routine that calls or is called by compiled code follows it. Stack descriptions list the top item on the right, as in the ISA. Type sizes are those of the [global constraints](../../archive/adr/0010-phase5a-platform-and-compiler.md): `char` and `_Bool` 1 byte, `short` 2, `int`, `long`, enums and pointers 4, and a struct or union is aligned to its largest member and padded to that alignment.
+This is the calling convention, frame layout and program memory layout of C and HolyC32 code compiled by `aevumcc` for [native ISA v2](../isa/native-v2.md). Every function the compiler emits, every runtime routine written in C, and every hand-written native routine that calls or is called by compiled code follows it. Stack descriptions list the top item on the right, as in the ISA. Type sizes are those of the [global constraints](../../archive/adr/0010-phase5a-platform-and-compiler.md): `char` and `_Bool` 1 byte, `short` 2, `int`, `long`, enums and pointers 4, and a struct or union is aligned to its largest member and padded to that alignment.
 
 ## Values in words
 
@@ -153,7 +153,7 @@ an `LDL` or `STL` of the whole slot. A local whose address is taken stays in the
   holds its caller's frame, so an FP walk skips the function's caller. The return stack still
   holds every return address, and the kernel's crash backtrace and the debugger scan it.
   With `--frames`, each emitted function keeps `ENTER` and `LEAVE` for frame-pointer backtraces.
-  In C and HolyC32 this option also defines `__CONS32_FRAMES__` as 1, including in `-E` output.
+  In C and HolyC32 this option also defines `__AEVUM_FRAMES__` as 1, including in `-E` output.
   The macro is undefined otherwise. Both compiler paths can still place locals on the data stack.
   An otherwise unused frame requires one saved FP and zero local bytes. This switch takes precedence over
   `--frameless-leaves`. Inlined calls share the caller's frame.
@@ -291,7 +291,7 @@ Three routines have no C source because the code generator supplies them. start.
 | `int __cc_main(void)` | pushes `LIT 0` per parameter of `main` (argc 0, argv NULL), calls it, and returns its result. A void `main` gives 0, and a program with no `main` gives 0 |
 | `void __cc_halt(unsigned)` | `HALT`: the argument is TOS. `abort` uses it with `0xDEADBEEF` and `exit(n)` with `n`. The return stack stays as it was |
 
-The runtime functions (`string.h`, `stdlib.h`, `Print` and the `cons32_` functions) are strong symbols in the same program. A program function with one of their names is a redefinition error, reported at the program's definition as "redefinition of 'name' (also defined by the runtime)". The compiler marks the runtime's source files itself when it adds them after the user's files, so the error does not depend on any path: a user directory named `runtime` is not special, and a runtime found through `CONS32_RUNTIME` in a directory of any name is still the runtime. `free` and `realloc` do not detect a bad or repeated pointer: that is undefined behavior.
+The runtime functions (`string.h`, `stdlib.h`, `Print` and the `aevum_` functions) are strong symbols in the same program. A program function with one of their names is a redefinition error, reported at the program's definition as "redefinition of 'name' (also defined by the runtime)". The compiler marks the runtime's source files itself when it adds them after the user's files, so the error does not depend on any path: a user directory named `runtime` is not special, and a runtime found through `AEVUM_RUNTIME` in a directory of any name is still the runtime. `free` and `realloc` do not detect a bad or repeated pointer: that is undefined behavior.
 
 ### Compiler-internal helpers
 
@@ -305,7 +305,7 @@ The code generator may append these routines. They are not C functions: they nor
 
 ## Assembly output
 
-`cons32cc -S` writes native assembly that `cons32-native asm` assembles to the same bytes as the image: `.version 2`, or `.version 3` with `--isa=3` and `.version 4` with `--isa=4`, one instruction per line, labels for functions, objects and branch targets, and `.word` for data. A data word or operand that refers to an address outside the image (BSS) or to an address plus a nonzero offset is written as a number, with the symbol in a comment.
+`aevumcc -S` writes native assembly that `aevum-native asm` assembles to the same bytes as the image: `.version 2`, or `.version 3` with `--isa=3` and `.version 4` with `--isa=4`, one instruction per line, labels for functions, objects and branch targets, and `.word` for data. A data word or operand that refers to an address outside the image (BSS) or to an address plus a nonzero offset is written as a number, with the symbol in a comment.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

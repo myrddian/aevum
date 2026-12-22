@@ -9,7 +9,7 @@
 package mcp
 
 import "core:fmt"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 Attach_Listener :: struct {}
 ATTACH_UNAVAILABLE :: "Desktop attach is supported on macOS and Linux"

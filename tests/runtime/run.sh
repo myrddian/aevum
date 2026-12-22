@@ -7,7 +7,7 @@
 # Usage: run.sh CC MONITOR RUNTIME-DIR
 # Unit tests of the runtime's buddy heap (compiler/runtime/buddy.c, buddy_blocks.c and
 # buddy_resize.c).
-# buddy_test.c is compiled with them by cons32cc, as a bare-metal program, and run in the monitor.
+# buddy_test.c is compiled with them by aevumcc, as a bare-metal program, and run in the monitor.
 # It halts with TOS 0 when every test passes, or with the source line of the first failed check,
 # which it also prints.
 set -eu

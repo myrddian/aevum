@@ -6,7 +6,7 @@
 
 #include <stdlib.h>
 
-#include "cons32.h"
+#include "aevum.h"
 #include "kernel.h"
 
 /* The C library's start-up, heap and exit (spec/abi/elf-v1.md#the-c-library). It is linked into
@@ -18,7 +18,7 @@
  * PagesGive calls included, but not calloc's clear or realloc's copy
  * (spec/abi/kernel-v2.md#program-lock). */
 
-static Cons32Buddy heap;
+static AevumBuddy heap;
 
 void __cc_user_bounds(uint32_t low, uint32_t high);
 
@@ -35,7 +35,7 @@ void __cc_libc_init(void)
     } else if (mem.heap_base >= 0x40000000u) {
         __cc_user_bounds(mem.data_limit, mem.data_base);
     }
-    cons32_buddy_create(&heap, (void *)mem.heap_base, mem.heap_pages, &PagesTake, &PagesGive);
+    aevum_buddy_create(&heap, (void *)mem.heap_base, mem.heap_pages, &PagesTake, &PagesGive);
     heap.bad = &abort;
     heap.lock = &ProgramLock;
     heap.unlock = &ProgramUnlock;
@@ -46,7 +46,7 @@ void *malloc(size_t size)
     void *p;
 
     ProgramLock();
-    p = cons32_buddy_alloc(&heap, size);
+    p = aevum_buddy_alloc(&heap, size);
     ProgramUnlock();
     return p;
 }
@@ -55,7 +55,7 @@ void *malloc(size_t size)
 void free(void *ptr)
 {
     ProgramLock();
-    cons32_buddy_free(&heap, ptr);
+    aevum_buddy_free(&heap, ptr);
     ProgramUnlock();
 }
 
@@ -67,7 +67,7 @@ void *calloc(size_t count, size_t size)
     if (heap.unlock != &ProgramUnlock) {
         return NULL;
     }
-    return cons32_buddy_calloc(&heap, count, size);
+    return aevum_buddy_calloc(&heap, count, size);
 }
 
 void *realloc(void *ptr, size_t size)
@@ -75,7 +75,7 @@ void *realloc(void *ptr, size_t size)
     if (heap.unlock != &ProgramUnlock) {
         return NULL;
     }
-    return cons32_buddy_realloc(&heap, ptr, size);
+    return aevum_buddy_realloc(&heap, ptr, size);
 }
 
 void exit(int status)
@@ -83,10 +83,10 @@ void exit(int status)
     TaskExit(status);
 }
 
-/* The console is the kernel's: cons32_puts is its export. */
+/* The console is the kernel's: aevum_puts is its export. */
 void abort(void)
 {
-    cons32_puts("abort\n");
+    aevum_puts("abort\n");
     TaskExit(-1);
 }
 

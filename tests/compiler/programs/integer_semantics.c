@@ -5,10 +5,10 @@
  */
 
 // expect: 0x1FDAF901
-// Integer semantics on CONS-32: char is 8-bit signed, short 16, int, long and pointers 32, two's
+// Integer semantics on AEVUM: char is 8-bit signed, short 16, int, long and pointers 32, two's
 // complement. Each check's expected value is derived by hand in the comment beside it, from C99
 // 6.3 (conversions, integer promotions, usual arithmetic conversions) and 6.5 (operators).
-// Conversions to a narrower signed type are implementation-defined; CONS-32 reduces modulo
+// Conversions to a narrower signed type are implementation-defined; AEVUM reduces modulo
 // 2^width. INT_MIN / -1 is undefined in C99; native-v2 defines DIV as INT_MIN and MOD as 0.
 // Values pass through id() so that no check can be decided at compile time.
 // There are 113 checks, all matching: (31^113 - 1) / 30 mod 2^32 = 0x1FDAF901 (check.h).

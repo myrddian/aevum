@@ -7,7 +7,7 @@
 package machine
 
 import "core:encoding/endian"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 DISK_BYTES :: cpu.DISK_BYTES
 SAMPLE_RATE :: cpu.SAMPLE_RATE
@@ -34,16 +34,16 @@ read_register :: proc(machine: ^Machine, index: int) -> u32 {
 }
 
 push_input :: proc(machine: ^Machine, event: u32) -> bool {
-	return cpu.cons32_input_push(&machine.devices[0], event) != 0
+	return cpu.aevum_input_push(&machine.devices[0], event) != 0
 }
 
 send_mail :: proc(machine: ^Machine, word: u32) -> bool {
-	return cpu.cons32_mail_send(&machine.devices[0], word) != 0
+	return cpu.aevum_mail_send(&machine.devices[0], word) != 0
 }
 
 receive_mail :: proc(machine: ^Machine) -> (u32, bool) {
 	word: u32
-	present := cpu.cons32_mail_receive(&machine.devices[0], &word) != 0
+	present := cpu.aevum_mail_receive(&machine.devices[0], &word) != 0
 	return word, present
 }
 
@@ -53,11 +53,11 @@ read_audio :: proc(machine: ^Machine, frames: []i16) -> int {
 	if capacity == 0 {
 		return 0
 	}
-	return int(cpu.cons32_audio_read(&machine.devices[0], &frames[0], u32(capacity)))
+	return int(cpu.aevum_audio_read(&machine.devices[0], &frames[0], u32(capacity)))
 }
 
 sound_peek :: proc(machine: ^Machine, offset: u32) -> (value: u32, ok: bool) {
-	ok = cpu.cons32_sound_peek(&machine.devices[0], offset, &value) != 0
+	ok = cpu.aevum_sound_peek(&machine.devices[0], offset, &value) != 0
 	return
 }
 

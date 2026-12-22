@@ -9,7 +9,7 @@ package machine
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import "cons32:native"
+import "aevum:native"
 
 // The symbol table of the kernel's packed ELF v2 object (spec/abi/packed-native-v6.md), which a host loads with
 // --symbols so that a debugger names the kernel's functions and objects that it does not export.
@@ -47,7 +47,7 @@ Kernel_Object :: struct {
 Object_Error :: enum {
 	None,
 	Unreadable, // the file could not be read
-	Invalid, // the file is not a packed CONS-32 ELF object
+	Invalid, // the file is not a packed AEVUM ELF object
 }
 
 // Reads the file at path into machine.kernel_object, replacing what was there. It prints its own
@@ -61,7 +61,7 @@ load_kernel_object :: proc(machine: ^Machine, path: string) -> Object_Error {
 	defer delete(data, machine.allocator)
 	object, ok := read_kernel_object(data, machine.allocator)
 	if !ok {
-		fmt.eprintfln("%s: not a CONS-32 packed ELF v2 object", path)
+		fmt.eprintfln("%s: not a AEVUM packed ELF v2 object", path)
 		return .Invalid
 	}
 	destroy_kernel_object(&machine.kernel_object, machine.allocator)

@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_SCHEDULE_H
-#define CONS32_SND_SCHEDULE_H
+#ifndef AEVUM_SND_SCHEDULE_H
+#define AEVUM_SND_SCHEDULE_H
 
 #include "internal.h"
 #include "mod.h"
@@ -39,25 +39,25 @@ void snd_mod_reset_load(void);
 void snd_mod_clear(void);
 void snd_mod_free(ModSong *song);
 bool snd_mod_due(SndEdge *out);
-Cons32DeviceStatus snd_mod_service(void);
+AevumDeviceStatus snd_mod_service(void);
 
 int32_t snd_effect_due(SndEdge *out);
-Cons32DeviceStatus snd_effect_service(uint32_t index);
+AevumDeviceStatus snd_effect_service(uint32_t index);
 void snd_effect_reset(void);
 
 bool snd_clip_due(SndEdge *out);
-Cons32DeviceStatus snd_clip_refresh(bool cutoff);
-Cons32DeviceStatus snd_clip_service(void);
+AevumDeviceStatus snd_clip_refresh(bool cutoff);
+AevumDeviceStatus snd_clip_service(void);
 void snd_clip_reset(void);
 bool snd_sample_clip_due(SndEdge *out);
-Cons32DeviceStatus snd_sample_clip_refresh(bool cutoff);
-Cons32DeviceStatus snd_sample_clip_service(void);
+AevumDeviceStatus snd_sample_clip_refresh(bool cutoff);
+AevumDeviceStatus snd_sample_clip_service(void);
 void snd_sample_clip_reset(void);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool snd_clip_wait_terminal(const SndEdge *deadline, const SndEdge *distance);
 uint32_t snd_synth_clip_seq_job(void);
 #if SND_SEQ_SAMPLE_CLIP
-bool snd_sample_clip_wait(const SndEdge *deadline, const SndEdge *now, Cons32DeviceStatus *status);
+bool snd_sample_clip_wait(const SndEdge *deadline, const SndEdge *now, AevumDeviceStatus *status);
 #endif
 #endif
 

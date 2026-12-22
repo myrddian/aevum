@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v19 · Protected launch and threads
+# ÆVUM kernel ABI v19 · Protected launch and threads
 
 Proposed extension of [v18](kernel-v18.md) and [ADR 0077](../../archive/adr/0077-protected-threads.md).
 Existing service numbers and the hardware trap frame stay unchanged.

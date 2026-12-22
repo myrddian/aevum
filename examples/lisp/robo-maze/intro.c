@@ -12,8 +12,8 @@
 #include "slots.h"
 #include "title-art.h"
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stdarg.h>
 #include <string.h>
@@ -49,7 +49,7 @@ static const char *format(const char *fmt, ...)
     va_list args;
     va_start(args, fmt);
     length = 0;
-    cons32_vformat(append, 32, fmt, args);
+    aevum_vformat(append, 32, fmt, args);
     va_end(args);
     return caption;
 }
@@ -66,7 +66,7 @@ static bool row(int y, const char *text, int ink, int paper, bool center, char s
         }
         cells[x] = gfx_glyph_cell(c, ink, paper, false);
     }
-    return rm_cells(COLUMN, y, cells, WIDTH) == CONS32_DEVICE_OK;
+    return rm_cells(COLUMN, y, cells, WIDTH) == AEVUM_DEVICE_OK;
 }
 
 static const char *slot_label(const Intro *menu, int i)

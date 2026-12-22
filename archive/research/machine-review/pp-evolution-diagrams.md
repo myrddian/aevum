@@ -15,7 +15,7 @@ experiment. **Deferred** blocks have no production connections.
 
 ```mermaid
 flowchart LR
-    CPU[CONS-32 32 MHz] --> Bus[32 MHz CSC, 32-bit addresses]
+    CPU[AEVUM 32 MHz] --> Bus[32 MHz CSC, 32-bit addresses]
     DMA[Two list engines] --> Bus
     Bus --> RAM[SDRAM controller 128 MHz]
     Bus --> IO[Audio, IRQ, disk and input]

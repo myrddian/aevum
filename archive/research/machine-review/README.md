@@ -4,7 +4,7 @@ Licensed under the GNU General Public License, version 3 or any later version.
 Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
-# CONS-32 on MiSTer · machine architecture review
+# ÆVUM on MiSTer · machine architecture review
 
 For compact V2 build 51, see the [system block diagram](compact-v2.svg),
 [board walkthrough](../../../fpga/mister/README.md#system-block-diagram),
@@ -20,7 +20,7 @@ timing and board verification.
 
 The sheets below document an earlier baseline and its proposed extensions.
 
-13 December 2026 · [compact board baseline 8ff82c5a93](https://github.com/myrddian/fantasy-os/tree/8ff82c5a932857b3d7214a58256f9bf3fe5e4886/fpga).
+13 December 2026 · [compact board baseline 8ff82c5a93](https://github.com/myrddian/aevum/tree/8ff82c5a932857b3d7214a58256f9bf3fe5e4886/fpga).
 Open [index.html](index.html) directly in Safari or Chrome. No server or dependencies are needed.
 Use the arrow keys for sheets, select a route to trace it and select a block for its obligations.
 Print in A3 landscape with backgrounds. Source links point to pinned revisions.
@@ -35,8 +35,8 @@ not establish a combinational path. A trace field needs a hardware consumer befo
 
 **Always expose all 32 CPU address lines, A[31:0], regardless of installed RAM.**
 The guest byte address space spans 4 GiB. MMIO and ROM live near its upper end.
-The [standalone CPU pins](https://github.com/myrddian/fantasy-os/blob/8ff82c5a93/fpga/processor/cons32_processor.sv#L7-L22)
-and [compact SoC port](https://github.com/myrddian/fantasy-os/blob/8ff82c5a93/fpga/processor/cons32_single_soc.sv#L3-L14)
+The [standalone CPU pins](https://github.com/myrddian/aevum/blob/8ff82c5a93/fpga/processor/aevum_processor.sv#L7-L22)
+and [compact SoC port](https://github.com/myrddian/aevum/blob/8ff82c5a93/fpga/processor/aevum_single_soc.sv#L3-L14)
 both carry 32 address bits. Keep the entire address through CPU and DMA arbitration,
 request latching, stalls, retries, address comparison, fault reporting and snooping.
 
@@ -170,7 +170,7 @@ word, a physical pin and a simultaneous RAM access each have distinct costs.
 | TRAM → PP → bands | Four input banks totalling ≥64 KiB, map ≥16 KiB, two output buffers ≥32 KiB each | 4/8 bpp textures, 16-bit map entries and 8-bit OUT. Count actual ports, hazards and forwarding. Two bands, two lists and paired VRAM pages have independent owners. |
 | Renderer → display | Six resolved words, stamp and valid in a logical presentation latch | Preserve front and completed pages. Capture the result before slot reuse. Compose palette effects into an RGB24/32 target for the scaler. |
 
-See the [SoC boundary](https://github.com/myrddian/fantasy-os/blob/8ff82c5a93/docs/adr/0043-copy-only-fpga.md#cons32_single_soc),
+See the [SoC boundary](https://github.com/myrddian/aevum/blob/8ff82c5a93/docs/adr/0043-copy-only-fpga.md#aevum_single_soc),
 [pinned template ports](https://github.com/MiSTer-devel/Template_MiSTer/blob/d6324f239f43d3b357ddcd82326e10533e32af6e/sys/emu_ports.vh),
 [bus v9](../../../spec/bus/memory-v9.md), [upload](../../../spec/devices/mmio-v14-upload.md)
 and [graphics path](../graphics-v2-rtl-map.md).
@@ -200,13 +200,13 @@ and [graphics path](../graphics-v2-rtl-map.md).
 ## Start with existing hardware
 
 Study a pinned module and its consumer. Record the client clock, throughput, worst service gap,
-reset, port count and dependencies. Simulate the proposed adapter against a CONS-32 trace
+reset, port count and dependencies. Simulate the proposed adapter against a ÆVUM trace
 before deciding between reuse and a smaller local implementation.
 
 | First experiment | Starting point | Failure that would reject the candidate |
 | --- | --- | --- |
 | SDRAM timing | [PSX registered DQ](https://github.com/MiSTer-devel/PSX_MiSTer/blob/94c0dec69e6c062b0790851d1ea0e68974f80726/rtl/sdram.sv#L265-L301) and [Minimig slots](https://github.com/MiSTer-devel/Minimig-AGA_MiSTer/blob/6488549b9d416e9ad18f5b485455cb59d1c94319/rtl/sdram_ctrl.v#L216-L235) | Late READY, wrong mask or data, missed refresh, negative setup or hold at any corner. |
-| Audio sharing | [ao486 GF1 voice RAM](https://github.com/MiSTer-devel/ao486_MiSTer/blob/3f9d5095426c75abe9d0a0b9609b0d45c1d148c8/rtl/soc/gus/gf1.v#L2657-L2672) | A write on a tick produces stale audio, stale position or wrong IRQ. Keep CONS-32 arithmetic. |
+| Audio sharing | [ao486 GF1 voice RAM](https://github.com/MiSTer-devel/ao486_MiSTer/blob/3f9d5095426c75abe9d0a0b9609b0d45c1d148c8/rtl/soc/gus/gf1.v#L2657-L2672) | A write on a tick produces stale audio, stale position or wrong IRQ. Keep ÆVUM arithmetic. |
 | Managed read | [Template DDR read service](https://github.com/MiSTer-devel/Template_MiSTer/blob/d6324f239f43d3b357ddcd82326e10533e32af6e/sys/ddr_svc.sv) | Lost beats or starvation under gaps and contention. This service alone cannot cover writes. |
 | Final store | [Minimig barrier](https://github.com/MiSTer-devel/Minimig-AGA_MiSTer/blob/6488549b9d416e9ad18f5b485455cb59d1c94319/rtl/ddram_ctrl.v#L478-L517) | Publish before visibility, read stale managed data or overwrite a protected picture. Test with a full latch and a fault. |
 
@@ -226,8 +226,8 @@ separately. Record the part, seed, fitter mode, clocks, placed versus needed ALM
 DSPs, virtual versus physical pins and worst setup and hold slack. Include real board evidence
 for DDR latency tails, scanout and audio continuity. No board measurements are claimed here.
 
-The [earlier COPY/END image](https://github.com/myrddian/fantasy-os/blob/8ff82c5a93/fpga/mister/README.md#earlier-copyend-image)
-missed external timing. The [current standalone compact fit](https://github.com/myrddian/fantasy-os/blob/8ff82c5a93/fpga/mister/sequencer-area.md)
+The [earlier COPY/END image](https://github.com/myrddian/aevum/blob/8ff82c5a93/fpga/mister/README.md#earlier-copyend-image)
+missed external timing. The [current standalone compact fit](https://github.com/myrddian/aevum/blob/8ff82c5a93/fpga/mister/sequencer-area.md)
 does not establish whole-board headroom. Also resolve the IRQ 8 probe, absent SYSTEM_FEATURES
 and the kernel's four-bank assumption before treating the compact profile as kernel compatible.
 The 25.6 MHz, 800 × 525 blank raster is about 60.95 Hz. Keep its physical cadence distinct

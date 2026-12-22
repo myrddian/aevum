@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_ELF_H
-#define CONS32_KERNEL_ELF_H
+#ifndef AEVUM_KERNEL_ELF_H
+#define AEVUM_KERNEL_ELF_H
 
 /* The loader's view of an ELF relocatable object v2 (spec/abi/packed-native-v6.md). elf.c checks an object
  * read into memory against the spec, and load.c places, links and starts it. */

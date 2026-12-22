@@ -6,9 +6,9 @@
 
 package machine
 
-import "cons32:microcode"
+import "aevum:microcode"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Trap delivery of native ISA v3 (spec/isa/native-v3.md#trap-delivery). A test installs the
 // trap frame at FRAME with the kernel trap stack below it, and its handler pushes one word and
@@ -68,7 +68,7 @@ expect_delivered :: proc(t: ^testing.T, system: ^Machine, state: State, expected
 	testing.expect(t, state.a[14] == TRAP_DS_LIMIT && state.a[15] == TRAP_DS_BASE, loc = loc)
 	testing.expect(t, n.rs_limit == TRAP_RS_LIMIT && n.rs_base == TRAP_RS_BASE, loc = loc)
 	testing.expect(t, n.rsp == TRAP_RS_BASE && state.a[12] == TRAP_RS_BASE, loc = loc)
-	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .IE), 0, loc)
+	testing.expect_value(t, cpu.aevum_cpu_observe(system.cpu_state, .IE), 0, loc)
 	testing.expect(t, n.fault_vector, loc = loc)
 }
 
@@ -229,8 +229,8 @@ trap_delivers_each_reason :: proc(t: ^testing.T) {
 // The frame and handler addresses A18 and A19.
 trap_vector :: proc(system: ^Machine) -> [2]u32 {
 	return {
-		cpu.cons32_cpu_read_scratch(system.cpu_state, .A, 18),
-		cpu.cons32_cpu_read_scratch(system.cpu_state, .A, 19),
+		cpu.aevum_cpu_read_scratch(system.cpu_state, .A, 18),
+		cpu.aevum_cpu_read_scratch(system.cpu_state, .A, 19),
 	}
 }
 

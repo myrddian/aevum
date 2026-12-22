@@ -16,7 +16,7 @@ pack the words into its own descriptor slots.
 
 ## Interface
 
-The `<cons32_pp.h>` includes `<cons32_device.h>`. It requires
+The `<aevum_pp.h>` includes `<aevum_device.h>`. It requires
 no graphics context, device access, heap or global workspace. Each numeric
 operand is a zero-based index or an unsigned immediate. The two arguments
 of `pp_emit` are the FETCH and ALU halves of one instruction.
@@ -25,12 +25,12 @@ of `pp_emit` are the FETCH and ALU halves of one instruction.
 typedef struct {
     uint32_t words[512];
     uint32_t pairs;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 } PPProgram;
 
 void pp_begin(PPProgram *p);
 void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu);
-Cons32DeviceStatus pp_end(PPProgram *p);
+AevumDeviceStatus pp_end(PPProgram *p);
 
 uint32_t pp_nop(void);
 uint32_t pp_repeat(uint32_t count);
@@ -117,7 +117,7 @@ pp_emit(&p, 0, pp_repeat(256));
 pp_emit_i(&p, 0, PP_ADD, 15, 15, 1);
 pp_emit(&p, 0, pp_endrep());
 pp_result(&p, 15);
-Cons32DeviceStatus status = pp_end(&p);
+AevumDeviceStatus status = pp_end(&p);
 ```
 
 ### Operands
@@ -151,38 +151,38 @@ keeps the pixel already in the band. The application owns both returned
 handles and drops the binding first.
 
 ```c
-Cons32DeviceStatus make_keyed(CoreContext ctx, CoreView texture,
+AevumDeviceStatus make_keyed(CoreContext ctx, CoreView texture,
                               CoreProgram *program, CoreBinding *binding)
 {
     PPProgram p;
     CoreProgram code;
     CoreBinding effect;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     pp_begin(&p);
     pp_emit(&p, pp_tex_lin(0, 0), pp_key(0, 0));
     pp_emit(&p, pp_nop(), pp_out(0));
     status = pp_end(&p);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = core_program(ctx, CORE_PP_V1, p.words, p.pairs, &code);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = core_bind(ctx, code, &effect);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         core_drop_program(ctx, code);
         return status;
     }
     status = core_bind_surface(ctx, effect, 0, texture);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         core_drop_binding(ctx, effect);
         core_drop_program(ctx, code);
         return status;
     }
     *program = code;
     *binding = effect;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 ```
 
@@ -197,7 +197,7 @@ and depth, adds animation offsets and samples a texture. Build its seven
 pairs as follows.
 
 ```c
-Cons32DeviceStatus tunnel_program(PPProgram *p)
+AevumDeviceStatus tunnel_program(PPProgram *p)
 {
     pp_begin(p);
     pp_emit(p, pp_tex_lin(0, 1), pp_alu_i(PP_LDU, 2, 0, 0));

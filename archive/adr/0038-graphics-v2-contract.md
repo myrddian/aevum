@@ -167,7 +167,7 @@ time and RTL completion. Item 7 also applies to the hardware measurements.
 
 ### 8. Output path (owner)
 
-**The architecture defines the composed picture, not how it reaches the screen.** The pixels `cons32_video_compose` produces stay the reference:
+**The architecture defines the composed picture, not how it reaches the screen.** The pixels `aevum_video_compose` produces stay the reference:
 
 - the raster;
 - the scene window and key;
@@ -181,7 +181,7 @@ These are the two implementations:
   - Per-row palette effects need an RGB format there (24 or 32 bits), not the scaler's single-palette 8-bit mode.
   - The framebuffer base is committed in one step, as Minimig's `rtg.v` does.
   - Which HDMI frame first shows a publication may vary. Nothing guest-visible depends on it.
-- **The software implementation does not model the scaler.** The C17 model and the emulator keep composing with `cons32_video_compose` and presenting through SDL and the headless export, as today. The composition pass is a hardware detail, checked against that function's output.
+- **The software implementation does not model the scaler.** The C17 model and the emulator keep composing with `aevum_video_compose` and presenting through SDL and the headless export, as today. The composition pass is a hardware detail, checked against that function's output.
 
 ### 9. Amendment: the V1-style libgfx calls are frozen (owner, 2026-12-11)
 

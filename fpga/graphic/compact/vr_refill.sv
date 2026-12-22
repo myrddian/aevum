@@ -164,7 +164,7 @@ module vr_refill (
 	wire [7:0] bank_mask = state == CLEAR || fill_write || claim ? 8'hff : wr_mask;
 	wire [63:0] bank_data = state == CLEAR ? 64'd0 : state == FILL ?
 		read_data_fwd.data : claim ? initial_data : wr_data;
-	cons32_input_tram banks (
+	aevum_input_tram banks (
 		.clk,.reset,.initialized,
 		.rd_valid(rd_valid || fast_valid || state == ACCESS),
 		.rd_mask(fast_valid ? fast_mask : state == ACCESS ? group_mask : rd_mask),

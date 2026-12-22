@@ -6,8 +6,8 @@
 
 #include "raster.h"
 #include "title-art.h"
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -23,14 +23,14 @@ static uint32_t last_ms, phase;
 
 static void box(int x, int y, int w, int h, int color)
 {
-    if (painted && gfx_fill(x, y, w, h, color) != CONS32_DEVICE_OK) {
+    if (painted && gfx_fill(x, y, w, h, color) != AEVUM_DEVICE_OK) {
         painted = false;
     }
 }
 
 static void wire(int x, int y, int u, int v, int color)
 {
-    if (painted && gfx_line(x, y, u, v, color) != CONS32_DEVICE_OK) {
+    if (painted && gfx_line(x, y, u, v, color) != AEVUM_DEVICE_OK) {
         painted = false;
     }
 }
@@ -68,20 +68,20 @@ static bool copper(void)
                                   {162, 0x367aa9}, {164, 0x162950}, {168, 0x192d57},
                                   {170, 0xffe2ad}, {186, 0xf7af8a}, {206, 0xee7590},
                                   {219, 0xbb629e}, {228, 0xf5bed5}, {235, 0xffffff}};
-    if (gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY) != CONS32_DEVICE_OK) {
+    if (gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY) != AEVUM_DEVICE_OK) {
         return false;
     }
     for (int y = 0; y < 331; y += 2) {
-        if (gfx_copper_move(y, CONS32_COPPER_RASTER_RGB(SKY), gradient(y, sky)) ||
-            gfx_copper_move(y, CONS32_COPPER_RASTER_RGB(SUN), gradient(y, sun))) {
+        if (gfx_copper_move(y, AEVUM_COPPER_RASTER_RGB(SKY), gradient(y, sky)) ||
+            gfx_copper_move(y, AEVUM_COPPER_RASTER_RGB(SUN), gradient(y, sun))) {
             return false;
         }
         if (y >= 100 && y < 235 &&
-            gfx_copper_move(y, CONS32_COPPER_RASTER_RGB(CHROME), gradient(y, chrome))) {
+            gfx_copper_move(y, AEVUM_COPPER_RASTER_RGB(CHROME), gradient(y, chrome))) {
             return false;
         }
     }
-    return gfx_copper_commit(NULL) == CONS32_DEVICE_OK;
+    return gfx_copper_commit(NULL) == AEVUM_DEVICE_OK;
 }
 
 static uint32_t random_word(uint32_t *state)
@@ -191,13 +191,13 @@ static void deck(void)
 static bool glyphs(void)
 {
     static const char tagline[] = "A   L I S P   P R O G R A M M I N G   G A M E";
-    Cons32GfxGlyphs config = {1, CONS32_GFX_GLYPH_8X16, 0, 0, 0};
+    AevumGfxGlyphs config = {1, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
     uint32_t cells[128];
     for (int i = 0; i < 128; i++) {
         cells[i] = gfx_glyph_cell(' ', 35, 32, 1);
     }
     for (int y = 0; y < 48; y++) {
-        if (rm_cells(0, y, cells, 128) != CONS32_DEVICE_OK) {
+        if (rm_cells(0, y, cells, 128) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -205,8 +205,8 @@ static bool glyphs(void)
     for (int i = 0; i < length; i++) {
         cells[i] = gfx_glyph_cell(tagline[i], 35, 32, 1);
     }
-    return rm_cells((128 - length) / 2, 16, cells, length) == CONS32_DEVICE_OK &&
-           (rm_compact || gfx_glyphs(&config) == CONS32_DEVICE_OK);
+    return rm_cells((128 - length) / 2, 16, cells, length) == AEVUM_DEVICE_OK &&
+           (rm_compact || gfx_glyphs(&config) == AEVUM_DEVICE_OK);
 }
 
 static bool palette(void)
@@ -216,12 +216,12 @@ static bool palette(void)
     static const uint32_t art[] = {0x080d22, 0xffce78, 0x543455, 0x211f38, 0xbe6a79, 0x101322,
                                    0x30344c, 0x529292, 0x111326, 0x814e77, 0xcefff3, 0xeafbef};
     for (int i = 0; i < 9; i++) {
-        if (gfx_palette_set(32 + i, ui[i]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(32 + i, ui[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
     for (int i = 0; i < 12; i++) {
-        if (gfx_palette_set(SKY + i, art[i]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(SKY + i, art[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -264,7 +264,7 @@ bool rm_title_art_open(void)
     phase = 0;
     rm_title_animate(now);
     if (painted && glyphs() && copper() &&
-        (rm_compact ? rm_flush() : gfx_present(NULL) == CONS32_DEVICE_OK)) {
+        (rm_compact ? rm_flush() : gfx_present(NULL) == AEVUM_DEVICE_OK)) {
         return true;
     }
     rm_title_art_close();

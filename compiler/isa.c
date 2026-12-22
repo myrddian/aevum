@@ -8,7 +8,7 @@
 
 int isa_context_code_valid(int isa, int is_read, uint32_t code)
 {
-    if (isa != CONS32_ISA_V7) {
+    if (isa != AEVUM_ISA_V7) {
         return 0;
     }
     if (is_read) {
@@ -19,7 +19,7 @@ int isa_context_code_valid(int isa, int is_read, uint32_t code)
 
 const char *isa_context_code_range(int isa, int is_read)
 {
-    if (isa != CONS32_ISA_V7) {
+    if (isa != AEVUM_ISA_V7) {
         return "unavailable";
     }
     return is_read ? "0 to 18" : "0 to 7, 11 to 14 or 17";
@@ -29,7 +29,7 @@ const char *isa_context_code_range(int isa, int is_read)
  * stack-v6-mmu microcode implements: ROOT to CTRL are read, ROOT, ENTER, CTRL and RESUME written. */
 int isa_mmu_context_code_valid(int isa, int is_read, uint32_t code)
 {
-    if (isa != CONS32_ISA_V7) {
+    if (isa != AEVUM_ISA_V7) {
         return 0;
     }
     if (is_read) {
@@ -40,7 +40,7 @@ int isa_mmu_context_code_valid(int isa, int is_read, uint32_t code)
 
 const char *isa_mmu_context_code_range(int isa, int is_read)
 {
-    if (isa != CONS32_ISA_V7) {
+    if (isa != AEVUM_ISA_V7) {
         return "unavailable";
     }
     return is_read ? "24 to 29" : "24, 25, 29 or 30";

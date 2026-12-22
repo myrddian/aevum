@@ -8,8 +8,8 @@ package main
 
 import "core:fmt"
 import "core:os"
-import "cons32:microcode"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import "aevum:simulator/machine"
 
 BASE :: 0x4000
 BITS :: 0x3000

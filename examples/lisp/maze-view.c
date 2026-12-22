@@ -6,17 +6,17 @@
 
 #include "execution.h"
 
-#include <cons32.h>
-#include <cons32_draw.h>
-#include <cons32_pp.h>
-#include <cons32_text.h>
+#include <aevum.h>
+#include <aevum_draw.h>
+#include <aevum_pp.h>
+#include <aevum_text.h>
 #include <kernel.h>
 #include <string.h>
 
 #define RAYS 24
 #define HEIGHT 291
 #define RUNS 14
-#define OK(call) ((call) == CONS32_DEVICE_OK)
+#define OK(call) ((call) == AEVUM_DEVICE_OK)
 #define TRY(call)                                                                                  \
     do {                                                                                           \
         if (!OK(call)) {                                                                           \
@@ -294,8 +294,8 @@ LispValue maze_view(LispWorld *world, const char *name, LispValue args)
         return close_view() ? LISP_TRUE : lisp_error(world, "device-error: maze close failed");
     }
     if (args == LISP_NIL && count == 1 && !ctx) {
-        if (!(*CONS32_IRQ_ENABLE & (1u << 8)) ||
-            !(*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2) || GraphicsOwned()) {
+        if (!(*AEVUM_IRQ_ENABLE & (1u << 8)) ||
+            !(*AEVUM_SYSTEM_FEATURES & AEVUM_FEATURE_GRAPHICS_V2) || GraphicsOwned()) {
             return LISP_NIL;
         }
         if (open_view(world, v[0])) {

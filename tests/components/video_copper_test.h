@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_COPPER_TEST_H
-#define CONS32_VIDEO_COPPER_TEST_H
+#ifndef AEVUM_VIDEO_COPPER_TEST_H
+#define AEVUM_VIDEO_COPPER_TEST_H
 
 #include "video_test.h"
 
@@ -21,7 +21,7 @@
 
 static inline void copper_write(uint8_t *state, uint32_t address, uint32_t value)
 {
-    assert(vwrite(state, address, value) == CONS32_BUS_READY);
+    assert(vwrite(state, address, value) == AEVUM_BUS_READY);
 }
 
 static inline void copper_move(uint8_t *state, uint32_t bank, uint32_t entry, uint32_t line,
@@ -33,13 +33,13 @@ static inline void copper_move(uint8_t *state, uint32_t bank, uint32_t entry, ui
 
 static inline void copper_word(uint8_t *state, uint32_t address, uint32_t expected)
 {
-    assert(vread(state, address) == (CONS32_BUS_READY | expected));
+    assert(vread(state, address) == (AEVUM_BUS_READY | expected));
 }
 
 static inline void copper_tick(uint8_t *state, uint32_t count)
 {
     for (uint32_t i = 0; i < count; i++) {
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
     }
 }
 
@@ -47,7 +47,7 @@ static inline void copper_compose(const uint8_t *state, uint8_t *pixels, uint32_
                                   uint32_t height)
 {
     uint32_t actual_width, actual_height;
-    assert(cons32_video_compose(state, pixels, 3 * width * height, &actual_width, &actual_height));
+    assert(aevum_video_compose(state, pixels, 3 * width * height, &actual_width, &actual_height));
     assert(actual_width == width && actual_height == height);
 }
 
@@ -64,7 +64,7 @@ static inline void copper_vblank(uint8_t *state)
 {
     uint64_t frame = vread(state, 0xf005c008);
     while (vread(state, 0xf005c008) == frame) {
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
     }
 }
 

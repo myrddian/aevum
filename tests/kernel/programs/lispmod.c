@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 
 #include "module.h"
 
@@ -137,11 +137,11 @@ int main(void)
         !read_scalar(0x110000u, false) || !read_scalar(0x04000041u, false)) {
         return 3;
     }
-    cons32_puts("C32M string scalar validation passed.\n");
+    aevum_puts("C32M string scalar validation passed.\n");
     if (!check_tail_entries() || !check_projection()) {
         return 4;
     }
-    cons32_puts("C32M tail entry validation passed.\n");
+    aevum_puts("C32M tail entry validation passed.\n");
     return 0;
 }
 

@@ -29,7 +29,7 @@ static ProbeTransfer fill(uint32_t width, uint32_t height)
 }
 
 /* One part of `count` fills of the same size, committed with the raster flip. */
-static Cons32DeviceStatus part(uint32_t count, uint32_t width, uint32_t height, uint32_t *fence)
+static AevumDeviceStatus part(uint32_t count, uint32_t width, uint32_t height, uint32_t *fence)
 {
     ProbeTransfer t = fill(width, height);
 
@@ -42,7 +42,7 @@ static Cons32DeviceStatus part(uint32_t count, uint32_t width, uint32_t height, 
 
 /* A frame of about 930,000 edges, three and a half frame intervals: a full-page fill and a
  * 128-row band. */
-static Cons32DeviceStatus long_part(uint32_t *fence)
+static AevumDeviceStatus long_part(uint32_t *fence)
 {
     ProbeTransfer t = fill(1024u, 768u);
 
@@ -75,9 +75,9 @@ static int32_t one_frame(void)
     OK(part(1u, 64u, 64u, &fence));
     CHECK(fence == *COMMIT_SEQ && (*GFX_CONTROL & 3u) == 3u && span_closed());
     CHECK(*FRAME_PUBLISHED == published);
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, 0));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, 0));
     CHECK((*GFX_CONTROL & 3u) == 3u);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     CHECK(*FRAME_PUBLISHED == published + 1u);
     uint32_t started = *FRAME_STARTED;
     for (uint32_t blank = 0; blank < 60u; blank++) {
@@ -91,11 +91,11 @@ static int32_t one_frame(void)
  * predecessor's start, start on 30 blanks in a row and no commit replaces another. */
 static int32_t pipeline_60hz(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t fence = 0;
 
     WaitFrame();
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     uint32_t started = *FRAME_STARTED;
     uint32_t sequence = *COMMIT_SEQ;
     for (uint32_t i = 0; i < 30u; i++) {
@@ -103,8 +103,8 @@ static int32_t pipeline_60hz(void)
         OK(part(1u, 100u, 100u, &fence));
         CHECK(span_closed());
     }
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
-    uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
+    uint32_t blanks = *AEVUM_VIDEO_FRAME - blank;
     CHECK(*FRAME_STARTED == started + 30u && *COMMIT_SEQ == sequence + 30u);
     CHECK(*FRAME_COMMIT == fence && fence == sequence + 30u);
     if (blanks > 31u) {
@@ -113,7 +113,7 @@ static int32_t pipeline_60hz(void)
     }
     OK(g2_frame_status(&frame));
     CHECK(frame.cost < 100000u && frame.transfers == 1u && frame.passes == 1u);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -121,26 +121,26 @@ static int32_t pipeline_60hz(void)
  * return while the long one is still rendering. */
 static int32_t prior_publication(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t a, b;
 
     WaitFrame();
     OK(part(1u, 16u, 16u, &a));
-    OK(g2_frame_wait(a, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(a, AEVUM_G2_STARTED, FOREVER));
     uint32_t started = *FRAME_STARTED;
     OK(long_part(&b));
-    OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(b, AEVUM_G2_STARTED, FOREVER));
     CHECK(*FRAME_PUBLISHED + 1u == started);
     CHECK(*FRAME_COMMIT == b);
-    CHECK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
-    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_wait(a, AEVUM_G2_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
+    OK(g2_frame_wait(a, AEVUM_G2_PUBLISHED, FOREVER));
     CHECK(*FRAME_PUBLISHED == started);
     OK(g2_frame_status(&frame));
     CHECK(frame.published == a && frame.started == b);
-    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0));
-    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
-    CHECK(g2_frame_wait(b, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
-    OK(g2_frame_wait(b, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(a, AEVUM_G2_PUBLISHED, 0));
+    OK(g2_frame_wait(a, AEVUM_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_wait(b, AEVUM_G2_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
+    OK(g2_frame_wait(b, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -155,40 +155,40 @@ static int32_t full_latch(void)
     WaitFrame();
     uint32_t published = *FRAME_PUBLISHED;
     OK(part(1u, 16u, 16u, &a));
-    OK(g2_frame_wait(a, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(a, AEVUM_G2_STARTED, FOREVER));
     OK(long_part(&b));
-    OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(b, AEVUM_G2_STARTED, FOREVER));
     OK(part(1u, 16u, 16u, &c));
     CHECK(*FRAME_STARTED - published == 2u && *FRAME_PUBLISHED == published);
-    CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
+    CHECK(g2_frame_wait(c, AEVUM_G2_STARTED, 0) == AEVUM_DEVICE_PENDING);
     __builtin_di();
     if (user) {
-        CHECK(__builtin_rdctx(7) && g2_frame_wait(c, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
+        CHECK(__builtin_rdctx(7) && g2_frame_wait(c, AEVUM_G2_STARTED, 0) == AEVUM_DEVICE_PENDING);
     } else {
-        Cons32DeviceStatus masked = g2_frame_wait(c, CONS32_G2_STARTED, FOREVER);
-        CHECK(masked == CONS32_DEVICE_BUSY);
+        AevumDeviceStatus masked = g2_frame_wait(c, AEVUM_G2_STARTED, FOREVER);
+        CHECK(masked == AEVUM_DEVICE_BUSY);
     }
     __builtin_ei();
     CHECK(*FRAME_PUBLISHED == published);
-    uint32_t blank = *CONS32_VIDEO_FRAME;
-    CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 1u) == CONS32_DEVICE_PENDING);
-    CHECK(*CONS32_VIDEO_FRAME == blank + 1u && *FRAME_PUBLISHED == published + 1u);
-    OK(g2_frame_wait(c, CONS32_G2_STARTED, FOREVER));
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
+    CHECK(g2_frame_wait(c, AEVUM_G2_STARTED, 1u) == AEVUM_DEVICE_PENDING);
+    CHECK(*AEVUM_VIDEO_FRAME == blank + 1u && *FRAME_PUBLISHED == published + 1u);
+    OK(g2_frame_wait(c, AEVUM_G2_STARTED, FOREVER));
     CHECK(*FRAME_COMMIT == c && *FRAME_PUBLISHED == published + 1u);
-    CHECK(g2_frame_wait(b, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
-    OK(g2_frame_wait(c, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_wait(b, AEVUM_G2_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
+    OK(g2_frame_wait(c, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
 /* status_words: the frame in flight as g2_frame_status reports it. */
 static int32_t status_words(void)
 {
-    Cons32G2Frame before, after;
+    AevumG2Frame before, after;
     uint32_t fence = 0;
 
     g2_shadow_invalidate(); /* every word of the part is written, as bank_words counts below */
     OK(long_part(&fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     OK(g2_frame_status(&before));
     WaitFrame();
     OK(g2_frame_status(&after));
@@ -197,8 +197,8 @@ static int32_t status_words(void)
     CHECK(before.issued == fence && before.started == fence && before.deferred == 0);
     CHECK(after.passes == 1u && after.transfers == 2u && after.submit_cost >= before.cost);
     CHECK(after.bank_words == 2u * 16u + 3u && after.text_bytes == 0 && after.refusal == 0);
-    CHECK(g2_frame_status(NULL) == CONS32_DEVICE_INVALID);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_status(NULL) == AEVUM_DEVICE_INVALID);
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     OK(g2_frame_status(&after));
     CHECK(after.state == 0 && after.published == fence);
     return 0;
@@ -210,10 +210,10 @@ static int32_t wait_results(void)
     uint32_t fence = 0;
 
     OK(long_part(&fence));
-    CHECK(g2_frame_wait(fence + 1u, CONS32_G2_STARTED, 0) == CONS32_DEVICE_INVALID);
-    CHECK(g2_frame_wait(fence, 3u, 0) == CONS32_DEVICE_INVALID);
-    CHECK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1u) == CONS32_DEVICE_PENDING);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_wait(fence + 1u, AEVUM_G2_STARTED, 0) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_frame_wait(fence, 3u, 0) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 1u) == AEVUM_DEVICE_PENDING);
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -227,19 +227,19 @@ static int32_t slot_wait_busy(void)
     OK(part(1u, 8u, 8u, &pending));
     uint32_t sequence = *COMMIT_SEQ;
     __builtin_di();
-    Cons32DeviceStatus quiet = g2_slot_wait(false);
-    Cons32DeviceStatus off = g2_slot_wait(true);
-    Cons32DeviceStatus wait = g2_frame_wait(pending, CONS32_G2_STARTED, FOREVER);
+    AevumDeviceStatus quiet = g2_slot_wait(false);
+    AevumDeviceStatus off = g2_slot_wait(true);
+    AevumDeviceStatus wait = g2_frame_wait(pending, AEVUM_G2_STARTED, FOREVER);
     __builtin_ei();
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
-        CHECK(quiet == CONS32_DEVICE_BUSY && off == CONS32_DEVICE_OK);
-        CHECK(wait == CONS32_DEVICE_OK && *COMMIT_SEQ == sequence && pending == sequence);
-        OK(g2_frame_wait(pending, CONS32_G2_PUBLISHED, FOREVER));
+        CHECK(quiet == AEVUM_DEVICE_BUSY && off == AEVUM_DEVICE_OK);
+        CHECK(wait == AEVUM_DEVICE_OK && *COMMIT_SEQ == sequence && pending == sequence);
+        OK(g2_frame_wait(pending, AEVUM_G2_PUBLISHED, FOREVER));
         return 0;
     }
-    CHECK(quiet == CONS32_DEVICE_BUSY && off == CONS32_DEVICE_BUSY);
-    CHECK(wait == CONS32_DEVICE_BUSY && *COMMIT_SEQ == sequence && pending == sequence);
-    OK(g2_frame_wait(pending, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(quiet == AEVUM_DEVICE_BUSY && off == AEVUM_DEVICE_BUSY);
+    CHECK(wait == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == sequence && pending == sequence);
+    OK(g2_frame_wait(pending, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -256,7 +256,7 @@ static int32_t lease_refused(void)
     LIST[1] = SENTINEL;
     LIST[2] = SENTINEL;
     uint32_t sequence = *COMMIT_SEQ;
-    CHECK(part(1u, 4u, 4u, &fence) == CONS32_DEVICE_BUSY && *COMMIT_SEQ == sequence);
+    CHECK(part(1u, 4u, 4u, &fence) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == sequence);
     CHECK(SLOT(OWNER_TRANSFER(0))[6] == SENTINEL && LIST[1] == SENTINEL && LIST[2] == SENTINEL);
     CHECK(TaskWait(child) == 0 && SceneLessee() == 0);
     g2_shadow_invalidate(); /* the probe wrote the bank behind the library */
@@ -270,7 +270,7 @@ static int32_t lease_refused(void)
     OK(g2_part_commit(1u, &fence));
     CHECK(LIST[223] == (OP_FILL << 24 | 191u) && LIST[224] == JUMP_512);
     CHECK(LIST[63] == (OP_FILL << 24 | 254u) && LIST[64] == (OP_FILL << 24 | 32u));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -279,23 +279,23 @@ static int32_t refused_after_dispatch(void)
 {
     ProbeTransfer bad = fill(8u, 8u);
     uint32_t running = 0, pending = 0, refused = 0, fence = 0;
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
 
     bad.color = 256u; /* COLOR above 255: the device refuses the set */
     OK(long_part(&running));
     OK(g2_slot_wait(true));
     OK(part(1u, 8u, 8u, &pending));
-    CHECK(g2_slot_wait(false) == CONS32_DEVICE_BUSY);
+    CHECK(g2_slot_wait(false) == AEVUM_DEVICE_BUSY);
     OK(g2_slot_wait(true));
     CHECK(*FRAME_COMMIT == pending);
     g2_part_open();
     g2_part_add(&bad);
-    CHECK(g2_part_commit(1u, &refused) == CONS32_DEVICE_REFUSED && refused == pending + 1u);
+    CHECK(g2_part_commit(1u, &refused) == AEVUM_DEVICE_REFUSED && refused == pending + 1u);
     OK(g2_frame_status(&frame));
     CHECK(frame.issued == pending && pending == running + 1u);
     OK(g2_slot_wait(true));
     OK(part(1u, 8u, 8u, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -309,8 +309,8 @@ static int32_t release_conflict(void)
     OK(g2_slot_wait(true));
     OK(part(1u, 8u, 8u, &discarded));
     *GRAPHICS_RELEASE = 1;
-    CHECK(g2_frame_wait(discarded, CONS32_G2_STARTED, FOREVER) == CONS32_DEVICE_CONFLICT);
-    CHECK(g2_slot_wait(true) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_frame_wait(discarded, AEVUM_G2_STARTED, FOREVER) == AEVUM_DEVICE_CONFLICT);
+    CHECK(g2_slot_wait(true) == AEVUM_DEVICE_CONFLICT);
     for (uint32_t blank = 0; blank < 8u; blank++) {
         WaitFrame();
     }
@@ -321,7 +321,7 @@ static int32_t release_conflict(void)
 
 static int32_t frames(void)
 {
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     CHECK(one_frame() == 0);
     CHECK(pipeline_60hz() == 0);
     int32_t line = prior_publication();
@@ -354,9 +354,9 @@ static int32_t refused_from(uint32_t from)
     uint32_t sequence = *COMMIT_SEQ;
     uint32_t control = *GFX_CONTROL;
     g2_probe_fail_from(from);
-    Cons32DeviceStatus status = part(2u, 16u, 16u, &fence);
+    AevumDeviceStatus status = part(2u, 16u, 16u, &fence);
     g2_probe_fail_from(0);
-    CHECK(status == CONS32_DEVICE_CONFLICT && !g2_probe_settling());
+    CHECK(status == AEVUM_DEVICE_CONFLICT && !g2_probe_settling());
     CHECK((SLOT(OWNER_TRANSFER(0))[6] == SENTINEL) == (from <= 1u));
     CHECK((SLOT(OWNER_TRANSFER(1))[6] == SENTINEL) == (from <= 2u));
     CHECK((LIST[1] == SENTINEL) == (from <= 3u));
@@ -372,11 +372,11 @@ static int32_t guard_refuses(void)
 {
     uint32_t fence = 0;
 
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     g2_probe_fail_from(0);
     OK(part(2u, 16u, 16u, &fence));
     CHECK(g2_probe_spans() >= 5u);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     for (uint32_t from = 1; from <= 5u; from++) {
         CHECK(refused_from(from) == 0);
     }

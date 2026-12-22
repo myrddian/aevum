@@ -19,11 +19,11 @@ shows how to update a light without uploading the geometry again.
 
 ## Linking
 
-For C or HolyC32 include [cons32_math.h](../../compiler/runtime/include/cons32_math.h)
+For C or HolyC32 include [aevum_math.h](../../compiler/runtime/include/aevum_math.h)
 and link `build/libmath.o` with the normal runtime. The V2 system image
 installs the object at `/SYS/LIB/LIBMATH.O` and the headers in `/SYS/INCLUDE`.
 CPU use requires no graphics claim. Include
-[cons32_math_pp.h](../../compiler/runtime/include/cons32_math_pp.h) for PP
+[aevum_math_pp.h](../../compiler/runtime/include/aevum_math_pp.h) for PP
 helpers and link [LIBPP.O](libpp-v1.md), [LIBGFXCORE.O](libgfxcore-pp-v1.md)
 and LIBG2DRV.O as well.
 
@@ -77,9 +77,9 @@ That path consumes a texture binding and uses the ordinary texture cache.
 
 ## Building and indexing tables
 
-Status-returning builders return `CONS32_DEVICE_OK` on success. They reject
+Status-returning builders return `AEVUM_DEVICE_OK` on success. They reject
 null required pointers, unknown kinds, wrong byte counts or out-of-range
-alpha with `CONS32_DEVICE_INVALID` and leave the destination unchanged.
+alpha with `AEVUM_DEVICE_INVALID` and leave the destination unchanged.
 Callers supply valid, sufficiently large storage.
 
 | Operation | Contract |

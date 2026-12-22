@@ -10,7 +10,7 @@ import "core:fmt"
 import "core:os"
 import "core:slice"
 import "core:strings"
-import "cons32:simulator/hostfile"
+import "aevum:simulator/hostfile"
 
 @(private = "file")
 Hotspot_Row :: struct {
@@ -134,7 +134,7 @@ write_hotspots :: proc(m: ^Machine, path: string) -> bool {
 	kept := u64(len(report.pcs))
 	text: strings.Builder
 	defer strings.builder_destroy(&text)
-	fmt.sbprintf(&text, "CONS-32 guest clock hotspots\nGuest clocks %d    Mean interval %d    Seed %d\n",
+	fmt.sbprintf(&text, "AEVUM guest clock hotspots\nGuest clocks %d    Mean interval %d    Seed %d\n",
 		report.clocks, report.period, report.seed)
 	fmt.sbprintf(&text, "Random samples %d    Active %d    WAITIRQ %d (%.2f%%)    Before dispatch %d (%.2f%%)\n",
 		report.samples, active, report.idle, share(report.idle, report.samples),

@@ -7,7 +7,7 @@
 #include "control.h"
 #include "media.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 Frame frames[MAX_FRAMES];

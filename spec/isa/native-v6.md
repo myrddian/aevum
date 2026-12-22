@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native ISA v6
+# ÆVUM native ISA v6
 
 **Implemented under [ADR 0024](../../archive/adr/0024-packed-native-instructions.md), and extended by [v7](native-v7.md).** This document defines the
 replacement encoding. CPU and validation fixtures are in [native fetch v6](../microarchitecture/native-fetch-v6.md).

@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The header is `43 33 32 53 15 00 00 00`. Format v21 is [format v20](format-v20.md) with one
 change: the device payload ends with the adapter part, which holds the state of the
 [peripherals v15](../devices/mmio-v15.md) I/O adapter. The header, RAM size, configuration and
-CPU block v9 are the same as in v20, and the file is `CONS32_ADAPTER_BYTES` (1,280) bytes longer
+CPU block v9 are the same as in v20, and the file is `AEVUM_ADAPTER_BYTES` (1,280) bytes longer
 than the v20 file of the same machine.
 
 A machine without the [protected profile](../microarchitecture/protected-profile-v1.md) writes
@@ -17,7 +17,7 @@ extends the CPU block. The MiSTer cores take no snapshots.
 
 ## Adapter part
 
-The adapter part starts at `CONS32_ADAPTER_OFFSET` on a V1 machine and right after VRAM on a V2
+The adapter part starts at `AEVUM_ADAPTER_OFFSET` on a V1 machine and right after VRAM on a V2
 machine ([C/Odin ABI v23](../abi/c-odin-v23.md#device-state)). It is 64 little-endian 32-bit
 words followed by 1,024 bytes reserved for the data link. Words 27–63 and the reserved bytes are
 zero.

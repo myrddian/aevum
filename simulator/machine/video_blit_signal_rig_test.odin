@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Blitter signalling rig, peripherals v10 (ADR 0030 §6). Addresses and edge counts are
 // spelled out so that the tests state the contract independently of the bindings.
@@ -42,9 +42,9 @@ SIGNAL_COLOR :: u32(0x21)
 signal_write :: proc(t: ^testing.T, devices: ^u8, address, value: u32, loc := #caller_location) {
 	reply: u64
 	if address >= cpu.GFX_BASE {
-		reply = cpu.cons32_video_bus(devices, .Write, address, value, 15, 1)
+		reply = cpu.aevum_video_bus(devices, .Write, address, value, 15, 1)
 	} else {
-		reply = cpu.cons32_devices_bus(devices, .Write, address, value, 15)
+		reply = cpu.aevum_devices_bus(devices, .Write, address, value, 15)
 	}
 	testing.expect_value(t, reply, cpu.BUS_READY, loc)
 }
@@ -52,9 +52,9 @@ signal_write :: proc(t: ^testing.T, devices: ^u8, address, value: u32, loc := #c
 @(private)
 signal_read :: proc(devices: ^u8, address: u32) -> u64 {
 	if address >= cpu.GFX_BASE {
-		return cpu.cons32_video_bus(devices, .Read, address, 0, 15, 1)
+		return cpu.aevum_video_bus(devices, .Read, address, 0, 15, 1)
 	}
-	return cpu.cons32_devices_bus(devices, .Read, address, 0, 15)
+	return cpu.aevum_devices_bus(devices, .Read, address, 0, 15)
 }
 
 @(private)
@@ -65,14 +65,14 @@ signal_reg :: proc(t: ^testing.T, devices: ^u8, offset, value: u32, loc := #call
 @(private)
 signal_peek :: proc(devices: ^u8, offset: u32) -> u32 {
 	value: u32
-	cpu.cons32_video_peek(devices, offset, &value)
+	cpu.aevum_video_peek(devices, offset, &value)
 	return value
 }
 
 @(private)
 signal_ticks :: proc(devices: ^u8, count: u32) {
 	for _ in 0..<count {
-		cpu.cons32_devices_tick(devices)
+		cpu.aevum_devices_tick(devices)
 	}
 }
 

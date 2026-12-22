@@ -8,7 +8,7 @@ package machine
 
 import "core:strings"
 import "core:unicode/utf8"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 CHARACTER_EVENT :: u32(7) << 24
 KEY_EVENT :: u32(1) << 24

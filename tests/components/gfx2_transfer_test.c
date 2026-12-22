@@ -327,7 +327,7 @@ static void transfer_frame_cost(void)
         uint32_t cost = gfx2_reg(state, COMMIT_COST);
         gfx2_run_frame(state);
         assert(gfx2_reg(state, 0x320) == 1 && gfx2_reg(state, 0x328) == cost);
-        assert(cons32_devices_valid(state) == 1);
+        assert(aevum_devices_valid(state) == 1);
         gfx2_free(state);
     }
 }

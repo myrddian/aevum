@@ -27,7 +27,7 @@ void ConGoto(int32_t x, int32_t y)
 }
 
 /* The cells ConClear blanks under one lock: three rows of 80 columns, about as long with
- * interrupts off as a run of cons32_puts. */
+ * interrupts off as a run of aevum_puts. */
 #define CLEAR_CELLS 240
 
 /* ConClear blanks the console with the current attribute and moves the cursor to 0, 0, a few

@@ -54,7 +54,7 @@ static int32_t upload_busy_and_locked(void)
 {
     uint32_t bitmap = 0, fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_bitmap_alloc(16, 16, &bitmap));
     paint(1);
     OK(gfx_bitmap_upload(bitmap, image, 256, 16));
@@ -67,31 +67,31 @@ static int32_t upload_busy_and_locked(void)
      * timer read around both calls: gfx2_commit_start takes 1,700 edges and gfx_bitmap_upload
      * 2,709 up to its return, so the OPEN comes at most 4,409 edges after the COMMIT and the
      * margin is at least 711 edges, and up to 2,411, since the COMMIT is written late in the
-     * span. If either call grows past that, `busy` is CONS32_DEVICE_OK here and the check fails. */
+     * span. If either call grows past that, `busy` is AEVUM_DEVICE_OK here and the check fails. */
     uint32_t seq = *COMMIT_SEQ;
     __builtin_di();
     int32_t committed = gfx2_commit_start(GFX2_PART_OWNER, 0, &fence);
     int32_t busy = gfx_bitmap_upload(bitmap, image + 4, 256, 16);
     uint32_t upload = *UPLOAD_STATUS;
     __builtin_ei();
-    CHECK(committed == CONS32_DEVICE_OK && *COMMIT_SEQ == seq + 1u);
-    CHECK(busy == CONS32_DEVICE_BUSY && *UPLOAD_REFUSALS == 1u && upload == UPLOAD_VALIDATING);
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    CHECK(committed == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq + 1u);
+    CHECK(busy == AEVUM_DEVICE_BUSY && *UPLOAD_REFUSALS == 1u && upload == UPLOAD_VALIDATING);
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
 
-    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
+    AevumGfxBlit blit = {bitmap, AEVUM_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
     OK(gfx_blit(&blit));
     seq = *COMMIT_SEQ;
     OK(gfx_bitmap_upload(bitmap, image + 2, 256, 16));
     CHECK(*COMMIT_SEQ == seq + 1u && locks() > 1u);
-    CHECK(gfx_frame_wait(seq + 1u, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_OK);
+    CHECK(gfx_frame_wait(seq + 1u, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_OK);
 
     OK(gfx_blit(&blit));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
     uint32_t refusals = locks();
-    CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
     OK(gfx_bitmap_upload(bitmap, image + 3, 256, 16));
     CHECK(locks() > refusals);
-    CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_OK);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_OK);
     OK(gfx_close());
     return 0;
 }
@@ -105,15 +105,15 @@ static int32_t locks_avoided(void)
 {
     uint32_t bitmap = 0, fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_bitmap_alloc(16, 16, &bitmap));
-    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
+    AevumGfxBlit blit = {bitmap, AEVUM_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
     OK(gfx_blit(&blit));
     OK(gfx_present(NULL));
     OK(gfx_fill(0, 0, 64, 64, 2));
     OK(gfx_flush(0, &fence));
     OK(gfx_bitmap_upload(bitmap, image, 256, 16));
-    CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
     OK(gfx_present(NULL));
     uint32_t refusals = locks();
 
@@ -122,7 +122,7 @@ static int32_t locks_avoided(void)
     OK(gfx_flush(0, &fence));
     OK(gfx_raster_copy(64, 0, image + 64, 64, 64, 32));
     CHECK(*UPLOAD_DEST == STAGING + 0x10000u + 1024u && locks() == refusals);
-    CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
     OK(gfx_present(NULL));
     OK(gfx_raster_copy(0, 64, image, 64, 64, 32));
     CHECK(*UPLOAD_DEST == STAGING + 1024u && locks() == refusals);
@@ -137,10 +137,10 @@ static int32_t bitmap_free_waits(void)
 {
     uint32_t first = 0, second = 0, idle = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_bitmap_alloc(8, 8, &first));
     OK(gfx_bitmap_alloc(8, 8, &idle));
-    Cons32GfxBlit blit = {first, CONS32_GFX_RASTER, 0, 0, 0, 0, 8, 8, 0};
+    AevumGfxBlit blit = {first, AEVUM_GFX_RASTER, 0, 0, 0, 0, 8, 8, 0};
     OK(gfx_blit(&blit));
     uint32_t seq = *COMMIT_SEQ;
     OK(gfx_bitmap_free(idle));
@@ -148,12 +148,12 @@ static int32_t bitmap_free_waits(void)
     __builtin_di();
     int32_t busy = gfx_bitmap_free(first);
     __builtin_ei();
-    CHECK(busy == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
+    CHECK(busy == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
     OK(gfx_blit(&blit));
     OK(gfx_bitmap_free(first));
     CHECK(*COMMIT_SEQ == seq + 2u && (*GFX_STATUS & 3u) == 0);
-    CHECK(gfx_blit(&blit) == CONS32_DEVICE_INVALID);
-    CHECK(gfx_bitmap_free(first) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_blit(&blit) == AEVUM_DEVICE_INVALID);
+    CHECK(gfx_bitmap_free(first) == AEVUM_DEVICE_INVALID);
     OK(gfx_bitmap_alloc(8, 8, &second));
     CHECK((second & 31u) == (first & 31u) && second != first && (second >> 5) > (first >> 5));
     OK(gfx_close());
@@ -165,14 +165,14 @@ static int32_t bitmap_free_waits(void)
  * packed 40 apart. */
 static int32_t stepped_upload(uint32_t bitmap, const uint8_t *bytes)
 {
-    Cons32GfxProgress next;
+    AevumGfxProgress next;
     int32_t status = gfx_bitmap_upload_begin(bitmap, 29u * 41u + 40u, 41);
 
-    for (uint32_t steps = 0; status == CONS32_DEVICE_PENDING; steps++) {
-        CHECK(steps < 100u && gfx_progress(&next) == CONS32_DEVICE_PENDING && next.length <= 32u);
+    for (uint32_t steps = 0; status == AEVUM_DEVICE_PENDING; steps++) {
+        CHECK(steps < 100u && gfx_progress(&next) == AEVUM_DEVICE_PENDING && next.length <= 32u);
         status = gfx_step(bytes + next.offset, next.length, NULL);
     }
-    return status == CONS32_DEVICE_OK ? 0 : __LINE__;
+    return status == AEVUM_DEVICE_OK ? 0 : __LINE__;
 }
 
 /* upload_chunks. 4,100 bytes go as five chunks: the last OPEN is of 4 bytes at 4,096. A bitmap
@@ -186,7 +186,7 @@ static int32_t upload_chunks(void)
     uint32_t chunked = 0, wide = 0, padded = 0, stepped = 0;
     uint32_t refusals = locks();
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     paint(3);
     OK(gfx_bitmap_alloc(100, 41, &chunked));
     OK(gfx_bitmap_upload(chunked, image, CHUNKED_BYTES, 100));
@@ -214,16 +214,16 @@ static int32_t staged_replacement(void)
     static const uint16_t old[2] = {0x1234, 0x5678};
     static const uint16_t newer[2] = {0x1111, 0x2222};
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_map_upload(0, 1, old, sizeof(old)));
     __builtin_di();
     *UPLOAD_DEST = STAGING;
     *UPLOAD_LENGTH = 4;
     *UPLOAD_CONTROL = 1;
-    Cons32DeviceStatus status = gfx_map_upload(0, 1, newer, sizeof(newer));
+    AevumDeviceStatus status = gfx_map_upload(0, 1, newer, sizeof(newer));
     *UPLOAD_CONTROL = 2;
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY);
+    CHECK(status == AEVUM_DEVICE_BUSY);
     OK(gfx_close());
     return 0;
 }
@@ -239,22 +239,22 @@ static int32_t device_lost(void)
     uint32_t bitmap = 0, fence = 0;
     uint32_t losts = page_stat(GFX2_PAGES_LOSTS, 0);
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_bitmap_alloc(16, 16, &bitmap));
     paint(9);
     OK(gfx_bitmap_upload(bitmap, image, 256, 16));
-    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
+    AevumGfxBlit blit = {bitmap, AEVUM_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
     OK(gfx_blit(&blit));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     uint32_t epoch = GraphicsEpoch();
     *GFX_CONTROL = (*GFX_CONTROL & 3u) | 8u;
     OK(gfx_bitmap_upload(bitmap, image + 1, 256, 16));
     CHECK((*GFX_STATUS & 0x800u) == 0 && GraphicsEpoch() == epoch + 1u);
     CHECK(page_stat(GFX2_PAGES_LOSTS, 0) == losts + 1u);
     OK(gfx_blit(&blit));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     OK(gfx_close());
     return 0;
 }
@@ -277,23 +277,23 @@ static int32_t pages_agree(void)
 {
     uint32_t a = 0, b = 0, fence = 0, second = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_bitmap_alloc(64, 64, &a));
     OK(gfx_bitmap_alloc(300, 300, &b));
     (void)page_stat(GFX2_PAGES_CHECKS, 1);
-    Cons32GfxBlit blit = {a, CONS32_GFX_RASTER, 0, 0, 8, 8, 64, 64, 0};
+    AevumGfxBlit blit = {a, AEVUM_GFX_RASTER, 0, 0, 8, 8, 64, 64, 0};
     OK(gfx_blit(&blit));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
     sweep();
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     sweep();
-    Cons32GfxBlit wide = {b, CONS32_GFX_RASTER, 0, 0, 100, 100, 300, 300, 0};
+    AevumGfxBlit wide = {b, AEVUM_GFX_RASTER, 0, 0, 100, 100, 300, 300, 0};
     OK(gfx_blit(&wide));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
     OK(gfx_fill(0, 0, 32, 32, 3));
     OK(gfx_flush(0, &second));
     sweep();
-    OK(gfx_frame_wait(second, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_frame_wait(second, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     sweep();
     uint32_t confirmed = page_stat(GFX2_PAGES_CONFIRMED, 0);
     CHECK(confirmed > 0);

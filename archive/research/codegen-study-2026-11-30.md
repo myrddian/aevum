@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Code quality of the CONS-32 C compiler, 2026-11-30
+# Code quality of the ÆVUM C compiler, 2026-11-30
 
-This is a measurement study of what `cons32cc` emits for the hot loops of the kernel, LIBGFX and
+This is a measurement study of what `aevumcc` emits for the hot loops of the kernel, LIBGFX and
 the Lisp runtime. It asks how far each loop is from a careful translation for the same ISA, why,
 and which compiler fixes would close the gap. Nothing in the compiler, the ISA or the microcode was
 changed. Branch `codegen-study` from main 473148d, native ISA v6
@@ -27,7 +27,7 @@ take most of the clocks:
 | Boot: `kernel.c32n` on `system.img`, first 30 M edges, busy part | 22,865,152 | 39.4 % | 6.8 % | 1.5 % |
 | DUEL frame: `bench-soccer.img`, frames 361–390 | 7,999,980 | 20.9 % | 29.5 % | 1.6 % |
 | Lisp REPL bench form, Return to `300` | 56,099,999 | 33.6 % | 27.2 % | 8.4 % |
-| Console: `cons32_putc`, 2,000 characters (`make bench-console`) | 1,443,699 | 18.7 % | 15.1 % | 0.8 % |
+| Console: `aevum_putc`, 2,000 characters (`make bench-console`) | 1,443,699 | 18.7 % | 15.1 % | 0.8 % |
 
 Boot's busy part leaves out 7.1 M clocks parked in `WAITIRQ`. About two thirds of the DUEL frame is
 the scene-wait poll loop (`gfx_scene_wait`, `gfx_scene_poll`, `gfx_idle`, `TaskYield`, `Schedule`
@@ -56,7 +56,7 @@ REPL bench form by roughly a fifth. Of the existing opt-in modes, `--frameless-l
 
 ## Method
 
-- **Listings.** `cons32cc -S` for a self-contained file (here `compiler/elf_text.c`), and for
+- **Listings.** `aevumcc -S` for a self-contained file (here `compiler/elf_text.c`), and for
   objects a throwaway disassembler of the packed `.text`, both in the scratchpad. `-S` is not
   accepted with `-c` or for an object with undefined references.
 - **Exact clocks per instruction.** A throwaway Odin tool on `simulator/machine` steps the machine
@@ -213,9 +213,9 @@ STL s; JMP`. The signed `LOADBS` only feeds a zero test, so `LOADB` serves, 2.5 
 For lengths above a few words the block operations of ADR 0029 (`MOVEW`, about one or two clocks
 a word) remain the right path. These loops matter only for the short copies.
 
-## Loop 4: the console's put-character path (`cons32_putc` in `kernel/vcon_grid.c`)
+## Loop 4: the console's put-character path (`aevum_putc` in `kernel/vcon_grid.c`)
 
-`make bench-console` gives 721 clocks a character without scrolling. `cons32_putc` itself is 435,
+`make bench-console` gives 721 clocks a character without scrolling. `aevum_putc` itself is 435,
 `kernel_lock` 45 and `kernel_unlock` 74, plus their two calls and the bench's wrapper. The fast
 path's cell store:
 
@@ -339,7 +339,7 @@ on top, depth 12 covers nearly all of it. At c = 1–2 an `LDL` saves 2.1–3.1 
 3–4, so 45–65 % of the `LDL`/`STL` clocks are reachable. Add half to four fifths of `ENTER` and
 `LEAVE` for frames that live on the stack, less a `LIT 0` per slot to open the frame and a drop
 per slot to close it. That gives fix 7's row: about 16–23 % plus 2–3 % on the loader, and about
-9–14 % plus 9–14 % on the DUEL frame. Address-taken locals (`&ch` in `cons32_putc`) and structs
+9–14 % plus 9–14 % on the DUEL frame. Address-taken locals (`&ch` in `aevum_putc`) and structs
 stay in the frame. Spills limit it: at 6–12 entries a frame, the 64 entries hold 5–10 frames. A
 deeper chain, such as the REPL's interpreter, spills and refills at 3 edges an entry, about what
 the `STL` and `LDL` cost. So the REPL's range is the lower one, and nothing becomes slower than

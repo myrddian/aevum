@@ -8,8 +8,8 @@ package debugui
 
 import "core:strings"
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // A machine, its view and a Ui driven frame by frame through the recording Draw at 1600 x 1000,
 // with default_panes. The pane tests read each pane's drawn rows back as text.

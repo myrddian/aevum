@@ -6,7 +6,7 @@
 
 #include "lisp.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 /* The high CP437 cells use the same mappings as simulator/machine/cp437.odin. */
 static const uint32_t high_cells[] = {
@@ -47,7 +47,7 @@ int32_t lisp_console_cell(uint32_t scalar)
 void lisp_echo_scalar(uint32_t scalar)
 {
     int32_t cell = lisp_console_cell(scalar);
-    cons32_putc(cell < 0 ? '?' : cell);
+    aevum_putc(cell < 0 ? '?' : cell);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

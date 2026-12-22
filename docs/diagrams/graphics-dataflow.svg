@@ -84,7 +84,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 <!-- Command processor -->
 <rect x="540" y="270" width="720" height="140" rx="12" class="gfx"/>
 <text x="560" y="304" class="head">Command processor (CP)</text>
-<text x="1240" y="304" class="pin edge">vr_cp · cons32_cp</text>
+<text x="1240" y="304" class="pin edge">vr_cp · aevum_cp</text>
 <text x="560" y="334" class="sub">Two list slots, A and B: 1,024 command words and 256 descriptor slots each</text>
 <text x="560" y="358" class="sub">Walks a list once and checks each command as it runs; a scoreboard allows overlap</text>
 <text x="560" y="382" class="sub">Issues pixel groups to the PP and transfers to the blitter</text>
@@ -100,7 +100,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 <!-- Pixel processor -->
 <rect x="540" y="470" width="360" height="150" rx="12" class="gfx"/>
 <text x="556" y="504" class="head">Pixel processor (PP64)</text>
-<text x="556" y="530" class="pin">vr_pp · cons32_pp</text>
+<text x="556" y="530" class="pin">vr_pp · aevum_pp</text>
 <text x="556" y="556" class="sub">4 lanes · 256 instruction pairs</text>
 <text x="556" y="580" class="sub">16 registers per lane, tables T0–T3</text>
 <text x="556" y="604" class="sub">8 groups in flight (12 option)</text>
@@ -189,7 +189,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 <rect x="1360" y="890" width="300" height="160" rx="12" class="io"/>
 <text x="1376" y="924" class="head">Startup text console</text>
-<text x="1376" y="950" class="pin">cons32_boot_video</text>
+<text x="1376" y="950" class="pin">aevum_boot_video</text>
 <text x="1376" y="976" class="sub">80 × 30 cells, 8 × 16 font</text>
 <text x="1376" y="1000" class="sub">private font ROM</text>
 <text x="1376" y="1024" class="sub">separate from V2</text>

@@ -17,10 +17,10 @@ typedef struct {
 
 static uint32_t restorable(const Cpu *cpu)
 {
-    uint64_t words[CONS32_CPU_SNAPSHOT_WORDS];
+    uint64_t words[AEVUM_CPU_SNAPSHOT_WORDS];
     Cpu other;
-    cons32_cpu_save(cpu, words);
-    return cons32_cpu_restore(&other, words);
+    aevum_cpu_save(cpu, words);
+    return aevum_cpu_restore(&other, words);
 }
 
 /* Start from reset. Writing the native PC on each retirement flushes
@@ -50,11 +50,11 @@ static void run(uint32_t contract, uint32_t guard)
         bool pending = guard_pending(cpu, guard);
         reads[edge - 1] = cpu->bus.purpose == BUS_PREFETCH && !cpu->bus.waited;
         c.reads += reads[edge - 1];
-        if (space_read(cpu, CONS32_RAM_BYTES, guard, &prior) || pending) {
+        if (space_read(cpu, AEVUM_RAM_BYTES, guard, &prior) || pending) {
             cpu->list_bus.deny |= BUS_DENY_PREFETCH;
         }
         uint32_t event = list_bench_step(&b, NULL);
-        assert(event != CONS32_TRAPPED && event != CONS32_IDLE);
+        assert(event != AEVUM_TRAPPED && event != AEVUM_IDLE);
         cpu->list_bus.deny = 0;
         c.corrected += guard_settle(cpu, pending);
         if (cpu->refresh_age > c.maximum) {

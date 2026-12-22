@@ -5,13 +5,13 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: symbols.sh MCP KERNEL.c32n KERNEL.o SYSTEM-IMG OTHER.o
-# cons32-mcp --symbols KERNEL.o names the kernel's functions that it does not export. On 16 and
+# aevum-mcp --symbols KERNEL.o names the kernel's functions that it does not export. On 16 and
 # 32 MiB, symbol_lookup finds the static boot (the idle loop) and the scheduler's take_highest by
 # name, and an address inside each resolves to it with kind Kernel. Without --symbols the names
 # are unknown and take_highest's address resolves to an export below it, as before; boot's to
 # none, since nothing the kernel exports lies below it. A --symbols file
 # that is not a packed ELF v2 object is a usage error that names the file. OTHER.o, the object of another
-# kernel, places nothing, and cons32-mcp says so once.
+# kernel, places nothing, and aevum-mcp says so once.
 set -eu
 
 mcp=$1
@@ -33,7 +33,7 @@ fail() {
     exit 1
 }
 
-# session OUT RAM-MIB ARGUMENTS... [-- ADDRESS...]: boots on RAM-MIB MiB with cons32-mcp's
+# session OUT RAM-MIB ARGUMENTS... [-- ADDRESS...]: boots on RAM-MIB MiB with aevum-mcp's
 # ARGUMENTS and looks up boot and take_highest, then each ADDRESS.
 session() {
     out=$1
@@ -49,7 +49,7 @@ session() {
     done
     printf '%s\n{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"run_until","arguments":{"clocks":%d}}}\n%s\n' \
         "$INIT" "$BOOT_CLOCKS" "$lookups" |
-        "$mcp" "$kernel" --disk "$system_img" --graphics emulator_2 --ram-mib "$ram" "$@" >"$out" || fail "cons32-mcp failed"
+        "$mcp" "$kernel" --disk "$system_img" --graphics emulator_2 --ram-mib "$ram" "$@" >"$out" || fail "aevum-mcp failed"
 }
 
 result() {
@@ -99,9 +99,9 @@ printf 'not an object\n' >"$scratch/symbols.txt"
 status=0
 "$mcp" "$kernel" --symbols "$scratch/symbols.txt" </dev/null >"$scratch/text.out" 2>"$scratch/text.err" || status=$?
 [ "$status" -eq 2 ] || fail "a text --symbols file exited with $status"
-grep -q "^$scratch/symbols.txt: not a CONS-32 packed ELF v2 object$" "$scratch/text.err" ||
+grep -q "^$scratch/symbols.txt: not a AEVUM packed ELF v2 object$" "$scratch/text.err" ||
     fail "the usage error does not name the file: $(cat "$scratch/text.err")"
-grep -q '^Usage: cons32-mcp ' "$scratch/text.err" || fail "no usage line: $(cat "$scratch/text.err")"
+grep -q '^Usage: aevum-mcp ' "$scratch/text.err" || fail "no usage line: $(cat "$scratch/text.err")"
 
 echo "symbols: all tests passed"
 

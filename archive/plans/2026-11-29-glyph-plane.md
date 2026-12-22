@@ -77,7 +77,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Changed:**
   - `hardware/devices/video_window.c` and `video_registers.c`, which route the new ranges and offsets;
   - `video_compose.c`, which calls the step;
-  - `video_internal.h` and `hardware/include/cons32_devices.h`.
+  - `video_internal.h` and `hardware/include/aevum_devices.h`.
 - **Specs:** `spec/devices/mmio-v10.md` and `spec/bus/memory-v7.md` (new), with v9 and v6 pointing to them.
 - **Tests:** `simulator/machine/video_glyph_test.odin` (new).
 
@@ -85,7 +85,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Produces:**
   - the bus behaviour of ADR 0030 §1 and §2;
   - the composition of §3;
-  - `cons32_video_glyph_reset(...)`, called from the device reset, which loads the boot font into glyphs 0–255.
+  - `aevum_video_glyph_reset(...)`, called from the device reset, which loads the boot font into glyphs 0–255.
 
 - [ ] **Step 1: Write the failing tests** in `video_glyph_test.odin`:
   - **A visible glyph.** With raster 1 enabled, GLYPH_CONTROL 1 and cell (0, 0) = glyph 65, foreground 15 and background 1, the composed pixels of the cell equal Font RAM's `A` rows in palette 15 on palette 1.
@@ -114,7 +114,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Interfaces:**
 - **Consumes:** Task 1's mmio-v10 spec file.
 - **Produces:**
-  - interrupt source bit 7 (`CONS32_IRQ_BLIT`, bit value `0x80`, in `hardware/include` and the guest headers that define `CONS32_IRQ_VBLANK`);
+  - interrupt source bit 7 (`AEVUM_IRQ_BLIT`, bit value `0x80`, in `hardware/include` and the guest headers that define `AEVUM_IRQ_VBLANK`);
   - an 8-bit IRQ_MASK;
   - wait-on-lock bus behaviour.
 
@@ -150,7 +150,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Files:**
 - **LIBGFX:**
   - `system/libgfx/glyphs.c` (new);
-  - `system/include/cons32_gfx.h`;
+  - `system/include/aevum_gfx.h`;
   - the `LIBGFX_NAMES` list in the `Makefile`;
   - `spec/abi/libgfx-v1.md` "Glyph plane", or `libgfx-v2.md` if Plan G1 has created it.
 - **Kernel:**
@@ -168,21 +168,21 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Interfaces:**
 - **Consumes:** Tasks 1 to 3.
 - **Produces:**
-  - **`Cons32GfxGlyphs`** with fields `enabled`, `cell` (0, 1 or 2), `font` and `origin_x` / `origin_y`;
-  - **`Cons32DeviceStatus gfx_glyphs(const Cons32GfxGlyphs *config)`**;
-  - **`Cons32DeviceStatus gfx_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)`**, which writes one row run that must stay inside the 128-column row;
-  - **`Cons32DeviceStatus gfx_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes)`**;
+  - **`AevumGfxGlyphs`** with fields `enabled`, `cell` (0, 1 or 2), `font` and `origin_x` / `origin_y`;
+  - **`AevumDeviceStatus gfx_glyphs(const AevumGfxGlyphs *config)`**;
+  - **`AevumDeviceStatus gfx_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)`**, which writes one row run that must stay inside the 128-column row;
+  - **`AevumDeviceStatus gfx_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes)`**;
   - **`uint32_t gfx_glyph_cell(uint32_t glyph, uint32_t fg, uint32_t bg, uint32_t transparent)`**, which packs a cell;
   - **`I32 BlitWait(void)`**, which returns 0 once the Blitter is idle and sleeps until source 7 meanwhile;
   - **LIBGFX blits** that are banded to at most 32,768 edges each and wait with `BlitWait` rather than polling;
   - **MCP `glyph_read`.** It takes `{x, y, w, h}` and returns `lines` (text, CP437 mapped to Unicode as `console_read` does) and `cells` (the raw words).
 
-  The calls require an open session in a 1024 mode and return `CONS32_DEVICE_INVALID` otherwise.
+  The calls require an open session in a 1024 mode and return `AEVUM_DEVICE_INVALID` otherwise.
 
 - [ ] **Step 1: Write the failing tests:**
   - **Text through MCP.** `glyphs.c` opens BUFFERED_1024, enables 8 × 16 cells, writes `HELLO` at (2, 3) in colours 15 and 1, and presents. MCP `glyph_read` of that rectangle returns `HELLO`.
   - **Graphics task end.** After the program ends, GLYPH_CONTROL reads 0 (Review Focus 4).
-  - **The arguments.** `gfx_glyph_cells` past column 128 returns `CONS32_DEVICE_INVALID`.
+  - **The arguments.** `gfx_glyph_cells` past column 128 returns `AEVUM_DEVICE_INVALID`.
   - **BlitWait.** A program starts a full-page `gfx_blit` and calls `BlitWait`, which returns after the blit. A timer interrupt is still serviced while it waits, shown by the tick count rising.
   - **Banding.** The existing LIBGFX blit tests still pass, with the same pixels.
 - [ ] **Step 2: Run** `LC_ALL=C make test-libgfx test-mcp`. Expect FAIL.

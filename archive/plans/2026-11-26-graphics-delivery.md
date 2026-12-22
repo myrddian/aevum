@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 graphics delivery graph and ledger
+# ÆVUM graphics delivery graph and ledger
 
 Each node delivers one task from Plan G1. Codex coordinates delivery by assigning an implementer agent
 and a separate reviewer agent, verifying the handoff, and updating the ledger. Plan G1 defines the

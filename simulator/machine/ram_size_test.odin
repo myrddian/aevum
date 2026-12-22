@@ -8,7 +8,7 @@ package machine
 
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // RAM size at run time (bus memory v5, peripherals v8) and snapshot v11.
 

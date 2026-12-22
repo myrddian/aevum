@@ -14,55 +14,55 @@ python3 -B "$root/fpga/mister/compact.py" "$work"
 cd "$work"
 mv gfx/v2_review_pkg.sv .
 for bits in 24 25; do
-    verilator --xml-only -DCONS32_SPLIT_NATIVE --xml-output "machine$bits.xml" --top-module cons32_machine \
+    verilator --xml-only -DAEVUM_SPLIT_NATIVE --xml-output "machine$bits.xml" --top-module aevum_machine \
         -GRAM_BITS="$bits" -Wno-fatal -Wno-WIDTH -Icore/sound -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv \
-        core/io/*.sv core/sound/*.sv core/memory/*.sv core/mister/cons32_machine.sv core/mister/cons32_download.sv
+        core/io/*.sv core/sound/*.sv core/memory/*.sv core/mister/aevum_machine.sv core/mister/aevum_download.sv
     python3 -B "$tests/isolation.py" "machine$bits.xml" "$bits"
 done
-verilator --xml-only --xml-output sync.xml --top-module cons32_board_sync core/mister/cons32_board_sync.sv
+verilator --xml-only --xml-output sync.xml --top-module aevum_board_sync core/mister/aevum_board_sync.sv
 python3 -B "$tests/ports.py" machine24.xml sync.xml machine25.xml >ports.md
 diff -u "$root/fpga/mister/compact-ports.md" ports.md
 verilator --binary --timing --assert --top-module psx_test -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
-    -Werror-UNOPTFLAT --Mdir "$work/psx" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
+    -Werror-UNOPTFLAT --Mdir "$work/psx" core/memory/aevum_ram_bus.sv core/memory/aevum_psx*.sv \
     "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
 "$work/psx/Vpsx_test"
 verilator --binary --timing --assert --top-module psx_test -GFULL=1 -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
-    -Werror-UNOPTFLAT --Mdir "$work/full" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
+    -Werror-UNOPTFLAT --Mdir "$work/full" core/memory/aevum_ram_bus.sv core/memory/aevum_psx*.sv \
     "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
 "$work/full/Vpsx_test"
 verilator --binary --timing --assert --top-module fixed_dma_test -j 2 --Mdir "$work/fixed" \
-    core/io/cons32_single_dma.sv core/io/cons32_compact_seq.sv "$tests/fixed_dma_test.sv"
+    core/io/aevum_single_dma.sv core/io/aevum_compact_seq.sv "$tests/fixed_dma_test.sv"
 "$work/fixed/Vfixed_dma_test"
 verilator --binary --timing --assert --top-module prefetch_test -j 2 -Wno-WIDTH -Wno-TIMESCALEMOD \
-    -Werror-UNOPTFLAT --Mdir "$work/prefetch" core/memory/cons32_ram_bus.sv core/memory/cons32_sdram.sv \
+    -Werror-UNOPTFLAT --Mdir "$work/prefetch" core/memory/aevum_ram_bus.sv core/memory/aevum_sdram.sv \
     "$tests/../sdram_chip.sv" "$tests/prefetch_test.sv"
 "$work/prefetch/Vprefetch_test"
 for bits in 24 25; do
     verilator --binary --timing --assert --top-module dcache_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
-        -GRAM_BITS="$bits" --Mdir "$work/dcache$bits" core/processor/cons32_cache_bank.sv \
-        core/processor/cons32_dcache.sv "$tests/dcache_test.sv"
+        -GRAM_BITS="$bits" --Mdir "$work/dcache$bits" core/processor/aevum_cache_bank.sv \
+        core/processor/aevum_dcache.sv "$tests/dcache_test.sv"
     "$work/dcache$bits/Vdcache_test"
     for block in 0 1; do
         path="$work/csc-$bits-$block"
         verilator --binary --timing --assert --top-module csc_test -I"$tests" -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
-            -GBLOCK="$block" -GRAM_BITS="$bits" --Mdir "$path" core/processor/cons32_csc.sv \
-            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv \
-            core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
+            -GBLOCK="$block" -GRAM_BITS="$bits" --Mdir "$path" core/processor/aevum_csc.sv \
+            core/processor/aevum_csc_decode.sv core/processor/aevum_cache_bank.sv \
+            core/io/aevum_compact_seq.sv core/io/aevum_single_dma.sv \
             "$tests/csc_test.sv"
         "$path/Vcsc_test"
     done
 done
 verilator --binary --timing --assert --top-module icache_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
-    --Mdir "$work/icache" core/processor/cons32_icache.sv core/processor/cons32_cache_bank.sv "$tests/icache_test.sv"
+    --Mdir "$work/icache" core/processor/aevum_icache.sv core/processor/aevum_cache_bank.sv "$tests/icache_test.sv"
 "$work/icache/Vicache_test"
 verilator --binary --timing --assert --top-module stream_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
     --Mdir "$work/stream" core/processor/*.sv "$tests/stream_test.sv"
 "$work/stream/Vstream_test"
-verilator --cc --exe --build --top-module cons32_operand_file -j 2 --Mdir "$work/operands" \
-    core/processor/cons32_operand_file.sv "$tests/operand_file.cpp"
-"$work/operands/Vcons32_operand_file"
+verilator --cc --exe --build --top-module aevum_operand_file -j 2 --Mdir "$work/operands" \
+    core/processor/aevum_operand_file.sv "$tests/operand_file.cpp"
+"$work/operands/Vaevum_operand_file"
 verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIMESCALEMOD \
-    --Mdir "$work/board" core/mister/cons32_board_sync.sv "$tests/board_sync_test.sv"
+    --Mdir "$work/board" core/mister/aevum_board_sync.sv "$tests/board_sync_test.sv"
 "$work/board/Vboard_sync_test"
 verilator --binary --timing --assert --top-module profile_probe -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/profile" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/profile_probe.sv"
@@ -121,15 +121,15 @@ verilator --binary --timing --assert --top-module engine_fault_test -j 3 -Wno-fa
 python3 -B "$tests/register_program.py" >stack.uco
 python3 -B "$tests/register_program.py" --native >indexed.uco
 python3 -B "$tests/audio_program.py" >audio.uasm
-"$images/cons32-microasm" audio.uasm >audio.uco
+"$images/aevum-microasm" audio.uasm >audio.uco
 python3 -B "$tests/audio_program.py" --dsp >dsp.uasm
-"$images/cons32-microasm" dsp.uasm >dsp.uco
+"$images/aevum-microasm" dsp.uasm >dsp.uco
 python3 -B "$tests/audio_program.py" --alias >alias.uasm
-"$images/cons32-microasm" alias.uasm >alias.uco
+"$images/aevum-microasm" alias.uasm >alias.uco
 python3 -B "$tests/audio_program.py" --hole >hole.uasm
-"$images/cons32-microasm" hole.uasm >hole.uco
-sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/cons32_psx_port.sv
-"$images/cons32-microasm" "$tests/single.uasm" >single.uco
+"$images/aevum-microasm" hole.uasm >hole.uco
+sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/aevum_psx_port.sv
+"$images/aevum-microasm" "$tests/single.uasm" >single.uco
 sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
 verilator --binary --timing --assert --top-module band_output_test -DPP_EIGHT -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/band" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_output_test.sv"
@@ -167,13 +167,13 @@ verilator --binary --timing --assert --top-module truecolour_test -j 3 -Wno-fata
 "$work/truecolour/Vtruecolour_test"
 sed -i 's/wire terminal=/wire terminal=!cpu_graphics_test.test_hold \&\& /' gfx/vr_control.sv
 sed -i 's/\.machine_reset(guest_reset)/.machine_reset(guest_reset || cpu_graphics_test.test_video_reset)/' \
-    core/io/cons32_csc_media.sv
+    core/io/aevum_csc_media.sv
 sed -e 's/input logic gfx_clk,/input logic gfx_clk, test_video_reset,/' \
-    core/mister/cons32_machine.sv >cons32_machine.sv
+    core/mister/aevum_machine.sv >aevum_machine.sv
 verilator --binary --timing --assert --top-module cpu_graphics_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/sim" -I"$work/gfx" -Icore/sound -Wno-TIMESCALEMOD -Wno-WIDTH \
     v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
-    cons32_machine.sv core/mister/cons32_download.sv "$tests/../sdram_chip.sv" "$tests/cpu_graphics_test.sv"
+    aevum_machine.sv core/mister/aevum_download.sv "$tests/../sdram_chip.sv" "$tests/cpu_graphics_test.sv"
 "$work/sim/Vcpu_graphics_test" +stack
 "$work/sim/Vcpu_graphics_test" +indexed
 "$work/sim/Vcpu_graphics_test" +alias

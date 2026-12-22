@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DESKTOP_PROTOCOL_H
-#define CONS32_DESKTOP_PROTOCOL_H
+#ifndef AEVUM_DESKTOP_PROTOCOL_H
+#define AEVUM_DESKTOP_PROTOCOL_H
 
 #include <stdint.h>
 

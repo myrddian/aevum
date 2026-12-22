@@ -7,7 +7,7 @@ enum { HEADER = 32, MAX_FILE = HEADER + 4 * (DSP_PROGRAM + DSP_PARAMS + DSP_TABL
 
 static unsigned payload(const DspImage *img)
 {
-    return cons32_dsp_code_limit(img) + DSP_PARAMS + cons32_dsp_table_limit(img);
+    return aevum_dsp_code_limit(img) + DSP_PARAMS + aevum_dsp_table_limit(img);
 }
 
 static uint32_t get_word(const unsigned char *p)
@@ -37,7 +37,7 @@ static uint32_t checksum(const unsigned char *bytes, size_t n)
     return crc ^ UINT32_MAX;
 }
 
-uint32_t cons32_dsp_shape(const DspImage *img)
+uint32_t aevum_dsp_shape(const DspImage *img)
 {
     uint32_t shape = (img->voices - 1) << 8 | (img->length[VOICE] - 1);
     if (img->version == 2) {
@@ -48,11 +48,11 @@ uint32_t cons32_dsp_shape(const DspImage *img)
 
 static bool header_error(const char *message)
 {
-    fprintf(stderr, "cons32-dsp: invalid C32D image (%s)\n", message);
+    fprintf(stderr, "aevum-dsp: invalid C32D image (%s)\n", message);
     return false;
 }
 
-bool cons32_dsp_read(FILE *in, DspImage *img)
+bool aevum_dsp_read(FILE *in, DspImage *img)
 {
     unsigned char bytes[MAX_FILE + 1];
     size_t n = fread(bytes, 1, sizeof bytes, in);
@@ -81,40 +81,40 @@ bool cons32_dsp_read(FILE *in, DspImage *img)
     img->length[VOICE] = 1 + (shape & 255);
     img->length[CONTROL] = 4 * ((shape >> 16) & 255);
     img->length[FX] = 4 * ((shape >> 24) & 127);
-    if (cons32_dsp_shape(img) != shape) {
+    if (aevum_dsp_shape(img) != shape) {
         return header_error("SHAPE version or reserved bits");
     }
     const unsigned char *p = bytes + HEADER;
-    for (unsigned i = 0; i < cons32_dsp_code_limit(img); i++, p += 4) {
+    for (unsigned i = 0; i < aevum_dsp_code_limit(img); i++, p += 4) {
         img->program[i] = get_word(p);
     }
     for (unsigned i = 0; i < DSP_PARAMS; i++, p += 4) {
         img->param[i] = get_word(p);
     }
-    for (unsigned i = 0; i < cons32_dsp_table_limit(img); i++, p += 4) {
+    for (unsigned i = 0; i < aevum_dsp_table_limit(img); i++, p += 4) {
         img->table[i] = get_word(p);
     }
-    return cons32_dsp_validate(img);
+    return aevum_dsp_validate(img);
 }
 
-bool cons32_dsp_write(FILE *out, const DspImage *img)
+bool aevum_dsp_write(FILE *out, const DspImage *img)
 {
     unsigned char bytes[MAX_FILE];
     put_word(bytes, 0x44323343u);
     put_word(bytes + 4, img->version * 0x10001u);
     put_word(bytes + 8, img->patch);
-    put_word(bytes + 12, cons32_dsp_shape(img));
+    put_word(bytes + 12, aevum_dsp_shape(img));
     put_word(bytes + 16, 44100);
     put_word(bytes + 20, payload(img));
     put_word(bytes + 24, 0);
     unsigned char *p = bytes + HEADER;
-    for (unsigned i = 0; i < cons32_dsp_code_limit(img); i++, p += 4) {
+    for (unsigned i = 0; i < aevum_dsp_code_limit(img); i++, p += 4) {
         put_word(p, img->program[i]);
     }
     for (unsigned i = 0; i < DSP_PARAMS; i++, p += 4) {
         put_word(p, img->param[i]);
     }
-    for (unsigned i = 0; i < cons32_dsp_table_limit(img); i++, p += 4) {
+    for (unsigned i = 0; i < aevum_dsp_table_limit(img); i++, p += 4) {
         put_word(p, img->table[i]);
     }
     size_t n = (size_t)(p - bytes);

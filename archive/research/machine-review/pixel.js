@@ -55,7 +55,7 @@ diagram(pixelSheet,315,
 const vortexPP='https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/'
 const gbaPP='https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_'
 const ppLink=(name,url)=>`<a target="_blank" rel="noopener" href="${url}">${name} ↗</a>`
-add(pixelSheet,`<div class="scroll">${table(['Pinned RTL for study','Mechanism to inspect','CONS-32 boundary'],[
+add(pixelSheet,`<div class="scroll">${table(['Pinned RTL for study','Mechanism to inspect','AEVUM boundary'],[
  [ppLink('GBA mode 0',gbaPP+'mode0.vhd#L175-L211')+' · '+ppLink('objects',gbaPP+'obj.vhd#L584-L626'),
   'Tile entry, flips, packed nibble and sprite offsets.','Stop at the palette index. Preserve zero and the 13-bit tile wrap.'],
  [ppLink('GBA mode 2',gbaPP+'mode2.vhd#L117-L175'),

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_HEXDUMP_ELF_H
-#define CONS32_HEXDUMP_ELF_H
+#ifndef AEVUM_HEXDUMP_ELF_H
+#define AEVUM_HEXDUMP_ELF_H
 
 #include "../../kernel/elf.h"
 

@@ -31,10 +31,10 @@ enum channel_control {
 };
 
 static const uint32_t CHANNEL_LIMITS[] = {
-    CONS32_SOUND_RAM_BYTES - 1,
-    CONS32_SOUND_RAM_BYTES,
-    CONS32_SOUND_RAM_BYTES,
-    CONS32_SOUND_RAM_BYTES,
+    AEVUM_SOUND_RAM_BYTES - 1,
+    AEVUM_SOUND_RAM_BYTES,
+    AEVUM_SOUND_RAM_BYTES,
+    AEVUM_SOUND_RAM_BYTES,
     0x80000,
     255,
     255,
@@ -65,7 +65,7 @@ bool sound_channel_segment_valid(const uint32_t fields[4], uint32_t control)
     uint32_t loop_start = fields[CHANNEL_LOOP_START];
     uint32_t loop_length = fields[CHANNEL_LOOP_LENGTH];
     uint32_t width = (control & CHANNEL_FORMAT_16) ? 2 : 1;
-    return start % width == 0 && start + width * length <= CONS32_SOUND_RAM_BYTES &&
+    return start % width == 0 && start + width * length <= AEVUM_SOUND_RAM_BYTES &&
            (loop_length == 0 || loop_start + loop_length <= length);
 }
 
@@ -214,7 +214,7 @@ static bool mix_channel(uint8_t *state, uint32_t index, SoundMix *mix)
 uint32_t sound_channel_frame(uint8_t *state, SoundMix *mix)
 {
     uint32_t events = 0;
-    for (uint32_t channel = 0; channel < CONS32_SOUND_CHANNEL_COUNT; channel++) {
+    for (uint32_t channel = 0; channel < AEVUM_SOUND_CHANNEL_COUNT; channel++) {
         if (mix_channel(state, channel_index(channel), mix)) {
             events |= UINT32_C(1) << channel;
         }
@@ -239,7 +239,7 @@ static bool channel_valid(const uint8_t *state, uint32_t index)
     uint32_t pending = sound_read(state, index + CHANNEL_PENDING);
     uint32_t control = sound_read(state, index + CHANNEL_CONTROL);
     bool playing = (control & CHANNEL_PLAY) != 0;
-    if (position > CONS32_SOUND_RAM_BYTES ||
+    if (position > AEVUM_SOUND_RAM_BYTES ||
         sound_read(state, index + CHANNEL_FRACTION) > 0xffffu || pending > 1 ||
         (pending != 0 && !playing) || sound_read(state, index + CHANNEL_RESERVED) != 0) {
         return false;
@@ -257,7 +257,7 @@ static bool channel_valid(const uint8_t *state, uint32_t index)
 
 uint32_t sound_channel_valid(const uint8_t *state)
 {
-    for (uint32_t channel = 0; channel < CONS32_SOUND_CHANNEL_COUNT; channel++) {
+    for (uint32_t channel = 0; channel < AEVUM_SOUND_CHANNEL_COUNT; channel++) {
         if (!channel_valid(state, channel_index(channel))) {
             return 0;
         }

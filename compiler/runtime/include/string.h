@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STRING_H
-#define CONS32_STRING_H
+#ifndef AEVUM_STRING_H
+#define AEVUM_STRING_H
 
 #include <stddef.h>
 

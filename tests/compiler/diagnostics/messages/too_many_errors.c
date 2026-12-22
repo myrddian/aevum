@@ -18,7 +18,7 @@
 // error: too_many_errors.c:40:11: error: use of undeclared identifier 'u18'
 // error: too_many_errors.c:41:11: error: use of undeclared identifier 'u19'
 // error: too_many_errors.c:42:11: error: use of undeclared identifier 'u20'
-// error: cons32cc: error: too many errors, stopping
+// error: aevumcc: error: too many errors, stopping
 // The compiler stops after 20 errors: u21 is never reported.
 int v1 = u1;
 int v2 = u2;

@@ -16,20 +16,20 @@
  * once without the one-shot vertical-blank bit. */
 void gfx_v1_release(void)
 {
-    *CONS32_GRAPHICS_RELEASE = 1;
-    *CONS32_BLIT_QUEUE_CONTROL = 0;
+    *AEVUM_GRAPHICS_RELEASE = 1;
+    *AEVUM_BLIT_QUEUE_CONTROL = 0;
 }
 
 /* BLIT_MODE replace and BLIT_QUEUE_CONTROL clear (ADR 0028 A3). */
 void gfx_v1_start(void)
 {
-    *CONS32_BLIT_MODE = 0;
-    *CONS32_BLIT_QUEUE_CONTROL = 0;
+    *AEVUM_BLIT_MODE = 0;
+    *AEVUM_BLIT_QUEUE_CONTROL = 0;
 }
 
 bool gfx_v1_quiet(void)
 {
-    return (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) == 0;
+    return (*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) == 0;
 }
 
 /* The Blitter idle, no graphics sequencer job draining, a vertical blank past, which ends the
@@ -41,7 +41,7 @@ bool gfx_v1_settle(void)
     gfx_device_wait_drained();
     WaitFrame();
     for (uint32_t frames = 0; frames < SETTLE_FRAMES; frames++) {
-        if ((*CONS32_VIDEO_STATUS & 3u) != VIDEO_RENDER_BUSY) {
+        if ((*AEVUM_VIDEO_STATUS & 3u) != VIDEO_RENDER_BUSY) {
             break;
         }
         WaitFrame();

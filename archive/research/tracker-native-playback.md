@@ -62,7 +62,7 @@ Run from the repository root with the current emulator and the scalar-policy
 build of LIBSND. The current kernel and fixture can shift absolute capture edges.
 
 ```sh
-make build/libcons32.a build/kernel.c32n build/system.img build/libsnd-mod-cpu.o build/test.mod
+make build/libaevum.a build/kernel.c32n build/system.img build/libsnd-mod-cpu.o build/test.mod
 sh tests/benchmarks/tracker-bench.sh build/tracker-bench
 sh tests/benchmarks/tracker-bench.sh build/tracker-bench-copper build/test.mod
 ```

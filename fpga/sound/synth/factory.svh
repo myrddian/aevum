@@ -69,7 +69,7 @@
 	wire [7:0] level = envelope_row[7:0];
 	wire [7:0] balance = pan[index];
 	logic [7:0] frame_level;
-	// Same edge and frame transitions as cons32_envelope.sv.
+	// Same edge and frame transitions as aevum_envelope.sv.
 	localparam [1:0] RELEASE=0, ATTACK=1, DECAY=2, SUSTAIN=3;
 	logic [1:0] stage, edge_stage, frame_stage;
 	logic [15:0] count, edge_count, frame_count;

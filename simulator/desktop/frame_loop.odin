@@ -8,8 +8,8 @@ package desktop
 
 import "core:fmt"
 import "core:time"
-import "cons32:mcp"
-import "cons32:simulator/machine"
+import "aevum:mcp"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 Frame_Output :: struct {

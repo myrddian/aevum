@@ -9,8 +9,8 @@ package timing
 import "core:encoding/endian"
 import "core:testing"
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // The input FIFO's resume points (tests/kernel/input_flow/main.c, precheck I3): this host pushes
 // the guest's events whenever it asks, and checks that phase B's are all queued by the time the
@@ -56,7 +56,7 @@ input_flow_resume_points :: proc(t: ^testing.T) {
 	fifo := machine.read_register(&system, machine.INPUT_COUNT_INDEX)
 	for edges: u64 = 0; edges < FLOW_EDGES; {
 		clocks, retired: u32
-		event = cpu.cons32_machine_run(
+		event = cpu.aevum_machine_run(
 			state, &system.ram[0], &system.rom[0], system.ram_bytes, &system.devices[0], 1, 0,
 			&clocks, &retired,
 		)
@@ -64,8 +64,8 @@ input_flow_resume_points :: proc(t: ^testing.T) {
 		if event == .Idle || event == .Trapped {
 			break
 		}
-		now := cpu.cons32_cpu_observe(state, .Clocks)
-		ie := cpu.cons32_cpu_observe(state, .IE) != 0
+		now := cpu.aevum_cpu_observe(state, .Clocks)
+		ie := cpu.aevum_cpu_observe(state, .IE) != 0
 		count := machine.read_register(&system, machine.INPUT_COUNT_INDEX)
 		if !ie && !masked {
 			masked, popped, masked_from = true, false, now
@@ -78,12 +78,12 @@ input_flow_resume_points :: proc(t: ^testing.T) {
 			}
 		}
 		fifo = count
-		if watching && cpu.Phase(cpu.cons32_cpu_observe(state, .Phase)) == .Interrupt_Wait &&
+		if watching && cpu.Phase(cpu.aevum_cpu_observe(state, .Phase)) == .Interrupt_Wait &&
 		   ram_word(&system, ram_word(&system, FLOW_COUNT_ADDRESS)) == FLOW_EVENTS {
 			slept = true
 		}
 		if ram_word(&system, FLOW_PHASE) == 6 && ram_word(&system, FLOW_REQUEST) == 0 &&
-		   cpu.Phase(cpu.cons32_cpu_observe(state, .Phase)) == .Interrupt_Wait {
+		   cpu.Phase(cpu.aevum_cpu_observe(state, .Phase)) == .Interrupt_Wait {
 			stalled_sleep = true
 		}
 		if watching && ram_word(&system, FLOW_TICKS) != watched_ticks {
@@ -104,8 +104,8 @@ input_flow_resume_points :: proc(t: ^testing.T) {
 			watching, watched_ticks = true, ram_word(&system, FLOW_TICKS)
 		}
 	}
-	testing.expectf(t, cpu.cons32_cpu_observe(state, .TOS) == PASS, "the guest stopped with %x",
-	                cpu.cons32_cpu_observe(state, .TOS))
+	testing.expectf(t, cpu.aevum_cpu_observe(state, .TOS) == PASS, "the guest stopped with %x",
+	                cpu.aevum_cpu_observe(state, .TOS))
 	testing.expect_value(t, at_tick, FLOW_EVENTS)
 	testing.expect(t, slept, "the idle task did not sleep once phase B's events were queued")
 	testing.expect(t, stalled_sleep, "the idle task did not sleep while no drain could move")

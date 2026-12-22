@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Robo-Soccer performance profile
 
-Robo-Soccer is a repeatable workload for the CONS-32 Lisp evaluator, C compiler,
+Robo-Soccer is a repeatable workload for the ÆVUM Lisp evaluator, C compiler,
 native stack ISA, and devices. Lisp owns population construction, tournament
 selection, subtree crossover and mutation, fitness caching, and reporting.
 Guest C converts the generated trees and runs the match solver. The scene engine
@@ -15,10 +15,10 @@ draws the field and five sprites. The sound device loops the backing score.
 
 ## Measurement setup
 
-The measurements use a 16 MiB CONS-32 guest with the v5.0 kernel and a 32 MiB
+The measurements use a 16 MiB ÆVUM guest with the v5.0 kernel and a 32 MiB
 system disk. The host was an arm64 Mac. The repository base is `efdcddf`, with
 the [Robo-Soccer example](../../examples/lisp/robo-soccer/README.md) built as an
-opt-in program by the repository's `cons32cc`. The guest clock runs at a
+opt-in program by the repository's `aevumcc`. The guest clock runs at a
 nominal 16 MHz. Treat desktop wall-clock results as observations of this host.
 
 The benchmark program is the generation 2 champion for demo seed 103 and
@@ -112,7 +112,7 @@ redefines training fitness in the active Lisp session. Run it in a separate
 session after recording the match timings.
 
 ```sh
-build/cons32-disk build/robo-soccer-profile.img put     examples/lisp/robo-soccer/profile.lsp /PROBE.LSP
+build/aevum-disk build/robo-soccer-profile.img put     examples/lisp/robo-soccer/profile.lsp /PROBE.LSP
 ```
 
 At the `ROBOLISP` seed REPL, evaluate the following forms in order. Time
@@ -491,14 +491,14 @@ Build the demo disk with its normal pack script. Extract the comparator and the
 installed ELF so the same code supplies both the workload and the symbol addresses.
 
 ```sh
-make build/cons32-mcp build/ld-symbols
+make build/aevum-mcp build/ld-symbols
 sh examples/lisp/robo-soccer/pack.sh build/robo-soccer-profile-v6.img
 awk '/^\(defun / { emit = ($2 == "rs-better") } /^$/ { emit = 0 } emit' \
     examples/lisp/robo-soccer/training.lsp > build/COMPARE.LSP
-build/cons32-disk build/robo-soccer-profile-v6.img put build/COMPARE.LSP /COMPARE.LSP
-build/cons32-disk build/robo-soccer-profile-v6.img get /BIN/ROBOLISP build/ROBOLISP.elf
+build/aevum-disk build/robo-soccer-profile-v6.img put build/COMPARE.LSP /COMPARE.LSP
+build/aevum-disk build/robo-soccer-profile-v6.img get /BIN/ROBOLISP build/ROBOLISP.elf
 build/ld-symbols build/ROBOLISP.elf
-build/cons32-mcp build/kernel.c32n --disk build/robo-soccer-profile-v6.img
+build/aevum-mcp build/kernel.c32n --disk build/robo-soccer-profile-v6.img
 ```
 
 Send each line through the guest console and wait for the prompt before
@@ -527,9 +527,9 @@ solver or assembly listing.
 Build a fresh image and start the headless MCP server from the repository root.
 
 ```sh
-make build/cons32-mcp
+make build/aevum-mcp
 sh examples/lisp/robo-soccer/pack.sh build/robo-soccer-profile.img
-build/cons32-mcp build/kernel.c32n --disk build/robo-soccer-profile.img
+build/aevum-mcp build/kernel.c32n --disk build/robo-soccer-profile.img
 ```
 
 Through MCP, wait for the guest shell, then enter
@@ -546,7 +546,7 @@ Generate the static instruction listing with all three translation units.
 
 ```sh
 demo=examples/lisp/robo-soccer
-build/cons32cc --compile-all --isa=5 -S -o build/robo-soccer-profile.s32 \
+build/aevumcc --compile-all --isa=5 -S -o build/robo-soccer-profile.s32 \
     "$demo/physics.c" "$demo/referee.c" "$demo/policy.c"
 ```
 
@@ -566,8 +566,8 @@ seed=system/lisp/compiler
 awk '/^\(defun / {
     hot = $2 ~ /^(mz-(random|nodes|depth|subtree|graft)|rs-(random|grow|candidate|better|tournament|breed))$/
 } /^$/ { hot = 0 } hot' "$demo/../maze-gp.lsp" "$demo/training.lsp" > build/robo-hot.lsp
-build/cons32-disk build/robo-soccer-profile.img put build/robo-boot.lsp /BOOT.LSP
-build/cons32-disk build/robo-soccer-profile.img put build/robo-hot.lsp /HOT.LSP
+build/aevum-disk build/robo-soccer-profile.img put build/robo-boot.lsp /BOOT.LSP
+build/aevum-disk build/robo-soccer-profile.img put build/robo-hot.lsp /HOT.LSP
 ```
 
 Enter these commands, waiting for the Lisp prompt after each.

@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBGFX_COPPER_H
-#define CONS32_LIBGFX_COPPER_H
+#ifndef AEVUM_LIBGFX_COPPER_H
+#define AEVUM_LIBGFX_COPPER_H
 
 #include "internal.h"
 
@@ -23,10 +23,10 @@ typedef struct GfxCopperDraft {
 
 extern GfxCopperDraft gfx_copper_draft;
 volatile uint32_t *gfx_copper_selector(uint32_t domain);
-Cons32DeviceStatus gfx_copper_emit_guard(uint32_t domain);
+AevumDeviceStatus gfx_copper_emit_guard(uint32_t domain);
 uint32_t gfx_copper_choose_bank(uint32_t requested, uint32_t effective);
-Cons32DeviceStatus gfx_copper_check_bank(uint32_t domain, uint32_t requested, uint32_t next);
-Cons32DeviceStatus gfx_copper_poll_display(uint32_t selection, uint32_t before, uint32_t *result);
+AevumDeviceStatus gfx_copper_check_bank(uint32_t domain, uint32_t requested, uint32_t next);
+AevumDeviceStatus gfx_copper_poll_display(uint32_t selection, uint32_t before, uint32_t *result);
 
 #endif
 

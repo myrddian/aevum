@@ -48,7 +48,7 @@ void gfx_irq_restore(uint32_t enabled)
  * vertical blank, so the loops that count blanks and the finite timeouts keep their bounds. */
 void gfx_wait(uint32_t wait)
 {
-    if (wait == CONS32_GFX_WAIT_FRAME) {
+    if (wait == AEVUM_GFX_WAIT_FRAME) {
         WaitFrame();
         return;
     }
@@ -60,14 +60,14 @@ void gfx_wait(uint32_t wait)
  * wait for the next blank unless the poll raced a publication. */
 void g2_wait_publication(uint32_t published)
 {
-    uint32_t status = *CONS32_GFX2_STATUS;
-    uint32_t state = CONS32_GFX2_FRAME_STATE(status);
+    uint32_t status = *AEVUM_GFX2_STATUS;
+    uint32_t state = AEVUM_GFX2_FRAME_STATE(status);
 
     /* A late list error produces no publication interrupt. Recheck on blank. */
-    if (!(status & CONS32_GFX2_INLINE_CP) &&
-        (state == CONS32_GFX2_FRAME_RUNNING || state == CONS32_GFX2_FRAME_COMPLETE)) {
+    if (!(status & AEVUM_GFX2_INLINE_CP) &&
+        (state == AEVUM_GFX2_FRAME_RUNNING || state == AEVUM_GFX2_FRAME_COMPLETE)) {
         g2_state.graphics_wait(published);
-    } else if (published == *CONS32_GFX2_FRAME_PUBLISHED) {
+    } else if (published == *AEVUM_GFX2_FRAME_PUBLISHED) {
         WaitFrame();
     }
 }
@@ -82,9 +82,9 @@ uint32_t gfx_timeout_frames(uint32_t timeout_ms)
 }
 
 /* The scene part is never the library's: it is free only while no task leases the scene. */
-Cons32DeviceStatus gfx_scene_owned(void)
+AevumDeviceStatus gfx_scene_owned(void)
 {
-    return SceneLessee() == 0 ? CONS32_DEVICE_OK : CONS32_GFX_REFUSED;
+    return SceneLessee() == 0 ? AEVUM_DEVICE_OK : AEVUM_GFX_REFUSED;
 }
 
 /* The transfers of a row of `bytes` bytes at any byte offset: ceil((1 + W) / 2). */
@@ -109,12 +109,12 @@ bool gfx2_submit_once(uint32_t part, uint32_t flip, uint32_t *result)
 
 /* The shared fence object also links into LIBG2. Its route is the
  * caller's G2 claim, with no LIBGFX display binding. */
-Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
+AevumDeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
 {
     if (!g2_state.open || g2_state.owner != program_task_id()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    uint32_t flags = event == CONS32_GFX_FRAME_PUBLISHED ? GFX_POLL_PUBLISHED : 0;
+    uint32_t flags = event == AEVUM_GFX_FRAME_PUBLISHED ? GFX_POLL_PUBLISHED : 0;
     return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, g2_state.epoch, flags);
 }
 
@@ -123,7 +123,7 @@ Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
  * a path missed elsewhere fails safe. */
 bool gfx2_route_current(void)
 {
-    return g2_access() == CONS32_DEVICE_OK;
+    return g2_access() == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

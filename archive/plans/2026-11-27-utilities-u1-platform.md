@@ -17,9 +17,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - a configurable session at boot;
 - a shell that passes arguments.
 
-**Architecture:** Every change here is additive to the kernel interface v1. FAT v2 is the one format break. `cons32-disk` gains an upgrade command, and the kernel and the tool keep their byte-for-byte cross-check.
+**Architecture:** Every change here is additive to the kernel interface v1. FAT v2 is the one format break. `aevum-disk` gains an upgrade command, and the kernel and the tool keep their byte-for-byte cross-check.
 
-**Tech Stack:** C (kernel, compiler), HolyC32 (shell), Odin (`cons32-disk`), POSIX sh tests through MCP and the monitor.
+**Tech Stack:** C (kernel, compiler), HolyC32 (shell), Odin (`aevum-disk`), POSIX sh tests through MCP and the monitor.
 
 **Spec:** [ADR 0015](../adr/0015-system-utilities.md). Also read `spec/abi/kernel-v1.md`, `spec/disk/fat-v1.md`, `spec/abi/elf-v1.md` and `spec/lang/c-builtins-v1.md`.
 
@@ -52,7 +52,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   `rm` writes no stamp.
 - **Compiler CLI:**
-  - `cons32cc FILE` writes one ELF object, `FILE`'s stem plus `.o`, unless `-o` says otherwise.
+  - `aevumcc FILE` writes one ELF object, `FILE`'s stem plus `.o`, unless `-o` says otherwise.
   - `--compile-all FILES…` is today's whole-program mode.
   - More than one input without `--compile-all` is an error.
   - `-c` is accepted and does nothing.
@@ -62,7 +62,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ## Review Focus
 
 1. **The two FAT implementations stay identical:**
-   - The kernel and `cons32-disk` produce byte-identical v2 images for the same operations, stamps included.
+   - The kernel and `aevum-disk` produce byte-identical v2 images for the same operations, stamps included.
    - A failed operation (disk full, a bad name) leaves the counter unchanged.
 2. **Names at the 40-byte boundary.** A name of exactly 40 bytes is accepted, and 41 is rejected. Mixed-case lookup finds the same entry. A lowercase `#include "codegen.h"` resolves on the disk.
 3. **`TaskRunWith` arguments:**
@@ -74,12 +74,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ---
 
-### Task 1: FAT v2 in the spec and in `cons32-disk`
+### Task 1: FAT v2 in the spec and in `aevum-disk`
 
 **Files:** `spec/disk/fat-v2.md` (new; fat-v1 gets a superseded-by line), `toolchain/disk/*.odin`, tests, `Makefile`, and README.
 
 **Interfaces:**
-- **`cons32-disk`:** every command works on v2. A new `IMAGE upgrade` rewrites a v1 image as v2. Names and data are kept, and each entry gets a stamp in the image's directory walk order.
+- **`aevum-disk`:** every command works on v2. A new `IMAGE upgrade` rewrites a v1 image as v2. Names and data are kept, and each entry gets a stamp in the image's directory walk order.
 - **`ls -l`:** prints the stamp.
 - **`build/system.img`** is v2.
 
@@ -104,10 +104,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **`I32 FileRename(const char *from, const char *to)`.** It moves an entry within the disk. The source and destination may be in different directories.
   - The new entry is added first, and the old one is then marked `E5`. The new entry carries a fresh stamp.
   - It fails with -2 if the destination exists. It fails with -4 when renaming a directory into itself.
-  - The v2 spec gets a rename operation with this order of effects, and `cons32-disk rename` is added.
+  - The v2 spec gets a rename operation with this order of effects, and `aevum-disk rename` is added.
 
 - [ ] **Step 1: Write failing tests.**
-  - The kernel cross-check sequence adds a long name, a mixed-case lookup, `FileRename` across directories and `FileStat` stamps. The image is byte-identical to the `cons32-disk` replay, at the checkpoint and after the fill.
+  - The kernel cross-check sequence adds a long name, a mixed-case lookup, `FileRename` across directories and `FileStat` stamps. The image is byte-identical to the `aevum-disk` replay, at the checkpoint and after the fill.
   - `FileRename` error cases.
 - [ ] **Step 2: Run** `make test-kernel`. Expect FAIL.
 - [ ] **Step 3: Implement.**
@@ -139,17 +139,17 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ### Task 4: The compiler's per-file default and `--compile-all`
 
-**Files:** `compiler/options.c`, `compiler/main.c`, `Makefile` (every multi-file `cons32cc` call), `tests/compiler/*.sh`, `spec/abi/elf-v1.md` (if it mentions `-c`), and README.
+**Files:** `compiler/options.c`, `compiler/main.c`, `Makefile` (every multi-file `aevumcc` call), `tests/compiler/*.sh`, `spec/abi/elf-v1.md` (if it mentions `-c`), and README.
 
 **Interfaces:** as listed under Compiler CLI in the Global Constraints.
 
 - [ ] **Step 1: Write failing tests.**
-  - `cons32cc x.c` writes `x.o`, a valid ELF object.
+  - `aevumcc x.c` writes `x.o`, a valid ELF object.
   - Two inputs without `--compile-all` give an error that names the flag.
   - `--compile-all a.c b.c` writes the same image as today's call did.
   - `-c` is still accepted.
 - [ ] **Step 2: Run** `make test-compiler`. Expect FAIL.
-- [ ] **Step 3: Implement.** Update every Makefile and script use. `grep -rn 'cons32cc' Makefile tests scripts` must show no multi-file call without `--compile-all`.
+- [ ] **Step 3: Implement.** Update every Makefile and script use. `grep -rn 'aevumcc' Makefile tests scripts` must show no multi-file call without `--compile-all`.
 - [ ] **Step 4: Run** `make clean && make test` and `make test-desktop`. Expect PASS.
 - [ ] **Step 5: Commit** `compiler: one object per file by default; --compile-all`.
 

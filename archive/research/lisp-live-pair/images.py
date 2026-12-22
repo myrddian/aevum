@@ -61,7 +61,7 @@ class Executable:
 
 
 def assembled_helper(source):
-    image = subprocess.check_output(['build/cons32-native', 'asm', source])
+    image = subprocess.check_output(['build/aevum-native', 'asm', source])
     assert image[:8] == b'C32N\x06\0\0\0' and image[-2:] == b'\0\0'
     body = bytearray(image[8:-2])
     marker = bytes((57, 18))
@@ -89,10 +89,10 @@ def make_disk(folder, linked, source, use_pair, modules=None):
         exe.install(body, fixups)
         dest = folder/name
         dest.write_bytes(exe.data)
-        subprocess.run(['build/cons32-disk', disk, 'write', dest, '/BIN/'+name], check=True)
+        subprocess.run(['build/aevum-disk', disk, 'write', dest, '/BIN/'+name], check=True)
     if modules is not None:
         for p in (modules/'COMP.B2', modules/'EMACS.C32M', modules/'system/lisp/compiler/COMPILER.LSP'):
-            subprocess.run(['build/cons32-disk', disk, 'write', p, '/LISP/'+p.name], check=True)
+            subprocess.run(['build/aevum-disk', disk, 'write', p, '/LISP/'+p.name], check=True)
     return disk
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

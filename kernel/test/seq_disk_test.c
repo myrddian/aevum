@@ -12,7 +12,7 @@
 #include <string.h>
 #include "../scsi.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 enum { FILE_BYTES = 1100, READER_PAGES = 16, READER_BYTES = READER_PAGES * PAGE_SIZE };
 
 static const char filename[] = "/B.TXT"; /* Created by test_fat_files. */
@@ -42,7 +42,7 @@ static bool direct_and_bounce(uint8_t *out)
     memset(out, 0x6d, FILE_BYTES + 4u);
     CHECK(FileRead(filename, out, FILE_BYTES + 4u) == FILE_BYTES);
     CHECK(memcmp(out, file_data, FILE_BYTES) == 0 && out[FILE_BYTES] == 0x6d);
-    CHECK(generations() - before == increment && *CONS32_DISK_STATUS == 0);
+    CHECK(generations() - before == increment && *AEVUM_DISK_STATUS == 0);
     before = generations();
     memset(out, 0x3c, FILE_BYTES + 4u);
     CHECK(FileRead(filename, out + 1, 2 * SECTOR_BYTES) == FILE_BYTES);
@@ -50,7 +50,7 @@ static bool direct_and_bounce(uint8_t *out)
     CHECK(FileReadAt(filename, out, 550, SECTOR_BYTES + 3) == FILE_BYTES);
     CHECK(memcmp(out, file_data + SECTOR_BYTES + 3, 550) == 0);
     CHECK(FileReadAt(filename, out, SECTOR_BYTES, FILE_BYTES) == FILE_BYTES);
-    CHECK(generations() == before && *CONS32_DISK_STATUS == 0);
+    CHECK(generations() == before && *AEVUM_DISK_STATUS == 0);
     return true;
 }
 
@@ -71,7 +71,7 @@ static bool busy_fallback(uint8_t *out)
     memset(out, 0x19, FILE_BYTES + 4u);
     bool good = FileRead(filename, out, FILE_BYTES + 4u) == FILE_BYTES &&
                 memcmp(out, file_data, FILE_BYTES) == 0 && out[FILE_BYTES] == 0x19 &&
-                generations() == before && *CONS32_DISK_STATUS == 0;
+                generations() == before && *AEVUM_DISK_STATUS == 0;
 
     for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
         good = SeqClose((uint32_t)handles[i]) == 0 && good;
@@ -123,7 +123,7 @@ static bool kill_waiting_reader(void)
     CHECK(task > 0);
     CHECK(defer_reader_kill(task));
     CHECK(TaskWait(task) == -1 && !reader_returned && !disk_file_run_pinned(reader_base));
-    CHECK(*CONS32_DISK_STATUS == 0);
+    CHECK(*AEVUM_DISK_STATUS == 0);
     return true;
 }
 

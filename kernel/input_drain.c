@@ -40,12 +40,12 @@ bool input_drain_stalled; /* a test kernel's stand-in for handlers that can move
 /* Masks the FIFO's interrupt while events remain, and unmasks it once none does. */
 static void pause_or_resume(void)
 {
-    if (*CONS32_INPUT_COUNT != 0) {
-        *CONS32_IRQ_ENABLE &= ~IRQ_INPUT;
+    if (*AEVUM_INPUT_COUNT != 0) {
+        *AEVUM_IRQ_ENABLE &= ~IRQ_INPUT;
         input_paused = true;
     } else if (input_paused) {
-        *CONS32_IRQ_ACK = IRQ_INPUT;
-        *CONS32_IRQ_ENABLE |= IRQ_INPUT;
+        *AEVUM_IRQ_ACK = IRQ_INPUT;
+        *AEVUM_IRQ_ENABLE |= IRQ_INPUT;
         input_paused = false;
     }
 }
@@ -56,9 +56,9 @@ static void drain_within(uint32_t budget)
     if (input_drain_stalled) {
         budget = 0;
     }
-    for (uint32_t n = 0; n < DRAIN_STEP && *CONS32_INPUT_COUNT != 0 && span_elapsed() < budget;
+    for (uint32_t n = 0; n < DRAIN_STEP && *AEVUM_INPUT_COUNT != 0 && span_elapsed() < budget;
          n++) {
-        input_queue_put(*CONS32_INPUT_POP);
+        input_queue_put(*AEVUM_INPUT_POP);
         moved_count++;
     }
     pause_or_resume();
@@ -68,7 +68,7 @@ static void drain_within(uint32_t budget)
 void input_interrupt(void)
 {
     drain_within(FIRST_BUDGET);
-    *CONS32_IRQ_ACK = IRQ_INPUT;
+    *AEVUM_IRQ_ACK = IRQ_INPUT;
 }
 
 /* At the handler's end: more of a paused FIFO, within what the span has left. */
@@ -94,7 +94,7 @@ bool input_resume_open(void)
         __builtin_di();
         before = moved_count;
         if (input_paused) {
-            *CONS32_IRQ_ENABLE |= IRQ_INPUT;
+            *AEVUM_IRQ_ENABLE |= IRQ_INPUT;
             input_paused = false;
         }
         span_chain = SPAN_FRESH;
@@ -114,14 +114,14 @@ bool input_resume_open(void)
 bool input_drain_ready(int32_t task, bool characters)
 {
     for (uint32_t step = 0; step <= FIFO_CAPACITY / DRAIN_STEP; step++) {
-        for (uint32_t n = 0; n < DRAIN_STEP && *CONS32_INPUT_COUNT != 0; n++) {
-            input_queue_put(*CONS32_INPUT_POP);
+        for (uint32_t n = 0; n < DRAIN_STEP && *AEVUM_INPUT_COUNT != 0; n++) {
+            input_queue_put(*AEVUM_INPUT_POP);
         }
         pause_or_resume();
         if (input_ready(vcon_caller()->id, task, characters)) {
             return true;
         }
-        if (*CONS32_INPUT_COUNT == 0) {
+        if (*AEVUM_INPUT_COUNT == 0) {
             return false;
         }
         kernel_window();

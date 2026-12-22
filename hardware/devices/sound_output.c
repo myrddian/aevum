@@ -26,11 +26,11 @@ static void queue_frame(uint8_t *state, int16_t left, int16_t right)
 {
     uint32_t head = sound_read(state, SOUND_RING_HEAD);
     uint32_t count = sound_read(state, SOUND_RING_COUNT);
-    uint32_t slot = (head + count) % CONS32_SAMPLE_CAPACITY;
+    uint32_t slot = (head + count) % AEVUM_SAMPLE_CAPACITY;
     uint32_t packed = (uint16_t)left | (uint32_t)(uint16_t)right << 16;
     le_write(state + SOUND_RING_OFFSET + 4 * slot, packed);
-    if (count == CONS32_SAMPLE_CAPACITY) {
-        sound_write(state, SOUND_RING_HEAD, (head + 1) % CONS32_SAMPLE_CAPACITY);
+    if (count == AEVUM_SAMPLE_CAPACITY) {
+        sound_write(state, SOUND_RING_HEAD, (head + 1) % AEVUM_SAMPLE_CAPACITY);
     } else {
         sound_write(state, SOUND_RING_COUNT, count + 1);
     }
@@ -38,7 +38,7 @@ static void queue_frame(uint8_t *state, int16_t left, int16_t right)
 
 void sound_tick_ingress(uint8_t *state, uint32_t packed)
 {
-    uint32_t accumulator = sound_read(state, SOUND_ACCUMULATOR) + CONS32_SAMPLE_RATE;
+    uint32_t accumulator = sound_read(state, SOUND_ACCUMULATOR) + AEVUM_SAMPLE_RATE;
     if (accumulator < SOUND_CLOCK_RATE) {
         if (graphics_is_compact(state) && dsp_get(state, DSP_MODE) == DSP_RUNNING) {
             sound_dsp_progress(state, 1);
@@ -80,18 +80,18 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed)
     queue_frame(state, left, right);
 }
 
-uint32_t cons32_audio_read(uint8_t *state, int16_t *frames, uint32_t capacity)
+uint32_t aevum_audio_read(uint8_t *state, int16_t *frames, uint32_t capacity)
 {
     uint32_t count = sound_read(state, SOUND_RING_COUNT);
     uint32_t length = count < capacity ? count : capacity;
     uint32_t head = sound_read(state, SOUND_RING_HEAD);
     for (uint32_t frame = 0; frame < length; frame++) {
-        uint32_t slot = (head + frame) % CONS32_SAMPLE_CAPACITY;
+        uint32_t slot = (head + frame) % AEVUM_SAMPLE_CAPACITY;
         uint32_t packed = le_read(state + SOUND_RING_OFFSET + 4 * slot);
         frames[2 * frame] = sound_signed_i16(packed & 0xffffu);
         frames[2 * frame + 1] = sound_signed_i16(packed >> 16);
     }
-    sound_write(state, SOUND_RING_HEAD, (head + length) % CONS32_SAMPLE_CAPACITY);
+    sound_write(state, SOUND_RING_HEAD, (head + length) % AEVUM_SAMPLE_CAPACITY);
     sound_write(state, SOUND_RING_COUNT, count - length);
     return length;
 }

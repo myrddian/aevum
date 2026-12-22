@@ -73,7 +73,7 @@ if "$monitor" --restore "$scratch/corrupt.c32s" > "$scratch/corrupt.log" 2>&1; t
     echo "Corrupt device state was accepted" >&2
     exit 1
 fi
-grep -F 'invalid CONS-32 snapshot' "$scratch/corrupt.log" >/dev/null
+grep -F 'invalid AEVUM snapshot' "$scratch/corrupt.log" >/dev/null
 
 # A snapshot with a v2 header describes the v0 CPU and is rejected.
 cp "$scratch/full.c32s" "$scratch/old.c32s"
@@ -82,7 +82,7 @@ if "$monitor" --restore "$scratch/old.c32s" > "$scratch/old.log" 2>&1; then
     echo "Snapshot with a v2 header was accepted" >&2
     exit 1
 fi
-grep -F 'invalid CONS-32 snapshot' "$scratch/old.log" >/dev/null
+grep -F 'invalid AEVUM snapshot' "$scratch/old.log" >/dev/null
 
 # A snapshot with a v3 header describes 4 MiB of RAM and is rejected too.
 cp "$scratch/full.c32s" "$scratch/v3.c32s"
@@ -91,7 +91,7 @@ if "$monitor" --restore "$scratch/v3.c32s" > "$scratch/v3.log" 2>&1; then
     echo "Snapshot with a v3 header was accepted" >&2
     exit 1
 fi
-grep -F 'invalid CONS-32 snapshot' "$scratch/v3.log" >/dev/null
+grep -F 'invalid AEVUM snapshot' "$scratch/v3.log" >/dev/null
 
 # A v4 header has no fault-address latch or FAULT_VECTOR bit (CPU block v2) and is rejected.
 cp "$scratch/full.c32s" "$scratch/v4.c32s"
@@ -100,7 +100,7 @@ if "$monitor" --restore "$scratch/v4.c32s" > "$scratch/v4.log" 2>&1; then
     echo "Snapshot with a v4 header was accepted" >&2
     exit 1
 fi
-grep -F 'invalid CONS-32 snapshot' "$scratch/v4.log" >/dev/null
+grep -F 'invalid AEVUM snapshot' "$scratch/v4.log" >/dev/null
 test "$(od -An -tx1 -N 12 "$scratch/full.c32s" | tr -d '[:space:]')" = 433332531500000000000001
 test "$(wc -c < "$scratch/full.c32s" | tr -d '[:space:]')" = 57252064
 

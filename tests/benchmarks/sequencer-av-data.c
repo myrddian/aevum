@@ -27,7 +27,7 @@ uint32_t av_audio_word(uint32_t index)
 
 void av_sound_write(Bench *bench, uint32_t reg, uint32_t value)
 {
-    assert(cons32_devices_bus(bench->devices, CONS32_BUS_WRITE, reg, value, 15) == CONS32_BUS_READY);
+    assert(aevum_devices_bus(bench->devices, AEVUM_BUS_WRITE, reg, value, 15) == AEVUM_BUS_READY);
 }
 
 void av_start_legacy(Bench *bench, uint32_t frames, bool resident)
@@ -58,13 +58,13 @@ static uint32_t color(uint32_t index)
 static uint32_t stage_address(uint32_t word)
 {
     if (word < 5) {
-        return CONS32_VIDEO_BASE + 0x80 + 4 * word;
+        return AEVUM_VIDEO_BASE + 0x80 + 4 * word;
     }
     if (word < 8) {
-        return CONS32_VIDEO_BASE + 0xf0 + 4 * (word - 5);
+        return AEVUM_VIDEO_BASE + 0xf0 + 4 * (word - 5);
     }
     if (word < 72) {
-        return CONS32_VIDEO_BASE + 0x200 + 4 * (word - 8);
+        return AEVUM_VIDEO_BASE + 0x200 + 4 * (word - 8);
     }
     return UINT32_C(0xf0252000) + 4 * (word - 72);
 }
@@ -83,7 +83,7 @@ void av_prepare_stage(Bench *bench, uint32_t frame)
 uint32_t av_verify_audio(Bench *bench, uint32_t base, uint32_t hash)
 {
     int16_t samples[2 * SAMPLES];
-    assert(cons32_audio_read(bench->devices, samples, SAMPLES) == SAMPLES);
+    assert(aevum_audio_read(bench->devices, samples, SAMPLES) == SAMPLES);
     for (uint32_t i = 0; i < SAMPLES; i++) {
         uint32_t word = av_audio_word(base + i);
         int16_t left = (int16_t)scaled(sound_signed_i16(word & 0xffff));
@@ -102,7 +102,7 @@ uint32_t av_verify_audio(Bench *bench, uint32_t base, uint32_t hash)
 void av_verify_frame(Bench *bench, uint8_t *pixels, uint32_t frame)
 {
     uint32_t width, height;
-    assert(cons32_video_compose(bench->devices, pixels, CONS32_COMPOSE_MAX_BYTES, &width, &height));
+    assert(aevum_video_compose(bench->devices, pixels, AEVUM_COMPOSE_MAX_BYTES, &width, &height));
     assert(width == 640 && height == 480);
     uint32_t pixel = (uint32_t)pixels[0] << 16 | (uint32_t)pixels[1] << 8 | pixels[2];
     assert(pixel == color(frame));

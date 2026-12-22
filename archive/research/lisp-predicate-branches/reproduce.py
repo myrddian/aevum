@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Run from repository root at 4379071 with the CONS-32 development toolchain."""
+"""Run from repository root at 4379071 with the AEVUM development toolchain."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
@@ -20,7 +20,7 @@ def commands():
     targets = ('build/programs/LISP', 'build/programs/EMACS')
     lines = subprocess.check_output(['make', '-Bn', *targets], text=True).replace('\\\n', ' ')
     for line in lines.splitlines():
-        if line.startswith(('build/cons32cc ', 'build/cons32-ld ')):
+        if line.startswith(('build/aevumcc ', 'build/aevum-ld ')):
             args = shlex.split(line)
             if '-o' in args and Path(args[args.index('-o')+1]).name in ('LISP','EMACS','LISP.o','EMACS.o'):
                 yield args
@@ -46,14 +46,14 @@ def run_image(out, label, stage, compiler):
     disk = folder/'disk.img'
     shutil.copyfile('build/bench-emacs.img', disk)
     def put(file, path):
-        subprocess.run(['build/cons32-disk',disk,'write',file,path],check=True)
+        subprocess.run(['build/aevum-disk',disk,'write',file,path],check=True)
     for exe in ('EMACS','LISP'):
         put(stage/exe, '/BIN/'+exe)
     if compiler:
         for mod in ('COMP.B2','EMACS.C32M'):
             put(compiler/mod, '/LISP/'+mod)
         put(compiler/'system/lisp/compiler/COMPILER.LSP','/LISP/COMPILER.LSP')
-    for probe, command in [('editor',['build/cons32-emacsbench','build/kernel.c32n',disk]),
+    for probe, command in [('editor',['build/aevum-emacsbench','build/kernel.c32n',disk]),
                            ('repl',[out/'probe',disk,'build/native-stack-v6.c32u'])]:
         with (folder/(probe+'.log')).open('w') as log:
             subprocess.run(command, stdout=log, check=True)
@@ -63,9 +63,9 @@ def run_image(out, label, stage, compiler):
 def main():
     out = Path('build/lisp-predicate-reproduction').resolve()
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['make','build/bench-emacs.img','build/kernel.c32n','build/cons32-emacsbench',
-                    'build/cons32-lispcache','build/native-stack-v6.c32u'], check=True)
-    subprocess.run(['odin','build',src/'guest','-collection:cons32=.','-o:speed','-out:'+str(out/'probe')],check=True)
+    subprocess.run(['make','build/bench-emacs.img','build/kernel.c32n','build/aevum-emacsbench',
+                    'build/aevum-lispcache','build/native-stack-v6.c32u'], check=True)
+    subprocess.run(['odin','build',src/'guest','-collection:aevum=.','-o:speed','-out:'+str(out/'probe')],check=True)
     maze.out = out
     patch = src/'guarded.patch'
     plain = maze.prepare('plain',[patch])
@@ -84,7 +84,7 @@ def main():
     if '--maze' in sys.argv:
         maze.out = out/'maze'
         maze.out.mkdir(exist_ok=True)
-        subprocess.run(['odin','build',maze.src/'guest','-collection:cons32=.','-o:speed',
+        subprocess.run(['odin','build',maze.src/'guest','-collection:aevum=.','-o:speed',
                         '-out:'+str(maze.out/'probe')],check=True)
         game = maze.runtime(plain)
         for name, modules in [('control',None),('specialized',plain)]:

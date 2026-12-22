@@ -82,7 +82,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect class="io" x="400" y="215" width="340" height="170" rx="12"/>
   <text class="head mid" x="570" y="252">Startup console</text>
   <text class="med mid" x="570" y="282">video_clk · 25.6 MHz</text>
-  <text class="sub mid" x="570" y="312">cons32_boot_video</text>
+  <text class="sub mid" x="570" y="312">aevum_boot_video</text>
   <text class="sub mid" x="570" y="338">640 × 480 text, CLK_VIDEO</text>
 
   <rect class="gfx" x="780" y="215" width="360" height="170" rx="12"/>
@@ -109,16 +109,16 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <path class="data" d="M800 493V389"/>
   <path class="data" d="M826 387V491"/>
-  <text class="pin" x="842" y="410">cons32_video_port</text>
+  <text class="pin" x="842" y="410">aevum_video_port</text>
   <text class="sub" x="842" y="432">marker + registered reply, 2:1</text>
-  <text class="pin" x="842" y="458">cons32_audio_endpoint</text>
+  <text class="pin" x="842" y="458">aevum_audio_endpoint</text>
   <text class="sub" x="842" y="480">staged writes, samples per tick</text>
 
   <!-- Row C -->
   <rect class="mem" x="400" y="870" width="340" height="180" rx="12"/>
   <text class="head mid" x="570" y="908">SDRAM controller</text>
   <text class="med mid" x="570" y="938">mem_clk · 96 MHz</text>
-  <text class="sub mid" x="570" y="968">cons32_psx96 and the</text>
+  <text class="sub mid" x="570" y="968">aevum_psx96 and the</text>
   <text class="sub mid" x="570" y="992">PCM memory side</text>
   <text class="sub mid" x="570" y="1018">16 DQ capture registers</text>
 
@@ -131,7 +131,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <!-- Crossings between rows B and C -->
   <path class="data" d="M440 767V866"/>
   <path class="data" d="M466 868V769"/>
-  <text class="pin" x="484" y="792">cons32_psx_port</text>
+  <text class="pin" x="484" y="792">aevum_psx_port</text>
   <text class="sub" x="484" y="814">sent/ack toggle, 3:1</text>
   <text class="pin" x="484" y="840">gus_port</text>
   <text class="sub" x="484" y="862">PCM toggle handshakes</text>

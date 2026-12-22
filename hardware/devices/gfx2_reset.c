@@ -16,17 +16,17 @@ static const uint32_t reset_bindings[] = {0x00000000, 0x000c0000, 0x00180000, 0x
 
 void gfx2_reset(uint8_t *state)
 {
-    const uint32_t clip_size = (CONS32_HIRES_HEIGHT << 16) | CONS32_HIRES_WIDTH;
+    const uint32_t clip_size = (AEVUM_HIRES_HEIGHT << 16) | AEVUM_HIRES_WIDTH;
     uint32_t two_way = gfx2_word(state, GFX2_CACHE_TWO_WAY);
     uint32_t end = gfx2_offset_vram(state) + reg_read(state, VRAM_BYTES);
 
     /* Part 2 whole: video words, display memories, the bank sets, TRAM and VRAM. */
-    memset(state + CONS32_V2_VIDEO_OFFSET, 0, end - CONS32_V2_VIDEO_OFFSET);
+    memset(state + AEVUM_V2_VIDEO_OFFSET, 0, end - AEVUM_V2_VIDEO_OFFSET);
     video_write(state, VIDEO_CLIP_SIZE, clip_size);
     video_write(state, VIDEO_DISPLAY_CLIP_SIZE, clip_size);
-    palette_reset(state + CONS32_V2_SCENE_PALETTE_OFFSET);
-    palette_reset(state + CONS32_V2_SCENE_PALETTE_OFFSET + VIDEO_PALETTE_BYTES);
-    cons32_video_glyph_reset(state);
+    palette_reset(state + AEVUM_V2_SCENE_PALETTE_OFFSET);
+    palette_reset(state + AEVUM_V2_SCENE_PALETTE_OFFSET + VIDEO_PALETTE_BYTES);
+    aevum_video_glyph_reset(state);
     video_region_reset(state);
 
     gfx2_word_write(state, GFX2_SCHEDULER_VERSION, 1);

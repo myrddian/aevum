@@ -16,7 +16,7 @@ enum { OP_EI = 0x35, OP_IRET = 0x37, ISR_ADDRESS = 0x40, INTERRUPT_VECTOR = 6 };
 
 static void irq(Bench *bench, uint32_t level)
 {
-    cons32_cpu_set_irq(bench->cpu, level);
+    aevum_cpu_set_irq(bench->cpu, level);
 }
 
 static Microinstruction ie_from(uint32_t m)
@@ -55,27 +55,27 @@ static void irq_only_at_native_boundary(void)
     poke(&bench, ISR_ADDRESS, OP_IRET);
 
     assert(run_edges(&bench, 13) == 13);
-    assert(bench_observe(&bench, CONS32_IE) == 1);
-    assert(bench_observe(&bench, CONS32_IR) == OP_LIT);
-    assert(bench_observe(&bench, CONS32_IR_ADDRESS) == 2);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_IE) == 1);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_LIT);
+    assert(bench_observe(&bench, AEVUM_IR_ADDRESS) == 2);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
     irq(&bench, 1);
     assert(run_edges(&bench, 1) == 1);
-    assert(bench_observe(&bench, CONS32_TOS) == 2);
-    assert(bench_observe(&bench, CONS32_NPC) == 4);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == INTERRUPT_VECTOR);
-    assert(bench_observe(&bench, CONS32_IE) == 0);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 2);
+    assert(bench_observe(&bench, AEVUM_TOS) == 2);
+    assert(bench_observe(&bench, AEVUM_NPC) == 4);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == INTERRUPT_VECTOR);
+    assert(bench_observe(&bench, AEVUM_IE) == 0);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 2);
 
     irq(&bench, 0);
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(peek(&bench, 0x3FFFFC) == 4);
-    assert(bench_observe(&bench, CONS32_RSP) == 0x400000);
-    assert(bench_observe(&bench, CONS32_IE) == 1);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 6);
-    assert(bench_observe(&bench, CONS32_TOS) == 5);
-    assert(bench_observe(&bench, CONS32_IR_ADDRESS) == 8);
+    assert(bench_observe(&bench, AEVUM_RSP) == 0x400000);
+    assert(bench_observe(&bench, AEVUM_IE) == 1);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 6);
+    assert(bench_observe(&bench, AEVUM_TOS) == 5);
+    assert(bench_observe(&bench, AEVUM_IR_ADDRESS) == 8);
     bench_free(&bench);
 }
 
@@ -92,17 +92,17 @@ static void irq_masked_when_ie_clear(void)
     const uint16_t code[] = {SHORT_SLOT(OP_LIT, 2), SHORT_SLOT(OP_LIT, 3), OP_ADD, OP_HALT};
     poke_slots(&bench, 0, code, sizeof code / sizeof *code);
     irq(&bench, 7);
-    assert(bench_observe(&bench, CONS32_IRQ) == 1);
+    assert(bench_observe(&bench, AEVUM_IRQ) == 1);
 
     while (run_edges(&bench, 1) == 1) {
-        assert(bench_observe(&bench, CONS32_MICRO_PC) != INTERRUPT_VECTOR);
+        assert(bench_observe(&bench, AEVUM_MICRO_PC) != INTERRUPT_VECTOR);
     }
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 13);
-    assert(bench_observe(&bench, CONS32_TOS) == 5);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 4);
-    assert(bench_observe(&bench, CONS32_IE) == 0);
-    assert(bench_observe(&bench, CONS32_IRQ) == 1);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 13);
+    assert(bench_observe(&bench, AEVUM_TOS) == 5);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 4);
+    assert(bench_observe(&bench, AEVUM_IE) == 0);
+    assert(bench_observe(&bench, AEVUM_IRQ) == 1);
     bench_free(&bench);
 }
 
@@ -119,17 +119,17 @@ static void irq_before_opcode_checks(uint16_t opcode)
     irq(&bench, 1);
 
     assert(run_edges(&bench, 9) == 9);
-    assert(bench_observe(&bench, CONS32_IE) == 0);
+    assert(bench_observe(&bench, AEVUM_IE) == 0);
     assert(run_edges(&bench, 1) == 1);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == INTERRUPT_VECTOR);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == INTERRUPT_VECTOR);
     run_edges(&bench, 100);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_FAULT) == CONS32_NO_FAULT);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 11);
-    assert(bench_observe(&bench, CONS32_NPC) == 2);
-    assert(bench_observe(&bench, CONS32_IR) == OP_EI);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 1);
-    assert(bench_observe(&bench, CONS32_IE) == 0);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_FAULT) == AEVUM_NO_FAULT);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 11);
+    assert(bench_observe(&bench, AEVUM_NPC) == 2);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_EI);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 1);
+    assert(bench_observe(&bench, AEVUM_IE) == 0);
     bench_free(&bench);
 }
 
@@ -142,49 +142,49 @@ static void ie_dest_and_source(void)
     emit(&program, to(word(ALU_PASS_M, L_A, 0, M_IE), DEST_A, 1));
     emit(&program, ie_from(M_FOUR));
     emit(&program, to(word(ALU_PASS_M, L_A, 0, M_IE), DEST_A, 2));
-    void *cpu = calloc(1, cons32_cpu_size());
+    void *cpu = calloc(1, aevum_cpu_size());
     assert(cpu);
-    cons32_cpu_init(cpu);
-    assert(cons32_cpu_load_program(cpu, program.control, program.dispatch) == 1);
+    aevum_cpu_init(cpu);
+    assert(aevum_cpu_load_program(cpu, program.control, program.dispatch) == 1);
 
-    assert(cons32_cpu_tick(cpu) == CONS32_ADVANCED);
-    assert(cons32_cpu_tick(cpu) == CONS32_RETIRED);
-    assert(cons32_cpu_observe(cpu, CONS32_IE) == 1);
-    assert(cons32_cpu_tick(cpu) == CONS32_RETIRED);
-    assert(cons32_cpu_read_scratch(cpu, CONS32_A, 1) == 1);
-    assert(cons32_cpu_tick(cpu) == CONS32_RETIRED);
-    assert(cons32_cpu_observe(cpu, CONS32_IE) == 0);
+    assert(aevum_cpu_tick(cpu) == AEVUM_ADVANCED);
+    assert(aevum_cpu_tick(cpu) == AEVUM_RETIRED);
+    assert(aevum_cpu_observe(cpu, AEVUM_IE) == 1);
+    assert(aevum_cpu_tick(cpu) == AEVUM_RETIRED);
+    assert(aevum_cpu_read_scratch(cpu, AEVUM_A, 1) == 1);
+    assert(aevum_cpu_tick(cpu) == AEVUM_RETIRED);
+    assert(aevum_cpu_observe(cpu, AEVUM_IE) == 0);
     for (uint32_t i = 0; i < 4; i++) {
-        (void)cons32_cpu_tick(cpu);
+        (void)aevum_cpu_tick(cpu);
     }
-    assert(cons32_cpu_observe(cpu, CONS32_PHASE) == CONS32_HALTED);
-    assert(cons32_cpu_observe(cpu, CONS32_CLOCKS) == 6);
-    assert(cons32_cpu_read_scratch(cpu, CONS32_A, 2) == 0);
+    assert(aevum_cpu_observe(cpu, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(aevum_cpu_observe(cpu, AEVUM_CLOCKS) == 6);
+    assert(aevum_cpu_read_scratch(cpu, AEVUM_A, 2) == 0);
 
     /* The sample is accepted while halted. Reset clears IE and the sample. */
-    cons32_cpu_set_irq(cpu, 1);
-    assert(cons32_cpu_observe(cpu, CONS32_IRQ) == 1);
-    assert(cons32_cpu_observe(cpu, CONS32_IRQ + 1) == 0);
-    assert(cons32_cpu_tick(cpu) == CONS32_IDLE);
-    assert(cons32_cpu_tick(cpu) == CONS32_IDLE);
-    cons32_cpu_reset(cpu);
-    assert(cons32_cpu_observe(cpu, CONS32_IRQ) == 0);
-    assert(cons32_cpu_tick(cpu) == CONS32_ADVANCED);
-    assert(cons32_cpu_tick(cpu) == CONS32_RETIRED);
-    assert(cons32_cpu_observe(cpu, CONS32_IE) == 1);
-    cons32_cpu_reset(cpu);
-    assert(cons32_cpu_observe(cpu, CONS32_IE) == 0);
+    aevum_cpu_set_irq(cpu, 1);
+    assert(aevum_cpu_observe(cpu, AEVUM_IRQ) == 1);
+    assert(aevum_cpu_observe(cpu, AEVUM_IRQ + 1) == 0);
+    assert(aevum_cpu_tick(cpu) == AEVUM_IDLE);
+    assert(aevum_cpu_tick(cpu) == AEVUM_IDLE);
+    aevum_cpu_reset(cpu);
+    assert(aevum_cpu_observe(cpu, AEVUM_IRQ) == 0);
+    assert(aevum_cpu_tick(cpu) == AEVUM_ADVANCED);
+    assert(aevum_cpu_tick(cpu) == AEVUM_RETIRED);
+    assert(aevum_cpu_observe(cpu, AEVUM_IE) == 1);
+    aevum_cpu_reset(cpu);
+    assert(aevum_cpu_observe(cpu, AEVUM_IE) == 0);
     free(cpu);
 }
 
 static void irq_decode(void)
 {
     Microinstruction out;
-    assert(cons32_decode(mw((Microinstruction){.m = 27, .width = 1}), &out) && out.m == M_IE);
-    assert(cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 26)), &out));
+    assert(aevum_decode(mw((Microinstruction){.m = 27, .width = 1}), &out) && out.m == M_IE);
+    assert(aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 26)), &out));
     assert(out.dest == DEST_IE);
-    assert(!cons32_decode(mw((Microinstruction){.m = 30, .width = 1}), &out));
-    assert(!cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
+    assert(!aevum_decode(mw((Microinstruction){.m = 30, .width = 1}), &out));
+    assert(!aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
 }
 
 /* Block words 37 (IE) and 38 (IRQ sample), defined since snapshot format v4. */
@@ -193,36 +193,36 @@ static void irq_snapshot_words(void)
     Program program;
     program_init(&program);
     emit(&program, ie_from(M_ONE));
-    void *cpu = calloc(1, cons32_cpu_size());
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
+    void *cpu = calloc(1, aevum_cpu_size());
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
     assert(cpu && words);
-    cons32_cpu_init(cpu);
-    assert(cons32_cpu_load_program(cpu, program.control, program.dispatch) == 1);
+    aevum_cpu_init(cpu);
+    assert(aevum_cpu_load_program(cpu, program.control, program.dispatch) == 1);
 
     /* A reset CPU may hold IRQ 1 but not IE 1. */
-    cons32_cpu_set_irq(cpu, 1);
-    cons32_cpu_save(cpu, words);
+    aevum_cpu_set_irq(cpu, 1);
+    aevum_cpu_save(cpu, words);
     assert(words[37] == 0 && words[38] == 1);
-    assert(cons32_cpu_restore(cpu, words) == 1);
+    assert(aevum_cpu_restore(cpu, words) == 1);
     words[37] = 1;
-    assert(cons32_cpu_restore(cpu, words) == 0);
+    assert(aevum_cpu_restore(cpu, words) == 0);
 
-    (void)cons32_cpu_tick(cpu);
-    (void)cons32_cpu_tick(cpu);
-    cons32_cpu_save(cpu, words);
+    (void)aevum_cpu_tick(cpu);
+    (void)aevum_cpu_tick(cpu);
+    aevum_cpu_save(cpu, words);
     assert(words[37] == 1 && words[38] == 1);
-    cons32_cpu_set_irq(cpu, 0);
-    assert(cons32_cpu_restore(cpu, words) == 1);
-    assert(cons32_cpu_observe(cpu, CONS32_IE) == 1 && cons32_cpu_observe(cpu, CONS32_IRQ) == 1);
+    aevum_cpu_set_irq(cpu, 0);
+    assert(aevum_cpu_restore(cpu, words) == 1);
+    assert(aevum_cpu_observe(cpu, AEVUM_IE) == 1 && aevum_cpu_observe(cpu, AEVUM_IRQ) == 1);
     words[37] = 2;
-    assert(cons32_cpu_restore(cpu, words) == 0);
+    assert(aevum_cpu_restore(cpu, words) == 0);
     words[37] = 1;
     words[38] = 2;
-    assert(cons32_cpu_restore(cpu, words) == 0);
+    assert(aevum_cpu_restore(cpu, words) == 0);
     words[38] = 0;
     words[53] = 1; /* Reserved after the v12 native fields. */
-    assert(cons32_cpu_restore(cpu, words) == 0);
-    assert(cons32_cpu_observe(cpu, CONS32_IRQ) == 1);
+    assert(aevum_cpu_restore(cpu, words) == 0);
+    assert(aevum_cpu_observe(cpu, AEVUM_IRQ) == 1);
     free(words);
     free(cpu);
 }
@@ -240,35 +240,35 @@ static void irq_pending_at_ei_and_iret(void)
     irq(&bench, 1);
 
     assert(run_edges(&bench, 13) == 13);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == INTERRUPT_VECTOR);
-    assert(bench_observe(&bench, CONS32_NPC) == 2);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 1);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == INTERRUPT_VECTOR);
+    assert(bench_observe(&bench, AEVUM_NPC) == 2);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 1);
 
     assert(run_edges(&bench, 1) == 1);
     for (uint32_t edge = 0; edge < 30; edge++) {
         assert(run_edges(&bench, 1) == 1);
-        if (bench_observe(&bench, CONS32_MICRO_PC) == INTERRUPT_VECTOR &&
-            bench_observe(&bench, CONS32_NATIVE_COUNT) == 2) {
+        if (bench_observe(&bench, AEVUM_MICRO_PC) == INTERRUPT_VECTOR &&
+            bench_observe(&bench, AEVUM_NATIVE_COUNT) == 2) {
             break;
         }
     }
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == INTERRUPT_VECTOR);
-    assert(bench_observe(&bench, CONS32_IR) == OP_IRET);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 2);
-    assert(bench_observe(&bench, CONS32_IE) == 0);
-    assert(bench_observe(&bench, CONS32_NPC) == 2);
-    assert(bench_observe(&bench, CONS32_RSP) == 0x400000);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == INTERRUPT_VECTOR);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_IRET);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 2);
+    assert(bench_observe(&bench, AEVUM_IE) == 0);
+    assert(bench_observe(&bench, AEVUM_NPC) == 2);
+    assert(bench_observe(&bench, AEVUM_RSP) == 0x400000);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
 
     irq(&bench, 0);
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(peek(&bench, 0x3FFFFC) == 2);
-    assert(bench_observe(&bench, CONS32_RSP) == 0x400000);
-    assert(bench_observe(&bench, CONS32_IE) == 1);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 7);
-    assert(bench_observe(&bench, CONS32_TOS) == 5);
-    assert(bench_observe(&bench, CONS32_IR) == OP_HALT);
+    assert(bench_observe(&bench, AEVUM_RSP) == 0x400000);
+    assert(bench_observe(&bench, AEVUM_IE) == 1);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 7);
+    assert(bench_observe(&bench, AEVUM_TOS) == 5);
+    assert(bench_observe(&bench, AEVUM_IR) == OP_HALT);
     bench_free(&bench);
 }
 

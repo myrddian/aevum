@@ -8,7 +8,7 @@
 #ifndef GC_SCENE_H
 #define GC_SCENE_H
 
-#include <cons32_gfxcore.h>
+#include <aevum_gfxcore.h>
 #include <stdbool.h>
 
 typedef struct {
@@ -45,16 +45,16 @@ typedef struct {
 } GcSceneSource;
 
 void gc_note_scene(const GcSceneSource *source);
-Cons32DeviceStatus gc_override(CoreContext ctx, CoreBinding binding, const GcSceneInputs *inputs);
+AevumDeviceStatus gc_override(CoreContext ctx, CoreBinding binding, const GcSceneInputs *inputs);
 void gc_retain(CoreBinding binding);
 void gc_unretain(CoreBinding binding);
-Cons32DeviceStatus gc_capture(CoreBinding binding, CoreBinding *out);
+AevumDeviceStatus gc_capture(CoreBinding binding, CoreBinding *out);
 void gc_uncapture(CoreBinding binding);
-Cons32DeviceStatus gc_begin_opaque(CoreFrame *frame, CoreView target);
-Cons32DeviceStatus gc_layer(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs);
-Cons32DeviceStatus gc_sprites(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs,
+AevumDeviceStatus gc_begin_opaque(CoreFrame *frame, CoreView target);
+AevumDeviceStatus gc_layer(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs);
+AevumDeviceStatus gc_sprites(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs,
                               GcSpriteBatch *batch);
-Cons32DeviceStatus gc_reserve_sprites(const GcSpriteBatch *batch);
+AevumDeviceStatus gc_reserve_sprites(const GcSpriteBatch *batch);
 
 #endif
 

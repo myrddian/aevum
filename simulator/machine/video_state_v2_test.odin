@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/json"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Task 2 fixture commits one FILL on a V2 machine; embedded only under `odin test`.
 when ODIN_TEST {

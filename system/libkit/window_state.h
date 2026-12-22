@@ -5,8 +5,8 @@
  * redistribution.
  */
 
-#ifndef CONS32_LIBKIT_WINDOW_STATE_H
-#define CONS32_LIBKIT_WINDOW_STATE_H
+#ifndef AEVUM_LIBKIT_WINDOW_STATE_H
+#define AEVUM_LIBKIT_WINDOW_STATE_H
 
 /* A window host's state, shared by window.c, which handles its events, and paint.c, which draws
  * and presents its image. */

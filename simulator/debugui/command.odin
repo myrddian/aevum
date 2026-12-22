@@ -9,7 +9,7 @@ package debugui
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 // The command line's commands (archive/adr/0014-host-debugger.md, Global Constraints):
 //

@@ -24,7 +24,7 @@ usable protected system.
    [protection.md](../../fpga/processor/split/protection.md) requires. The
    microcode discards them afterwards.
 2. **Every privilege change empties both TLBs.**
-   [cons32_mmu.sv](../../fpga/processor/compact/cons32_mmu.sv) invalidates on
+   [aevum_mmu.sv](../../fpga/processor/compact/aevum_mmu.sv) invalidates on
    `leave` and `enter` as well as on ROOT and CTRL writes. The supervisor always
    uses physical addresses, so these flushes remove nothing it could misuse. After
    each system call or interrupt, every page the task touches again costs a
@@ -163,8 +163,8 @@ progress and a retry provably cannot duplicate a store. Until then:
   | RESUME | WRCTX 30 (dispatch `0x16e`), reusing the ENTER sequence | Tens of words |
   | SYSCALL | A new opcode in `52`–`ff` | A few words |
   | Trapped devices, system calls, copy-in and copy-out | Kernel | Software |
-  | Keep TLBs across traps | `cons32_mmu.sv` invalidate condition | One line |
-  | Keep the predictor across traps | `cons32_fetch.sv` predictor and tracking resets | Two terms |
+  | Keep TLBs across traps | `aevum_mmu.sv` invalidate condition | One line |
+  | Keep the predictor across traps | `aevum_fetch.sv` predictor and tracking resets | Two terms |
 
   The MMU image uses about 1,040 of 4,096 control words, so space is not a
   limit. The instruction cache flush on `leave` only suppresses an outstanding

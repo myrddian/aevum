@@ -17,7 +17,7 @@ static uint32_t event(void)
 {
     for (;;) {
         int32_t e = GetEvent();
-        if (e < 0 || (uint32_t)e >> 24 == CONS32_EVENT_GRAPHICS) {
+        if (e < 0 || (uint32_t)e >> 24 == AEVUM_EVENT_GRAPHICS) {
             return (uint32_t)e & 255u;
         }
     }
@@ -46,9 +46,9 @@ static int32_t assets(bool erase, uint32_t *bitmap)
 static int32_t scene(void)
 {
     uint32_t fence;
-    Cons32GfxBackground bg = {0};
-    Cons32GfxComposition window = {1, 0, 0, {0, 0, 16, 8}, 1};
-    bg.control = CONS32_BG_CTRL(1, 0, 0, 0, 0, 0, 0);
+    AevumGfxBackground bg = {0};
+    AevumGfxComposition window = {1, 0, 0, {0, 0, 16, 8}, 1};
+    bg.control = AEVUM_BG_CTRL(1, 0, 0, 0, 0, 0, 0);
     OK(gfx_scene_size(16, 8, 0));
     OK(gfx_scene_background(0, &bg));
     OK(gfx_scene_compose(&window));
@@ -59,7 +59,7 @@ static int32_t scene(void)
 
 static int32_t draw(uint32_t bitmap)
 {
-    Cons32GfxBlit copy = {bitmap, 0, 0, 0, 16, 0, 8, 8, 0};
+    AevumGfxBlit copy = {bitmap, 0, 0, 0, 16, 0, 8, 8, 0};
 
     OK(gfx_fill(0, 0, 640, 480, 4));
     OK(gfx_present(NULL));
@@ -69,11 +69,11 @@ static int32_t draw(uint32_t bitmap)
     OK(gfx_raster_copy(24, 0, pixels, 8, 8, 8));
     OK(gfx_present(NULL));
     OK(gfx_scene_palette_set(3, 0x337799));
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(0, CONS32_COPPER_BACKDROP, 3));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(0, AEVUM_COPPER_BACKDROP, 3));
     OK(gfx_copper_commit(NULL));
     TRY(scene());
-    OK(gfx_copper_off_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_off_begin(AEVUM_GFX_COPPER_SCENE));
     /* The held front still uses the previous tile and backdrop. */
     memset(pixels, 0x22, 32);
     OK(gfx_tile_upload(1, pixels, 32));
@@ -89,9 +89,9 @@ static int32_t draw(uint32_t bitmap)
 static int32_t borrower(bool exhaust)
 {
     uint32_t bitmap, epoch, runs[64], count = 0;
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     epoch = GraphicsEpoch();
     if (exhaust) {
         while (count < 64 && (runs[count] = PagesTake(1)) != 0) {
@@ -111,28 +111,28 @@ static int32_t borrower(bool exhaust)
         WaitFrame();
     }
     if (exhaust) {
-        IS(gfx_frame_status(&frame), CONS32_DEVICE_LOST);
-        IS(gfx_fill(0, 0, 1, 1, 7), CONS32_DEVICE_LOST);
+        IS(gfx_frame_status(&frame), AEVUM_DEVICE_LOST);
+        IS(gfx_fill(0, 0, 1, 1, 7), AEVUM_DEVICE_LOST);
         OK(gfx_close());
-        OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+        OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
         OK(gfx_close());
         Print("GFXHOLD lost and reopened\n");
     } else {
         __builtin_di();
         int32_t masked = gfx_wait_frame(NULL);
         __builtin_ei();
-        CHECK(masked == CONS32_DEVICE_BUSY);
-        IS(gfx_frame_status(&frame), CONS32_DEVICE_BUSY);
-        IS(gfx_fill_begin(0, 0, 8, 8, 1), CONS32_DEVICE_BUSY);
-        IS(gfx_present_begin(), CONS32_DEVICE_BUSY);
-        IS(gfx_frame_wait(0, CONS32_GFX_FRAME_STARTED, 0), CONS32_DEVICE_CONFLICT);
+        CHECK(masked == AEVUM_DEVICE_BUSY);
+        IS(gfx_frame_status(&frame), AEVUM_DEVICE_BUSY);
+        IS(gfx_fill_begin(0, 0, 8, 8, 1), AEVUM_DEVICE_BUSY);
+        IS(gfx_present_begin(), AEVUM_DEVICE_BUSY);
+        IS(gfx_frame_wait(0, AEVUM_GFX_FRAME_STARTED, 0), AEVUM_DEVICE_CONFLICT);
         OK(gfx_wait_frame(NULL));
         OK(gfx_frame_status(&frame));
         Print("GFXHOLD restored\n");
         for (uint32_t i = 0; i < 420u; i++) {
             WaitFrame();
         }
-        Cons32GfxBlit copy = {bitmap, 0, 0, 0, 40, 0, 8, 8, 0};
+        AevumGfxBlit copy = {bitmap, 0, 0, 0, 40, 0, 8, 8, 0};
         OK(gfx_blit(&copy));
         OK(gfx_fill(0, 0, 16, 8, 1));
         OK(gfx_present(NULL));
@@ -153,7 +153,7 @@ static int32_t direct(void)
     static uint8_t image[4096];
     uint32_t runs[64], count = 0;
 
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     uint32_t epoch = GraphicsEpoch();
     while (count < 64 && (runs[count] = PagesTake(1)) != 0) {
         count++;
@@ -191,7 +191,7 @@ static int32_t lender(char mode)
     int32_t child = TaskRunWith(SELF, arg, TASK_INTERACTIVE, 0);
     CHECK(child > 0 && event() == 1);
     CHECK(event() == 2);
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     TRY(assets(true, &bitmap));
     TRY(scene());
     OK(gfx_close());

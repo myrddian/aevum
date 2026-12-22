@@ -13,7 +13,7 @@
  * V1 reference. A V1 machine with the Blitter queue claimed by a running sequencer channel shows
  * the CPU block v8 path unchanged by the eight new words. */
 
-#define SCRATCH CONS32_BLIT_SCRATCH_BASE
+#define SCRATCH AEVUM_BLIT_SCRATCH_BASE
 #define KICK UINT32_C(0x1005c108)
 
 /* The sprite scene committed on a V2 machine of the equivalence suite's sizes, under a
@@ -26,7 +26,7 @@ static void scene_bench(Bench *bench, const uint8_t *v1)
     ((Cpu *)bench->cpu)->exec.fault_control = 0;
     free(bench->devices);
     bench->devices = gfx2_machine_sized(GFX2_V1_INPUT, GFX2_V1_MAP, GFX2_V1_OUTPUT, GFX2_V1_VRAM);
-    assert(cons32_cpu_configure(bench->cpu, 9) == 1);
+    assert(aevum_cpu_configure(bench->cpu, 9) == 1);
     const Gfx2V1Options options = {48, false};
     gfx2_v1_build(v1, bench->devices, &options);
     assert(replay_word(bench, GFX2_COMMIT_STATE) == GFX2_COMMIT_PENDING);
@@ -62,10 +62,10 @@ static void replay_draws(void)
 /* A V1 Blitter descriptor in the scratch window: a 32 x 16 fill of the 640 buffer. */
 static void queue_descriptor(Bench *bench)
 {
-    const uint32_t words[] = {0, CONS32_MMIO_BASE, 0, 0, 0, 0, UINT32_C(0x00100020), 0x5a,
+    const uint32_t words[] = {0, AEVUM_MMIO_BASE, 0, 0, 0, 0, UINT32_C(0x00100020), 0x5a,
                               0, 0, 2, 0};
     for (uint32_t i = 0; i < sizeof words / sizeof *words; i++) {
-        le_write(bench->devices + CONS32_BLIT_SCRATCH_OFFSET + 4 * i, words[i]);
+        le_write(bench->devices + AEVUM_BLIT_SCRATCH_OFFSET + 4 * i, words[i]);
     }
 }
 
@@ -75,10 +75,10 @@ static void replay_v1(void)
     Bench bench;
     video_list_bench(&bench);
     video_list_blank_in(&bench, 2);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0xa4), 1) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0xa4), 1) == AEVUM_BUS_READY);
     queue_descriptor(&bench);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x10c), 1) == CONS32_BUS_READY);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0xac), 1) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x10c), 1) == AEVUM_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0xac), 1) == AEVUM_BUS_READY);
     const uint32_t list[] = {KICK, SCRATCH, 0, 0};
     video_list_program(&bench, 0, list, 4,
                        (ListConfig){.graphics_base = SCRATCH, .graphics_bytes = 64});
@@ -92,7 +92,7 @@ static void replay_v1(void)
     const uint8_t *devices = replay.machine[1].devices;
     assert(((const Cpu *)replay.machine[1].cpu)->list.channels[0].state == LIST_DONE);
     assert(video_read(devices, VIDEO_BLIT_QUEUE_STATUS) == 0x10000);
-    assert(devices[CONS32_RASTER_640_PAGE0_OFFSET] == 0x5a);
+    assert(devices[AEVUM_RASTER_640_PAGE0_OFFSET] == 0x5a);
     replay_free(&replay);
     bench_free(&bench);
 }

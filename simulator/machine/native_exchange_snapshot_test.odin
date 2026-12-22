@@ -7,8 +7,8 @@
 package machine
 
 import "core:testing"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 // Saturate the register file, drop to ten live words, then fork at every edge of XCH 7.
 // Each fork must complete with the same ten values in the same order.

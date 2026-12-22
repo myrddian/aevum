@@ -61,8 +61,8 @@ static const char *initializer(DspImage *img, Source *src, char **t, int count, 
     if (wave && !img->version) {
         return "declare .version before .wave";
     }
-    unsigned limit = wave ? cons32_dsp_table_limit(img) : DSP_PARAMS;
-    if (count != 3 || !cons32_dsp_integer(t[1], 0, limit - 1, &index)) {
+    unsigned limit = wave ? aevum_dsp_table_limit(img) : DSP_PARAMS;
+    if (count != 3 || !aevum_dsp_integer(t[1], 0, limit - 1, &index)) {
         return "expected a valid absolute index and a value";
     }
     bool *seen = wave ? src->seen_wave : src->seen_param;
@@ -71,12 +71,12 @@ static const char *initializer(DspImage *img, Source *src, char **t, int count, 
     }
     seen[index] = true;
     if (wave) {
-        if (!cons32_dsp_integer(t[2], -32768, 32767, &value)) {
+        if (!aevum_dsp_integer(t[2], -32768, 32767, &value)) {
             return "table sample must fit signed 16 bits";
         }
         img->table[index] = value;
     } else {
-        if (!cons32_dsp_integer(t[2], -8388608, 16777215, &value)) {
+        if (!aevum_dsp_integer(t[2], -8388608, 16777215, &value)) {
             return "parameter must fit 24 bits";
         }
         img->param[index] = value & 0xffffff;
@@ -104,7 +104,7 @@ static const char *directive(DspImage *img, Source *src, char **t, int count)
         return initializer(img, src, t, count, t[0][1] == 'W');
     }
     uint32_t value;
-    if (count != 2 || !cons32_dsp_integer(t[1], 1, UINT32_MAX, &value)) {
+    if (count != 2 || !aevum_dsp_integer(t[1], 1, UINT32_MAX, &value)) {
         return "expected one nonzero unsigned value";
     }
     if (strcmp(t[0], ".VERSION") == 0 && !img->version && value <= 2) {
@@ -135,16 +135,16 @@ static const char *parse_line(DspImage *img, Source *src, unsigned lineno, char 
     if (src->section == SECTION_COUNT) {
         return "expected .voice before the first instruction";
     }
-    unsigned pc = cons32_dsp_words(img);
+    unsigned pc = aevum_dsp_words(img);
     if (pc >= DSP_PROGRAM) {
         return "program exceeds 512 words";
     }
     img->line[pc] = lineno;
     img->length[src->section]++;
-    return cons32_dsp_encode(tokens, (unsigned)count, &img->program[pc]);
+    return aevum_dsp_encode(tokens, (unsigned)count, &img->program[pc]);
 }
 
-bool cons32_dsp_assemble(FILE *in, DspImage *img)
+bool aevum_dsp_assemble(FILE *in, DspImage *img)
 {
     Source src = {.section = SECTION_COUNT};
     char line[1024];
@@ -172,13 +172,13 @@ bool cons32_dsp_assemble(FILE *in, DspImage *img)
         n = 0;
     }
     if (ferror(in) || src.section == SECTION_COUNT || !img->length[src.section]) {
-        fprintf(stderr, "cons32-dsp: unreadable source or empty program section\n");
+        fprintf(stderr, "aevum-dsp: unreadable source or empty program section\n");
         return false;
     }
-    return cons32_dsp_validate(img);
+    return aevum_dsp_validate(img);
 }
 
-void cons32_dsp_source(FILE *out, const DspImage *img)
+void aevum_dsp_source(FILE *out, const DspImage *img)
 {
     fprintf(out, ".version %u\n.patch 0x%08" PRIx32 "\n.voices %u\n", img->version,
             img->patch, img->voices);
@@ -187,7 +187,7 @@ void cons32_dsp_source(FILE *out, const DspImage *img)
             fprintf(out, ".param %u, 0x%06" PRIx32 "\n", i, img->param[i]);
         }
     }
-    for (unsigned i = 0; i < cons32_dsp_table_limit(img); i++) {
+    for (unsigned i = 0; i < aevum_dsp_table_limit(img); i++) {
         if (img->table[i]) {
             int32_t value = (int32_t)(img->table[i] & 0xffff);
             fprintf(out, ".wave %u, %" PRId32 "\n", i, value >= 32768 ? value - 65536 : value);
@@ -200,19 +200,19 @@ void cons32_dsp_source(FILE *out, const DspImage *img)
         }
         for (unsigned i = 0; i < img->length[s]; i++) {
             fputs("    ", out);
-            cons32_dsp_decode(out, img->program[pc++]);
+            aevum_dsp_decode(out, img->program[pc++]);
             fputc('\n', out);
         }
     }
 }
 
-void cons32_dsp_map(FILE *out, const DspImage *img)
+void aevum_dsp_map(FILE *out, const DspImage *img)
 {
     fputs("pc\tfile_byte\tline\tsection\tword\tinstruction\n", out);
-    for (unsigned pc = 0; pc < cons32_dsp_words(img); pc++) {
+    for (unsigned pc = 0; pc < aevum_dsp_words(img); pc++) {
         fprintf(out, "%u\t%u\t%u\t%s\t%08" PRIx32 "\t", pc, 32 + 4 * pc, img->line[pc],
-                sections[cons32_dsp_part(img, pc)] + 1, img->program[pc]);
-        cons32_dsp_decode(out, img->program[pc]);
+                sections[aevum_dsp_part(img, pc)] + 1, img->program[pc]);
+        aevum_dsp_decode(out, img->program[pc]);
         fputc('\n', out);
     }
 }

@@ -78,20 +78,20 @@ function Invoke-BuildStep([string] $name, [string[]] $targets) {
 function Test-Desktop {
     $env:SDL_VIDEODRIVER = 'dummy'
     $env:SDL_AUDIODRIVER = 'dummy'
-    sh.exe tests/integration/desktop.sh build/cons32-desktop-v1 build/cons32-disk.exe `
+    sh.exe tests/integration/desktop.sh build/aevum-desktop-v1 build/aevum-disk.exe `
         build/disk-read.c32n build/devices-demo.c32n build/kernel.o
     odin.exe test simulator/desktop @($flags.Split(' ')) -strict-style -vet-tabs -disallow-do `
         -vet -o:speed -define:ODIN_TEST_THREADS=1 -out:build/desktop-test.exe
     foreach ($image in 'default','shell') {
-        & ./build/cons32-desktop.exe --once --vblanks 300 --frame "build/$image.ppm" `
+        & ./build/aevum-desktop.exe --once --vblanks 300 --frame "build/$image.ppm" `
             --disk "build/$image.img" --disk-volatile --symbols build/kernel.o build/kernel.c32n
     }
 }
 
 function Write-WindowsPackage([string] $destination) {
     $suffix = if ($Avx2) { '-AVX2' } else { '' }
-    $folder = (New-Item -ItemType Directory -Force "$destination/CONS-32 Windows$suffix").FullName
-    $files = 'cons32-desktop.exe','SDL2.dll','kernel.c32n','kernel.o','default.img','shell.img'
+    $folder = (New-Item -ItemType Directory -Force "$destination/AEVUM Windows$suffix").FullName
+    $files = 'aevum-desktop.exe','SDL2.dll','kernel.c32n','kernel.o','default.img','shell.img'
     foreach ($file in $files) {
         Copy-Item -LiteralPath "build/$file" -Destination $folder
     }
@@ -112,7 +112,7 @@ function Write-WindowsPackage([string] $destination) {
     # Package only distribution files, even when the user has saved disks here.
     $files += 'LICENSE','COPYING.LESSER','SDL2-LICENSE.txt','Start Desktop.cmd','Start Shell.cmd','README.txt'
     $paths = $files | ForEach-Object { Join-Path $folder $_ }
-    Compress-Archive -LiteralPath $paths -DestinationPath "$destination/CONS-32-Windows-x64$suffix.zip" -Force
+    Compress-Archive -LiteralPath $paths -DestinationPath "$destination/AEVUM-Windows-x64$suffix.zip" -Force
     Write-Host "Ready in $folder"
 }
 
@@ -124,16 +124,16 @@ Push-Location "$PSScriptRoot/.."
 try {
     Initialize-WindowsTools
     $sdl = Join-Path (odin.exe root) 'vendor/sdl2'
-    $flags = '-collection:cons32=. -warnings-as-errors -ignore-vs-search -linker:lld'
+    $flags = '-collection:aevum=. -warnings-as-errors -ignore-vs-search -linker:lld'
     if (!$TestOnly) {
         Invoke-BuildStep host @('windows-host')
         # Windows resolves tool names to .exe. Tell Make the extensionless
         # Unix targets are already provided by the native host build.
-        $tools = 'cons32cc','cons32-ld','cons32-lispcache','cons32-fontgen','cons32-modgen',
-            'cons32-disk','cons32-microasm','cons32-native','railball/skater-art','logo-book','cons32-desktop'
+        $tools = 'aevumcc','aevum-ld','aevum-lispcache','aevum-fontgen','aevum-modgen',
+            'aevum-disk','aevum-microasm','aevum-native','railball/skater-art','logo-book','aevum-desktop'
         $provided = $tools | ForEach-Object { "-obuild/$_" }
         $targets = 'windows-desktop','windows-fixtures','build/kernel.c32n','build/kernel.o',
-            'build/cons32-desktop-v1','build/default.img','build/shell.img'
+            'build/aevum-desktop-v1','build/default.img','build/shell.img'
         if ($LlvmRoot) { $targets += 'WIN_PROFILE=1' }
         if ($Avx2) { $targets += 'WIN_AVX2=1' }
         Invoke-BuildStep desktop ($provided + $targets)

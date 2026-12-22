@@ -81,17 +81,17 @@ static Prepared *lookup(CoreList id)
     return NULL;
 }
 
-Cons32DeviceStatus core_drop_list(CoreContext ctx, CoreList id)
+AevumDeviceStatus core_drop_list(CoreContext ctx, CoreList id)
 {
     Prepared *list = lookup(id);
     if (!id || !list || !gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.token && active == list) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     list->id = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static void copy_bank(GcBank *dst, const GcBank *src, const GcMark *d)
@@ -138,12 +138,12 @@ static void capture_scene(Prepared *list)
     }
 }
 
-Cons32DeviceStatus core_compile(CoreFrame *frame, CoreList *out)
+AevumDeviceStatus core_compile(CoreFrame *frame, CoreList *out)
 {
     GcMark *d = &gc_state.draft;
     if (!gc_frame(frame) || !gc_buffer(out, sizeof(*out)) || gc_in_bands() || active ||
         d->uploads || d->borrows || scenes > 1 || d->hooks != scenes || (scenes && !scene.batch)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     Prepared *list = lookup(0);
     if (list) {
@@ -151,7 +151,7 @@ Cons32DeviceStatus core_compile(CoreFrame *frame, CoreList *out)
     }
     if (!list || !list->id) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     list->prefix = *d;
     copy_bank(&list->bank, &gc_state.bank, d);
@@ -168,7 +168,7 @@ Cons32DeviceStatus core_compile(CoreFrame *frame, CoreList *out)
         for (uint32_t i = 0; i < 3; i++) {
             if (!check_input(list, scene.scroll[0]->surfaces[i])) {
                 list->id = 0;
-                return CONS32_DEVICE_INVALID;
+                return AEVUM_DEVICE_INVALID;
             }
         }
         capture_scene(list);
@@ -177,7 +177,7 @@ Cons32DeviceStatus core_compile(CoreFrame *frame, CoreList *out)
      * includes the commands, transfers and rounded VRAM charge. */
     list->base_cost = list->prefix.edges + (list->prefix.bytes + 7u) / 8u;
     *out = list->id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Views are immutable and generation checked. A released allocation also
@@ -220,18 +220,18 @@ static void scrolls(const Prepared *list)
     }
 }
 
-Cons32DeviceStatus core_begin_list(CoreContext ctx, CoreList id, CoreFrame *frame)
+AevumDeviceStatus core_begin_list(CoreContext ctx, CoreList id, CoreFrame *frame)
 {
     if (!id) {
         return core_begin(ctx, frame);
     }
     Prepared *list = lookup(id);
     if (!list || !gc_context(ctx) || !gc_buffer(frame, sizeof(*frame)) || !valid(list)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     CoreFrame next;
-    Cons32DeviceStatus status = gc_open_draft(ctx, &next);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gc_open_draft(ctx, &next);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (resident != id) {
@@ -246,14 +246,14 @@ Cons32DeviceStatus core_begin_list(CoreContext ctx, CoreList id, CoreFrame *fram
         scrolls(list);
         if (list->prefix.batches) {
             status = gc_recharge(list->source.batch, list->width, list->height, list->rows);
-            if (status != CONS32_DEVICE_OK) {
+            if (status != AEVUM_DEVICE_OK) {
                 gc_retire(0);
                 return status;
             }
         }
     }
     *frame = next;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Only reuse the installed shape after a successful commit of this exact
@@ -292,13 +292,13 @@ static bool ready(const Prepared *list)
            batch->rows == list->rows && batch->cycles == 2 && !batch->table;
 }
 
-static Cons32DeviceStatus submit_draft(CoreContext ctx, CoreList id, CoreFence *fence)
+static AevumDeviceStatus submit_draft(CoreContext ctx, CoreList id, CoreFence *fence)
 {
     CoreFrame frame;
-    Cons32DeviceStatus status = core_begin_list(ctx, id, &frame);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = core_begin_list(ctx, id, &frame);
+    if (status == AEVUM_DEVICE_OK) {
         status = core_submit(&frame, fence);
-        if (status != CONS32_DEVICE_OK && gc_state.token) {
+        if (status != AEVUM_DEVICE_OK && gc_state.token) {
             core_discard(&frame);
         }
     }
@@ -307,20 +307,20 @@ static Cons32DeviceStatus submit_draft(CoreContext ctx, CoreList id, CoreFence *
 
 /* The caller cannot append or edit during this synchronous call. No live
  * draft, upload or borrowed view needs a completion callback on the hot path. */
-Cons32DeviceStatus core_submit_list(CoreContext ctx, CoreList id, CoreFence *fence)
+AevumDeviceStatus core_submit_list(CoreContext ctx, CoreList id, CoreFence *fence)
 {
     if (!gc_context(ctx) || !id || !gc_buffer(fence, sizeof(*fence))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.token) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     Prepared *list = lookup(id);
     if (!list || !valid(list)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!gc_fence_available()) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     if (installed != id || resident != id || !ready(list)) {
         return submit_draft(ctx, id, fence);
@@ -332,9 +332,9 @@ Cons32DeviceStatus core_submit_list(CoreContext ctx, CoreList id, CoreFence *fen
         scrolls(list);
     }
     uint32_t stamp;
-    Cons32DeviceStatus status =
+    AevumDeviceStatus status =
         gc_repeat(batch, list->span.first, list->prefix.flips, list->base_cost, &stamp);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return gc_result(status);
     }
     CoreFence issued = gc_issue(stamp, list->base_cost + (list->prefix.batches ? batch->total : 0));
@@ -349,7 +349,7 @@ Cons32DeviceStatus core_submit_list(CoreContext ctx, CoreList id, CoreFence *fen
         batch->run = 0;
     }
     *fence = issued;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

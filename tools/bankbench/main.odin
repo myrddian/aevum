@@ -136,7 +136,7 @@ main :: proc() {
 		return
 	}
 	if len(os.args) != 2 {
-		fmt.eprintln("Usage: cons32-bankbench FILE.bnk | FILE.rfl | --groups FILE.rfl FILE.grp")
+		fmt.eprintln("Usage: aevum-bankbench FILE.bnk | FILE.rfl | --groups FILE.rfl FILE.grp")
 		os.exit(2)
 	}
 	data, err := os.read_entire_file(os.args[1], context.allocator)

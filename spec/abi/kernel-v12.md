@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v12 · Console scrollback
+# ÆVUM kernel ABI v12 · Console scrollback
 
 This extension to [kernel v11](kernel-v11.md) appends
 `const ConHistory *ConScrollback(int32_t id)` at profile export index

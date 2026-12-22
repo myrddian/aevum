@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 LIBSND design proposal
+# ÆVUM LIBSND design proposal
 
 **Status** Proposed. Common guest library linking and error conventions follow proposed ADR 0020.
 

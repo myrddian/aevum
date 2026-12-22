@@ -6,8 +6,8 @@
 
 #include "../bench.h"
 
-#include <cons32_scene2.h>
-#include <cons32_gfx2.h>
+#include <aevum_scene2.h>
+#include <aevum_gfx2.h>
 
 static CoreContext ctx;
 static CoreView back;
@@ -35,13 +35,13 @@ static int32_t load(SceneConfig *cfg)
 
 int32_t bench_open(void)
 {
-    SceneConfig cfg = {0, 8, 2, BALLS, 0, {{0, 32, 32, 0, CONS32_SCENE_OPAQUE}, {0, 32, 32, 0, 0}}};
+    SceneConfig cfg = {0, 8, 2, BALLS, 0, {{0, 32, 32, 0, AEVUM_SCENE_OPAQUE}, {0, 32, 32, 0, 0}}};
     OK(core_open(world.width == 640 ? CORE_640 : CORE_1024, 0, &ctx));
     OK(core_backbuffer(ctx, CORE_RASTER_BACK, &back));
     REQUIRE(!load(&cfg));
     OK(scene_attach(ctx, &cfg, &scene));
     for (uint32_t i = 0; i < BALLS; i++) {
-        Cons32SceneSprite sprite = {world.x[i], world.y[i], 4, 2, 2, 0, 0};
+        AevumSceneSprite sprite = {world.x[i], world.y[i], 4, 2, 2, 0, 0};
         OK(scene_set_sprite(scene, i, &sprite));
     }
     if (prepared) {
@@ -62,7 +62,7 @@ int32_t bench_draw(uint32_t moving, uint32_t *fence)
         OK(scene_set_scroll(scene, 1, world.scroll[1], 0));
         uint32_t xy[BALLS];
         for (uint32_t i = 0; i < moving; i++) {
-            xy[i] = CONS32_SCENE_XY(world.x[i], world.y[i]);
+            xy[i] = AEVUM_SCENE_XY(world.x[i], world.y[i]);
         }
         OK(scene_set_positions(scene, 0, xy, moving));
     }
@@ -87,7 +87,7 @@ int32_t bench_wait(uint32_t fence, bool publish)
     if (!publish) {
         CoreStatus status;
         OK(core_status(ctx, &status));
-        REQUIRE(status.cost == *CONS32_GFX2_COMMIT_COST);
+        REQUIRE(status.cost == *AEVUM_GFX2_COMMIT_COST);
     }
     return 0;
 }

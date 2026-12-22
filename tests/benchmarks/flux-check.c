@@ -12,12 +12,12 @@
 int32_t main(void)
 {
     uint32_t fence;
-    if (flux_start(false) != CONS32_DEVICE_OK) {
+    if (flux_start(false) != AEVUM_DEVICE_OK) {
         return 1;
     }
     for (uint32_t n = 1; n <= FLUX_TURN; n++) {
-        if (flux_submit(n, &fence) != CONS32_DEVICE_OK ||
-            flux_wait(fence, true) != CONS32_DEVICE_OK) {
+        if (flux_submit(n, &fence) != AEVUM_DEVICE_OK ||
+            flux_wait(fence, true) != AEVUM_DEVICE_OK) {
             return 1;
         }
         gfx_checkpoint(n);

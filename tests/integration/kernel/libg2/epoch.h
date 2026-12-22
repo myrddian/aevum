@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBG2_EPOCH_H
-#define CONS32_TEST_LIBG2_EPOCH_H
+#ifndef AEVUM_TEST_LIBG2_EPOCH_H
+#define AEVUM_TEST_LIBG2_EPOCH_H
 
 /* What the parts of the epoch probe share (epoch.c, epoch_race.c, epoch_hold.c). */
 #include "probe.h"
@@ -20,7 +20,7 @@
 
 /* epoch.c: a frame of about 930,000 edges (a full-page fill and a 128-row band), and the
  * subtype of the caller's next type-9 event. */
-Cons32DeviceStatus epoch_long_part(uint32_t *fence);
+AevumDeviceStatus epoch_long_part(uint32_t *fence);
 uint32_t epoch_graphics_event(void);
 
 /* epoch_race.c: handover_race, the lender at a chosen span of its work and the borrower that

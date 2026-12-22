@@ -18,23 +18,23 @@ static volatile bool waiter_woke;
 
 static bool start_fill(uint32_t color)
 {
-    *CONS32_BLIT_DST = (uint32_t)CONS32_BLIT_SCRATCH;
-    *CONS32_BLIT_DST_XY = 0;
-    *CONS32_BLIT_DST_STRIDE = 1024;
-    *CONS32_BLIT_SIZE = CONS32_PACK_XY(1024, 256);
-    *CONS32_BLIT_COLOR = color;
-    *CONS32_BLIT_START = CONS32_BLIT_FILL;
-    return CONS32_BLIT_RESULT(*CONS32_BLIT_STATUS) == 0 && *CONS32_BLIT_EDGES == SCRATCH_FILL_EDGES;
+    *AEVUM_BLIT_DST = (uint32_t)AEVUM_BLIT_SCRATCH;
+    *AEVUM_BLIT_DST_XY = 0;
+    *AEVUM_BLIT_DST_STRIDE = 1024;
+    *AEVUM_BLIT_SIZE = AEVUM_PACK_XY(1024, 256);
+    *AEVUM_BLIT_COLOR = color;
+    *AEVUM_BLIT_START = AEVUM_BLIT_FILL;
+    return AEVUM_BLIT_RESULT(*AEVUM_BLIT_STATUS) == 0 && *AEVUM_BLIT_EDGES == SCRATCH_FILL_EDGES;
 }
 
 static bool blit_busy(void)
 {
-    return (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) != 0;
+    return (*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) != 0;
 }
 
 bool test_blit_wait(void)
 {
-    if ((*CONS32_IRQ_ENABLE & CONS32_IRQ_BLIT) == 0 || BlitWait() != 0) {
+    if ((*AEVUM_IRQ_ENABLE & AEVUM_IRQ_BLIT) == 0 || BlitWait() != 0) {
         return false;
     }
     uint32_t before = TimeMs();
@@ -45,9 +45,9 @@ bool test_blit_wait(void)
     uint32_t after = TimeMs();
 
     /* The handler acknowledged source 7, and the timer kept ticking during the sleep. */
-    return result == 0 && !blit_busy() && *CONS32_BLIT_REMAINING == 0 && after > before &&
-           (*CONS32_IRQ_PENDING & CONS32_IRQ_BLIT) == 0 && CONS32_BLIT_SCRATCH[0] == 0x5A &&
-           CONS32_BLIT_SCRATCH[262143] == 0x5A && BlitWait() == 0;
+    return result == 0 && !blit_busy() && *AEVUM_BLIT_REMAINING == 0 && after > before &&
+           (*AEVUM_IRQ_PENDING & AEVUM_IRQ_BLIT) == 0 && AEVUM_BLIT_SCRATCH[0] == 0x5A &&
+           AEVUM_BLIT_SCRATCH[262143] == 0x5A && BlitWait() == 0;
 }
 
 static void doomed_wait(void)
@@ -75,7 +75,7 @@ bool test_blit_wait_kill(void)
     bool ok = waiter_started && blit_busy() && TaskKill(id) == 0 && TaskWait(id) == -1;
     ok = ok && BlitWait() == 0 && !blit_busy() && !waiter_woke;
     ok = ok && start_fill(0x44) && BlitWait() == 0 && !blit_busy();
-    return ok && CONS32_BLIT_SCRATCH[1000] == 0x44 && !waiter_woke;
+    return ok && AEVUM_BLIT_SCRATCH[1000] == 0x44 && !waiter_woke;
 }
 
 /* BlitWait on a V2 machine (spec/abi/kernel-v9.md#blitwait): 0 at once from a quiet device, 0
@@ -102,28 +102,28 @@ static bool quiet_without_switch(void)
 
 static bool after_running_frame(void)
 {
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
 
-    if (!gfx2_fill_commit(CONS32_GFX2_ONCE)) {
+    if (!gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         return false;
     }
     WaitFrame();
     bool running = !gfx_device_quiet();
-    return running && BlitWait() == 0 && *CONS32_GFX2_FRAME_PUBLISHED == published + 1u;
+    return running && BlitWait() == 0 && *AEVUM_GFX2_FRAME_PUBLISHED == published + 1u;
 }
 
 static bool after_validating_commit(void)
 {
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
 
     gfx2_fill_load();
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
-    *CONS32_GFX2_COMMIT = 1;
-    uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
+    *AEVUM_GFX2_COMMIT = 1;
+    uint32_t state = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
     int32_t result = BlitWait();
-    return state == CONS32_GFX2_COMMIT_VALIDATING && result == 0 &&
-           *CONS32_GFX2_FRAME_PUBLISHED == published + 1u &&
-           *CONS32_GFX2_FRAME_COMMIT == *CONS32_GFX2_COMMIT_SEQ;
+    return state == AEVUM_GFX2_COMMIT_VALIDATING && result == 0 &&
+           *AEVUM_GFX2_FRAME_PUBLISHED == published + 1u &&
+           *AEVUM_GFX2_FRAME_COMMIT == *AEVUM_GFX2_COMMIT_SEQ;
 }
 
 static bool free_running_gives_up(void)
@@ -131,22 +131,22 @@ static bool free_running_gives_up(void)
     if (!gfx2_fill_commit(0)) {
         return false;
     }
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    bool busy = BlitWait() == KERR_BUSY && *CONS32_VIDEO_FRAME - frame >= GFX_SETTLE_FRAMES;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    bool busy = BlitWait() == KERR_BUSY && *AEVUM_VIDEO_FRAME - frame >= GFX_SETTLE_FRAMES;
     gfx_device_release();
     return busy && gfx_device_settle();
 }
 
 static bool interrupts_off_at_once(void)
 {
-    if (!gfx2_fill_commit(CONS32_GFX2_ONCE)) {
+    if (!gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         return false;
     }
     WaitFrame();
     ProgramLock();
-    uint32_t frame = *CONS32_VIDEO_FRAME;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
     int32_t result = BlitWait();
-    bool at_once = *CONS32_VIDEO_FRAME == frame;
+    bool at_once = *AEVUM_VIDEO_FRAME == frame;
     ProgramUnlock();
     return result == KERR_BUSY && at_once && gfx_device_settle();
 }

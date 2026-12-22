@@ -6,13 +6,13 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Graphics V2 frame timeline (ABI v22, Inspection; plan rulings F15 to F21). The C calls
 // re-walk a command set on demand and write only the caller's buffers, so nothing here changes
 // device state or a snapshot.
 
-// The list-bank space codes of cons32_gfx_read.
+// The list-bank space codes of aevum_gfx_read.
 Gfx_Set :: enum u32 {
 	Working = 8,
 	Pending = 10,
@@ -66,7 +66,7 @@ gfx_timeline :: proc(
 	if len(events) > 0 {
 		window = cast([^]u32)raw_data(events)
 	}
-	total := cpu.cons32_gfx_timeline(
+	total := cpu.aevum_gfx_timeline(
 		&system.devices[0], u32(set), u32(first), window, u32(len(events)), &words,
 	)
 	summary = {
@@ -105,7 +105,7 @@ gfx_timeline_detail :: proc(
 	if len(spans) > 0 {
 		window = cast([^]u32)raw_data(spans)
 	}
-	count := cpu.cons32_gfx_timeline_detail(
+	count := cpu.aevum_gfx_timeline_detail(
 		&system.devices[0], u32(set), u32(event), u32(first), window, u32(len(spans)),
 	)
 	return int(count), max(0, min(int(count) - first, len(spans))), true

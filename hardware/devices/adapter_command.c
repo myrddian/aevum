@@ -64,7 +64,7 @@ uint32_t adapter_capacity(const uint8_t *state, uint32_t target)
         return 0;
     }
     if (target == 0 && !(adapter_read(state, ADAPTER_EXTERNAL) & 1u)) {
-        return CONS32_SECTOR_COUNT;
+        return AEVUM_SECTOR_COUNT;
     }
     return adapter_read(state, ADAPTER_SECTORS + target);
 }
@@ -79,7 +79,7 @@ static void respond(uint8_t *state, const uint8_t *data, uint32_t size, uint32_t
 
 static void inquiry(uint8_t *state)
 {
-    static const char identity[] = "CONS-32 DISK            0015";
+    static const char identity[] = "AEVUM DISK            0015";
     uint8_t data[INQUIRY_BYTES] = {0x00, 0x80, 0x02, 0x02, INQUIRY_BYTES - 5};
     memcpy(data + 8, identity, INQUIRY_BYTES - 8);
     respond(state, data, INQUIRY_BYTES, cdb_byte(state, 4));
@@ -110,7 +110,7 @@ static void read_capacity(uint8_t *state, uint32_t capacity)
 {
     uint8_t data[CAPACITY_BYTES];
     put_big(data, capacity - 1);
-    put_big(data + 4, CONS32_SECTOR_BYTES);
+    put_big(data + 4, AEVUM_SECTOR_BYTES);
     respond(state, data, CAPACITY_BYTES, CAPACITY_BYTES);
 }
 
@@ -118,7 +118,7 @@ static void transfer(uint8_t *state, uint32_t opcode, uint32_t capacity)
 {
     uint32_t lba = cdb_big(state, 2, 4);
     uint32_t blocks = cdb_big(state, 7, 2);
-    uint32_t requested = blocks * CONS32_SECTOR_BYTES;
+    uint32_t requested = blocks * AEVUM_SECTOR_BYTES;
     uint32_t target = adapter_read(state, ADAPTER_ACTIVE);
     if (blocks > ADAPTER_MAX_BLOCKS) {
         adapter_check(state, SENSE_ILLEGAL_REQUEST, 0x24, requested);
@@ -141,7 +141,7 @@ static void transfer(uint8_t *state, uint32_t opcode, uint32_t capacity)
 static uint32_t requested_bytes(const uint8_t *state, uint32_t opcode)
 {
     bool moves = opcode == OP_READ || opcode == OP_WRITE;
-    return moves ? cdb_big(state, 7, 2) * CONS32_SECTOR_BYTES : 0;
+    return moves ? cdb_big(state, 7, 2) * AEVUM_SECTOR_BYTES : 0;
 }
 
 static bool opcode_known(uint32_t opcode)

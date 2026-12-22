@@ -71,20 +71,20 @@ changed object. Both tools run the same guest utilities available from the shell
 ### Control the open desktop
 
 On macOS and Linux, start the desktop with a private Unix socket and give Codex the same absolute
-socket path. From the repository root, build both executables and register `cons32-live` once.
+socket path. From the repository root, build both executables and register `aevum-live` once.
 
 ```sh
-make build/cons32-desktop build/cons32-mcp build/kernel.c32n build/default.img
-mkdir -m 700 -p "$HOME/.cons32-live"
-codex mcp add cons32-live -- "$PWD/build/cons32-mcp" --attach "$HOME/.cons32-live/desktop.sock"
+make build/aevum-desktop build/aevum-mcp build/kernel.c32n build/default.img
+mkdir -m 700 -p "$HOME/.aevum-live"
+codex mcp add aevum-live -- "$PWD/build/aevum-mcp" --attach "$HOME/.aevum-live/desktop.sock"
 ```
 
 To open a desktop that Codex can control, run:
 
 ```sh
-mkdir -p "$HOME/.cons32"
-test -e "$HOME/.cons32/work.img" || cp build/default.img "$HOME/.cons32/work.img"
-build/cons32-desktop --listen "$HOME/.cons32-live/desktop.sock" --disk "$HOME/.cons32/work.img" build/kernel.c32n
+mkdir -p "$HOME/.aevum"
+test -e "$HOME/.aevum/work.img" || cp build/default.img "$HOME/.aevum/work.img"
+build/aevum-desktop --listen "$HOME/.aevum-live/desktop.sock" --disk "$HOME/.aevum/work.img" build/kernel.c32n
 ```
 
 After registering the server, reload MCP servers in Codex or restart the Codex app. With the
@@ -116,7 +116,7 @@ See [the attach decision record](../../archive/adr/0019-desktop-attach.md).
 
 ### Start a headless machine
 
-Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics emulator_2` for the configurable reference machine. The default V2 machine uses 32 MiB of RAM. Use `--ram-mib 16` for the smaller V2 test configuration. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](debugging.md#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
+Configure the client to launch the absolute path to `build/aevum-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics emulator_2` for the configurable reference machine. The default V2 machine uses 32 MiB of RAM. Use `--ram-mib 16` for the smaller V2 test configuration. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](debugging.md#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
 and `--disk-volatile` makes the session disposable. It implements the MCP `2025-11-25` handshake, `ping`, `tools/list` and `tools/call`. Clocks and retirement counts refer to the microarchitecture. With a native image, `state.native` reports the next PC, data SP, return SP and the on-chip TOS (see `buffered`; 0 when nothing is on chip, whereas the monitor summary falls back to RAM), and A3 holds the heap cursor.
 
 | Tool | Arguments and effect |
@@ -148,9 +148,9 @@ and `--disk-volatile` makes the session disposable. It implements the MCP `2025-
 | `console_list` | No arguments. The consoles of the kernel's [console record](../../spec/abi/kernel-v6.md#the-console-record), found through info-block word 18, in id order: `id`, `kind` (`text` or `pixel`), `owner` (-1 for none), `w`, `h`, `cursor_x`, `cursor_y`, `changes`, `shown`, and `surface_w` and `surface_h`, a pixel console's surface in pixels (0 for text). The cursor and `changes` are read from the kernel's console object through the addresses the entry gives, so they are current. It is a tool error without a kernel-v6 record, or when the machine stopped while the kernel wrote an entry: run a few clocks and retry. |
 | `console_cells` | `{"id": 2}` reads text console 2's grid as `{"w", "h", "lines"}`, its rows in console order from the ring's top, CP437 mapped and trailing blanks trimmed as in `console_read`. `console_read` still reads text RAM, the shown console. A full 128 × 64 grid fits the 64 KiB reply cap. |
 | `console_send` | `{"id": 3, "text": "q"}` or `{"id": 3, "events": [117440625]}` pushes one type 7 character event per character, or the event words given, into console 3 through the record's request slot, 16 to a request, with `ConPush`'s rules. For each request it runs clocks in steps until the kernel's timer tick takes it, at most `clocks` (1–50,000,000, default 2,000,000). Returns `{"pushed": n}`: it stops at the first request the console took only part of, as with a full queue or no foreground task. A free id, a request the kernel did not finish in time, or a halt, fault or breakpoint first is a tool error. A request cut short that way stays pending and may be partly pushed: the kernel finishes it as the machine runs, 4 events a timer tick, and `console_send` refuses another until then. |
-| `frame_read` | `{"x": 320, "y": 300, "w": 4, "h": 4}` reads up to 64 × 64 pixels of what the screen shows, the RGB that `cons32_video_compose` makes of the raster, regions, scene and glyph plane, as frame export does, as `rows` of lowercase hex, 6 digits a pixel. `"layer": "raster"` reads the displayed raster page's palette indices instead, 2 digits a pixel. It never advances clocks. The rectangle must lie inside the current frame. A full 64 × 64 of RGB, about 25 KiB, fits the reply cap. |
+| `frame_read` | `{"x": 320, "y": 300, "w": 4, "h": 4}` reads up to 64 × 64 pixels of what the screen shows, the RGB that `aevum_video_compose` makes of the raster, regions, scene and glyph plane, as frame export does, as `rows` of lowercase hex, 6 digits a pixel. `"layer": "raster"` reads the displayed raster page's palette indices instead, 2 digits a pixel. It never advances clocks. The rectangle must lie inside the current frame. A full 64 × 64 of RGB, about 25 KiB, fits the reply cap. |
 | `gfx_profile` | Graphics V2 only. Call `{"action":"start"}` before running, then `{"action":"read","back":0,"first":0,"count":16}` for frame, band and command observations. `{"action":"stop"}` releases the capture. |
-| `gfx_timeline` | Graphics V2 only. `{"set": "active", "first": 0, "count": 256}`, all optional (`set` is `active`, `pending` or `working`), replies `{"summary": {...}, "first": n, "events": [...]}`: the modelled frame timeline, one event per decoded command plus the frame base and the memory term, with `start` and `duration` in edges from the frame's start, `kind`, `index`, `opcode`, `header`, `band` (omitted outside a band), `bytes` and `spans`. A reply holds at most 256 events, so a long list takes several calls; `cons32-monitor --gfx-timeline` writes the whole list. These are modelled costs, not physical time. Reads state only and never advances clocks. |
+| `gfx_timeline` | Graphics V2 only. `{"set": "active", "first": 0, "count": 256}`, all optional (`set` is `active`, `pending` or `working`), replies `{"summary": {...}, "first": n, "events": [...]}`: the modelled frame timeline, one event per decoded command plus the frame base and the memory term, with `start` and `duration` in edges from the frame's start, `kind`, `index`, `opcode`, `header`, `band` (omitted outside a band), `bytes` and `spans`. A reply holds at most 256 events, so a long list takes several calls; `aevum-monitor --gfx-timeline` writes the whole list. These are modelled costs, not physical time. Reads state only and never advances clocks. |
 | `gfx_timeline_detail` | Graphics V2 only. `{"event": 1, "set": "active", "first": 0, "count": 512}` replies `{"total": n, "first": n, "spans": [{"start_q", "duration_q", "kind", "row", "group"}]}`: the spans inside one event in quarter edges, at most 512 a reply. Modelled, not physical. |
 
 Run and step report the clocks and microinstructions retired by that call, alongside the resulting CPU state. Frames are newline-delimited JSON-RPC. The server accepts up to 16 KiB per frame, 32 nested JSON containers and 128 UTF-8 bytes per string request ID. Protocol replies are capped at 64 KiB. When `tools/list` returns a `nextCursor`, pass it back as `params.cursor` for more tools. Clients can inspect the machine after a rejected request or a stopped run without advancing it. [MCP stdio specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
@@ -158,7 +158,7 @@ Run and step report the clocks and microinstructions retired by that call, along
 To try the exchange directly after building, run:
 
 ```sh
-build/cons32-mcp <<'EOF'
+build/aevum-mcp <<'EOF'
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"shell","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}

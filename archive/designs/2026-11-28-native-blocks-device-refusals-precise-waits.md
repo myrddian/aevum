@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native blocks, device refusals and precise waits
+# ÆVUM native blocks, device refusals and precise waits
 
 **Proposed.** This foundation supplies LIBC, LIBGFX, LIBSND and the shared Lisp device bridge.
 Reconcile the reviewed Phase 5e tree with GitHub main, including U3 at `92223b2`, before
@@ -18,7 +18,7 @@ block operations and ADR 0022 for the paired refusal and precise-time CPU/kernel
 
 The owner selected an explicit v5.1 profile in the native v5 instruction family. The proposed
 header is `43 33 32 4E 05 01 00 00`, spelled `.version 5.1` in assembly and selected by a
-matching target option. Keep `__CONS32_ISA__` equal to 5 and expose an integer-valued
+matching target option. Keep `__AEVUM_ISA__` equal to 5 and expose an integer-valued
 profile macro for conditional library builds. `05 00 00 00` still selects the reviewed Phase 5e
 image. Validate reserved bytes and sizes before changing the machine. Existing C32N v1–v5 and
 unprofiled C32U keep their exact images, bus classification, timings, trap codes and boot paths.

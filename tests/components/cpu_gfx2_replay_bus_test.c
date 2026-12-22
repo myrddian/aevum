@@ -69,12 +69,12 @@ static void replay_upload_held(void)
     bool held = false;
     for (uint32_t i = 0; i < 16 && !held; i++) {
         if (replay_word(&bench, GFX2_UPLOAD_LEVEL) < GFX2_UPLOAD_FIFO_WORDS) {
-            assert(cons32_video_bus(bench.devices, CONS32_BUS_WRITE, REPLAY_UPLOAD_WINDOW,
-                                    pushed++, 15, 1) == CONS32_BUS_READY);
+            assert(aevum_video_bus(bench.devices, AEVUM_BUS_WRITE, REPLAY_UPLOAD_WINDOW,
+                                    pushed++, 15, 1) == AEVUM_BUS_READY);
         }
         uint32_t bus[8];
-        assert(list_bench_step(&bench, bus) != CONS32_TRAPPED);
-        held = bus[0] == CONS32_BUS_WRITE && bus[1] == REPLAY_UPLOAD_WINDOW && bus[5] == 1 &&
+        assert(list_bench_step(&bench, bus) != AEVUM_TRAPPED);
+        held = bus[0] == AEVUM_BUS_WRITE && bus[1] == REPLAY_UPLOAD_WINDOW && bus[5] == 1 &&
                (bus[7] & 1) == 0 && replay_word(&bench, GFX2_UPLOAD_LEVEL) == 16;
     }
     assert(held);

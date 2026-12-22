@@ -7,7 +7,7 @@
 package debugview
 
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // The kernel's records and symbols (read_kernel_view, resolve_address, find_symbol), read once
 // per stop and cached, so that a pane redraw does not re-read every record. Any run, step or
@@ -21,7 +21,7 @@ Kernel_Cache :: struct {
 	live:  []machine.Task_Entry,
 }
 
-// The Tasks pane's state. valid is false when the machine runs no CONS-32 kernel, or its info
+// The Tasks pane's state. valid is false when the machine runs no AEVUM kernel, or its info
 // block or records are unusable, and error says which. tasks are the live entries in id order,
 // and a crash sequence of 0 means no crash. Everything belongs to the view's cache and stays
 // valid until the machine next runs or memory is written.
@@ -136,7 +136,7 @@ cached :: proc(v: ^Debug_View) -> ^Kernel_Cache {
 kernel_error_text :: proc(error: machine.Kernel_Error) -> string {
 	switch error {
 	case .No_Kernel:
-		return "no CONS-32 kernel: no info block at 00001000 or 003FFF00 has the C32K magic"
+		return "no AEVUM kernel: no info block at 00001000 or 003FFF00 has the C32K magic"
 	case .Bad_Version:
 		return "unsupported kernel interface version in the info block"
 	case .Bad_Layout:

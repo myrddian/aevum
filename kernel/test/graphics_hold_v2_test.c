@@ -35,8 +35,8 @@ static void check(uint32_t bit, bool ok)
 
 static bool banks_zero(void)
 {
-    return CONS32_GFX2_SLOT(1)[0] == 0 && CONS32_GFX2_SLOT(32)[1] == 0 &&
-           CONS32_GFX2_LIST[0] == 0 && CONS32_GFX2_LIST[1023] == 0;
+    return AEVUM_GFX2_SLOT(1)[0] == 0 && AEVUM_GFX2_SLOT(32)[1] == 0 &&
+           AEVUM_GFX2_LIST[0] == 0 && AEVUM_GFX2_LIST[1023] == 0;
 }
 
 /* Takes the screen at 640 x 480 with its own registers, palettes, glyph plane and banks. */
@@ -45,12 +45,12 @@ static void borrower(void)
     if (GraphicsAcquire() != 0 || GraphicsRestores(1) != 0) {
         TaskExit(90);
     }
-    *CONS32_VIDEO_RASTER = 0;
-    *CONS32_PRESENT_KEY = BORROWER_KEY;
-    *CONS32_GLYPH_CONTROL = 1;
-    CONS32_PALETTE[0] = RED;
-    CONS32_SCENE_PALETTE[0] = GREEN;
-    CONS32_GFX2_LIST[1023] = 1;
+    *AEVUM_VIDEO_RASTER = 0;
+    *AEVUM_PRESENT_KEY = BORROWER_KEY;
+    *AEVUM_GLYPH_CONTROL = 1;
+    AEVUM_PALETTE[0] = RED;
+    AEVUM_SCENE_PALETTE[0] = GREEN;
+    AEVUM_GFX2_LIST[1023] = 1;
     borrower_ready = 1;
     lend_fx_wait(&borrower_go, 4u * EVENT_MS);
     TaskExit(5);
@@ -62,10 +62,10 @@ static void check_held(uint32_t used)
 {
     check(1, GraphicsOwned() == 1 && GraphicsEpoch() == epoch_hold);
     check(2, lend_fx_pool_used() == used);
-    check(3, *CONS32_VIDEO_RASTER == 1u && *CONS32_PRESENT_KEY == LEND_FX_KEY);
-    check(4, *CONS32_GLYPH_CONTROL == 0 && *CONS32_REGION(0, 1) == CONS32_PACK_XY(1024, 768));
-    check(5, banks_zero() && (*CONS32_GFX2_CONTROL & CONS32_GFX2_STOP) != 0);
-    check(6, *CONS32_GFX2_COMMIT_COST == BIND_COST_1024);
+    check(3, *AEVUM_VIDEO_RASTER == 1u && *AEVUM_PRESENT_KEY == LEND_FX_KEY);
+    check(4, *AEVUM_GLYPH_CONTROL == 0 && *AEVUM_REGION(0, 1) == AEVUM_PACK_XY(1024, 768));
+    check(5, banks_zero() && (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0);
+    check(6, *AEVUM_GFX2_COMMIT_COST == BIND_COST_1024);
 }
 
 /* After the resume: the borrower's display, entry 0 of both palettes black, the working set
@@ -73,10 +73,10 @@ static void check_held(uint32_t used)
 static void check_resumed(void)
 {
     check(8, GraphicsOwned() == 0 && GraphicsEpoch() == epoch_resume);
-    check(9, *CONS32_VIDEO_RASTER == 0 && *CONS32_PRESENT_KEY == BORROWER_KEY);
-    check(10, CONS32_PALETTE[0] == 0 && CONS32_SCENE_PALETTE[0] == 0 && *CONS32_GLYPH_CONTROL == 0);
-    check(11, banks_zero() && (*CONS32_GFX2_CONTROL & CONS32_GFX2_STOP) != 0);
-    check(12, *CONS32_GFX2_COMMIT_COST == BIND_COST_640);
+    check(9, *AEVUM_VIDEO_RASTER == 0 && *AEVUM_PRESENT_KEY == BORROWER_KEY);
+    check(10, AEVUM_PALETTE[0] == 0 && AEVUM_SCENE_PALETTE[0] == 0 && *AEVUM_GLYPH_CONTROL == 0);
+    check(11, banks_zero() && (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0);
+    check(12, *AEVUM_GFX2_COMMIT_COST == BIND_COST_640);
 }
 
 static void lender(void)
@@ -84,8 +84,8 @@ static void lender(void)
     if (GraphicsAcquire() != 0 || GraphicsLend(1) != 0) {
         TaskExit(90);
     }
-    *CONS32_VIDEO_RASTER = 1;
-    *CONS32_PRESENT_KEY = LEND_FX_KEY;
+    *AEVUM_VIDEO_RASTER = 1;
+    *AEVUM_PRESENT_KEY = LEND_FX_KEY;
     lend_fx_own_console();
     borrower_id = lend_fx_spawn_on_console(&borrower, "borrower", TASK_INTERACTIVE);
     check(0, SUBTYPE(lend_fx_event(EVENT_MS)) == LEND_LENT && lend_fx_wait(&borrower_ready, EVENT_MS));
@@ -101,7 +101,7 @@ static void lender(void)
     check(14, lend_fx_event(EVENT_MS) == LEND_EVENT(LEND_LENT, borrower_id));
     borrower_go = 1;
     check(15, lend_fx_event(4u * EVENT_MS) == LEND_EVENT(LEND_RETURNED, borrower_id));
-    check(16, GraphicsOwned() == 1 && *CONS32_VIDEO_RASTER == 1u && banks_zero());
+    check(16, GraphicsOwned() == 1 && *AEVUM_VIDEO_RASTER == 1u && banks_zero());
     TaskExit(TaskWait(borrower_id) == 5 ? 0 : 91);
 }
 

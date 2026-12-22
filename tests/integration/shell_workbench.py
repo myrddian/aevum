@@ -159,7 +159,7 @@ def session_editing(client):
     client.type("e")
     assert "/> ver" in client.screen()
     client.type("\n")
-    assert any(line.startswith("CONS-32 shell 0.") for line in client.wait_for_prompt())
+    assert any(line.startswith("AEVUM shell 0.") for line in client.wait_for_prompt())
     command(client, "help")
     client.type("vR")
     edit_key(client, 80)
@@ -172,7 +172,7 @@ def session_editing(client):
     assert client.tool("console_read")["cursor"] == state["cursor"]
     edit_key(client, 79)  # Right
     client.type("\ber\n")
-    assert client.wait_for_prompt()[-2].startswith("CONS-32 shell ")
+    assert client.wait_for_prompt()[-2].startswith("AEVUM shell ")
 
     client.type("\n" * 30, clocks=2_000_000)
     prefix = 'grep "' + "a" * 70
@@ -212,12 +212,12 @@ def session_editing(client):
 def main(mcp, kernel, disk):
     with Client(mcp, kernel, "--disk", disk, "--disk-volatile") as client:
         boot = client.wait_for_prompt()
-        banner = next(line for line in boot if line.startswith("CONS-32 kernel "))
+        banner = next(line for line in boot if line.startswith("AEVUM kernel "))
         assert "boot: launching /BIN/SHELL" in boot, boot
         assert "boot: guest workspace interface ready" in boot, boot
         version = command(client, "VER")
         assert version[0] == banner, version
-        assert re.fullmatch(r"CONS-32 shell \d+\.\d+\.\d+\+\d+", version[1]), version
+        assert re.fullmatch(r"AEVUM shell \d+\.\d+\.\d+\+\d+", version[1]), version
         assert version[0].rsplit("+", 1)[1] == version[1].rsplit("+", 1)[1], version
 
         assert command(client, "/BIN/TST/HELLO") == ["HELLO from HolyC32"]

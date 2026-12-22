@@ -12,22 +12,22 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Goal:** A kernel written in C that boots into a HolyC32 console shell. It runs ELF programs from a FAT-simple disk under preemptive multitasking, kills a task that traps, writes a crash record, and lets an agent do all of it, and debug it, through MCP.
 
 **Architecture:**
-- **Kernel image:** `cons32cc` compiles the kernel to a C32N v3 image. The host loads it.
+- **Kernel image:** `aevumcc` compiles the kernel to a C32N v3 image. The host loads it.
 - **Kernel calls:** every kernel call a program makes goes through a shim (a `JMP` to the current function), and a symbol table maps names to shims.
 - **Tasks:** each task has its own data and return stack slot and a heap made of pool pages. Tasks switch inside the timer handler, and the switch is a compiler intrinsic.
 - **Traps:** a trap is delivered to the kernel's handler, which records the crash, kills the task and switches to the next one.
 - **Programs:** the ELF loader links programs against the shims and places them in the code area.
 - **Records for MCP:** the kernel keeps three documented records, which MCP reads: the info block, the crash record and the task table.
 
-**Tech Stack:** C (the kernel) and HolyC32 (the shell and the layers above it), both compiled by `cons32cc`; Odin hosts (MCP, monitor, desktop, `cons32-disk`), POSIX sh tests driving MCP with `jq`.
+**Tech Stack:** C (the kernel) and HolyC32 (the shell and the layers above it), both compiled by `aevumcc`; Odin hosts (MCP, monitor, desktop, `aevum-disk`), POSIX sh tests driving MCP with `jq`.
 
-**Spec:** [ADR 0011](../adr/0011-phase5c-kernel.md). Plan C1 is merged on `main` (`814524d`): ABI v7, native ISA v3, MCP debugging, `cons32cc -c`, `cons32-disk`. Read `spec/isa/native-v3.md`, `spec/abi/elf-v1.md`, `spec/disk/fat-v1.md` and `spec/lang/holyc32-v1.md` before any task.
+**Spec:** [ADR 0011](../adr/0011-phase5c-kernel.md). Plan C1 is merged on `main` (`814524d`): ABI v7, native ISA v3, MCP debugging, `aevumcc -c`, `aevum-disk`. Read `spec/isa/native-v3.md`, `spec/abi/elf-v1.md`, `spec/disk/fat-v1.md` and `spec/lang/holyc32-v1.md` before any task.
 
 ## Global Constraints
 
 - Read AGENTS.md, CLAUDE.md, `docs/coding-standard.md` and ADR 0011 before each task. `make test` passes at every commit.
 - **Languages by layer** (owner's decision, recorded in ADR 0011): the kernel is C in `kernel/` (`.c` and `.h`). Everything above it is HolyC32: the shell now, and later the REPL and Lisp runtime, in `system/` (`.HC`). Signatures in this plan use HolyC32 type names. In C they are `U0` = `void`, `U8` = `uint8_t`, `I32` = `int32_t`, `U32` = `uint32_t` and `Bool` = `bool`. The kernel API header `kernel/include/kernel.h` is plain C, so both C and HolyC32 programs can include it.
-- Kernel and system sources fall under "CONS-32 software in C and HolyC32" in the coding standard: size limits 300/400 lines per file, 60/100 per function, 120 columns, and no catch-all files. `scripts/check-structure.sh` must scan `kernel/` and `system/` (Task 3 adds both).
+- Kernel and system sources fall under "ÆVUM software in C and HolyC32" in the coding standard: size limits 300/400 lines per file, 60/100 per function, 120 columns, and no catch-all files. `scripts/check-structure.sh` must scan `kernel/` and `system/` (Task 3 adds both).
 - **Memory map** (pinned in `spec/abi/kernel-v1.md`):
 
   | Range | Use |
@@ -146,9 +146,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - **`append PATH`** extends a file.
     - New clusters are allocated lowest-free and linked after the old end. The data is written, the last partial cluster first, and the size is updated last.
     - Appending to a missing file is `write`.
-- **`cons32-disk`** gains `write HOSTFILE PATH` and `append HOSTFILE PATH`. `put` stays create-only.
-- **`cons32-mcp IMAGE [--disk FILE]`:** it loads the medium as the monitor does, with the same validation. The medium is not written back.
-- **`cons32-desktop [--once] [--disk FILE [--disk-out FILE]] PROGRAM`:** same loading. `--disk-out` writes the medium on exit, as the monitor does.
+- **`aevum-disk`** gains `write HOSTFILE PATH` and `append HOSTFILE PATH`. `put` stays create-only.
+- **`aevum-mcp IMAGE [--disk FILE]`:** it loads the medium as the monitor does, with the same validation. The medium is not written back.
+- **`aevum-desktop [--once] [--disk FILE [--disk-out FILE]] PROGRAM`:** same loading. `--disk-out` writes the medium on exit, as the monitor does.
 
 - [ ] **Step 1: Write failing tests.**
   - Odin tests:
@@ -156,7 +156,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
     - `append` across a cluster boundary, and an append of 0 bytes.
     - `write` and `append` on a full disk leave the image byte-identical.
     - Images from two command sequences that end in the same files are compared, to show the allocation rule.
-  - `mcp.sh`: start `cons32-mcp` with a tiny native program and `--disk` set to a formatted image. The program reads sector 0 and halts with its first word, so the check is TOS `43333246`.
+  - `mcp.sh`: start `aevum-mcp` with a tiny native program and `--disk` set to a formatted image. The program reads sector 0 and halts with its first word, so the check is TOS `43333246`.
   - The `--disk` argument errors: missing file, wrong size.
 - [ ] **Step 2: Run** `make test-disk test-mcp`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -170,20 +170,20 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Modify: `Makefile` (`build/kernel.c32n`), `scripts/check-structure.sh` (scan `kernel/`), `archive/adr/0011-phase5c-kernel.md` (the stack-slot amendment), README
 
 **Interfaces:**
-- **Build:** `cons32cc --isa=3 -nostart -I kernel/include -o build/kernel.c32n kernel/*.c`, with the runtime's other files added as usual.
+- **Build:** `aevumcc --isa=3 -nostart -I kernel/include -o build/kernel.c32n kernel/*.c`, with the runtime's other files added as usual.
 - **Runtime replacements:** with `-nostart`, `kernel/boot.c` also defines `abort`, `exit` and `abs`, as start.c did.
 - **Two builds:**
   - The real kernel includes `kernel/main.c`, whose `KernelMain` starts the shell (from Task 7; before that it idles).
   - The test kernel `build/kernel-test.c32n` replaces `kernel/main.c` with `kernel/test/*.c`. Its `KernelMain` runs the unit tests, prints `PASS name` or `FAIL name` per test, then halts with TOS `600D` if all passed and `BAD` otherwise.
-  - `kernel.sh` runs the test kernel in the monitor (`--native`, `--disk`, `--disk-out`, `--text`, `--max-clocks`) and the real kernel in `cons32-mcp`.
+  - `kernel.sh` runs the test kernel in the monitor (`--native`, `--disk`, `--disk-out`, `--text`, `--max-clocks`) and the real kernel in `aevum-mcp`.
 - **Boot (`_start`):**
   1. Clear BSS.
-  2. Run `cons32_heap_init(__heap_start, 0x003FFF00)`.
-  3. Run `cons32_console_init`.
-  4. Initialise the pool, build the shims from the export table, write the info block, and print `CONS-32 kernel 1` on the first line.
+  2. Run `aevum_heap_init(__heap_start, 0x003FFF00)`.
+  3. Run `aevum_console_init`.
+  4. Initialise the pool, build the shims from the export table, write the info block, and print `AEVUM kernel 1` on the first line.
   5. Call `KernelMain()`, which later tasks extend.
 - **Export table:** the static array `KExport kernel_exports[] = { {"Name", &Function}, ... }`.
-  - It lists the core API of kernel-v1.md plus `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp`, `strncmp`, `strchr`, `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts`, `cons32_set_attr`, `abs`, `malloc`, `free`, `realloc`, `calloc`, `exit` and `abort`.
+  - It lists the core API of kernel-v1.md plus `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp`, `strncmp`, `strchr`, `Print`, `aevum_print`, `aevum_vprint`, `aevum_putc`, `aevum_puts`, `aevum_set_attr`, `abs`, `malloc`, `free`, `realloc`, `calloc`, `exit` and `abort`.
   - Until Task 4, `malloc` and the other allocation calls map to the system heap, and `exit` and `abort` to a kernel panic.
   - Task 4 re-points those exports by changing their shim targets, which also proves the shim mechanism.
 - **Functions:**
@@ -199,8 +199,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - the error codes;
   - the core API names and signatures for all tasks. They are listed in Tasks 4–6, and any of them may be implemented later than this task.
 
-- [ ] **Step 1: Write failing tests.** `kernel.sh` boots `build/kernel.c32n` in `cons32-mcp` with `run_until` 5,000,000 clocks. Then:
-  - `console_read` line 0 is `CONS-32 kernel 1`.
+- [ ] **Step 1: Write failing tests.** `kernel.sh` boots `build/kernel.c32n` in `aevum-mcp` with `run_until` 5,000,000 clocks. Then:
+  - `console_read` line 0 is `AEVUM kernel 1`.
   - `memory_read` at `003FFF00` shows the magic and version 1.
   - The symbol count equals the export table length.
   - The first symbol entry's shim word decodes as `JMP` to its target.
@@ -223,7 +223,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - `U0 TaskYield()`, `U0 TaskSleep(U32 ms)` and `I32 TaskWait(I32 id)`, which blocks and returns the exit code.
   - `I32 TaskId()` and `U32 TimeMs()`.
   - `exit` is `TaskExit`. `abort` kills the caller with exit code -1.
-  - `malloc`, `free`, `realloc` and `calloc` use the calling task's heap. Make the runtime allocator work on an explicit heap instance, keeping `cons32_heap_init` for the system heap, rather than copying it.
+  - `malloc`, `free`, `realloc` and `calloc` use the calling task's heap. Make the runtime allocator work on an explicit heap instance, keeping `aevum_heap_init` for the system heap, rather than copying it.
 - **Defaults:** 16 heap pages (64 KiB) when `heap_pages` is 0.
 - **Preemption:**
   - The timer 0 handler is an `interrupt` function. It acknowledges the timer and IRQ source 0, counts the tick, wakes sleepers and, when the running task's slice is over, calls `Schedule()`, which uses `SwitchContext`.
@@ -250,7 +250,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - `TaskWait` returns the exit code.
   - Per-task heap: 64 tasks spawned and exited in sequence leave the pool exactly as it was. The 65th concurrent spawn fails with -7, and an oversized heap fails with -3 (Review Focus 4).
   - A task that divides by zero produces a crash record with reason 9, and the other tasks keep running.
-  - A task that traps inside `cons32_puts` while the kernel holds interrupts off does not stop the console from working for the next task (Review Focus 1).
+  - A task that traps inside `aevum_puts` while the kernel holds interrupts off does not stop the console from working for the next task (Review Focus 1).
   - `TaskYield` and `TaskSleep` called in a tight loop by 10 tasks under a 1-tick timer never corrupt a context. Each task checks a canary on its own data stack (Review Focus 2).
 - [ ] **Step 2: Run** `make test-kernel`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -276,7 +276,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 - [ ] **Step 1: Write failing tests.**
   - `fat_test.c` on the test kernel, booted with a formatted `--disk`, performs a fixed sequence: mkdir, write, append across clusters, write over, delete, nested directories, a full disk.
-  - `kernel.sh` saves the medium with the monitor's `--disk-out` and compares it with `cons32-disk` running the same sequence on a fresh image. They must be byte-identical.
+  - `kernel.sh` saves the medium with the monitor's `--disk-out` and compares it with `aevum-disk` running the same sequence on a fresh image. They must be byte-identical.
   - A corrupted chain makes `FileRead` return -8.
 - [ ] **Step 2: Run** `make test-kernel`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -294,11 +294,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Loading:**
   - `.text`, `.data` and `.bss` go into one code-area block. BSS is zeroed.
   - Undefined symbols resolve through `SymLookup`, and the rest by section base plus value.
-  - Each `R_CONS32_32` is applied as S + A.
+  - Each `R_AEVUM_32` is applied as S + A.
   - Global `STT_FUNC` symbols other than `__cc_entry` and `main` get shims and are exported. A name already exported fails the load with -2.
   - The task runs `__cc_entry` and then `TaskExit(result)`.
 - **Exit:** the task's symbols are withdrawn (their shims re-pointed to `WithdrawnSymbol`, which kills its caller with exit code -10). Its code-area block, pages and slot are freed. Shims are never freed.
-- **`build/system.img`:** `cons32-disk` formats it, then creates `/BIN` holding every `tests/kernel/programs/*` compiled with `cons32cc -c` (named by stem, 8.3) and `/README.TXT`.
+- **`build/system.img`:** `aevum-disk` formats it, then creates `/BIN` holding every `tests/kernel/programs/*` compiled with `aevumcc -c` (named by stem, 8.3) and `/README.TXT`.
 
 - [ ] **Step 1: Write failing tests.** `kernel.sh`, using the test kernel and `system.img`:
   - `HELLO` prints and exits 0.
@@ -321,7 +321,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Modify:
   - `kernel/main.c`: `KernelMain` runs `/BIN/SHELL` as "SHELL" at interactive priority, restarts it when it exits, and prints `error: no /BIN/SHELL` and idles if the file is missing.
   - `kernel/exports.c`, `kernel/include/kernel.h` and `spec/abi/kernel-v1.md`.
-  - `Makefile`: `system.img` gains `/BIN/SHELL`, built with `cons32cc -c`.
+  - `Makefile`: `system.img` gains `/BIN/SHELL`, built with `aevumcc -c`.
   - README.
 
 **Interfaces:**

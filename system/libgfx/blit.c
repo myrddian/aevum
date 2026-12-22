@@ -12,7 +12,7 @@ static GfxBox surface_box(const GfxSurface *surface)
 }
 
 static GfxBox clipped_destination(const GfxSurface *source, const GfxSurface *destination,
-                                  const Cons32GfxBlit *request)
+                                  const AevumGfxBlit *request)
 {
     GfxBox box = gfx_box(request->destination_x, request->destination_y,
                          request->width, request->height);
@@ -29,7 +29,7 @@ static GfxBox clipped_destination(const GfxSurface *source, const GfxSurface *de
 }
 
 /* Resolves both handles and clips the request, giving the source point of the box's corner. */
-bool gfx_blit_clip(const Cons32GfxBlit *request, GfxSurface *source, GfxSurface *destination,
+bool gfx_blit_clip(const AevumGfxBlit *request, GfxSurface *source, GfxSurface *destination,
                    GfxBox *box, int32_t *source_x, int32_t *source_y)
 {
     if (!gfx_surface(request->source, source) || !gfx_surface(request->destination, destination)) {
@@ -41,16 +41,16 @@ bool gfx_blit_clip(const Cons32GfxBlit *request, GfxSurface *source, GfxSurface 
     return true;
 }
 
-static Cons32DeviceStatus begin_blit(const Cons32GfxBlit *request, uint32_t keyed, bool sleeps)
+static AevumDeviceStatus begin_blit(const AevumGfxBlit *request, uint32_t keyed, bool sleeps)
 {
     if (!gfx_word_buffer(request, sizeof(*request)) || keyed > 1u ||
         !gfx_coordinates(request->source_x, request->source_y) ||
         !gfx_area_valid(request->destination_x, request->destination_y, request->width,
                         request->height) || (keyed && request->key > 255u)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_admit(sleeps);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_admit(sleeps);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -58,10 +58,10 @@ static Cons32DeviceStatus begin_blit(const Cons32GfxBlit *request, uint32_t keye
     GfxBox box;
     int32_t source_x, source_y;
     if (!gfx_blit_clip(request, &source, &destination, &box, &source_x, &source_y)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_empty(&box)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (gfx_state.detached) {
         return gfx_detached_blit(&source, &destination, &box, source_x, source_y, keyed != 0,
@@ -79,10 +79,10 @@ static Cons32DeviceStatus begin_blit(const Cons32GfxBlit *request, uint32_t keye
     job->keyed = keyed != 0;
     job->reverse = source.base == destination.base &&
                    (box.top > job->source_y || (box.top == job->source_y && box.left > job->source_x));
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_blit_begin(const Cons32GfxBlit *request, uint32_t keyed)
+AevumDeviceStatus gfx_blit_begin(const AevumGfxBlit *request, uint32_t keyed)
 {
     return begin_blit(request, keyed, false);
 }
@@ -103,10 +103,10 @@ static void copy_pixels(uint32_t source, uint32_t destination, uint32_t count, c
     }
 }
 
-static Cons32DeviceStatus cpu_copy(GfxJob *job, uint32_t width, uint32_t height)
+static AevumDeviceStatus cpu_copy(GfxJob *job, uint32_t width, uint32_t height)
 {
-    Cons32DeviceStatus status = gfx_guard(false);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_guard(false);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -125,7 +125,7 @@ static Cons32DeviceStatus cpu_copy(GfxJob *job, uint32_t width, uint32_t height)
         job->column = 0;
         ++job->row;
     }
-    return job->row == height ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return job->row == height ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
 /* The rows of the next band, whose BLIT_EDGES = 32 + 8 × H + 2 × T stays within GFX_BAND_EDGES
@@ -141,20 +141,20 @@ uint32_t gfx_band_rows(uint32_t width, uint32_t remaining, uint32_t operands)
 }
 
 /* A band retired: the job ends after the last band, or after this one once cancelled. */
-Cons32DeviceStatus gfx_band_done(uint32_t width, uint32_t height, uint32_t operands)
+AevumDeviceStatus gfx_band_done(uint32_t width, uint32_t height, uint32_t operands)
 {
     GfxJob *job = &gfx_state.job;
-    Cons32DeviceStatus status = gfx_guard(false);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_guard(false);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     job->row += gfx_band_rows(width, height - job->row, operands);
     job->admitted = false;
-    return job->cancel || job->row == height ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return job->cancel || job->row == height ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
 /* Bands run bottom-up for a reverse copy, so no band overwrites rows a later band reads. */
-static Cons32DeviceStatus blit_locked(GfxJob *job)
+static AevumDeviceStatus blit_locked(GfxJob *job)
 {
     uint32_t width = (uint32_t)(job->bounds.right - job->bounds.left);
     uint32_t height = (uint32_t)(job->bounds.bottom - job->bounds.top);
@@ -169,28 +169,28 @@ static Cons32DeviceStatus blit_locked(GfxJob *job)
     int32_t top = (int32_t)(job->reverse ? height - job->row - rows : job->row);
     GfxOperand source = gfx_operand(&job->source, job->source_x, job->source_y + top);
     GfxOperand destination = gfx_operand(&job->destination, job->bounds.left, job->bounds.top + top);
-    uint32_t operation = job->keyed ? CONS32_BLIT_COLOR_KEY : CONS32_BLIT_COPY;
-    return gfx_issue_blit(operation, &source, &destination, CONS32_PACK_XY(width, rows), job->color);
+    uint32_t operation = job->keyed ? AEVUM_BLIT_COLOR_KEY : AEVUM_BLIT_COPY;
+    return gfx_issue_blit(operation, &source, &destination, AEVUM_PACK_XY(width, rows), job->color);
 }
 
-Cons32DeviceStatus gfx_blit_step(void)
+AevumDeviceStatus gfx_blit_step(void)
 {
     uint32_t enabled = gfx_irq_save();
-    Cons32DeviceStatus status = blit_locked(&gfx_state.job);
+    AevumDeviceStatus status = blit_locked(&gfx_state.job);
     gfx_irq_restore(enabled);
     return status;
 }
 
-Cons32DeviceStatus gfx_blit(const Cons32GfxBlit *request)
+AevumDeviceStatus gfx_blit(const AevumGfxBlit *request)
 {
-    Cons32DeviceStatus status = begin_blit(request, 0, true);
-    return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
+    AevumDeviceStatus status = begin_blit(request, 0, true);
+    return status == AEVUM_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
-Cons32DeviceStatus gfx_blit_key(const Cons32GfxBlit *request)
+AevumDeviceStatus gfx_blit_key(const AevumGfxBlit *request)
 {
-    Cons32DeviceStatus status = begin_blit(request, 1, true);
-    return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
+    AevumDeviceStatus status = begin_blit(request, 1, true);
+    return status == AEVUM_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

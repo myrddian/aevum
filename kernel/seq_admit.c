@@ -6,7 +6,7 @@
 
 #include "seq_internal.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* Software admission of a compact DMA list (ADR 0075). A compact bank checks no authority and
  * reaches every address, so before the kernel starts a job's list it checks every pair once,
  * against the job's registers as seq_bank.c keeps them. The list and descriptors are the

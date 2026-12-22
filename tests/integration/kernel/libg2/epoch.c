@@ -40,7 +40,7 @@ static ProbeTransfer fill(uint32_t width, uint32_t height)
     return t;
 }
 
-Cons32DeviceStatus epoch_long_part(uint32_t *fence)
+AevumDeviceStatus epoch_long_part(uint32_t *fence)
 {
     ProbeTransfer t = fill(1024u, 768u);
 
@@ -56,7 +56,7 @@ uint32_t epoch_graphics_event(void)
     for (;;) {
         int32_t e = GetEvent();
 
-        if (e < 0 || EVENT_TYPE(e) == CONS32_EVENT_GRAPHICS) {
+        if (e < 0 || EVENT_TYPE(e) == AEVUM_EVENT_GRAPHICS) {
             return (uint32_t)e & 0xFFu;
         }
     }
@@ -71,9 +71,9 @@ static int32_t borrower(bool synchronize)
         CHECK(MsgSend(PortFind(BORROW_PORT), &ready, &reply) == 0);
         TaskSleep(2); /* Let the lender enter GraphicsWait on the running frame. */
     }
-    Cons32DeviceStatus status = g2_open(CONS32_G2_640, 0);
+    AevumDeviceStatus status = g2_open(AEVUM_G2_640, 0);
     TaskSleep(BORROWER_STAY_MS);
-    return status == CONS32_DEVICE_OK ? 0 : 1;
+    return status == AEVUM_DEVICE_OK ? 0 : 1;
 }
 
 /* Start the borrow inside a running long frame. A delay measured from process
@@ -83,10 +83,10 @@ static int32_t asleep_at_borrow(uint32_t *fence, int32_t port, int32_t child)
     KMessage ready;
     CHECK(MsgReceive(port, &ready, MSG_WAIT) == 0 && ready.sender == (uint32_t)child);
     OK(epoch_long_part(fence));
-    OK(g2_frame_wait(*fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(*fence, AEVUM_G2_STARTED, FOREVER));
     uint32_t published = *FRAME_PUBLISHED;
     CHECK(MsgReply(ready.token, &ready) == 0);
-    CHECK(g2_frame_wait(*fence, CONS32_G2_PUBLISHED, FOREVER) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_frame_wait(*fence, AEVUM_G2_PUBLISHED, FOREVER) == AEVUM_DEVICE_CONFLICT);
     CHECK(*FRAME_PUBLISHED == published);
     return 0;
 }
@@ -102,36 +102,36 @@ static int32_t finite_timeout(void)
     g2_part_add(&t);
     g2_part_add(&t);
     OK(g2_part_commit(1u, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    CHECK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 16u) == CONS32_DEVICE_PENDING);
-    CHECK(*CONS32_VIDEO_FRAME - frame <= 1u);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    CHECK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 16u) == AEVUM_DEVICE_PENDING);
+    CHECK(*AEVUM_VIDEO_FRAME - frame <= 1u);
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
 /* A REPEAT raw list of one fill of the asset, in raw mode. */
-static Cons32DeviceStatus raw_repeat(uint32_t asset)
+static AevumDeviceStatus raw_repeat(uint32_t asset)
 {
-    Cons32G2Asset info;
+    AevumG2Asset info;
     uint32_t words[16];
     uint32_t list[2] = {OP_FILL << 24 | SLOT_FILL, 0};
     uint32_t fence = 0;
-    Cons32DeviceStatus status = g2_asset_info(asset, &info);
+    AevumDeviceStatus status = g2_asset_info(asset, &info);
 
     memset(words, 0, sizeof(words));
     words[0] = info.vram;
     words[1] = 64u | 64u << 16;
     words[2] = 64u;
     words[3] = SURFACE_8BPP;
-    status = status == CONS32_DEVICE_OK ? g2_raw_slot(SLOT_ASSET, words) : status;
+    status = status == AEVUM_DEVICE_OK ? g2_raw_slot(SLOT_ASSET, words) : status;
     memset(words, 0, sizeof(words));
     words[1] = SLOT_ASSET;
     words[6] = 4u | 4u << 16;
     words[7] = 9u;
-    status = status == CONS32_DEVICE_OK ? g2_raw_slot(SLOT_FILL, words) : status;
-    status = status == CONS32_DEVICE_OK ? g2_raw_words(0, list, 2u) : status;
-    return status == CONS32_DEVICE_OK ? g2_raw_commit(CONS32_G2_RAW_REPEAT, &fence) : status;
+    status = status == AEVUM_DEVICE_OK ? g2_raw_slot(SLOT_FILL, words) : status;
+    status = status == AEVUM_DEVICE_OK ? g2_raw_words(0, list, 2u) : status;
+    return status == AEVUM_DEVICE_OK ? g2_raw_commit(AEVUM_G2_RAW_REPEAT, &fence) : status;
 }
 
 /* raw_lost: a raw list that runs freely while the screen is lent and back is LOST until
@@ -143,7 +143,7 @@ static int32_t raw_lost(uint32_t asset)
     int32_t child = TaskRunWith(PROGRAM, "borrower", TASK_INTERACTIVE, 0);
     CHECK(child > 0 && epoch_graphics_event() == LENT);
     CHECK(epoch_graphics_event() == RETURNED && TaskWait(child) == 0);
-    CHECK(raw_repeat(asset) == CONS32_DEVICE_LOST);
+    CHECK(raw_repeat(asset) == AEVUM_DEVICE_LOST);
     OK(g2_restore());
     OK(g2_raw_begin());
     OK(raw_repeat(asset));
@@ -161,21 +161,21 @@ static int32_t lent_away(uint32_t *fence)
     uint32_t colour = 0x123456u;
 
     CHECK(epoch_graphics_event() == LENT);
-    CHECK(g2_palette_set(0, 9u, &colour, 1u) == CONS32_DEVICE_CONFLICT);
-    CHECK(g2_restore() == CONS32_DEVICE_CONFLICT);
-    CHECK(g2_frame_wait(*fence, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_palette_set(0, 9u, &colour, 1u) == AEVUM_DEVICE_CONFLICT);
+    CHECK(g2_restore() == AEVUM_DEVICE_CONFLICT);
+    CHECK(g2_frame_wait(*fence, AEVUM_G2_PUBLISHED, 0) == AEVUM_DEVICE_CONFLICT);
     return 0;
 }
 
 static int32_t lost_then_restored(uint32_t fence, uint32_t asset)
 {
     uint32_t colour = 0x123456u;
-    Cons32G2Asset info;
-    Cons32G2Caps caps;
+    AevumG2Asset info;
+    AevumG2Caps caps;
 
     CHECK(epoch_graphics_event() == RETURNED);
-    CHECK(g2_palette_set(0, 9u, &colour, 1u) == CONS32_DEVICE_LOST);
-    CHECK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER) == CONS32_DEVICE_LOST);
+    CHECK(g2_palette_set(0, 9u, &colour, 1u) == AEVUM_DEVICE_LOST);
+    CHECK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER) == AEVUM_DEVICE_LOST);
     OK(g2_caps(&caps));
     OK(g2_asset_info(asset, &info));
     CHECK(info.lost == 1u);
@@ -183,7 +183,7 @@ static int32_t lost_then_restored(uint32_t fence, uint32_t asset)
     OK(g2_palette_set(0, 9u, &colour, 1u));
     uint32_t again = 0;
     OK(epoch_long_part(&again));
-    OK(g2_frame_wait(again, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(again, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -191,7 +191,7 @@ static int32_t lender(void)
 {
     uint32_t fence = 0, asset = 0;
 
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     OK(g2_asset_alloc(4096u, 0, &asset));
     int32_t timed = finite_timeout();
     if (timed != 0) {

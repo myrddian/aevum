@@ -11,8 +11,8 @@ import "core:mem"
 import "core:os"
 import "core:strconv"
 import "core:strings"
-import "cons32:microcode"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import "aevum:simulator/machine"
 
 Game :: struct {
 	m: machine.Machine,

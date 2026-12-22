@@ -33,16 +33,16 @@ static void start(Bench *bench, Microinstruction at_second)
     program.control[SECOND] = mw(at_second);
     bench_init(bench, &program);
     assert(run_edges(bench, 3) == 3);
-    assert(bench_observe(bench, CONS32_MICRO_PC) == SECOND);
-    assert(bench_observe(bench, CONS32_RETURN_DEPTH) == 2);
+    assert(bench_observe(bench, AEVUM_MICRO_PC) == SECOND);
+    assert(bench_observe(bench, AEVUM_RETURN_DEPTH) == 2);
 }
 
 static void mret_decode(void)
 {
     Microinstruction out;
-    assert(cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 28)), &out));
+    assert(aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 28)), &out));
     assert(out.dest == DEST_MRET_CLEAR);
-    assert(!cons32_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
+    assert(!aevum_decode(mw(to((Microinstruction){.width = 1}, DEST_M_SPACE, 29)), &out));
 }
 
 /* The clear retires on edge 4 and the HALT after it on 5. A snapshot with depth 0 restores. */
@@ -51,16 +51,16 @@ static void mret_clears(void)
     Bench bench;
     start(&bench, clear(word(ALU_PASS_M, L_A, 0, M_FOUR)));
     run_edges(&bench, 10);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == SECOND + 1);
-    assert(bench_observe(&bench, CONS32_RETURN_DEPTH) == 0);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 5);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == SECOND + 1);
+    assert(bench_observe(&bench, AEVUM_RETURN_DEPTH) == 0);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 5);
 
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
     assert(words);
-    cons32_cpu_save(bench.cpu, words);
-    assert(cons32_cpu_restore(bench.cpu, words) == 1);
-    assert(bench_observe(&bench, CONS32_RETURN_DEPTH) == 0);
+    aevum_cpu_save(bench.cpu, words);
+    assert(aevum_cpu_restore(bench.cpu, words) == 1);
+    assert(bench_observe(&bench, AEVUM_RETURN_DEPTH) == 0);
     free(words);
     bench_free(&bench);
 
@@ -68,8 +68,8 @@ static void mret_clears(void)
     Microinstruction jump = clear(call(AFTER));
     start(&bench, jump);
     run_edges(&bench, 10);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == AFTER);
-    assert(bench_observe(&bench, CONS32_RETURN_DEPTH) == 0);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == AFTER);
+    assert(bench_observe(&bench, AEVUM_RETURN_DEPTH) == 0);
     bench_free(&bench);
 }
 
@@ -79,9 +79,9 @@ static void mret_suppressed(void)
     Bench bench;
     start(&bench, with_stack(clear(word(ALU_PASS_L, L_A, 0, M_ZERO)), STACK_POP));
     run_edges(&bench, 10);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == 1);
-    assert(bench_observe(&bench, CONS32_RETURN_DEPTH) == 2);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == 1);
+    assert(bench_observe(&bench, AEVUM_RETURN_DEPTH) == 2);
     bench_free(&bench);
 
     Microinstruction unmapped = clear(word(ALU_DEPOSIT, L_A, 0, M_ONE));
@@ -90,9 +90,9 @@ static void mret_suppressed(void)
     unmapped.mem = MEM_LOAD;
     start(&bench, unmapped);
     run_edges(&bench, 10);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_FAULTED);
-    assert(bench_observe(&bench, CONS32_FAULT) == CONS32_MEMORY_ERROR);
-    assert(bench_observe(&bench, CONS32_RETURN_DEPTH) == 2);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_FAULTED);
+    assert(bench_observe(&bench, AEVUM_FAULT) == AEVUM_MEMORY_ERROR);
+    assert(bench_observe(&bench, AEVUM_RETURN_DEPTH) == 2);
     bench_free(&bench);
 }
 

@@ -9,7 +9,7 @@ package mcp
 import "base:runtime"
 import "core:encoding/json"
 import "core:time"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 Pending_FS :: struct {
 	system: ^machine.Machine,

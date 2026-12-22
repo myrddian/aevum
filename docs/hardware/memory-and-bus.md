@@ -296,7 +296,7 @@ words after the CPU snoop. Progress counts only completed writes.
 ## The SDRAM controller
 
 The memory service takes one ordered request at a time from the CSC and gives a registered reply
-([decision](../decisions.md#sdram-controller)). The controller, `cons32_psx96.sv`, is adapted from
+([decision](../decisions.md#sdram-controller)). The controller, `aevum_psx96.sv`, is adapted from
 the MiSTer PSX core's SDRAM controller.
 
 | Property | Value |
@@ -363,13 +363,13 @@ These items are approved and not finished.
 | Board contract | [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md) |
 | Kernel layout | [spec/abi/kernel-v2.md](../../spec/abi/kernel-v2.md), [spec/abi/kernel-v18.md](../../spec/abi/kernel-v18.md), [spec/abi/kernel-v19.md](../../spec/abi/kernel-v19.md), [kernel/memory.c](../../kernel/memory.c), [kernel/slots.c](../../kernel/slots.c), [kernel/protected/](../../kernel/protected/) |
 | Kernel DMA jobs | [kernel/seq_bank.c](../../kernel/seq_bank.c), [kernel/seq_admit.c](../../kernel/seq_admit.c) |
-| C model: RAM and ROM | [hardware/memory/bus.c](../../hardware/memory/bus.c), [hardware/include/cons32.h](../../hardware/include/cons32.h) |
+| C model: RAM and ROM | [hardware/memory/bus.c](../../hardware/memory/bus.c), [hardware/include/aevum.h](../../hardware/include/aevum.h) |
 | C model: devices and refresh | [hardware/devices/bus.c](../../hardware/devices/bus.c), [hardware/cpu/refresh.h](../../hardware/cpu/refresh.h) |
 | C model: list engines | [hardware/cpu/list_engine.c](../../hardware/cpu/list_engine.c), [hardware/cpu/list_compact.c](../../hardware/cpu/list_compact.c) |
-| CSC RTL | [fpga/processor/compact/cons32_csc.sv](../../fpga/processor/compact/cons32_csc.sv), [cons32_csc_decode.sv](../../fpga/processor/compact/cons32_csc_decode.sv), [cons32_csc_cpu.sv](../../fpga/processor/compact/cons32_csc_cpu.sv), [cons32_cache_bank.sv](../../fpga/processor/compact/cons32_cache_bank.sv) |
-| List engine RTL | [fpga/io/compact/cons32_compact_seq.sv](../../fpga/io/compact/cons32_compact_seq.sv) |
-| SDRAM RTL | [fpga/memory/compact/cons32_psx96.sv](../../fpga/memory/compact/cons32_psx96.sv), [cons32_psx_port.sv](../../fpga/memory/compact/cons32_psx_port.sv) |
-| Board wiring | [fpga/mister/compact/cons32_machine.sv](../../fpga/mister/compact/cons32_machine.sv) |
+| CSC RTL | [fpga/processor/compact/aevum_csc.sv](../../fpga/processor/compact/aevum_csc.sv), [aevum_csc_decode.sv](../../fpga/processor/compact/aevum_csc_decode.sv), [aevum_csc_cpu.sv](../../fpga/processor/compact/aevum_csc_cpu.sv), [aevum_cache_bank.sv](../../fpga/processor/compact/aevum_cache_bank.sv) |
+| List engine RTL | [fpga/io/compact/aevum_compact_seq.sv](../../fpga/io/compact/aevum_compact_seq.sv) |
+| SDRAM RTL | [fpga/memory/compact/aevum_psx96.sv](../../fpga/memory/compact/aevum_psx96.sv), [aevum_psx_port.sv](../../fpga/memory/compact/aevum_psx_port.sv) |
+| Board wiring | [fpga/mister/compact/aevum_machine.sv](../../fpga/mister/compact/aevum_machine.sv) |
 | CSC design notes | [fpga/mister/csc-io.md](../../fpga/mister/csc-io.md), [csc-map.md](../../fpga/mister/csc-map.md), [csc-shared-bus.md](../../fpga/mister/csc-shared-bus.md) |
 | Host | [simulator/machine/config.odin](../../simulator/machine/config.odin), [spec/abi/c-odin-v23.md](../../spec/abi/c-odin-v23.md) |
 | C tests | [tests/components/cpu_memory_test.c](../../tests/components/cpu_memory_test.c), [cpu_refresh_test.c](../../tests/components/cpu_refresh_test.c), [cpu_list_compact_test.c](../../tests/components/cpu_list_compact_test.c) |

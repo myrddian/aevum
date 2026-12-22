@@ -25,7 +25,7 @@ typedef struct {
 static uint32_t target(uint32_t i)
 {
     uint64_t n = (uint64_t)(i + 1) * GAP * SOUND_CLOCK_RATE;
-    return (uint32_t)((n + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE);
+    return (uint32_t)((n + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE);
 }
 
 static void init_machine(Run *r, uint32_t address)
@@ -66,10 +66,10 @@ static void start(Run *r, uint32_t slot, uint32_t lead)
         .list_count = CHANGES * 2 + 1,
         .authority = slot ? 0 : LIST_SOUND | 0x100,
     };
-    ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES, .contract_9 = true};
-    assert(list_control_access(&cpu->list, b->devices, &view, CONS32_BUS_WRITE,
+    ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES, .contract_9 = true};
+    assert(list_control_access(&cpu->list, b->devices, &view, AEVUM_BUS_WRITE,
                                LIST_CONTROL_BASE + 0x124 + 128 * slot, 1, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
     r->model.slot[slot] = (Slot){.action = slot ? SIGNAL : TIMED, .release = target(0) - lead};
 }
 
@@ -105,7 +105,7 @@ static void observe_audio(Run *r)
 {
     int16_t pcm[2];
     uint8_t *devices = r->bench.devices;
-    assert(cons32_audio_read(devices, pcm, 1) == 1);
+    assert(aevum_audio_read(devices, pcm, 1) == 1);
     bool loud = abs(pcm[0]) >= 8000;
     if (loud != r->loud) {
         r->loud = loud;
@@ -120,19 +120,19 @@ static void run_live(uint32_t address, uint32_t lead)
     init_machine(&r, address);
     start(&r, 0, lead);
     start(&r, 1, lead);
-    uint32_t duration = address == CONS32_ROM_BASE ? 3 : 2;
+    uint32_t duration = address == AEVUM_ROM_BASE ? 3 : 2;
     for (uint32_t t = 1; t <= target(CHANGES); t++) {
         uint32_t words[8];
         bool mix = sound_pcm_due(r.bench.devices);
         uint32_t event = list_bench_step(&r.bench, words);
-        assert(event != CONS32_TRAPPED && event != CONS32_IDLE);
+        assert(event != AEVUM_TRAPPED && event != AEVUM_IDLE);
         if (r.writes < CHANGES || r.signals < CHANGES) {
             compare(&r, duration, lead);
         }
         if (words[7] == 1 && words[5] == 1) {
             r.loads++;
         }
-        if (words[7] == 1 && words[0] == CONS32_BUS_WRITE) {
+        if (words[7] == 1 && words[0] == AEVUM_BUS_WRITE) {
             assert(words[1] == VOICE + 20 && words[5] == 2 && r.writes < CHANGES);
             uint32_t delay = t - (target(r.writes) - lead);
             assert(r.index[0] == r.writes + 1);
@@ -156,7 +156,7 @@ static void worst_alignment(void)
 {
     for (uint32_t release = 128; release < 136; release++) {
         Run r = {0};
-        init_machine(&r, CONS32_ROM_BASE);
+        init_machine(&r, AEVUM_ROM_BASE);
         uint32_t lead = target(0) - release;
         start(&r, 0, lead);
         start(&r, 1, lead);
@@ -165,18 +165,18 @@ static void worst_alignment(void)
             list_bench_step(&r.bench, NULL);
             compare(&r, 3, lead);
         }
-        if (cpu->bus.command != CONS32_BUS_READ || cpu->bus.waited != 0) {
+        if (cpu->bus.command != AEVUM_BUS_READ || cpu->bus.waited != 0) {
             bench_free(&r.bench);
             continue;
         }
-        assert(cpu->bus.address == CONS32_ROM_BASE && r.model.port.left == 3);
+        assert(cpu->bus.address == AEVUM_ROM_BASE && r.model.port.left == 3);
         cpu->refresh_age = REFRESH_DEADLINE - 3;
         r.model.age = cpu->refresh_age;
         uint32_t words[8];
         for (uint32_t i = 0; i < 12; i++) {
             list_bench_step(&r.bench, words);
             compare(&r, 3, lead);
-            if (words[5] == 2 && words[0] == CONS32_BUS_WRITE && words[7] == 1) {
+            if (words[5] == 2 && words[0] == AEVUM_BUS_WRITE && words[7] == 1) {
                 assert(words[1] == VOICE + 20 && r.signals == 1 && r.index[0] == 1);
                 printf("live forced refresh R=%u signal=%u write=%u delay=%u\n", release, release,
                        release + i, i);
@@ -194,9 +194,9 @@ static void worst_alignment(void)
 void reference_runs(void)
 {
     run_live(0x40, 12);
-    run_live(CONS32_ROM_BASE, 12);
+    run_live(AEVUM_ROM_BASE, 12);
     run_live(0x40, 1);
-    run_live(CONS32_ROM_BASE, 1);
+    run_live(AEVUM_ROM_BASE, 1);
     worst_alignment();
 }
 

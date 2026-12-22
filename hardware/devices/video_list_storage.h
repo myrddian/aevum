@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_LIST_STORAGE_H
-#define CONS32_VIDEO_LIST_STORAGE_H
+#ifndef AEVUM_VIDEO_LIST_STORAGE_H
+#define AEVUM_VIDEO_LIST_STORAGE_H
 
 #include "graphics_layout.h"
 #include "internal.h"

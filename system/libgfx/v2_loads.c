@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Preserve the existing residency planner and its list budgets. These LOADs
  * are advisory, with a byte view used only for clipping. Each sampled surface
@@ -27,7 +27,7 @@ static void load_surfaces(Gfx2Part *part, const Gfx2Extent *extent, uint32_t *so
                           uint32_t *base)
 {
     bool map = extent->space == GFX2_SPACE_MAP;
-    uint32_t space = map ? *CONS32_GFX2_TRAM_MAP_SIZE : *CONS32_GFX2_TRAM_INPUT_SIZE;
+    uint32_t space = map ? *AEVUM_GFX2_TRAM_MAP_SIZE : *AEVUM_GFX2_TRAM_INPUT_SIZE;
     uint32_t bytes = map ? 2u * GFX2_MAP_BYTES : GFX2_TILE_STORE_BYTES;
 
     *source = map ? GFX2_SCENE_MAP_STORE : GFX2_SCENE_TILE_STORE;

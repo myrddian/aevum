@@ -6,13 +6,13 @@
 
 #include "internal.h"
 
-#include <cons32_block.h>
+#include <aevum_block.h>
 #include <stdlib.h>
 
 /* The pane backend's bitmaps, blit and keyed blit (spec/abi/libgfx-v2.md). A pane session's
  * bitmaps are blocks of the program's C library heap, never graphics scratch, which belongs to
  * the graphics owner. A bitmap's entry keeps the block's address where a scratch bitmap keeps
- * its offset. Copies in replace are MOVER or MOVEK through cons32_block.h, split so that no
+ * its offset. Copies in replace are MOVER or MOVEK through aevum_block.h, split so that no
  * operation's rectangles meet when the boxes overlap. A logic mode goes pixel by pixel. */
 
 uint32_t gfx_pane_memory(uint32_t size)
@@ -83,15 +83,15 @@ static void copy_rect(const GfxSurface *source, const GfxSurface *destination, i
                       int32_t sy, int32_t dx, int32_t dy, uint32_t width, uint32_t rows,
                       bool keyed, uint32_t key)
 {
-    Cons32Rect rect;
-    cons32_rect_set(&rect, (void *)address(destination, dx, dy),
+    AevumRect rect;
+    aevum_rect_set(&rect, (void *)address(destination, dx, dy),
                     (const void *)address(source, sx, sy), destination->stride, source->stride,
                     width, rows);
     rect.key = key;
     if (keyed) {
-        cons32_copy_rect_key(&rect);
+        aevum_copy_rect_key(&rect);
     } else {
-        cons32_copy_rect(&rect);
+        aevum_copy_rect(&rect);
     }
 }
 
@@ -133,11 +133,11 @@ static void copy_overlapping(const GfxSurface *surface, const GfxBox *box, int32
 
 /* box is the clipped destination and (source_x, source_y) the source of its corner. A logic
  * mode reads every destination byte, so it goes pixel by pixel. */
-Cons32DeviceStatus gfx_pane_blit(const GfxSurface *source, const GfxSurface *destination,
+AevumDeviceStatus gfx_pane_blit(const GfxSurface *source, const GfxSurface *destination,
                                  const GfxBox *box, int32_t source_x, int32_t source_y,
                                  bool keyed, uint32_t key)
 {
-    if (gfx_state.logic != CONS32_GFX_REPLACE) {
+    if (gfx_state.logic != AEVUM_GFX_REPLACE) {
         copy_pixels(source, destination, box, source_x, source_y, keyed, key);
     } else if (overlapping(source, destination, box, source_x, source_y)) {
         copy_overlapping(destination, box, source_x, source_y, keyed, key);
@@ -149,7 +149,7 @@ Cons32DeviceStatus gfx_pane_blit(const GfxSurface *source, const GfxSurface *des
     if (destination->raster) {
         gfx_pane_mark(box);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

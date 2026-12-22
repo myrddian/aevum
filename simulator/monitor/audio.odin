@@ -8,7 +8,7 @@ package monitor
 
 import "core:encoding/endian"
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 WAV_HEADER_BYTES :: 44
 PCM_BYTES_PER_FRAME :: size_of(i16) * machine.SAMPLE_CHANNELS

@@ -7,7 +7,7 @@
 #ifndef MUSIC_SCORE_H
 #define MUSIC_SCORE_H
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 /* MUS1 game player. Initialise LIBSND once in the entry task, reserve four

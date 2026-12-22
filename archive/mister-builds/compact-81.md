@@ -57,7 +57,7 @@ rerun on the same fitted database.
 ## Remaining failures
 
 * **CPU setup.** All 12 endpoints start at the falling-edge
-  [dispatch store](../../fpga/processor/compact/cons32_cpu.sv#L161). Ten end
+  [dispatch store](../../fpga/processor/compact/aevum_cpu.sv#L161). Ten end
   on bus address bits 24–31 including duplicates of bits 25 and 31.
   Two end on the instruction-cache word-zero bypass registers, at
   −0.019 and −0.020 ns. At slow 100 °C, worst slack is −0.516 ns and

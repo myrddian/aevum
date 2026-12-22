@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 #define CHANNELS 4u
@@ -17,7 +17,7 @@ enum { SQ_STOP = 2, SQ_ARMED = 4 };
 
 static bool stop_after_prefix(void)
 {
-    if (*CONS32_CHANNEL_VOLUME(0) != FIRST_VOLUME) {
+    if (*AEVUM_CHANNEL_VOLUME(0) != FIRST_VOLUME) {
         return false;
     }
     for (uint32_t channel = 0; channel < CHANNELS; channel++) {

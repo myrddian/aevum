@@ -5,7 +5,7 @@
  */
 
 /* lisp_bitmap_has (system/lisp/heap_bits.c), copied, called COUNT times in a loop that drops
- * each result, as bitmap-today.s32, for cons32cc to compile. Built with COUNT 20 and 220. */
+ * each result, as bitmap-today.s32, for aevumcc to compile. Built with COUNT 20 and 220. */
 #include <stdbool.h>
 #include <stdint.h>
 

@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(test)
 packed_snapshot_replays_unread_operand :: proc(t: ^testing.T) {
@@ -99,7 +99,7 @@ packed_block_restarts_upper_slot_after_timer_irq :: proc(t: ^testing.T) {
 	testing.expect_value(t, start.state.native.ir_address, BLOCK_PC)
 	testing.expect_value(t, start.state.native.tos, 33)
 	for address in ([?]u32{IRQ_ENABLE, TIMER0_PERIOD}) {
-		reply := cpu.cons32_devices_bus_profile(&system.devices[0], .Write, address, 1, 15, cpu.BUS_PROFILE_V5_1)
+		reply := cpu.aevum_devices_bus_profile(&system.devices[0], .Write, address, 1, 15, cpu.BUS_PROFILE_V5_1)
 		testing.expect(t, reply & cpu.BUS_READY != 0 && reply & (cpu.BUS_ERROR | cpu.BUS_REFUSED) == 0)
 	}
 	preempted := step_native(&system)

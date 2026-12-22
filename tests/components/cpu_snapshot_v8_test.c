@@ -28,8 +28,8 @@ enum {
 
 static void abi_version(void)
 {
-    assert(cons32_cpu_abi_version() == 23 && CONS32_ABI_VERSION == 23);
-    assert(CONS32_CPU_SNAPSHOT_WORDS == WORDS);
+    assert(aevum_cpu_abi_version() == 23 && AEVUM_ABI_VERSION == 23);
+    assert(AEVUM_CPU_SNAPSHOT_WORDS == WORDS);
 }
 
 /* The v7 words of a CPU that has only been created: both stores unloaded, everything else zero. */
@@ -40,7 +40,7 @@ static void expect_reset_v7_words(const uint64_t *words)
         if (i == W_PROFILE || i == W_FAULT_CONTROL) {
             expected = 1;
         } else if (i >= W_DISPATCH && i < W_CONTROL) {
-            expected = CONS32_DISPATCH_UNSET;
+            expected = AEVUM_DISPATCH_UNSET;
         } else if (i >= W_CONTROL && i < W_LIST) {
             expected = MICRO_HALT_WORD;
         }
@@ -58,11 +58,11 @@ static void expect_reserved_zero(const uint64_t *words)
 static void block_v8_save(void)
 {
     static uint64_t words[WORDS], v8[WORDS];
-    void *cpu = calloc(1, cons32_cpu_size());
+    void *cpu = calloc(1, aevum_cpu_size());
     assert(cpu != NULL);
-    cons32_cpu_init(cpu);
+    aevum_cpu_init(cpu);
     memset(words, 0xff, sizeof words);
-    cons32_cpu_save(cpu, words);
+    aevum_cpu_save(cpu, words);
     expect_reset_v7_words(words);
     assert(words[W_CONTRACT] == 8 && words[W_REFRESH_AGE] == 0);
     expect_reserved_zero(words);
@@ -76,9 +76,9 @@ static void block_v8_save(void)
         refresh_edge(&bench, true);
         refresh_edge(&twin, true);
     }
-    assert(refresh_cpu(&bench)->exec.phase == CONS32_INTERRUPT_WAIT);
-    cons32_cpu_save(bench.cpu, words);
-    cons32_cpu_save(twin.cpu, v8);
+    assert(refresh_cpu(&bench)->exec.phase == AEVUM_INTERRUPT_WAIT);
+    aevum_cpu_save(bench.cpu, words);
+    aevum_cpu_save(twin.cpu, v8);
     assert(words[W_CONTRACT] == 9 && words[W_REFRESH_AGE] == 6);
     assert(v8[W_CONTRACT] == 8 && v8[W_REFRESH_AGE] == 0);
     expect_reserved_zero(words);
@@ -91,13 +91,13 @@ static void block_v8_save(void)
 static void expect_refused(const Bench *target, const uint64_t *good, uint32_t index, uint64_t value)
 {
     static uint64_t words[WORDS];
-    uint32_t size = cons32_cpu_size();
+    uint32_t size = aevum_cpu_size();
     unsigned char *before = malloc(size);
     assert(before != NULL);
     memcpy(words, good, sizeof words);
     words[index] = value;
     memcpy(before, target->cpu, size);
-    assert(cons32_cpu_restore(target->cpu, words) == 0);
+    assert(aevum_cpu_restore(target->cpu, words) == 0);
     assert(memcmp(before, target->cpu, size) == 0);
     free(before);
 }
@@ -107,8 +107,8 @@ static void expect_restores(const Bench *target, const uint64_t *good, uint32_t 
     static uint64_t words[WORDS], again[WORDS];
     memcpy(words, good, sizeof words);
     words[index] = value;
-    assert(cons32_cpu_restore(target->cpu, words) == 1);
-    cons32_cpu_save(target->cpu, again);
+    assert(aevum_cpu_restore(target->cpu, words) == 1);
+    aevum_cpu_save(target->cpu, again);
     assert(memcmp(words, again, sizeof words) == 0);
 }
 
@@ -119,7 +119,7 @@ static void parked_block(Bench *bench, uint32_t contract, uint64_t *words)
     for (uint32_t i = 0; i < 70; i++) {
         refresh_edge(bench, true);
     }
-    cons32_cpu_save(bench->cpu, words);
+    aevum_cpu_save(bench->cpu, words);
 }
 
 static void block_v8_restore(void)
@@ -134,8 +134,8 @@ static void block_v8_restore(void)
 
     /* The target takes the contract of the block, and the list engine's selection with it. */
     expect_restores(&target, nine, W_REFRESH_AGE, 6);
-    assert(bench_observe(&target, CONS32_BUS_CONTRACT) == 9);
-    assert(bench_observe(&target, CONS32_REFRESH_AGE) == 6);
+    assert(bench_observe(&target, AEVUM_BUS_CONTRACT) == 9);
+    assert(bench_observe(&target, AEVUM_REFRESH_AGE) == 6);
     assert(refresh_cpu(&target)->list.graphics_v2);
     expect_refused(&target, nine, W_CONTRACT, 7);
     expect_refused(&target, nine, W_CONTRACT, 10);
@@ -151,7 +151,7 @@ static void block_v8_restore(void)
     expect_restores(&target, nine, W_REFRESH_AGE, 0);
 
     expect_restores(&target, eight, W_REFRESH_AGE, 0);
-    assert(bench_observe(&target, CONS32_BUS_CONTRACT) == 8);
+    assert(bench_observe(&target, AEVUM_BUS_CONTRACT) == 8);
     assert(!refresh_cpu(&target)->list.graphics_v2);
     bench_free(&source);
     bench_free(&old);
@@ -167,7 +167,7 @@ static void reset_block_age(void)
     Bench bench, target;
     refresh_bench(&bench, &program, 9);
     bench_init(&target, &program);
-    cons32_cpu_save(bench.cpu, words);
+    aevum_cpu_save(bench.cpu, words);
     assert(words[W_CONTRACT] == 9 && words[W_REFRESH_AGE] == 0);
     expect_restores(&target, words, W_REFRESH_AGE, 0);
     expect_refused(&target, words, W_REFRESH_AGE, 1);
@@ -180,20 +180,20 @@ static void restore_zeroes_counters(void)
     static uint64_t words[WORDS];
     Bench source, target;
     parked_block(&source, 9, words);
-    assert(bench_observe(&source, CONS32_REFRESH_EDGES) == 1);
+    assert(bench_observe(&source, AEVUM_REFRESH_EDGES) == 1);
     park_bench(&target, 9);
     Cpu *cpu = target.cpu;
     for (uint32_t i = 0; i < 200; i++) {
         refresh_edge(&target, true);
     }
     cpu->refresh_stall_edges = 5;
-    assert(bench_observe(&target, CONS32_REFRESH_EDGES) == 3);
-    assert(bench_observe(&target, CONS32_IDLE_EDGES) != 0);
-    assert(cons32_cpu_restore(target.cpu, words) == 1);
-    assert(bench_observe(&target, CONS32_REFRESH_EDGES) == 0);
-    assert(bench_observe(&target, CONS32_REFRESH_STALL_EDGES) == 0);
-    assert(bench_observe(&target, CONS32_IDLE_EDGES) == 0);
-    assert(bench_observe(&target, CONS32_REFRESH_AGE) == 6);
+    assert(bench_observe(&target, AEVUM_REFRESH_EDGES) == 3);
+    assert(bench_observe(&target, AEVUM_IDLE_EDGES) != 0);
+    assert(aevum_cpu_restore(target.cpu, words) == 1);
+    assert(bench_observe(&target, AEVUM_REFRESH_EDGES) == 0);
+    assert(bench_observe(&target, AEVUM_REFRESH_STALL_EDGES) == 0);
+    assert(bench_observe(&target, AEVUM_IDLE_EDGES) == 0);
+    assert(bench_observe(&target, AEVUM_REFRESH_AGE) == 6);
     bench_free(&source);
     bench_free(&target);
 }
@@ -206,13 +206,13 @@ static void restore_zeroes_counters(void)
 void snapshot_contract_9_refuses(const Bench *bench, uint32_t index, uint64_t value)
 {
     static uint64_t words[WORDS], again[WORDS];
-    void *fork = calloc(1, cons32_cpu_size());
+    void *fork = calloc(1, aevum_cpu_size());
     assert(fork != NULL);
-    cons32_cpu_init(fork);
-    cons32_cpu_save(bench->cpu, words);
+    aevum_cpu_init(fork);
+    aevum_cpu_save(bench->cpu, words);
     assert(words[W_CONTRACT] == 8 && words[index] == value);
-    assert(cons32_cpu_restore(fork, words) == 1);
-    cons32_cpu_save(fork, again);
+    assert(aevum_cpu_restore(fork, words) == 1);
+    aevum_cpu_save(fork, again);
     assert(memcmp(words, again, sizeof words) == 0);
     Bench target = {.cpu = fork};
     expect_refused(&target, words, W_CONTRACT, 9);

@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Stack, frame chain and trap frame reads of the debugger (debug_stack.odin, debug_trap.odin).
 

@@ -123,7 +123,7 @@ and 1,024-entry leaves in protected RAM. Each populated leaf maps up to
   requires a suitable SDRAM module, software validation and a board fit.
   PCM expansion separately requires wider sample addresses and memory ports.
 - Put the registered translation step inside the CPU bus master before
-  the [shared arbiter](../processor/compact/cons32_dual_cpu_port.sv).
+  the [shared arbiter](../processor/compact/aevum_dual_cpu_port.sv).
   Preserve all 32 bits through full address decode and fault reporting.
   Reset to identity bypass. Keep the physical RAM cache after translation.
   Budget one lookup edge initially and measure its cost on instruction
@@ -148,9 +148,9 @@ and 1,024-entry leaves in protected RAM. Each populated leaf maps up to
 ### 2. CPU fixed-point arithmetic
 
 Start with signed 16.16 to match [libgfx](../../system/libgfx/fixed.c).
-The [ALU](../processor/compact/cons32_alu.sv) has a low-half multiply,
+The [ALU](../processor/compact/aevum_alu.sv) has a low-half multiply,
 addition, subtraction and arithmetic shifts. The runtime currently
-[assembles a full product](../../compiler/runtime/include/cons32_affine.h)
+[assembles a full product](../../compiler/runtime/include/aevum_affine.h)
 with four halfword multiplies. The PP already has fixed-point affine
 support and a distinct unsigned MUL16 operation.
 

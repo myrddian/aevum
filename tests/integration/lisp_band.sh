@@ -186,7 +186,7 @@ screen
 cmd '(band-answer)'
 finish "$scratch/cold-replaced.img"
 expect_lines 1 'Lisp band restored: /SYS/LISP/WORLD.A generation 1' 'LISP>' \
-    'CONS-32 Lisp warm REPL. Type :quit to leave.'
+    'AEVUM Lisp warm REPL. Type :quit to leave.'
 expect_lines 2 'LISP> (band-answer)' 'LISP>' '42'
 
 # Boot with both generations and exercise the interactive warm save.
@@ -207,7 +207,7 @@ clocks 40000000
 screen
 finish "$scratch/session.img"
 expect_lines 1 'Lisp band restored: /SYS/LISP/WORLD.B generation 2' 'LISP>' \
-    'CONS-32 Lisp warm REPL. Type :quit to leave.'
+    'AEVUM Lisp warm REPL. Type :quit to leave.'
 expect_lines 2 'LISP> (band-answer)' 'LISP>' '73'
 expect_lines 3 'LISP> (funcall *old-answer*)' 'LISP>' '42'
 expect_lines 4 'LISP> (eq (cdr *left*) *right*)' 'LISP>' 'T'

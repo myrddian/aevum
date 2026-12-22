@@ -18,7 +18,7 @@
 #define WINDOW_END UINT32_C(0xf02c0000)
 #define SCENE_PALETTE_BASE UINT32_C(0xf0252000)
 #define DESCRIPTOR_BANK_BASE UINT32_C(0xf0260000)
-#define DESCRIPTOR_BANK_BYTES (CONS32_V2_SET_BYTES - CONS32_V2_LIST_BYTES)
+#define DESCRIPTOR_BANK_BYTES (AEVUM_V2_SET_BYTES - AEVUM_V2_LIST_BYTES)
 #define LIST_BANK_BASE UINT32_C(0xf0264000)
 #define UPLOAD_WINDOW_BASE UINT32_C(0xf0270000)
 #define UPLOAD_WINDOW_BYTES UINT32_C(0x10000)
@@ -32,26 +32,26 @@ static uint8_t *window_bytes(uint8_t *state, uint32_t address)
         return state + layout->scene_palette + (address - SCENE_PALETTE_BASE);
     }
     if (address >= DESCRIPTOR_BANK_BASE && address - DESCRIPTOR_BANK_BASE < DESCRIPTOR_BANK_BYTES) {
-        uint8_t *bank = gfx2_set(state, GFX2_WORKING) + CONS32_V2_LIST_BYTES;
+        uint8_t *bank = gfx2_set(state, GFX2_WORKING) + AEVUM_V2_LIST_BYTES;
         return bank + (address - DESCRIPTOR_BANK_BASE);
     }
-    if (address >= LIST_BANK_BASE && address - LIST_BANK_BASE < CONS32_V2_LIST_BYTES) {
+    if (address >= LIST_BANK_BASE && address - LIST_BANK_BASE < AEVUM_V2_LIST_BYTES) {
         return gfx2_set(state, GFX2_WORKING) + (address - LIST_BANK_BASE);
     }
-    if (address >= CONS32_GLYPH_MAP_BASE &&
-        address - CONS32_GLYPH_MAP_BASE < CONS32_GLYPH_MAP_BYTES) {
-        return state + layout->glyph_map + (address - CONS32_GLYPH_MAP_BASE);
+    if (address >= AEVUM_GLYPH_MAP_BASE &&
+        address - AEVUM_GLYPH_MAP_BASE < AEVUM_GLYPH_MAP_BYTES) {
+        return state + layout->glyph_map + (address - AEVUM_GLYPH_MAP_BASE);
     }
-    if (address >= CONS32_GLYPH_RAM_BASE &&
-        address - CONS32_GLYPH_RAM_BASE < CONS32_GLYPH_RAM_BYTES) {
-        return state + layout->glyph_ram + (address - CONS32_GLYPH_RAM_BASE);
+    if (address >= AEVUM_GLYPH_RAM_BASE &&
+        address - AEVUM_GLYPH_RAM_BASE < AEVUM_GLYPH_RAM_BYTES) {
+        return state + layout->glyph_ram + (address - AEVUM_GLYPH_RAM_BASE);
     }
     return NULL;
 }
 
 static bool working_bank(uint32_t address)
 {
-    return address >= DESCRIPTOR_BANK_BASE && address < LIST_BANK_BASE + CONS32_V2_LIST_BYTES;
+    return address >= DESCRIPTOR_BANK_BASE && address < LIST_BANK_BASE + AEVUM_V2_LIST_BYTES;
 }
 
 /* The wait edges of an access. The decision is made on its first presented edge and kept in
@@ -76,17 +76,17 @@ bool gfx2_long_access_valid(const uint8_t *state, uint32_t command, uint32_t add
                             uint32_t waited)
 {
     return gfx2_word(state, GFX2_LONG_ACCESS) == 0 ||
-           ((command == CONS32_BUS_READ || command == CONS32_BUS_WRITE) && working_bank(address) &&
+           ((command == AEVUM_BUS_READ || command == AEVUM_BUS_WRITE) && working_bank(address) &&
             waited >= 1 && waited <= 2);
 }
 
 uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
                             uint32_t lanes, uint32_t waited)
 {
-    if (command == CONS32_BUS_IDLE) {
+    if (command == AEVUM_BUS_IDLE) {
         return 0;
     }
-    if ((command != CONS32_BUS_READ && command != CONS32_BUS_WRITE) || address < WINDOW_BASE ||
+    if ((command != AEVUM_BUS_READ && command != AEVUM_BUS_WRITE) || address < WINDOW_BASE ||
         address >= WINDOW_END) {
         return BUS_FAILURE;
     }
@@ -98,7 +98,7 @@ uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, 
         return BUS_FAILURE;
     }
 
-    bool write = command == CONS32_BUS_WRITE;
+    bool write = command == AEVUM_BUS_WRITE;
     if (graphics_is_compact(state)) {
         if (compact_retired(address)) {
             return BUS_REFUSAL(DIRECTION);
@@ -113,9 +113,9 @@ uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, 
     if (address >= UPLOAD_WINDOW_BASE && address - UPLOAD_WINDOW_BASE < UPLOAD_WINDOW_BYTES) {
         return gfx2_upload_push(state, write, data, lanes, waited);
     }
-    if (address >= CONS32_COPPER_BANK_BASE &&
-        address - CONS32_COPPER_BANK_BASE < 4 * CONS32_COPPER_BANK_BYTES) {
-        return video_copper_window(state, address - CONS32_COPPER_BANK_BASE, write, data, lanes);
+    if (address >= AEVUM_COPPER_BANK_BASE &&
+        address - AEVUM_COPPER_BANK_BASE < 4 * AEVUM_COPPER_BANK_BYTES) {
+        return video_copper_window(state, address - AEVUM_COPPER_BANK_BASE, write, data, lanes);
     }
     uint8_t *bytes = window_bytes(state, address);
     if (bytes == NULL) {

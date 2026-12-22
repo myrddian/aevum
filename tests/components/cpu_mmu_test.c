@@ -11,10 +11,10 @@
 
 static Cpu *protected_cpu(void)
 {
-    Cpu *cpu = calloc(1, cons32_cpu_size());
+    Cpu *cpu = calloc(1, aevum_cpu_size());
     assert(cpu);
-    cons32_cpu_init(cpu);
-    assert(cons32_cpu_configure_mmu(cpu, CONS32_RAM_BYTES));
+    aevum_cpu_init(cpu);
+    assert(aevum_cpu_configure_mmu(cpu, AEVUM_RAM_BYTES));
     return cpu;
 }
 
@@ -116,7 +116,7 @@ static void invalidation(void)
     assert(cpu->mmu.data_valid == 0 && cpu->mmu.walk_state == WALK_IDLE);
     cpu->mmu.user_mode = 1;
     assert(mmu_translate(cpu, true, 0x1000, false, &physical) == MMU_MISS);
-    cons32_cpu_reset(cpu);
+    aevum_cpu_reset(cpu);
     assert(cpu->mmu.present && cpu->mmu.frame_limit == FRAMES_16_MIB && !cpu->mmu.user_mode);
     assert(cpu->mmu.root == 0 && !cpu->mmu.enabled && cpu->mmu.data_valid == 0);
     free(cpu);
@@ -151,26 +151,26 @@ static void configuration(void)
     emit(&p, context_write(MMU_CTX_ROOT, M_ZERO));
     Microinstruction read = to(word(ALU_PASS_M, L_A, MMU_CTX_NEXT, M_CTX), DEST_A, 1);
     emit(&p, read);
-    Cpu *cpu = calloc(1, cons32_cpu_size());
+    Cpu *cpu = calloc(1, aevum_cpu_size());
     assert(cpu);
-    cons32_cpu_init(cpu);
-    assert(!cons32_cpu_load_private_program(cpu, p.control, p.dispatch));
-    assert(!cons32_cpu_configure_mmu(cpu, CONS32_RAM_BYTES + 1));
-    assert(!cons32_cpu_configure_mmu(cpu, CONS32_RAM_MAX_BYTES + CONS32_RAM_UNIT_BYTES));
-    assert(cons32_cpu_observe(cpu, CONS32_MMU_FRAMES) == 0);
-    assert(cons32_cpu_configure_mmu(cpu, 2 * CONS32_RAM_BYTES));
-    assert(cons32_cpu_observe(cpu, CONS32_MMU_FRAMES) == 2 * FRAMES_16_MIB);
-    assert(cons32_cpu_load_private_program(cpu, p.control, p.dispatch));
-    assert(!cons32_cpu_configure_mmu(cpu, 0)); /* the loaded store needs the profile */
+    aevum_cpu_init(cpu);
+    assert(!aevum_cpu_load_private_program(cpu, p.control, p.dispatch));
+    assert(!aevum_cpu_configure_mmu(cpu, AEVUM_RAM_BYTES + 1));
+    assert(!aevum_cpu_configure_mmu(cpu, AEVUM_RAM_MAX_BYTES + AEVUM_RAM_UNIT_BYTES));
+    assert(aevum_cpu_observe(cpu, AEVUM_MMU_FRAMES) == 0);
+    assert(aevum_cpu_configure_mmu(cpu, 2 * AEVUM_RAM_BYTES));
+    assert(aevum_cpu_observe(cpu, AEVUM_MMU_FRAMES) == 2 * FRAMES_16_MIB);
+    assert(aevum_cpu_load_private_program(cpu, p.control, p.dispatch));
+    assert(!aevum_cpu_configure_mmu(cpu, 0)); /* the loaded store needs the profile */
     p.control[0] = mw(context_write(MMU_CTX_VA, M_ZERO)); /* VA is read-only */
-    assert(!cons32_cpu_load_private_program(cpu, p.control, p.dispatch));
+    assert(!aevum_cpu_load_private_program(cpu, p.control, p.dispatch));
     p.control[0] = mw(context_write(30, M_ZERO));
-    assert(!cons32_cpu_load_private_program(cpu, p.control, p.dispatch));
+    assert(!aevum_cpu_load_private_program(cpu, p.control, p.dispatch));
     p.control[0] = MICRO_HALT_WORD;
     p.control[1] = MICRO_HALT_WORD;
-    assert(cons32_cpu_load_private_program(cpu, p.control, p.dispatch));
-    assert(cons32_cpu_configure_mmu(cpu, 0) && cons32_cpu_observe(cpu, CONS32_MMU_FRAMES) == 0);
-    cons32_cpu_init(cpu);
+    assert(aevum_cpu_load_private_program(cpu, p.control, p.dispatch));
+    assert(aevum_cpu_configure_mmu(cpu, 0) && aevum_cpu_observe(cpu, AEVUM_MMU_FRAMES) == 0);
+    aevum_cpu_init(cpu);
     assert(!cpu->mmu.present);
     free(cpu);
 }

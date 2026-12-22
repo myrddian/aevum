@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private = "file")
 FLIP_EDGE :: 533_334
@@ -32,11 +32,11 @@ arm_snapshot_fill :: proc(t: ^testing.T, system: ^Machine, gap: u32) -> bool {
 	// Active display Copper changes palette index 3 to red on row 1.
 	bank: u32 = cpu.COPPER_BANK_BASE + 2 * cpu.COPPER_BANK_BYTES
 	for data, i in ([?]u32{0x80040c01, 0xff0000}) {
-		reply := cpu.cons32_video_bus(devices, .Write, bank + 4 * u32(i), data, 15, 1)
+		reply := cpu.aevum_video_bus(devices, .Write, bank + 4 * u32(i), data, 15, 1)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	for reg in ([?][2]u32{{0x09c, 1}, {0x0a4, 1}}) {
-		reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + reg[0], reg[1], 15)
+		reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + reg[0], reg[1], 15)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	// Put START on the edge that retires FILL_EDGES clocks before or at the second blank.
@@ -48,7 +48,7 @@ arm_snapshot_fill :: proc(t: ^testing.T, system: ^Machine, gap: u32) -> bool {
 		{0x0d4, 0xf0000000}, {0x0dc, 1}, {0x0e8, 0x00020002}, {0x0ec, 3},
 		{0x0c4, 2}, {0x0ac, 1},
 	}) {
-		reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + reg[0], reg[1], 15)
+		reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + reg[0], reg[1], 15)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	expect_snapshot_register(t, system, 0x0c8, FILL_EDGES)

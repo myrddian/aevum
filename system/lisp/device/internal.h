@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_DEVICE_INTERNAL_H
-#define CONS32_LISP_DEVICE_INTERNAL_H
+#ifndef AEVUM_LISP_DEVICE_INTERNAL_H
+#define AEVUM_LISP_DEVICE_INTERNAL_H
 
 #include "../device_bridge.h"
 
-#include <cons32_device.h>
-#include <cons32_gfx.h>
-#include <cons32_snd.h>
+#include <aevum_device.h>
+#include <aevum_gfx.h>
+#include <aevum_snd.h>
 
 #define DEVICE_WORDS 8u
 #define DEVICE_STAGE_WORDS 192u
@@ -24,7 +24,7 @@ typedef enum DeviceAction {
     DEVICE_CALL, DEVICE_OPEN, DEVICE_CLOSE, DEVICE_GFX_JOB, DEVICE_GFX_OPEN,
     DEVICE_GFX_CLOSE, DEVICE_GFX_FENCE, DEVICE_MOD_LOAD, DEVICE_POLL, DEVICE_VALUE,
     DEVICE_DAMAGE
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     , DEVICE_SOUND_AWAIT
 #endif
 } DeviceAction;
@@ -87,7 +87,7 @@ void lisp_device_handle_retire(LispWorld *, char, uint32_t);
 DeviceLease *lisp_device_lease(LispWorld *, DeviceDomain);
 void lisp_device_release(LispWorld *, DeviceDomain);
 void lisp_device_park(LispProcess *, bool);
-void lisp_device_status(LispWorld *, LispProcess *, LispFrame *, Cons32DeviceStatus);
+void lisp_device_status(LispWorld *, LispProcess *, LispFrame *, AevumDeviceStatus);
 
 #endif
 

@@ -36,10 +36,10 @@ three edge paths (CPU edge, list edge, parked skip) each call it.
 | --- | --- | --- |
 | P1 | "The physical latch is free in phase 4" means: nothing was latched at the start of E, or the latched transaction's reply on E has READY. A forced refresh is therefore decided before the CPU step of E and denies every class through `list_bus.deny` | A forced refresh moves by one edge; one predicate in `refresh.h` changes |
 | P2 | The parked-CPU skip does not stop at each refresh edge. Every skipped edge is bus-free, so `refresh_quiet` advances REFRESH_AGE in closed form. This is equivalent to treating each refresh edge as an event, and no skipped span can cross the deadline | If a literal event is wanted, the skip is bounded to `REFRESH_MIN − age` and idle machines run a full edge every 64 |
-| P3 | The host-only counters `CONS32_REFRESH_EDGES` and `CONS32_REFRESH_STALL_EDGES` of ABI v22 are left to Stage 5, which owns `cons32_cpu_observe`. Stage 2 keeps only the architectural REFRESH_AGE. `refresh_settle` is the one place Stage 5 counts them | Stage 5 adds a "denied" flag at the two CPU deny sites |
+| P3 | The host-only counters `AEVUM_REFRESH_EDGES` and `AEVUM_REFRESH_STALL_EDGES` of ABI v22 are left to Stage 5, which owns `aevum_cpu_observe`. Stage 2 keeps only the architectural REFRESH_AGE. `refresh_settle` is the one place Stage 5 counts them | Stage 5 adds a "denied" flag at the two CPU deny sites |
 | P4 | The machine loop takes refresh from the CPU's bus contract and the address map from the device selection, and does not cross-check them. A contract-9 CPU over V1 devices is a host error that Stage 5's validity check refuses | A mismatched test bench runs with mixed rules |
 | P5 | An upload-window access is resolved with a wait count of at least one even when it is refused. Checks run in this order: unaligned address ERROR, read Direction, partial lanes Width, state not OPEN Sealed, FIFO full not ready | A refusal reason differs for an access that breaks two rules at once |
-| P6 | Under contract 9 `list_bus_edge` never parks a CPU request, whatever the reply. No V2 endpoint returns `CONS32_BUS_LOCK_WAIT`, so this is defensive | None on a correct device |
+| P6 | Under contract 9 `list_bus_edge` never parks a CPU request, whatever the reply. No V2 endpoint returns `AEVUM_BUS_LOCK_WAIT`, so this is defensive | None on a correct device |
 | P7 | A set's references are computed as byte extents and tested by page interval, not as a page bitmap. The extent of a display pair is its two whole pages. An invalid pair contributes nothing, so a page that stays displayed through an invalid pair is not locked, as the spec's "pure function of the descriptor bank" implies | An upload could tear a page left displayed by an earlier frame descriptor |
 
 ## Global Constraints
@@ -47,7 +47,7 @@ three edge paths (CPU edge, list edge, parked skip) each call it.
 - V1 behaviour is unchanged at every stage: every existing suite passes untouched.
 - Hosts create V1 machines unless asked for V2 (ABI v22 ruling A3).
 - A zero selection word means V1 (ABI v22 ruling A2).
-- `CONS32_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
+- `AEVUM_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
 - Minimum sizes: input TRAM 65,536, map RAM 16,384, each band buffer 32,768, VRAM 16,777,216.
 - Maximum sizes: 1 MiB, 256 KiB, 256 KiB, 256 MiB. Each is a power of two.
 - Files and routines stay within `docs/coding-standard.md` limits; `make check` must pass without cramming.
@@ -62,7 +62,7 @@ three edge paths (CPU edge, list edge, parked skip) each call it.
 1. The bus transaction of an edge precedes its tick: an OPEN on the edge a copy window ends is result 2, and a word pushed on vertical-blank edge E leaves the upload unfinished on E (tests in Tasks 2 and 4).
 2. Drain is step 1 and start is step 6: an upload whose last word drains on vertical-blank edge E does not defer the start on E (test in Task 4).
 3. A refused OPEN or push changes nothing but the result field and UPLOAD_REFUSALS; an abort never loses or rewrites a word already pushed (tests in Tasks 2 and 3).
-4. A batched `cons32_machine_run` and an edge-by-edge `cons32_machine_step` leave identical CPU and device state across drain edges, a copy-window end, a completion edge and refresh edges (tests in Tasks 5 and 7).
+4. A batched `aevum_machine_run` and an edge-by-edge `aevum_machine_step` leave identical CPU and device state across drain edges, a copy-window end, a completion edge and refresh edges (tests in Tasks 5 and 7).
 5. A contract-8 CPU never changes: REFRESH_AGE stays 0 and no issue moves (test in Task 6). A refresh edge changes only the issue step, never a completion.
 
 ---
@@ -165,11 +165,11 @@ DEFERRED clears and the start proceeds as in Stage 1.
 
 - [ ] Test `deferred_until_abort`: on a stopped machine OPEN `(0, 8)` and leave it OPEN. COMMIT the raster-pair set and clear STOP. At the first vertical blank after the window ends GFX_STATUS reads `120` (DEFERRED, PENDING, IDLE), FRAME_STARTED is 0, FRAME_COMMIT is 0 and source 9 is not pending. The next vertical blank is the same. After ABORT, the next vertical blank starts the frame: GFX_STATUS reads `001`, FRAME_STARTED is 1, FRAME_COMMIT is 1 and source 9 is pending.
 - [ ] Test `deferred_unrelated_upload`: an OPEN upload at `00220000` does not defer that start.
-- [ ] Test `drain_on_vblank_edge`: with the last word timed to drain on vertical-blank edge E (use `cons32_machine_vblank_clocks`), the frame starts on E and DEFERRED is clear.
+- [ ] Test `drain_on_vblank_edge`: with the last word timed to drain on vertical-blank edge E (use `aevum_machine_vblank_clocks`), the frame starts on E and DEFERRED is clear.
 - [ ] Test `push_on_vblank_edge`: with the last word pushed on E, DEFERRED is set on E and the frame starts at the next vertical blank.
 - [ ] Test `release_aborts`: GRAPHICS_RELEASE with an OPEN upload and one word in the FIFO leaves the state DRAINING, then IDLE two edges after the push, with the word in VRAM.
-- [ ] Test `reset_clears_upload`: after `cons32_devices_reset` words 32–63 are zero and VRAM is zero.
-- [ ] Test `upload_valid`: `cons32_devices_valid` accepts every state reached in Tasks 2–4, and refuses each of: state 3; result 5; IDLE with level 1; OPEN with UPLOAD_REMAINING 0; DRAINING with level 0; a level that is not `pushed − word 40`; word 41 of 3; word 41 nonzero with level 0; a nonzero FIFO slot at or above the level; a recorded range past VRAM; a RUNNING frame whose active set touches the recorded range of an unfinished upload.
+- [ ] Test `reset_clears_upload`: after `aevum_devices_reset` words 32–63 are zero and VRAM is zero.
+- [ ] Test `upload_valid`: `aevum_devices_valid` accepts every state reached in Tasks 2–4, and refuses each of: state 3; result 5; IDLE with level 1; OPEN with UPLOAD_REMAINING 0; DRAINING with level 0; a level that is not `pushed − word 40`; word 41 of 3; word 41 nonzero with level 0; a nonzero FIFO slot at or above the level; a recorded range past VRAM; a RUNNING frame whose active set touches the recorded range of an unfinished upload.
 - [ ] Implement.
 - [ ] `make test`; commit.
 
@@ -186,7 +186,7 @@ DEFERRED clears and the start proceeds as in Stage 1.
 
 - [ ] Test `quiet_bounds`: one edge after a push `device_quiet_edges` is at most 1. After the tick of a COMMIT edge it is at most 5,119. With a frame RUNNING and FRAME_REMAINING r it is at most r − 1. On an idle stopped V2 machine it equals the V1 value for the same timers.
 - [ ] Test `quiet_advance_equals_ticks`: from a state with a word draining, a copy window open and a frame RUNNING, `device_advance_quiet(state, n)` for `n = device_quiet_edges(state)` followed by one tick leaves the array byte-identical to n + 1 ticks.
-- [ ] Test `machine_run_matches_step` (component suite): a V2 machine with a contract-9 CPU parked in Interrupt_Wait, an upload draining, a copy window open and STOP clear, run for 600,000 edges by one `cons32_machine_run` and by 600,000 `cons32_machine_step` calls, ends with identical device arrays and CPU blocks.
+- [ ] Test `machine_run_matches_step` (component suite): a V2 machine with a contract-9 CPU parked in Interrupt_Wait, an upload draining, a copy window open and STOP clear, run for 600,000 edges by one `aevum_machine_run` and by 600,000 `aevum_machine_step` calls, ends with identical device arrays and CPU blocks.
 - [ ] Implement.
 - [ ] `make test`; commit.
 
@@ -198,12 +198,12 @@ DEFERRED clears and the start proceeds as in Stage 1.
 - Test: `tests/components/cpu_refresh_test.c` (new; register in `cpu_main.c`)
 
 **Interfaces:**
-- Consumes: `cons32_cpu_configure(state, 9)`, `cpu->list_bus.deny` with `BUS_DENY_OWN | BUS_DENY_PREFETCH`, `bus_free(cpu)`.
+- Consumes: `aevum_cpu_configure(state, 9)`, `cpu->list_bus.deny` with `BUS_DENY_OWN | BUS_DENY_PREFETCH`, `bus_free(cpu)`.
 - Produces: `#define REFRESH_MIN UINT32_C(64)`, `#define REFRESH_DEADLINE UINT32_C(112)`;
   `static inline bool refresh_gate(Cpu *cpu, bool latch_free)`: under contract 9, when `refresh_age + 1 >= REFRESH_DEADLINE` and `latch_free`, sets both deny bits and returns true;
   `static inline void refresh_settle(Cpu *cpu, bool forced, bool bus_free_edge)`: clears the deny bits it set; the age becomes 0 when `forced`, or when `bus_free_edge` and `refresh_age + 1 >= REFRESH_MIN`, and `refresh_age + 1` otherwise; returns nothing and does nothing under contract 8;
   `static inline void refresh_quiet(Cpu *cpu, uint32_t edges)`.
-- On a CPU-owned edge `latch_free` is `bus_free(cpu) || (reply & CONS32_BUS_READY)`, taken before the step, and `bus_free_edge` is `!presented && bus_free(cpu)`, taken after it. An edge that returns `CONS32_IDLE` (halted or faulted) settles nothing.
+- On a CPU-owned edge `latch_free` is `bus_free(cpu) || (reply & AEVUM_BUS_READY)`, taken before the step, and `bus_free_edge` is `!presented && bus_free(cpu)`, taken after it. An edge that returns `AEVUM_IDLE` (halted or faulted) settles nothing.
 
 `refresh_quiet` for n skipped edges from age g, all bus-free: with `first = g + 1 >= 64 ? 1 : 64 − g`,
 the age is `g + n` when `n < first`, else `(n − first) mod 64`.
@@ -215,8 +215,8 @@ the age is `g + n` when `n < first`, else `(n − first) mod 64`.
 - [ ] Test `refresh_forced_stall`: with the age preset to 110 and a native program that issues a RAM load on every free edge, the edge whose age would be 112 with a free latch latches nothing, `refresh_age` is 0 after it, the load is latched on the next edge and completes three counted edges after its issue. A completion on the forced edge still delivers its data.
 - [ ] Test `refresh_forced_waits_for_latch`: with a ROM read latched at age 111, the refresh falls on that read's completion edge, the stored age never exceeds 114, and the read's data is unchanged.
 - [ ] Test `refresh_min_spacing`: over 100,000 edges of a mixed program, no two refresh edges are closer than 64 edges and no stored age exceeds 114.
-- [ ] Test `refresh_reset`: `cons32_cpu_reset` zeroes the age and keeps contract 9.
-- [ ] Implement. `cpu_edge` and `bus_idle_edge` wrap `cons32_sequencer_edge` with the gate and the settle; `skip_parked` calls `refresh_quiet`.
+- [ ] Test `refresh_reset`: `aevum_cpu_reset` zeroes the age and keeps contract 9.
+- [ ] Implement. `cpu_edge` and `bus_idle_edge` wrap `aevum_sequencer_edge` with the gate and the settle; `skip_parked` calls `refresh_quiet`.
 - [ ] `make test`; commit.
 
 ### Task 7: Refresh in sequencer arbitration and the retired retry
@@ -233,7 +233,7 @@ the age is `g + n` when `n < first`, else `(n − first) mod 64`.
 - [ ] Test `refresh_displaces_normal`: with the CPU parked and one NORMAL channel copying continuously, the bus-free edge whose age would be 64 latches no list request and leaves `normal_grants` unchanged; the request is latched on the next edge and the copy's data is intact.
 - [ ] Test `refresh_forced_denies_priority`: with the age preset so that a TIMED write's issue edge has age 112, the write is latched one edge later and still lands inside its service window; the public bound of 12 advancing edges holds.
 - [ ] Test `refresh_forced_denies_critical`: the same for a critical PCM refill.
-- [ ] Test `no_lock_wait_on_v2`: on a V2 machine, a read and a write of every mapped and retired range of the v9 address map, at wait counts 0 to 2 and under both profiles, never returns `CONS32_BUS_LOCK_WAIT` (`0000000200000000` without READY); a contract-9 CPU given that reply by a test endpoint does not park.
+- [ ] Test `no_lock_wait_on_v2`: on a V2 machine, a read and a write of every mapped and retired range of the v9 address map, at wait counts 0 to 2 and under both profiles, never returns `AEVUM_BUS_LOCK_WAIT` (`0000000200000000` without READY); a contract-9 CPU given that reply by a test endpoint does not park.
 - [ ] Test `machine_run_matches_step` (extend): the Task 5 comparison with a busy native program and one NORMAL list channel running, over 600,000 edges, also yields equal `refresh_age`.
 - [ ] Implement.
 - [ ] `make test`; commit.

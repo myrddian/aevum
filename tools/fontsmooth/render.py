@@ -28,7 +28,7 @@ PIXELS_PER_EM = WIDTH * 1000 / ADVANCE_UNITS  # an advance of exactly 8 pixels
 BASELINE = 13  # the classic font puts its capitals on rows 3..12: the baseline is below row 12
 COPIED = range(0xB0, 0xE0)
 NOTICE = """\
-; CONS32 smooth boot font, 8 x 16, 256 glyphs, 4 bpp coverage.
+; AEVUM smooth boot font, 8 x 16, 256 glyphs, 4 bpp coverage.
 ; A rendering of JetBrains Mono Regular 2.242 (Copyright 2020 The JetBrains Mono Project Authors,
 ; https://github.com/JetBrains/JetBrainsMono), a Modified Version under the SIL Open Font License 1.1.
 ; This file is licensed under the OFL 1.1 as well: assets/fonts/JetBrainsMono-OFL.txt.

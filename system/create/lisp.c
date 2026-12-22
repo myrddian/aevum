@@ -8,7 +8,7 @@
 #include "condition.h"
 #include "program.h"
 #include "runtime.h"
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 

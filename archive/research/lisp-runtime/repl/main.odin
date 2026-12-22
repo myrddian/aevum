@@ -8,8 +8,8 @@ package main
 
 import "core:fmt"
 import "core:os"
-import "cons32:microcode"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import "aevum:simulator/machine"
 
 step :: proc(m: ^machine.Machine, clocks: u32) {
 	_, reason := machine.run_until(m, clocks)

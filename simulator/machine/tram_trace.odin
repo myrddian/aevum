@@ -9,8 +9,8 @@ package machine
 import "core:fmt"
 import "core:mem"
 import "core:os"
-import "cons32:simulator/hostfile"
-import cpu "cons32:simulator/bindings"
+import "aevum:simulator/hostfile"
+import cpu "aevum:simulator/bindings"
 
 // A trace needs every LOAD and intervening write, so never export a partial history.
 // The optional storage belongs to the command-line caller for one uninterrupted run.
@@ -29,19 +29,19 @@ tram_trace_start :: proc(m: ^Machine, path: string, kind: string) -> ([]u32, boo
 		return nil, false
 	}
 	if kind == "--refill-trace" {
-		cpu.cons32_gfx_profile_refills(m.gfx_profile, raw_data(words), u32(len(words)))
+		cpu.aevum_gfx_profile_refills(m.gfx_profile, raw_data(words), u32(len(words)))
 	} else if kind == "--bank-trace" {
-		cpu.cons32_gfx_profile_banks(m.gfx_profile, raw_data(words), u32(len(words)))
+		cpu.aevum_gfx_profile_banks(m.gfx_profile, raw_data(words), u32(len(words)))
 	} else {
-		cpu.cons32_gfx_profile_trace(m.gfx_profile, raw_data(words), u32(len(words)))
+		cpu.aevum_gfx_profile_trace(m.gfx_profile, raw_data(words), u32(len(words)))
 	}
 	return words, true
 }
 
 tram_trace_stop :: proc(m: ^Machine, words: []u32) {
 	if len(words) != 0 {
-		cpu.cons32_gfx_profile_trace(m.gfx_profile, nil, 0)
-		cpu.cons32_gfx_profile_banks(m.gfx_profile, nil, 0)
+		cpu.aevum_gfx_profile_trace(m.gfx_profile, nil, 0)
+		cpu.aevum_gfx_profile_banks(m.gfx_profile, nil, 0)
 		delete(words)
 	}
 }

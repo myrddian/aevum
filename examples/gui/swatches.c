@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 #include <string.h>
 
 /* A little palette inspector. Hover to pick a colour, Space rotates, T opens a shell.

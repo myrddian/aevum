@@ -5,13 +5,13 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 C builtins v1
+# ÆVUM C builtins v1
 
-The kernel is written in C ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md#goals)), and it needs a few machine operations that C cannot express: interrupt control, interrupt handlers, the trap handler and the task switch. `cons32cc` provides them as builtins with names that C reserves for the implementation, `__builtin_…` and `__interrupt`. A call of a builtin is an ordinary C function call and `__interrupt` is a declaration specifier, so C mode gains no new syntax and no HolyC32 construct enters it ([ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md), [HolyC32 C mode](holyc32-v1.md#c-mode)). Every builtin is accepted in both dialects with the same meaning.
+The kernel is written in C ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md#goals)), and it needs a few machine operations that C cannot express: interrupt control, interrupt handlers, the trap handler and the task switch. `aevumcc` provides them as builtins with names that C reserves for the implementation, `__builtin_…` and `__interrupt`. A call of a builtin is an ordinary C function call and `__interrupt` is a declaration specifier, so C mode gains no new syntax and no HolyC32 construct enters it ([ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md), [HolyC32 C mode](holyc32-v1.md#c-mode)). Every builtin is accepted in both dialects with the same meaning.
 
 A builtin name is recognized when it is followed by `(` and no declaration of that name is visible. A visible declaration of the same name wins, as for the [HolyC32 intrinsics](holyc32-v1.md#reserved-words). Arguments are converted to the parameter types as by assignment. No builtin is a constant expression, and none has an address.
 
-The Needs column names the ISA that introduced each instruction. `cons32cc` now compiles only for ISA v7.
+The Needs column names the ISA that introduced each instruction. `aevumcc` now compiles only for ISA v7.
 
 | Builtin | Needs | Code |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ A wrong argument count is an error, "'__builtin_ei' takes 0 arguments".
 - ELF objects can target v2, v4, v5 or the v5.1 profile and carry the usual [ELF format](../abi/elf-v1.md).
   `--isa=3` requires standalone output with `--compile-all`. Invalid versions produce
   a diagnostic listing 2, 3, 4, 5 and 5.1.
-- `__CONS32_ISA__` reports the major ISA, 2 through 5. `__CONS32_PROFILE__` is 1 for v5.1
+- `__AEVUM_ISA__` reports the major ISA, 2 through 5. `__AEVUM_PROFILE__` is 1 for v5.1
   and 0 for every earlier target. Both are available in the runtime and program sources.
 - `-nostart` leaves `compiler/runtime/start.c` out of the program and links the rest of the runtime as usual. The program must define `_start` with start.c's contract ([startup](../abi/c-calling-v1.md#startup)): the code at address 0 calls it and halts with its result, and it clears BSS and sets up the heap and console itself if it uses them. A program without one is an error, "-nostart needs a definition of _start". Since start.c also defines `abort`, `exit` and `abs`, a `-nostart` program may define them, and must if it calls them.
 
@@ -86,17 +86,17 @@ operations](../isa/native-v6.md#rectangle-operations), [ADR 0029](../../archive/
 The result is 0 when the rectangle is done, or the units outstanding after a flagged refusal.
 The descriptor's validation traps with reason 15, exactly as the instruction does.
 
-Programs do not name these builtins. They include the arch header `system/include/cons32_block.h`,
-installed as `/SYS/INCLUDE/cons32_block.h` for the guest `CC`, which defines `Cons32Rect`, whose
+Programs do not name these builtins. They include the arch header `system/include/aevum_block.h`,
+installed as `/SYS/INCLUDE/aevum_block.h` for the guest `CC`, which defines `AevumRect`, whose
 eight `uint32_t` fields `dst`, `src`, `dst_stride`, `src_stride`, `width`, `rows`, `done` and `key`
 are the descriptor words in order, and four static inline functions that work in C and HolyC32:
 
 | Function | Effect |
 | --- | --- |
-| `void cons32_rect_set(Cons32Rect *r, void *dst, const void *src, uint32_t dst_stride, uint32_t src_stride, uint32_t width, uint32_t rows)` | Sets words 0–5 and zeroes word 6 (`done`); leaves `key` |
-| `int32_t cons32_copy_rect(Cons32Rect *r)` | `MOVER` |
-| `int32_t cons32_fill_rect(Cons32Rect *r)` | `FILLR`, storing bits 7:0 of `src` |
-| `int32_t cons32_copy_rect_key(Cons32Rect *r)` | `MOVEK`, skipping source bytes equal to bits 7:0 of `key` |
+| `void aevum_rect_set(AevumRect *r, void *dst, const void *src, uint32_t dst_stride, uint32_t src_stride, uint32_t width, uint32_t rows)` | Sets words 0–5 and zeroes word 6 (`done`); leaves `key` |
+| `int32_t aevum_copy_rect(AevumRect *r)` | `MOVER` |
+| `int32_t aevum_fill_rect(AevumRect *r)` | `FILLR`, storing bits 7:0 of `src` |
+| `int32_t aevum_copy_rect_key(AevumRect *r)` | `MOVEK`, skipping source bytes equal to bits 7:0 of `key` |
 
 A HolyC32 `asm` block may also write the mnemonics directly, after pushing the descriptor's
 address, for example `LIT &desc; MOVER; DROP`.
@@ -108,7 +108,7 @@ __interrupt void timer_tick(void);   /* lets __builtin_setivec install it before
 
 __interrupt void timer_tick(void)
 {
-    *CONS32_IRQ_ACK = 1;
+    *AEVUM_IRQ_ACK = 1;
     ticks++;
 }
 
@@ -155,7 +155,7 @@ They are kinds of volatile, and every rule for `volatile` applies to each:
   "conflicting types for 'X'".
 - `sizeof`, alignment and layout are unchanged.
 
-`cons32.h` defines both as `volatile` when `__CONS32__` is not defined, so headers that use them
+`aevum.h` defines both as `volatile` when `__AEVUM__` is not defined, so headers that use them
 still compile on the host. Its registers are `__device` pointers, and its device memory windows,
 which the devices write as well, `volatile` ones.
 

@@ -56,7 +56,7 @@ both timer layouts and the FIFO/interrupt bounds on ordinary and debug-frame ker
 ## 2. Close a dead slot suffix before a call whose successors all return
 
 Sol built a counterfactual from the final SSA console image. Six dead words in
-`cons32_putc` were normally dropped at a common return. The experiment moved the six
+`aevum_putc` were normally dropped at a common return. The experiment moved the six
 drops just before the zero-argument `kernel_unlock` call. All three incoming paths enter
 before the drops. Both successors only finish the function. The shared repaint flag is still
 read once after unlocking and the conditional call to `vcon_settle` stays in place. Astra
@@ -172,7 +172,7 @@ spills from replacing the stack context.
 About 35 of the 79 extra early words correspond to the five extra switches at normal mean
 depth. About 44 remain from the differing switch depths and mix. The shadow-stack replay
 attributes two held words per switch to `Schedule` itself under either backend in the early
-window. Among callers the SSA differences include `cons32_putc` +26, `bench_resizes` +22,
+window. Among callers the SSA differences include `aevum_putc` +26, `bench_resizes` +22,
 `printer` +14 and `bench_resize` +9. Investigate caller last use at those switches. Keep
 the print phase’s RAM frame traffic and the users of the data-stack buffer as separate
 measurements.
@@ -261,7 +261,7 @@ specific to that build.
 Near-expiry lateness fell from 45/46 clocks on the preceding SSA to **9/10**, and from 38/39 to
 **12/13** on normal. The final sample-to-period-one store takes 22 clocks in both layouts.
 Ordinary timer entry alignments take 20/21 clocks to program a far deadline. Physical frames
-reverse them to 21/20. Both hit the exact target. The compiler defines `__CONS32_FRAMES__` for a
+reverse them to 21/20. Both hit the exact target. The compiler defines `__AEVUM_FRAMES__` for a
 requested physical frame so the calibrated leaf selects its correction before sampling. Ordinary
 timer objects retain their original machine code. The standard timing test now covers both
 prologues at both fetch alignments and verifies alarm replay, event ordering and cancellation.
@@ -283,7 +283,7 @@ that bound on both backends.
   be inside the region, every leaf must return, and all successors inherit the same remaining slot
   depth. Reads and writes both keep a slot live. The pass declines value-parameter copies, split
   edges, jump tables and back edges. It drops only at a step with no temporary above the slots. In
-  `cons32_putc` six drops now precede the call to `kernel_unlock`. The repaint flag is still
+  `aevum_putc` six drops now precede the call to `kernel_unlock`. The repaint flag is still
   loaded after the call.
 - The ADD rewrite consumes an immediate and the existing top word in place. It removes one `DUP`
   and one `PUT 1` while retaining the full-width ADD. Labels, relocations, effectful and fixed

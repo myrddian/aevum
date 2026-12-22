@@ -4,13 +4,13 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_ISA_H
-#define CONS32_COMPILER_ISA_H
+#ifndef AEVUM_COMPILER_ISA_H
+#define AEVUM_COMPILER_ISA_H
 
 #include <stdint.h>
 
 /* C32N v7 has no profile selector. All v5.1 facilities remain enabled. */
-#define CONS32_ISA_V7 7
+#define AEVUM_ISA_V7 7
 
 int isa_context_code_valid(int isa, int is_read, uint32_t code);
 const char *isa_context_code_range(int isa, int is_read);

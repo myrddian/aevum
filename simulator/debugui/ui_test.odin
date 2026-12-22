@@ -9,7 +9,7 @@ package debugui
 import "core:fmt"
 import "core:strings"
 import "core:testing"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 import mu "vendor:microui"
 
 // Frames drawn through the recording Draw, at the pinned sizes.

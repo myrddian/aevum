@@ -11,7 +11,7 @@ uses the same memory controller, microcode, addresses and timing windows.
 
 ## COPY
 
-The [CSC](../../fpga/processor/compact/cons32_csc.sv) accepts one pair of RAM
+The [CSC](../../fpga/processor/compact/aevum_csc.sv) accepts one pair of RAM
 addresses per eligible 16-byte line. Each list's address generator retains
 its descriptor and counts committed words. The CSC holds a line while the
 ordered MEM port owns the preceding posted write. Source reads bypass
@@ -114,7 +114,7 @@ clocks, so fetch and reply overhead would also need work.
 
 Use the same guest build as 73. Set MICRO to the absolute path of
 native-stack-v6.c32u and GUEST_BUILD to the absolute build directory with
-cons32cc, shell.img, native-stack-v6.c32u and kernel.c32n. The kernel SHA-256
+aevumcc, shell.img, native-stack-v6.c32u and kernel.c32n. The kernel SHA-256
 was `bd72ba7cfe6c2cc7d00b0f6f27569e4e86965f9b23f98a5f6b9c62d424aa537a`.
 The tests shorten cold clear and preload guest RAM.
 

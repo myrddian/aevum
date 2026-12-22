@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-Phase 4 gave CONS-32 eight square-wave voices: whole-Hz frequency, an 8-bit volume, mono output at 32 kHz and a 4,096-sample ring the host drains. That makes bleeps. It cannot play recorded sound, shape a note or place sound in stereo. Games, written in HolyC32 now and in Lisp later, are the main users and need both music and effects.
+Phase 4 gave ÆVUM eight square-wave voices: whole-Hz frequency, an 8-bit volume, mono output at 32 kHz and a 4,096-sample ring the host drains. That makes bleeps. It cannot play recorded sound, shape a note or place sound in stereo. Games, written in HolyC32 now and in Lisp later, are the main users and need both music and effects.
 
 The owner asked for a mix of two classic designs:
 
@@ -44,7 +44,7 @@ The machine must stay reproducible on a MiSTer-class FPGA ([FPGA migration](../.
 
 | Item | Version | What changes |
 | --- | --- | --- |
-| C ABI | v8 | Device layout and stereo `cons32_audio_read`, at 44,100 Hz with 4,096 frames |
+| C ABI | v8 | Device layout and stereo `aevum_audio_read`, at 44,100 Hz with 4,096 frames |
 | Snapshot format | v6 | Device payload v3, including the full sample RAM |
 | Peripherals | v3 | The sound device |
 

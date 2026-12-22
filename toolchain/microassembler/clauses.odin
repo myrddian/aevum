@@ -7,7 +7,7 @@
 package microassembler
 
 import "core:reflect"
-import "cons32:microcode"
+import "aevum:microcode"
 
 // The clause kinds a microword may contain once each, and what the datapath and DISPATCH
 // clauses said about the M field.

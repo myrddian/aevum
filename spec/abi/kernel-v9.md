@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v9
+# ÆVUM kernel ABI v9
 
 On the [V2 board](../devices/mister-compact-v2.md) GraphicsLend(1)
 and SceneLease return KERR_INVALID. The kernel leaves both list banks to
@@ -66,7 +66,7 @@ ruling K3.
 ## Exports
 
 The four exports follow `PipeOutputAttached`, the last [kernel v8](kernel-v8.md#exports)
-export, in this order, so no earlier shim moves. In the profile build, the only one `cons32cc`
+export, in this order, so no earlier shim moves. In the profile build, the only one `aevumcc`
 makes, `PipeOutputAttached` is entry 108 of `kernel_exports` counted from 0, and these are
 entries 109 to 112, including the nine entries from `profile_exports.h`. Their prototypes are in `<kernel.h>`.
 

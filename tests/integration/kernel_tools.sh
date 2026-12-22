@@ -5,7 +5,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: kernel_tools.sh MCP MONITOR CC KERNEL.c32n EXPORTS.c DISK-TOOL SYSTEM-IMG LD KERNEL.o OTHER.o SUPERVISOR.c32n
-# The real kernel in cons32-mcp with the system disk, as run by make test-kernel-tools:
+# The real kernel in aevum-mcp with the system disk, as run by make test-kernel-tools:
 # kernel/console_api.sh checks programs' console calls, kernel/debug.sh runs the kernel-aware MCP
 # tools (crash_report, task_list and symbol_lookup) end to end, kernel/symbols.sh checks the kernel
 # object's symbols in the MCP tools and that OTHER.o, another kernel's object, places none, and

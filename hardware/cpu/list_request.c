@@ -5,7 +5,7 @@
  */
 
 #include "list_internal.h"
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 #include "list_sample.h"
 #include "list_system_console.h"
 #include "list_system_disk.h"
@@ -21,7 +21,7 @@ static uint32_t copy_address(const ListChannel *channel, bool write)
     bool device_source = channel->desc[3] != 0;
     uint32_t base = channel->desc[write != device_source ? 1 : 0];
     if (channel->system_kind == LIST_SYSTEM_DISK && write != device_source) {
-        return base + 4 * (channel->progress % (CONS32_SECTOR_BYTES / 4));
+        return base + 4 * (channel->progress % (AEVUM_SECTOR_BYTES / 4));
     }
     return base + 4 * channel->progress;
 }
@@ -52,7 +52,7 @@ static bool command_request(const ListChannel *channel, ListRequest *request, bo
             !list_move_valid(&channel->config, request->address, graphics_v2)) {
             return false;
         }
-        request->command = CONS32_BUS_WRITE;
+        request->command = AEVUM_BUS_WRITE;
         request->data = channel->pair[1];
         request->priority = (channel->flags & LIST_WAIT_URGENT) ? LIST_URGENT : LIST_NORMAL;
         return true;
@@ -85,7 +85,7 @@ static bool transfer_request(const ListChannel *channel, ListRequest *request, b
     if (copy && channel->progress < channel->desc[2] && copy_descriptor_valid(channel, graphics_v2)) {
         bool write = phase == LIST_PHASE_COPY_WRITE;
         request->address = copy_address(channel, write);
-        request->command = write ? CONS32_BUS_WRITE : CONS32_BUS_READ;
+        request->command = write ? AEVUM_BUS_WRITE : AEVUM_BUS_READ;
         request->data = write ? channel->copy_word : 0;
         return true;
     }
@@ -105,7 +105,7 @@ static bool timed_request(const ListEngine *engine, const ListChannel *channel, 
         return false;
     }
     request->priority = LIST_TIMED;
-    request->command = CONS32_BUS_WRITE;
+    request->command = AEVUM_BUS_WRITE;
     request->address = address;
     request->data = channel->adjacent[1];
     return true;
@@ -120,7 +120,7 @@ bool list_request_for(const ListEngine *engine, uint32_t index, ListRequest *req
     const ListChannel *channel = &engine->channels[index];
     ListRequest candidate = {
         .channel = index, .generation = channel->generation, .phase = channel->phase,
-        .command = CONS32_BUS_READ, .lanes = 15,
+        .command = AEVUM_BUS_READ, .lanes = 15,
     };
     if (!command_request(channel, &candidate, graphics_v2) &&
         !transfer_request(channel, &candidate, graphics_v2) &&
@@ -219,11 +219,11 @@ static void complete_pair(ListChannel *channel, uint32_t phase, uint32_t value)
 
 void list_complete(ListEngine *engine, const ListRequest *request, uint64_t reply)
 {
-    if (!(reply & CONS32_BUS_READY) || !matching_request(engine, request)) {
+    if (!(reply & AEVUM_BUS_READY) || !matching_request(engine, request)) {
         return;
     }
     uint32_t index = request->channel;
-    if (reply & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) {
+    if (reply & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)) {
         list_terminal(engine, index, LIST_ERROR, LIST_ENDPOINT, request->address);
         return;
     }
@@ -246,7 +246,7 @@ void list_complete(ListEngine *engine, const ListRequest *request, uint64_t repl
         channel->copy_word = 0;
         channel->progress++;
         if (channel->system_kind == LIST_SYSTEM_DISK && (channel->config.system_target & LIST_DISK_ADAPTER) &&
-            channel->progress % (CONS32_SECTOR_BYTES / 4) == 0 &&
+            channel->progress % (AEVUM_SECTOR_BYTES / 4) == 0 &&
             (!channel->desc[3] || channel->progress != channel->desc[2])) {
             channel->phase = LIST_PHASE_DISK_WAIT;
         } else if (channel->progress == channel->desc[2]) {

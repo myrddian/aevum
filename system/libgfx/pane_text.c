@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_block.h>
+#include <aevum_block.h>
 
 /* The pane backend's text (spec/abi/libgfx-v2.md). The result is the hardware paths': an opaque
  * background, then the glyph's set bits in the foreground, both in the session's logic mode. In
@@ -14,14 +14,14 @@
  * atlas (pane_atlas.c). In a logic mode, or without heap for an atlas, each glyph row is spread
  * into word masks and written a word at a time. gfx_text_begin's job holds the call: original is
  * the text box, bounds the clipped box, color the foreground, background the background or
- * CONS32_GFX_TRANSPARENT, atlas the slot and index the next glyph. */
+ * AEVUM_GFX_TRANSPARENT, atlas the slot and index the next glyph. */
 
 /* Word w with value v written through logic mode `mode` in the byte lanes that m sets. A macro,
  * since a call for every word of a glyph would cost more than the word's work. */
 #define COMBINE(mode, w, v, m)                                                                   \
-    ((mode) == CONS32_GFX_XOR   ? (w) ^ ((v) & (m))                                              \
-     : (mode) == CONS32_GFX_AND ? (w) & ((v) | ~(m))                                             \
-     : (mode) == CONS32_GFX_OR  ? (w) | ((v) & (m))                                              \
+    ((mode) == AEVUM_GFX_XOR   ? (w) ^ ((v) & (m))                                              \
+     : (mode) == AEVUM_GFX_AND ? (w) & ((v) | ~(m))                                             \
+     : (mode) == AEVUM_GFX_OR  ? (w) | ((v) & (m))                                              \
                                 : (w) ^ (((w) ^ (v)) & (m)))
 
 /* A row's two masks as the three words they cover at byte offset o. */
@@ -49,7 +49,7 @@ static void glyph_masked(const GfxJob *job, uint32_t font, uint32_t address, uin
     const volatile uint8_t *source = gfx_font_source();
     uint32_t mode = gfx_state.logic;
     uint32_t fg = job->color * 0x01010101u;
-    bool opaque = job->background != CONS32_GFX_TRANSPARENT;
+    bool opaque = job->background != AEVUM_GFX_TRANSPARENT;
     uint32_t bg = opaque ? job->background * 0x01010101u : 0u;
     uint32_t o = address & 3u;
     uint32_t cover[3];
@@ -87,15 +87,15 @@ static void glyph_copy(const GfxJob *job, uint32_t glyph, int32_t left, int32_t 
                             (uint32_t)(from - left);
     uint32_t stride = gfx_state.width;
     uint32_t target = gfx_state.raster_base + (uint32_t)box->top * stride + (uint32_t)from;
-    Cons32Rect rect;
-    cons32_rect_set(&rect, (void *)target, source, stride, GFX_GLYPH_WIDTH, (uint32_t)(to - from),
+    AevumRect rect;
+    aevum_rect_set(&rect, (void *)target, source, stride, GFX_GLYPH_WIDTH, (uint32_t)(to - from),
                     (uint32_t)(box->bottom - box->top));
-    if (job->background != CONS32_GFX_TRANSPARENT) {
-        cons32_copy_rect(&rect);
+    if (job->background != AEVUM_GFX_TRANSPARENT) {
+        aevum_copy_rect(&rect);
         return;
     }
     rect.key = gfx_pane_atlas_key(job->color);
-    cons32_copy_rect_key(&rect);
+    aevum_copy_rect_key(&rect);
 }
 
 static void draw_glyph(const GfxJob *job, uint32_t glyph)
@@ -121,7 +121,7 @@ static void draw_glyph(const GfxJob *job, uint32_t glyph)
 
 /* gfx_text_begin in a pane, after its checks and clipping. The box is marked at once, so a
  * cancelled call reports at most the box it might have drawn. */
-Cons32DeviceStatus gfx_pane_text_begin(const GfxBox *text, const GfxBox *clipped, uint32_t length,
+AevumDeviceStatus gfx_pane_text_begin(const GfxBox *text, const GfxBox *clipped, uint32_t length,
                                        uint32_t color, uint32_t background)
 {
     gfx_job_begin(GFX_TEXT);
@@ -132,29 +132,29 @@ Cons32DeviceStatus gfx_pane_text_begin(const GfxBox *text, const GfxBox *clipped
     job->bounds = *clipped;
     job->original = *text;
     job->length = length;
-    job->atlas = gfx_state.logic == CONS32_GFX_REPLACE ? gfx_pane_atlas(color, background)
+    job->atlas = gfx_state.logic == AEVUM_GFX_REPLACE ? gfx_pane_atlas(color, background)
                                                         : GFX_PANE_NO_ATLAS;
     gfx_pane_mark(clipped);
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_pane_text_step(const uint8_t *slice)
+AevumDeviceStatus gfx_pane_text_step(const uint8_t *slice)
 {
     GfxJob *job = &gfx_state.job;
     draw_glyph(job, slice[0]);
     ++job->index;
-    return job->index == job->length ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return job->index == job->length ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
 /* gfx_text: every glyph at once, then the job ends. */
-Cons32DeviceStatus gfx_pane_text_finish(const uint8_t *glyphs)
+AevumDeviceStatus gfx_pane_text_finish(const uint8_t *glyphs)
 {
     GfxJob *job = &gfx_state.job;
     for (; job->index < job->length; ++job->index) {
         draw_glyph(job, glyphs[job->index]);
     }
     job->kind = GFX_NONE;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

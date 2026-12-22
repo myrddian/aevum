@@ -59,7 +59,7 @@ branches. No application needs a replacement STORE after ENDB.
   Explicit input/map scratch readback is lost too. ENDB cannot replace an
   arbitrary scratch copy. Programs needing later readback must retain the
   source in VRAM or RAM, or target the full profile.
-- [x] Keep the library symbol. On compact, return CONS32_DEVICE_FAULT_UNAVAILABLE from
+- [x] Keep the library symbol. On compact, return AEVUM_DEVICE_FAULT_UNAVAILABLE from
   core_store before mutating the draft. Use the existing compact profile
   detection. Preserve full-profile behaviour and tests.
 - [x] Recognize the raw guest encoding and report TRANSFER (7) on execution

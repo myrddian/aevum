@@ -65,7 +65,7 @@ with the distinction between volatile and preserved values in [MIPS calling conv
 [SPARC register windows](https://docs.oracle.com/cd/E26502_01/html/E28387/gentextid-2715.html)
 let a callee work with incoming arguments separately from the caller's locals.
 Here the compiler establishes that separation using verified depths within one file.
-CONS-32 SAVE actually transfers operands to RAM, so it is inappropriate as a
+ÆVUM SAVE actually transfers operands to RAM, so it is inappropriate as a
 routine frame prologue.
 
 Let S be RSP just before CALL. The stack grows toward lower addresses.

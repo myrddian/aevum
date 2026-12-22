@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_WAV_BENCH_FIXTURE_H
-#define CONS32_WAV_BENCH_FIXTURE_H
+#ifndef AEVUM_WAV_BENCH_FIXTURE_H
+#define AEVUM_WAV_BENCH_FIXTURE_H
 
 #include <stdint.h>
 

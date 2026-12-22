@@ -42,24 +42,24 @@ GfxCommand gfx_line_command(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint
         0,
         color,
         gfx_state.logic,
-        CONS32_PACK_XY(x1, y1),
-        CONS32_BLIT_LINE,
+        AEVUM_PACK_XY(x1, y1),
+        AEVUM_BLIT_LINE,
     };
     return command;
 }
 
-static Cons32DeviceStatus begin_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+static AevumDeviceStatus begin_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                                      uint32_t color, bool sleeps)
 {
     if (!gfx_coordinates(x0, y0) || !gfx_coordinates(x1, y1) || color > 255u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_admit(sleeps);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_admit(sleeps);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (gfx_empty(&gfx_state.clip)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (gfx_state.detached) {
         return gfx_state.pane ? gfx_pane_line(x0, y0, x1, y1, color)
@@ -69,10 +69,10 @@ static Cons32DeviceStatus begin_line(int32_t x0, int32_t y0, int32_t x1, int32_t
     gfx_job_begin(GFX_LINE);
     gfx_line_setup(&gfx_state.job, x0, y0, x1, y1, color);
     gfx_state.job.phase = gfx_line_hardware(x0, y0, x1, y1) ? 1u : 0u;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
+AevumDeviceStatus gfx_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
 {
     return begin_line(x0, y0, x1, y1, color, false);
 }
@@ -118,7 +118,7 @@ void gfx_line_advance(GfxJob *job)
     }
 }
 
-Cons32DeviceStatus gfx_line_cpu(GfxJob *job)
+AevumDeviceStatus gfx_line_cpu(GfxJob *job)
 {
     const GfxBox *clip = &gfx_state.clip;
     for (uint32_t n = 0; n < LINE_BATCH; ++n) {
@@ -128,18 +128,18 @@ Cons32DeviceStatus gfx_line_cpu(GfxJob *job)
             gfx_plot(gfx_pixel_address(x, y), job->color);
         }
         if (--job->length == 0) {
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         gfx_line_advance(job);
     }
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
 /* The caller holds interrupts off. A Blitter line is one admitted command. */
-Cons32DeviceStatus gfx_line_step(void)
+AevumDeviceStatus gfx_line_step(void)
 {
     GfxJob *job = &gfx_state.job;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     if (job->admitted) {
         return gfx_guard(false);
     }
@@ -148,21 +148,21 @@ Cons32DeviceStatus gfx_line_step(void)
         GfxCommand command =
             gfx_line_command(ends->left, ends->top, ends->right, ends->bottom, job->color);
         status = gfx_start_command(&command);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         job->admitted = true;
-        job->wait = CONS32_GFX_WAIT_BLIT;
-        return CONS32_DEVICE_PENDING;
+        job->wait = AEVUM_GFX_WAIT_BLIT;
+        return AEVUM_DEVICE_PENDING;
     }
     status = gfx_guard(false);
-    return status == CONS32_DEVICE_OK ? gfx_line_cpu(job) : status;
+    return status == AEVUM_DEVICE_OK ? gfx_line_cpu(job) : status;
 }
 
-Cons32DeviceStatus gfx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
+AevumDeviceStatus gfx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
 {
-    Cons32DeviceStatus status = begin_line(x0, y0, x1, y1, color, true);
-    return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
+    AevumDeviceStatus status = begin_line(x0, y0, x1, y1, color, true);
+    return status == AEVUM_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -38,9 +38,9 @@ static volatile uint32_t spun;
 
 static void tick_in(uint32_t clocks)
 {
-    while (*CONS32_TIMER_REMAINING(0) <= clocks + REARM_MARGIN) {
+    while (*AEVUM_TIMER_REMAINING(0) <= clocks + REARM_MARGIN) {
     }
-    while (*CONS32_TIMER_REMAINING(0) > clocks) {
+    while (*AEVUM_TIMER_REMAINING(0) > clocks) {
     }
 }
 

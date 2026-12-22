@@ -46,7 +46,7 @@ Most sound registers complete in one bus cycle. Factory voice registers, DSP reg
 
 ## Register map
 
-All offsets are hexadecimal from `F005B000`. Use aligned 32-bit accesses. Include [`cons32.h`](../../compiler/runtime/include/cons32.h) for the global registers, [`cons32_compact.h`](../../compiler/runtime/include/cons32_compact.h) for the twelve PCM voices and [`cons32_dsp.h`](../../compiler/runtime/include/cons32_dsp.h) for the DSP port.
+All offsets are hexadecimal from `F005B000`. Use aligned 32-bit accesses. Include [`aevum.h`](../../compiler/runtime/include/aevum.h) for the global registers, [`aevum_compact.h`](../../compiler/runtime/include/aevum_compact.h) for the twelve PCM voices and [`aevum_dsp.h`](../../compiler/runtime/include/aevum_dsp.h) for the DSP port.
 
 | Offset | Name | Access | Meaning |
 |---|---|---|---|
@@ -82,7 +82,7 @@ The [V2 board contract](../../spec/devices/mister-compact-v2.md#sound) gives eve
 
 Sound is a claimed device. In the kernel a task takes ownership with `SoundAcquire`, and LIBSND does this for you in `snd_init`. A program in user mode has no mapping for the sound page: each access faults, and the kernel's sound driver performs it while the program holds the claim ([kernel v17](../../spec/abi/kernel-v17.md)). The claim covers the PCM voices and the synth together. The kernel releases it when the owning task exits, is killed or traps, and it stops playback and disables the filter on the way out. Sample data stays in the store.
 
-There are two ways to drive the device. [LIBSND](../../spec/abi/libsnd-v1.md) is the normal one: it allocates sample memory, keeps an eight-channel allocation policy, plays MOD music and schedules timed effects on the CPU. Direct MMIO through `cons32_compact.h` gives a program all twelve voices and every register.
+There are two ways to drive the device. [LIBSND](../../spec/abi/libsnd-v1.md) is the normal one: it allocates sample memory, keeps an eight-channel allocation policy, plays MOD music and schedules timed effects on the CPU. Direct MMIO through `aevum_compact.h` gives a program all twelve voices and every register.
 
 ### Load samples
 
@@ -118,12 +118,12 @@ The device has one interrupt line, IRQ 5 on the [interrupt controller](../decisi
 
 At power-up the DSP runs the factory instrument: eight oscillator voices with triangle, saw, pulse and noise waveforms, sync, ring modulation and ADSR envelopes, programmed through the registers at `400 + 40n`. LIBSND reaches them through `snd_voice_start` and the effect and clip calls.
 
-A guest instrument replaces the factory voices while it runs. Instruments are written in the DSP's own assembly language and built with the `cons32-dsp` tool, which assembles, checks, disassembles and profiles images:
+A guest instrument replaces the factory voices while it runs. Instruments are written in the DSP's own assembly language and built with the `aevum-dsp` tool, which assembles, checks, disassembles and profiles images:
 
 ```sh
-make build/cons32-dsp
-build/cons32-dsp asm toolchain/dsp/examples/echo.asm -o build/ECHO.DSP
-build/cons32-dsp profile build/ECHO.DSP --schedule
+make build/aevum-dsp
+build/aevum-dsp asm toolchain/dsp/examples/echo.asm -o build/ECHO.DSP
+build/aevum-dsp profile build/ECHO.DSP --schedule
 ```
 
 A revision 2 image is 35,872 bytes: a 32-byte header, 512 instruction words, 256 parameter defaults and 8,192 16-bit wave-table entries, protected by a CRC. From a program, use LIBSND:
@@ -184,7 +184,7 @@ The C17 reference model and the RTL implement the same device, and the tests com
 | PCM voices | `hardware/devices/sound_compact.c` | `fpga/sound/compact/gus12.sv` |
 | Mixer and filter | `sound_output.c`, `sound_filter.c` | `gus_mix.sv` |
 | Synth DSP | `sound_dsp_bus.c`, `sound_dsp_frame.c`, `sound_dsp_isa.c` | `fpga/sound/synth/` |
-| MMIO endpoint | `sound_bus.c` | `cons32_audio_endpoint.sv` |
+| MMIO endpoint | `sound_bus.c` | `aevum_audio_endpoint.sv` |
 | Sample memory | Private state in the machine image | `gus_port.sv` into the SDRAM controller |
 
 The Odin simulator and desktop run the C model and play its output (see [C owns hardware, Odin owns the host](../decisions.md#c-owns-hardware-odin-owns-the-host)). Sound state, including the sample store and DSP state, is part of every snapshot.
@@ -215,9 +215,9 @@ The C model also contains a reference profile with eight length-based sample cha
 | C model | [hardware/devices/](../../hardware/devices/) (`sound_*.c`, `sound_dsp*.c`), [hardware/cpu/list_sample.c](../../hardware/cpu/list_sample.c) |
 | RTL: PCM engine, mixer, endpoint | [fpga/sound/compact/](../../fpga/sound/compact/) |
 | RTL: synth DSP | [fpga/sound/synth/](../../fpga/sound/synth/) |
-| RTL: board wiring and sample SDRAM port | [fpga/io/compact/cons32_csc_media.sv](../../fpga/io/compact/cons32_csc_media.sv), [fpga/memory/compact/cons32_psx_port.sv](../../fpga/memory/compact/cons32_psx_port.sv) |
+| RTL: board wiring and sample SDRAM port | [fpga/io/compact/aevum_csc_media.sv](../../fpga/io/compact/aevum_csc_media.sv), [fpga/memory/compact/aevum_psx_port.sv](../../fpga/memory/compact/aevum_psx_port.sv) |
 | Host audio | [simulator/desktop/audio.odin](../../simulator/desktop/audio.odin), [simulator/monitor/audio.odin](../../simulator/monitor/audio.odin) |
-| Guest headers | [cons32.h](../../compiler/runtime/include/cons32.h), [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h), [cons32_dsp.h](../../compiler/runtime/include/cons32_dsp.h), [cons32_snd.h](../../compiler/runtime/include/cons32_snd.h) |
+| Guest headers | [aevum.h](../../compiler/runtime/include/aevum.h), [aevum_compact.h](../../compiler/runtime/include/aevum_compact.h), [aevum_dsp.h](../../compiler/runtime/include/aevum_dsp.h), [aevum_snd.h](../../compiler/runtime/include/aevum_snd.h) |
 | Kernel ownership and DSP probe | [kernel/sound.c](../../kernel/sound.c) |
 | LIBSND and the shell `DSP` command | [system/libsnd/](../../system/libsnd/), [system/sound/dsp.HC](../../system/sound/dsp.HC) |
 | DSP assembler and examples | [toolchain/dsp/](../../toolchain/dsp/) |

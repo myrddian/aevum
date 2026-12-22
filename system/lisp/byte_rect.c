@@ -8,13 +8,13 @@
 
 #include <string.h>
 
-#if __CONS32_PROFILE__
-#include "../include/cons32_block.h"
+#if __AEVUM_PROFILE__
+#include "../include/aevum_block.h"
 #endif
 
 /* COPY-BYTE-RECT and FILL-BYTE-RECT: rectangles in byte vectors used as 2D byte arrays, a row
  * every stride bytes from a start index (spec/lang/lisp-v1.md#data-operations-and-arithmetic).
- * The CONS-32 runtime moves them with MOVER, MOVEK and FILLR through cons32_block.h; the host
+ * The AEVUM runtime moves them with MOVER, MOVEK and FILLR through aevum_block.h; the host
  * cache builder uses byte loops with the same contract. Every check precedes a mutation, so the
  * instructions' trap 15 cases are Lisp errors here instead. */
 
@@ -97,13 +97,13 @@ static void copy_bytes(const ByteRect *d, const ByteRect *s, uint32_t width, uin
 static bool copy_rect(const ByteRect *d, const ByteRect *s, uint32_t width, uint32_t rows,
                       int32_t key)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (!spans_meet(d, s, width, rows)) {
-        Cons32Rect r;
-        cons32_rect_set(&r, d->base + d->start, s->base + s->start, d->stride, s->stride, width,
+        AevumRect r;
+        aevum_rect_set(&r, d->base + d->start, s->base + s->start, d->stride, s->stride, width,
                         rows);
         r.key = (uint32_t)key;
-        return (key < 0 ? cons32_copy_rect(&r) : cons32_copy_rect_key(&r)) == 0;
+        return (key < 0 ? aevum_copy_rect(&r) : aevum_copy_rect_key(&r)) == 0;
     }
 #endif
     copy_bytes(d, s, width, rows, key);
@@ -112,11 +112,11 @@ static bool copy_rect(const ByteRect *d, const ByteRect *s, uint32_t width, uint
 
 static bool fill_rect(const ByteRect *d, uint32_t width, uint32_t rows, uint32_t value)
 {
-#if __CONS32_PROFILE__
-    Cons32Rect r;
-    cons32_rect_set(&r, d->base + d->start, NULL, d->stride, 0, width, rows);
+#if __AEVUM_PROFILE__
+    AevumRect r;
+    aevum_rect_set(&r, d->base + d->start, NULL, d->stride, 0, width, rows);
     r.src = value;
-    return cons32_fill_rect(&r) == 0;
+    return aevum_fill_rect(&r) == 0;
 #else
     for (uint32_t i = 0; i < rows; i++) {
         memset(d->base + d->start + i * d->stride, (int)value, width);

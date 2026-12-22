@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SEQBENCH_AV_TRACE_H
-#define CONS32_SEQBENCH_AV_TRACE_H
+#ifndef AEVUM_SEQBENCH_AV_TRACE_H
+#define AEVUM_SEQBENCH_AV_TRACE_H
 
 #include "cpu_test.h"
 
-#if CONS32_ABI_VERSION >= 19
+#if AEVUM_ABI_VERSION >= 19
 typedef struct {
     uint32_t grants[4];
     uint32_t pcm_words, stage_words, fifo_min, parked, extra_presentations;

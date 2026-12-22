@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_FIXED_SINE_H
-#define CONS32_LISP_FIXED_SINE_H
+#ifndef AEVUM_LISP_FIXED_SINE_H
+#define AEVUM_LISP_FIXED_SINE_H
 
 /* Round 65536 * sin(pi * index / 512) to nearest, ties to even. The other
  * quadrants reflect or negate these values, preserving the exact cardinals. */

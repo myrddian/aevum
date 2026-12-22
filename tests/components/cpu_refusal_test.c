@@ -62,44 +62,44 @@ static void flagged_reply_and_saturation(void)
     emit(&program, write_context(11, M_ZERO));
 
     Bench bench;
-    bench_init_profile(&bench, &program, CONS32_BUS_PROFILE_V5_1);
-    uint64_t *words = calloc(CONS32_CPU_SNAPSHOT_WORDS, sizeof *words);
+    bench_init_profile(&bench, &program, AEVUM_BUS_PROFILE_V5_1);
+    uint64_t *words = calloc(AEVUM_CPU_SNAPSHOT_WORDS, sizeof *words);
     assert(words);
-    cons32_cpu_save(bench.cpu, words);
-    assert(cons32_cpu_restore(bench.cpu, words) == 1);
-    assert(bench_observe(&bench, CONS32_FAULT_CONTROL) == 1);
+    aevum_cpu_save(bench.cpu, words);
+    assert(aevum_cpu_restore(bench.cpu, words) == 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_CONTROL) == 1);
     /* A peripheral refusal retires on the first response edge, after one issue edge. */
     assert(run_edges(&bench, refused + 2) == refused + 2);
-    assert(bench_observe(&bench, CONS32_FAULT_COUNT) == 0);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == refused);
+    assert(bench_observe(&bench, AEVUM_FAULT_COUNT) == 0);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == refused);
     assert(run_edges(&bench, 1) == 1);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == refused + 1);
-    assert(bench_observe(&bench, CONS32_FAULT_COUNT) == 1);
-    assert(bench.log[0].response & CONS32_BUS_REFUSED);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == refused + 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_COUNT) == 1);
+    assert(bench.log[0].response & AEVUM_BUS_REFUSED);
     assert(bench.log[0].waited == 0);
     assert(bench_a(&bench, 3) == UINT32_MAX);
 
-    cons32_cpu_save(bench.cpu, words);
+    aevum_cpu_save(bench.cpu, words);
     assert(words[41] == 1 && words[42] == 1 && words[43] == IRQ_ACK);
     assert(run_edges(&bench, 100) < 100);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_a(&bench, 4) == CONS32_REFUSAL_DIRECTION);
-    assert(bench_a(&bench, 5) == CONS32_RAM_BYTES && bench_a(&bench, 6) == 0);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_a(&bench, 4) == AEVUM_REFUSAL_DIRECTION);
+    assert(bench_a(&bench, 5) == AEVUM_RAM_BYTES && bench_a(&bench, 6) == 0);
     assert(bench_a(&bench, 7) == UINT32_MAX && bench_a(&bench, 8) == UINT32_MAX);
-    assert(bench_a(&bench, 9) == IRQ_ACK && bench_a(&bench, 10) == CONS32_REFUSAL_DIRECTION);
-    assert(bench_observe(&bench, CONS32_FAULT_COUNT) == 0);
-    assert(bench_observe(&bench, CONS32_FAULT_FIRST) == 0);
-    assert(bench_observe(&bench, CONS32_FAULT_KIND) == 0);
+    assert(bench_a(&bench, 9) == IRQ_ACK && bench_a(&bench, 10) == AEVUM_REFUSAL_DIRECTION);
+    assert(bench_observe(&bench, AEVUM_FAULT_COUNT) == 0);
+    assert(bench_observe(&bench, AEVUM_FAULT_FIRST) == 0);
+    assert(bench_observe(&bench, AEVUM_FAULT_KIND) == 0);
 
-    assert(cons32_cpu_restore(bench.cpu, words) == 1);
-    assert(bench_observe(&bench, CONS32_FAULT_REPLY) == CONS32_REFUSAL_DIRECTION);
+    assert(aevum_cpu_restore(bench.cpu, words) == 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_REPLY) == AEVUM_REFUSAL_DIRECTION);
     words[46] = 0x108; /* Not a defined cause. */
-    assert(cons32_cpu_restore(bench.cpu, words) == 0);
-    assert(bench_observe(&bench, CONS32_FAULT_REPLY) == CONS32_REFUSAL_DIRECTION);
-    cons32_cpu_reset(bench.cpu);
-    assert(bench_observe(&bench, CONS32_BUS_PROFILE) == 1);
-    assert(bench_observe(&bench, CONS32_FAULT_CONTROL) == 1);
-    assert(bench_observe(&bench, CONS32_FAULT_REPLY) == 0);
+    assert(aevum_cpu_restore(bench.cpu, words) == 0);
+    assert(bench_observe(&bench, AEVUM_FAULT_REPLY) == AEVUM_REFUSAL_DIRECTION);
+    aevum_cpu_reset(bench.cpu);
+    assert(bench_observe(&bench, AEVUM_BUS_PROFILE) == 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_CONTROL) == 1);
+    assert(bench_observe(&bench, AEVUM_FAULT_REPLY) == 0);
     free(words);
     bench_free(&bench);
 }
@@ -141,17 +141,17 @@ static void run_native_case(const uint16_t *code, uint32_t count, uint32_t expec
     Program program;
     native_fixture(&program);
     Bench bench;
-    bench_init_profile(&bench, &program, CONS32_BUS_PROFILE_V5_1);
+    bench_init_profile(&bench, &program, AEVUM_BUS_PROFILE_V5_1);
     poke_slots(&bench, 0, code, count);
     assert(run_edges(&bench, 120) < 120);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_FAULT_ADDRESS) == expected_address);
-    assert(bench_observe(&bench, CONS32_FAULT_CAUSE) == expected_cause);
-    assert(bench_observe(&bench, CONS32_FAULT_COUNT) == (expected_cause != 0));
-    assert(bench_observe(&bench, CONS32_FAULT_REPLY) == 0);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_FAULT_ADDRESS) == expected_address);
+    assert(bench_observe(&bench, AEVUM_FAULT_CAUSE) == expected_cause);
+    assert(bench_observe(&bench, AEVUM_FAULT_COUNT) == (expected_cause != 0));
+    assert(bench_observe(&bench, AEVUM_FAULT_REPLY) == 0);
     assert(bench_a(&bench, 2) == expected_cause && bench_a(&bench, 7) == expected_cause);
     if (expected_cause != 0) {
-        assert(bench_observe(&bench, CONS32_TOS) == expected_address);
+        assert(bench_observe(&bench, AEVUM_TOS) == expected_address);
     }
     bench_free(&bench);
 }
@@ -169,7 +169,7 @@ static void strict_vector_and_implicit_refusals(void)
         OP_CONTROL_OFF, OP_VECTOR_ON, LONG_SLOTS(OP_SET_RS_BASE, IRQ_ACK + 4),
         LONG_SLOTS(OP_SET_RSP, IRQ_ACK), OP_POP_RSP, OP_HALT,
     };
-    run_native_case(strict, sizeof strict / sizeof *strict, IRQ_ACK, CONS32_REFUSAL_DIRECTION);
+    run_native_case(strict, sizeof strict / sizeof *strict, IRQ_ACK, AEVUM_REFUSAL_DIRECTION);
     run_native_case(ordinary, sizeof ordinary / sizeof *ordinary, 0x1000000, 0);
     run_native_case(prefetch, sizeof prefetch / sizeof *prefetch, IRQ_ACK, 0);
     run_native_case(stack_fill, sizeof stack_fill / sizeof *stack_fill, IRQ_ACK, 0);
@@ -183,17 +183,17 @@ static void profile_validation(void)
     uint64_t indexed = mw(read_context(18, 0));
     program.control[0] = indexed;
     Microinstruction decoded;
-    assert(cons32_decode(indexed, &decoded));
-    assert(!cons32_decode(mw(read_context(10, 0)), &decoded));
-    assert(!cons32_decode(mw(write_context(18, M_ZERO)), &decoded));
-    void *cpu = calloc(1, cons32_cpu_size());
+    assert(aevum_decode(indexed, &decoded));
+    assert(!aevum_decode(mw(read_context(10, 0)), &decoded));
+    assert(!aevum_decode(mw(write_context(18, M_ZERO)), &decoded));
+    void *cpu = calloc(1, aevum_cpu_size());
     assert(cpu);
-    cons32_cpu_init(cpu);
-    assert(cons32_cpu_load_program(cpu, program.control, program.dispatch));
-    assert(!cons32_cpu_load_program_profile(cpu, program.control, program.dispatch, 0));
-    assert(!cons32_cpu_load_program_profile(cpu, program.control, program.dispatch, 2));
-    assert(cons32_cpu_load_program_profile(cpu, program.control, program.dispatch, 1));
-    assert(cons32_cpu_write_control(cpu, 0, indexed));
+    aevum_cpu_init(cpu);
+    assert(aevum_cpu_load_program(cpu, program.control, program.dispatch));
+    assert(!aevum_cpu_load_program_profile(cpu, program.control, program.dispatch, 0));
+    assert(!aevum_cpu_load_program_profile(cpu, program.control, program.dispatch, 2));
+    assert(aevum_cpu_load_program_profile(cpu, program.control, program.dispatch, 1));
+    assert(aevum_cpu_write_control(cpu, 0, indexed));
     free(cpu);
 }
 

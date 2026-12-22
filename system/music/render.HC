@@ -190,10 +190,10 @@ static U0 Head(U8 *page, I32 i)
         I32 x = GRID_X + i * COL;
         Box(x, 112, COL, 24, 11);
         Number(x + 4 + (i % 2) * 2, 116, i + 1, 2, 0, 11);
-        Cons32Rect stripe;
-        cons32_rect_set(&stripe, page + GRID_Y * WIDTH + x, NULL, WIDTH, 0, 2, ROW * KEYS);
+        AevumRect stripe;
+        aevum_rect_set(&stripe, page + GRID_Y * WIDTH + x, NULL, WIDTH, 0, 2, ROW * KEYS);
         stripe.src = 11;
-        cons32_fill_rect(&stripe);
+        aevum_fill_rect(&stripe);
     }
 }
 
@@ -206,10 +206,10 @@ static I32 HeadPatch(U8 *page, I32 first, I32 last, I32 step)
 {
     I32 x = (GRID_X + first * COL) & ~3;
     I32 end = (GRID_X + (last + 1) * COL + 3) & ~3;
-    Cons32Rect patch;
+    AevumRect patch;
     I32 at = 112 * WIDTH + x;
-    cons32_rect_set(&patch, page + at, (U8 *)roll + at, WIDTH, WIDTH, end - x, GRID_Y + KEYS * ROW - 112);
-    cons32_copy_rect(&patch);
+    aevum_rect_set(&patch, page + at, (U8 *)roll + at, WIDTH, WIDTH, end - x, GRID_Y + KEYS * ROW - 112);
+    aevum_copy_rect(&patch);
     Head(page, step);
     if (controls_dirty && !button_sent) {
         Button(0, 6, playing ? "LIVE" : "PLAY", 0, 11);

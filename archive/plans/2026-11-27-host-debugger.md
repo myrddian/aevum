@@ -21,7 +21,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A CADR-style debug window inside `cons32-desktop`. A key opens it. It shows the running machine in tiled panes (disassembly, CPU, memory, stacks, tasks) and lets a person pause, step and break, without changing what the machine computes.
+**Goal:** A CADR-style debug window inside `aevum-desktop`. A key opens it. It shows the running machine in tiled panes (disassembly, CPU, memory, stacks, tasks) and lets a person pause, step and break, without changing what the machine computes.
 
 **Architecture:** There are three layers.
 - **`simulator/debugview` (package `debugview`)** is the one interface the panels use to read and drive the machine. It wraps the existing `machine` debug and kernel procedures and the shared disassembler.
@@ -84,14 +84,14 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Test: `native/disassemble_test.odin`, the existing `tests/integration/native.sh`
 
 **Interfaces:**
-- Produces `native.disassemble(code: []byte, pc, version: int, buffer: []byte) -> (text: string, size: int)`. This is today's `disassemble_at`, moved unchanged, so `cons32-native dis` output stays byte-identical. It also produces `native.Instruction_Text { mnemonic: string, operand: Maybe(u32), size: int, valid: bool }` through `native.describe(code, pc, version) -> Instruction_Text`, so panes can lay out columns and label operands without parsing text.
-- Produces `build/font8x16.bin`: 256 glyphs × 16 rows, one byte per row with bit 7 leftmost. `cons32-fontgen --bin` writes it from `assets/font8x16.txt`.
+- Produces `native.disassemble(code: []byte, pc, version: int, buffer: []byte) -> (text: string, size: int)`. This is today's `disassemble_at`, moved unchanged, so `aevum-native dis` output stays byte-identical. It also produces `native.Instruction_Text { mnemonic: string, operand: Maybe(u32), size: int, valid: bool }` through `native.describe(code, pc, version) -> Instruction_Text`, so panes can lay out columns and label operands without parsing text.
+- Produces `build/font8x16.bin`: 256 glyphs × 16 rows, one byte per row with bit 7 leftmost. `aevum-fontgen --bin` writes it from `assets/font8x16.txt`.
 
 - [x] **Step 1: Write failing tests.**
   - `disassemble_test.odin`: every v3 opcode decodes and renders as the old output did. A context operand above 7 renders as `.word`. `describe` reports the operand and the size.
   - A Makefile check that `build/font8x16.bin` is exactly 4,096 bytes and matches glyph 'A' from the text file.
 - [x] **Step 2: Run** `make test-native`. Expected: FAIL.
-- [x] **Step 3: Implement.** Move the code, do not copy it, and make `cons32-native` call `native.disassemble`.
+- [x] **Step 3: Implement.** Move the code, do not copy it, and make `aevum-native` call `native.disassemble`.
 - [x] **Step 4: Run** `make test`. Expected: PASS, with `native.sh` output unchanged.
 - [x] **Step 5: Commit** `native: shared disassembler; fontgen binary font`.
 
@@ -232,7 +232,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - An Odin test of the event adapter shows that while debug has focus, a key goes to `debugui.Input` and none goes to `machine.push_key` (Review Focus 5).
 - [x] **Step 2: Run** `make test-desktop`. Expected: FAIL.
 - [x] **Step 3: Implement.**
-- [x] **Step 4: Run** `make test` and `make test-desktop`. Expected: PASS. Also run `build/cons32-desktop --debug --disk build/system.img build/kernel.c32n` by hand and note what you saw in the report.
+- [x] **Step 4: Run** `make test` and `make test-desktop`. Expected: PASS. Also run `build/aevum-desktop --debug --disk build/system.img build/kernel.c32n` by hand and note what you saw in the report.
 - [x] **Step 5: Commit** `desktop: the debug window`.
 
 <!--

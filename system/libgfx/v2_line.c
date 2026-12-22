@@ -45,31 +45,31 @@ static bool window_line(const GfxBox *ends, const GfxBox *clip)
            fits_half(ends->right - clip->left) && fits_half(ends->bottom - clip->top);
 }
 
-static Cons32DeviceStatus line_transfer(const GfxJob *job)
+static AevumDeviceStatus line_transfer(const GfxJob *job)
 {
     const GfxBox *clip = &gfx_state.clip;
     const GfxBox *ends = &job->original;
     GfxSurface window = gfx2_window_surface(clip);
     Gfx2Transfer line = {GFX2_OP_LINE, 0, 0, 0,
-                         CONS32_PACK_XY(ends->left - clip->left, ends->top - clip->top), 0,
+                         AEVUM_PACK_XY(ends->left - clip->left, ends->top - clip->top), 0,
                          job->color, gfx_state.logic,
-                         CONS32_PACK_XY(ends->right - clip->left, ends->bottom - clip->top)};
+                         AEVUM_PACK_XY(ends->right - clip->left, ends->bottom - clip->top)};
 
     return gfx2_record_on(&line, NULL, &window, false);
 }
 
 /* Records the run gathered in job->bounds, if there is one. Busy leaves it for the next step.
  * In a walk the run is counted, and appended once the walk has its reservation. */
-static Cons32DeviceStatus run_record(GfxJob *job, RunWalk *walk)
+static AevumDeviceStatus run_record(GfxJob *job, RunWalk *walk)
 {
     const GfxBox *run = &job->bounds;
     Gfx2Transfer fill = {GFX2_OP_FILL, 0, GFX2_SLOT_RASTER, 0,
-                         CONS32_PACK_XY(run->left, run->top),
-                         CONS32_PACK_XY(run->right - run->left, run->bottom - run->top),
+                         AEVUM_PACK_XY(run->left, run->top),
+                         AEVUM_PACK_XY(run->right - run->left, run->bottom - run->top),
                          job->color, gfx_state.logic, 0};
 
     if (gfx_empty(run)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     uint32_t charge = gfx2_charge(&fill);
     if (walk != NULL) {
@@ -79,10 +79,10 @@ static Cons32DeviceStatus run_record(GfxJob *job, RunWalk *walk)
             gfx2_append(&fill, charge);
         }
         job->bounds = gfx_box(0, 0, 0, 0);
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32DeviceStatus status = gfx2_reserve(1, charge, false);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx2_reserve(1, charge, false);
+    if (status == AEVUM_DEVICE_OK) {
         gfx2_append(&fill, charge);
         job->bounds = gfx_box(0, 0, 0, 0);
         job->admitted = true; /* part of the line is recorded: the call can no longer be busy */
@@ -113,7 +113,7 @@ static void run_add(GfxBox *run, int32_t x, int32_t y)
 
 /* Up to LINE_STEPS pixels of the stepper, or all of them in a walk. The pixel at (job->x,
  * job->y) is taken only once the run before it is recorded, so a busy batch repeats nothing. */
-static Cons32DeviceStatus line_runs(GfxJob *job, RunWalk *walk)
+static AevumDeviceStatus line_runs(GfxJob *job, RunWalk *walk)
 {
     const GfxBox *clip = &gfx_state.clip;
 
@@ -130,8 +130,8 @@ static Cons32DeviceStatus line_runs(GfxJob *job, RunWalk *walk)
             walk->first = *job;
         }
         if (!(inside && run_joins(job, x, y))) {
-            Cons32DeviceStatus status = run_record(job, walk);
-            if (status != CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = run_record(job, walk);
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         }
@@ -142,18 +142,18 @@ static Cons32DeviceStatus line_runs(GfxJob *job, RunWalk *walk)
             gfx_line_advance(job);
         }
     }
-    return job->length != 0 ? CONS32_DEVICE_PENDING : run_record(job, walk);
+    return job->length != 0 ? AEVUM_DEVICE_PENDING : run_record(job, walk);
 }
 
 /* The stepped line of a caller with interrupts off, which cannot wait for a frame between two
- * parts of it: all its runs in one batch, or CONS32_DEVICE_BUSY with none recorded. A line with
+ * parts of it: all its runs in one batch, or AEVUM_DEVICE_BUSY with none recorded. A line with
  * more runs than an empty batch holds is busy every time. The first pass steps the job itself up
  * to the clip's far side, and the second only the pixels inside, from the kept state. A line
  * that misses the clip has no second pass. */
-static Cons32DeviceStatus line_whole(GfxJob *job)
+static AevumDeviceStatus line_whole(GfxJob *job)
 {
     RunWalk walk;
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     walk.append = false;
     walk.entered = false;
@@ -162,7 +162,7 @@ static Cons32DeviceStatus line_whole(GfxJob *job)
     (void)line_runs(job, &walk);
     if (walk.count != 0) {
         status = gfx2_reserve(walk.count, walk.cost, false);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             walk.append = true;
             (void)line_runs(&walk.first, &walk);
         }
@@ -171,7 +171,7 @@ static Cons32DeviceStatus line_whole(GfxJob *job)
     return status;
 }
 
-Cons32DeviceStatus gfx2_line_step(void)
+AevumDeviceStatus gfx2_line_step(void)
 {
     GfxJob *job = &gfx_state.job;
 
@@ -179,10 +179,10 @@ Cons32DeviceStatus gfx2_line_step(void)
 }
 
 /* gfx_line_begin after its shared checks. The job keeps the end points and the stepper's state. */
-Cons32DeviceStatus gfx2_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
+AevumDeviceStatus gfx2_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
 {
     if (gfx_empty(&gfx_state.clip)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     gfx_job_begin(GFX_DRAW2);
     gfx_line_setup(&gfx_state.job, x0, y0, x1, y1, color);

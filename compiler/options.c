@@ -12,16 +12,16 @@
 #include <string.h>
 
 /* Standalone builds use SSA. The Makefile can select the backend for a whole system build. */
-#ifndef CONS32CC_SSA_DEFAULT
-#define CONS32CC_SSA_DEFAULT 1
+#ifndef AEVUMCC_SSA_DEFAULT
+#define AEVUMCC_SSA_DEFAULT 1
 #endif
 
 /* Command-line parsing: the options, their arguments and the combinations that are refused. */
 
 const char options_usage[] =
-    "usage: cons32cc [-HC | -std=c] [-S | -E] [--check] [-nostart] [-I dir]... [-o out]\n"
+    "usage: aevumcc [-HC | -std=c] [-S | -E] [--check] [-nostart] [-I dir]... [-o out]\n"
     "                file\n"
-    "       cons32cc --compile-all [options] file...\n"
+    "       aevumcc --compile-all [options] file...\n"
     "  (default) write an ELF relocatable object of the one file, without the runtime: FILE.o\n"
     "  --compile-all  compile all the files as one program and write a C32N image\n"
     "  -c        accepted and ignored; with --compile-all, write an ELF object of all the files\n"
@@ -60,7 +60,7 @@ static int add_path(const char **list, int *count, int capacity, const char *pat
 static int parse_isa(Options *opt, const char *value)
 {
     if (strcmp(value, "7") == 0) {
-        opt->isa = CONS32_ISA_V7;
+        opt->isa = AEVUM_ISA_V7;
         return 1;
     }
     diag_error(NULL, 0, 0, "--isa must be 7");
@@ -186,8 +186,8 @@ int options_parse(Options *opt, int argc, char **argv)
 {
     int i = 1;
 
-    opt->isa = CONS32_ISA_V7;
-    opt->ssa = CONS32CC_SSA_DEFAULT;
+    opt->isa = AEVUM_ISA_V7;
+    opt->ssa = AEVUMCC_SSA_DEFAULT;
     while (i < argc) {
         int used;
 

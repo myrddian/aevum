@@ -86,8 +86,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
         shutil.copyfile("build/desktop-v2.img", disk)
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-same", "/BIN/SAME"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-same", "/BIN/SAME"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Term(m)
             t.step(10)
             task = max(t.task_ids("TERM"))

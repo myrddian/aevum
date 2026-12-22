@@ -47,7 +47,7 @@ a window from the GUI command line. The standard run target uses a volatile disk
 
 From either shell, run `music -play /WORK/TUNE.MUS` and press Q to stop.
 For an in-game loop, save the starter and compile the included example
-inside CONS-32.
+inside ÆVUM.
 
 ```text
 cc -I /DEMO -o /WORK/LOOP.O /DEMO/LOOP.C

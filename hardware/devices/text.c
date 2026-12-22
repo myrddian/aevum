@@ -8,24 +8,24 @@
 
 #include "font8x16.h"
 
-_Static_assert(sizeof cons32_boot_font == CONS32_FONT_BYTES, "Boot font fills font RAM");
+_Static_assert(sizeof aevum_boot_font == AEVUM_FONT_BYTES, "Boot font fills font RAM");
 
 const uint8_t *text_boot_font(void)
 {
-    return cons32_boot_font;
+    return aevum_boot_font;
 }
 
 void text_reset(uint8_t *state)
 {
     /* The text plane starts as blank light gray on black. The boot font fills font RAM. */
-    uint8_t *text = state + CONS32_TEXT_OFFSET;
-    for (uint32_t cell = 0; cell < CONS32_TEXT_COLUMNS * CONS32_TEXT_ROWS; cell++) {
+    uint8_t *text = state + AEVUM_TEXT_OFFSET;
+    for (uint32_t cell = 0; cell < AEVUM_TEXT_COLUMNS * AEVUM_TEXT_ROWS; cell++) {
         text[2 * cell] = 0x20;
         text[2 * cell + 1] = 0x07;
     }
-    uint8_t *font = state + CONS32_FONT_OFFSET;
-    for (uint32_t i = 0; i < CONS32_FONT_BYTES; i++) {
-        font[i] = cons32_boot_font[i];
+    uint8_t *font = state + AEVUM_FONT_OFFSET;
+    for (uint32_t i = 0; i < AEVUM_FONT_BYTES; i++) {
+        font[i] = aevum_boot_font[i];
     }
     reg_write(state, CURSOR_STYLE, graphics_is_compact(state) ? 0 : CURSOR_STYLE_RESET);
 }
@@ -39,11 +39,11 @@ uint64_t text_register_access(uint8_t *state, uint32_t offset, bool write, uint3
     }
     uint32_t slot = index[offset / 4];
     if (!write) {
-        return CONS32_BUS_READY | reg_read(state, slot);
+        return AEVUM_BUS_READY | reg_read(state, slot);
     }
     if (graphics_is_compact(state)) {
         reg_write(state, slot, data & (slot == MODE ? 3u : 0xffffu));
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
     if (slot == MODE) {
         if (data >= TEXT_MODES) {
@@ -53,7 +53,7 @@ uint64_t text_register_access(uint8_t *state, uint32_t offset, bool write, uint3
     } else {
         reg_write(state, slot, slot == CURSOR_STYLE ? (data & 0xff03) : (data & 0xffff));
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

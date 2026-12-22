@@ -7,7 +7,7 @@
 package microassembler
 
 import "core:testing"
-import "cons32:microcode"
+import "aevum:microcode"
 
 @(test)
 indexed_context_and_dispatch_replacement :: proc(t: ^testing.T) {

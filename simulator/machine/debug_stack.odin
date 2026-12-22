@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 MAX_STACK_ENTRIES :: 256
 MAX_FRAMES :: 64
@@ -20,7 +20,7 @@ Call_Frame :: struct {
 // Expose only the live operand file, top first. Saved frames remain in RAM.
 read_data_stack :: proc(machine: ^Machine, max: int) -> []u32 {
 	state := machine.cpu_state
-	if cpu.cons32_cpu_observe(state, .Native_Mode) == 0 {
+	if cpu.aevum_cpu_observe(state, .Native_Mode) == 0 {
 		return nil
 	}
 	depth := int(observe(state, .Buffered))
@@ -28,7 +28,7 @@ read_data_stack :: proc(machine: ^Machine, max: int) -> []u32 {
 	values := make([dynamic]u32, 0, count)
 	for index in 0..<count {
 		value: u32
-		if !cpu.cons32_cpu_stack_buffer(state, u32(index), &value) {
+		if !cpu.aevum_cpu_stack_buffer(state, u32(index), &value) {
 			break
 		}
 		append(&values, value)
@@ -42,11 +42,11 @@ read_data_stack :: proc(machine: ^Machine, max: int) -> []u32 {
 frame_chain :: proc(machine: ^Machine, max: int) -> []Call_Frame {
 	state := machine.cpu_state
 	frames := make([dynamic]Call_Frame, 0, min(max, MAX_FRAMES))
-	if cpu.cons32_cpu_observe(state, .Native_Mode) == 0 {
+	if cpu.aevum_cpu_observe(state, .Native_Mode) == 0 {
 		return frames[:]
 	}
 	base := observe(state, .RS_Base)
-	fp := cpu.cons32_cpu_read_scratch(state, .A, 12)
+	fp := cpu.aevum_cpu_read_scratch(state, .A, 12)
 	for len(frames) < min(max, MAX_FRAMES) && fp < base {
 		saved, saved_ok := peek_ram_word(machine, fp)
 		address, address_ok := peek_ram_word(machine, fp + 4)
@@ -71,11 +71,11 @@ frame_chain :: proc(machine: ^Machine, max: int) -> []Call_Frame {
 call_chain :: proc(machine: ^Machine, max: int) -> []Call_Frame {
 	state := machine.cpu_state
 	frames := make([dynamic]Call_Frame, 0, min(max, MAX_FRAMES))
-	if cpu.cons32_cpu_observe(state, .Native_Mode) == 0 {
+	if cpu.aevum_cpu_observe(state, .Native_Mode) == 0 {
 		return frames[:]
 	}
 	base := observe(state, .RS_Base)
-	fp := cpu.cons32_cpu_read_scratch(state, .A, 12)
+	fp := cpu.aevum_cpu_read_scratch(state, .A, 12)
 	for at := observe(state, .RSP); at + 4 <= base && len(frames) < min(max, MAX_FRAMES); at += 4 {
 		word, ok := peek_ram_word(machine, at)
 		if !ok {

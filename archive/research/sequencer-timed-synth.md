@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Timed synth phrase on CONS-32
+# Timed synth phrase on ÆVUM
 
 The packaged LIBSND path and a single developer list applied seven pitch,
 volume and gate changes one guest edge after their scheduled targets in both
@@ -27,7 +27,7 @@ then run the six variants. The experiment used ABI 19 from the merged
 sequencer tree at `a28ee4d` with the benchmark files below.
 
 ```sh
-make build/kernel.c32n build/system.img build/libsnd.o build/libc.o build/libcons32.a
+make build/kernel.c32n build/system.img build/libsnd.o build/libc.o build/libaevum.a
 mkdir -p build/sequencer-synth
 sh tests/benchmarks/sequencer-synth.sh > build/sequencer-synth/results.tsv
 ```

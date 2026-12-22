@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Sample-timed synth automation on CONS-32
+# Sample-timed synth automation on ÆVUM
 
 Sample WAIT mode 6 changed the requested mixed sample in all 32 timed
 transitions across four CPU and mixer-phase cases. Phase-calibrated edge
@@ -68,7 +68,7 @@ v1 reservation contract.
 Run from the repository root on the sequencer runtime merged at `a28ee4d`.
 
 ```sh
-make build/libcons32.a
+make build/libaevum.a
 mkdir -p build/sequencer-sample
 sh tests/benchmarks/sequencer-sample.sh > build/sequencer-sample/results.tsv
 cmp build/sequencer-sample/results.tsv archive/research/sequencer-sample-timing.tsv

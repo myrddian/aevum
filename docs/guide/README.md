@@ -17,6 +17,6 @@ How to use ÆVUM. For how it works, read the [hardware](../hardware/README.md) a
 | [Lisp](lisp.md) | The REPL, EMACS, graphics and sound modules, and saved worlds |
 | [Games and demos](games-and-demos.md) | What to run, and how to play Railball and Robo Maze |
 | [V2 graphics SDK](graphics-sdk.md) | Which graphics library to link, with tests and benches |
-| [Compiler options](compiler-options.md) | Every `cons32cc` option, the runtime and the console |
+| [Compiler options](compiler-options.md) | Every `aevumcc` option, the runtime and the console |
 | [Debugging and profiling](debugging.md) | The debugger window, profiles, snapshots and graphics profiles |
 | [MCP](mcp.md) | Connecting a client, and every tool |

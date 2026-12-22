@@ -5,10 +5,10 @@
  * redistribution.
  */
 
-#ifndef CONS32_CORE_INTERNAL_H
-#define CONS32_CORE_INTERNAL_H
+#ifndef AEVUM_CORE_INTERNAL_H
+#define AEVUM_CORE_INTERNAL_H
 
-#include <cons32_gfxcore.h>
+#include <aevum_gfxcore.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -34,8 +34,8 @@ uint32_t gc_output(void);
 bool gc_view(CoreView view, CoreSurface *out);
 CoreResource gc_resource(CoreView view);
 CoreView gc_borrow(CoreView parent, CoreRect bounds);
-Cons32DeviceStatus gc_pin_status(CoreResource resource);
-Cons32DeviceStatus gc_font_read(uint8_t *bytes);
+AevumDeviceStatus gc_pin_status(CoreResource resource);
+AevumDeviceStatus gc_font_read(uint8_t *bytes);
 
 void gc_mark(GcMark *mark);
 void gc_rollback(const GcMark *mark);

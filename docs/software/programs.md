@@ -19,7 +19,7 @@ The build produces two standard system disks. Both hold the same files and diffe
 | `build/shell.img` | `SESSION=/BIN/SHELL`, then `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` for the GUI | Boots the console shell. Type `gui` to start the desktop from it. `make run-shell` starts it. |
 | `build/liquid.img`, `build/afterglow.img`, `build/overtone.img`, `build/patchbay.img` | As `shell.img` | Copies of the shell disk for the demo targets. The matching `*-demo.img` sets the demo itself as the session program. |
 
-The host tool `build/cons32-disk` formats each image and copies files into it, in the `build/system-v1.img` and `build/system-v2.img` rules of the [Makefile](../../Makefile) and in [make/gui.mk](../../make/gui.mk). The [toolchain page](toolchain.md) describes that tool.
+The host tool `build/aevum-disk` formats each image and copies files into it, in the `build/system-v1.img` and `build/system-v2.img` rules of the [Makefile](../../Makefile) and in [make/gui.mk](../../make/gui.mk). The [toolchain page](toolchain.md) describes that tool.
 
 `make CC=clang split-images` also builds the board's three-disk set ([make/volumes.mk](../../make/volumes.mk)):
 
@@ -29,7 +29,7 @@ The host tool `build/cons32-disk` formats each image and copies files into it, i
 | `build/system0.vhd` | 1 | `/` | A copy of `default.img`: `/BIN`, `/SYS` and the rest |
 | `build/user0.vhd` | 2 | `/HOME` | An empty disk for personal files |
 
-The kernel mounts every disk the I/O adapter reports, up to ten, as described in [boot-and-kernel.md](boot-and-kernel.md#volumes). With one disk, as in the emulator's run targets, everything is on `/`. Each volume is FAT v3 of at most 65,536 sectors of 512 bytes, 32 MiB, and `cons32-disk` formats exactly that size (see [One SCSI-style adapter for every disk](../decisions.md#one-scsi-style-adapter-for-every-disk-owner) and [disks and their sizes](../hardware/devices.md#disks-and-their-sizes)). Directories and files use long names, and each entry has a change stamp. The tools print it and `make` compares it.
+The kernel mounts every disk the I/O adapter reports, up to ten, as described in [boot-and-kernel.md](boot-and-kernel.md#volumes). With one disk, as in the emulator's run targets, everything is on `/`. Each volume is FAT v3 of at most 65,536 sectors of 512 bytes, 32 MiB, and `aevum-disk` formats exactly that size (see [One SCSI-style adapter for every disk](../decisions.md#one-scsi-style-adapter-for-every-disk-owner) and [disks and their sizes](../hardware/devices.md#disks-and-their-sizes)). Directories and files use long names, and each entry has a change stamp. The tools print it and `make` compares it.
 
 ## The disk layout
 
@@ -46,7 +46,7 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
 | `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
 | `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
-| `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `cons32_block.h` and CREATE's `cart.h`. |
+| `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT` and `DEMOS.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |

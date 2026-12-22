@@ -4,15 +4,15 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIST_BUS_H
-#define CONS32_LIST_BUS_H
+#ifndef AEVUM_LIST_BUS_H
+#define AEVUM_LIST_BUS_H
 
 #include "cpu_state.h"
 #include "list_pcm.h"
 
 static inline bool list_bus_occupied(const Cpu *cpu)
 {
-    return cpu->list_bus.request.command != CONS32_BUS_IDLE;
+    return cpu->list_bus.request.command != AEVUM_BUS_IDLE;
 }
 
 /* Advance CPU execution, decode list state and provision the next shared bus issue.

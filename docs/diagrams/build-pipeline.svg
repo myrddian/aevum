@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 build pipeline, from source file to running task</title>
-  <desc id="desc">C and HolyC32 sources pass through cons32cc, which writes one ELF object per file. ld merges one program object with library objects and the C library LIBC.O into a relocatable program file on the FAT disk, and make drives cc and ld by comparing change stamps. The kernel's TaskRun checks the file, places its sections, makes a protected process, binds imports to the slots of kernel exports, applies relocations and starts a task in user mode at __cc_entry.
+  <desc id="desc">C and HolyC32 sources pass through aevumcc, which writes one ELF object per file. ld merges one program object with library objects and the C library LIBC.O into a relocatable program file on the FAT disk, and make drives cc and ld by comparing change stamps. The kernel's TaskRun checks the file, places its sections, makes a protected process, binds imports to the slots of kernel exports, applies relocations and starts a task in user mode at __cc_entry.
     The same compiler, linker and make run on the host and on the machine. Lisp, BASIC and Logo run inside interpreter programs that were themselves built by this pipeline, Lisp compiling to native modules at run time.</desc>
   <defs>
     <style>
@@ -65,7 +65,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="60" y="542" class="sub">then /SYS/INCLUDE.</text>
 
   <rect x="340" y="300" width="260" height="260" rx="12" class="cpu"/>
-  <text x="360" y="336" class="head">cons32cc</text>
+  <text x="360" y="336" class="head">aevumcc</text>
   <text x="360" y="372" class="pin">cc FILE</text>
   <text x="360" y="410" class="sub">Preprocess and parse</text>
   <text x="360" y="434" class="sub">C99 subset or HolyC32.</text>
@@ -79,7 +79,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="670" y="410" class="sub">One per source file.</text>
   <text x="670" y="442" class="sub">ELF32, e_machine</text>
   <text x="670" y="466" class="sub">0xC032.</text>
-  <text x="670" y="498" class="sub">R_CONS32_32</text>
+  <text x="670" y="498" class="sub">R_AEVUM_32</text>
   <text x="670" y="522" class="sub">relocations.</text>
 
   <rect x="920" y="300" width="260" height="260" rx="12" class="cpu"/>
@@ -109,10 +109,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="40" y="606" class="tag">WHERE THE TOOLS RUN</text>
   <rect x="40" y="622" width="390" height="210" rx="12" class="io"/>
   <text x="60" y="658" class="head">On the host</text>
-  <text x="60" y="692" class="pin">build/cons32cc</text>
-  <text x="60" y="716" class="pin">build/cons32-ld</text>
-  <text x="60" y="740" class="pin">build/cons32-make</text>
-  <text x="60" y="776" class="sub">cons32-disk put copies each</text>
+  <text x="60" y="692" class="pin">build/aevumcc</text>
+  <text x="60" y="716" class="pin">build/aevum-ld</text>
+  <text x="60" y="740" class="pin">build/aevum-make</text>
+  <text x="60" y="776" class="sub">aevum-disk put copies each</text>
   <text x="60" y="800" class="sub">program into the disk image.</text>
 
   <rect x="450" y="622" width="390" height="210" rx="12" class="cpu"/>
@@ -181,7 +181,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1250" y="1004" class="sub">pipeline above and started</text>
   <text x="1250" y="1028" class="sub">by TaskRun. Their source</text>
   <text x="1250" y="1052" class="sub">files are read at run time,</text>
-  <text x="1250" y="1076" class="sub">never passed to cons32cc.</text>
+  <text x="1250" y="1076" class="sub">never passed to aevumcc.</text>
   <path d="M1395 832 V 908" class="ctl"/>
 
   <!-- legend -->

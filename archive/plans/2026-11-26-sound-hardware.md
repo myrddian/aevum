@@ -16,16 +16,16 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Hosts.** The Odin hosts move to stereo 44.1 kHz.
 - **Plan S2.** The MOD player and the synth demo are [Plan S2](2026-11-26-sound-software.md), which waits for Phase 5c.
 
-**Tech Stack:** C17 (Apple clang), Odin, POSIX sh, jq, `cons32cc` for the C test programs.
+**Tech Stack:** C17 (Apple clang), Odin, POSIX sh, jq, `aevumcc` for the C test programs.
 
 **Spec:** [ADR 0012](../adr/0012-sound-system.md) and the [sound design](../designs/2026-11-26-sound-design.md). Read both first, then `spec/devices/mmio-v2.md` and `hardware/devices/`.
 
 ## Global Constraints
 
-- **Versions:** ABI **v8** (`CONS32_ABI_VERSION` 8, Odin `ABI_VERSION :: 8`), snapshot **v6** (header `43 33 32 53 06 00 00 00`) and peripherals **v3**. Phase 5c owns ABI v7, snapshot v5 and native ISA v3 on branch `phase5c-platform`. Until it merges, the v8 and v6 specs name v6 and v4 as their predecessors. At rebase, change only the predecessor links and the merged code.
+- **Versions:** ABI **v8** (`AEVUM_ABI_VERSION` 8, Odin `ABI_VERSION :: 8`), snapshot **v6** (header `43 33 32 53 06 00 00 00`) and peripherals **v3**. Phase 5c owns ABI v7, snapshot v5 and native ISA v3 on branch `phase5c-platform`. Until it merges, the v8 and v6 specs name v6 and v4 as their predecessors. At rebase, change only the predecessor links and the merged code.
 - **Do not touch** `hardware/cpu/`, `microcode/` or the memory bus. Expect rebase conflicts in the snapshot code, the Makefile, README and `mcp/tools.odin`, which 5c is splitting, and keep the new MCP code in its own file.
 - **Clock:** a frame accumulator `acc += 44100` runs on every device tick. When `acc ≥ 16000000`, subtract 16,000,000 and mix one frame. This gives exactly 44,100 frames per 16,000,000 ticks.
-- **Output ring:** 4,096 stereo frames, each little-endian i16 L then R. A full ring drops the oldest frame. `CONS32_SAMPLE_RATE` = 44100 and `CONS32_SAMPLE_CAPACITY` = 4096 frames.
+- **Output ring:** 4,096 stereo frames, each little-endian i16 L then R. A full ring drops the oldest frame. `AEVUM_SAMPLE_RATE` = 44100 and `AEVUM_SAMPLE_CAPACITY` = 4096 frames.
 - **Register map**, at base `F005B000`, all aligned full-word accesses. Anything else in `F005B000–F005BFFF` returns ERROR. The v1 block `F0053000–F005303F` returns ERROR.
 
   | Offset | Register | Access | Range and meaning |
@@ -86,8 +86,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - Machine reset stops all channels, clears the pending flags, releases the voices with their levels at 0, resets each LFSR to `7FFFFF`, and zeros the filter state, STATUS, the accumulator and the ring. It sets MASTER_VOLUME to `FFFF`.
   - **Sample RAM is cleared at cold initialization only and preserved by machine reset**, like RAM.
 - **ABI v8:**
-  - `uint32_t cons32_audio_read(uint8_t *state, int16_t *frames, uint32_t capacity)` fills `2 × capacity` interleaved values and returns the number of frames.
-  - New: `uint32_t cons32_sound_peek(const uint8_t *state, uint32_t offset, uint32_t *value)` returns 1 and the value a bus read at `F005B000 + offset` would give, with no side effects (SRAM_DATA does not advance), and 0 where a read would be ERROR.
+  - `uint32_t aevum_audio_read(uint8_t *state, int16_t *frames, uint32_t capacity)` fills `2 × capacity` interleaved values and returns the number of frames.
+  - New: `uint32_t aevum_sound_peek(const uint8_t *state, uint32_t offset, uint32_t *value)` returns 1 and the value a bus read at `F005B000 + offset` would give, with no side effects (SRAM_DATA does not advance), and 0 where a read would be ERROR.
 - **Coding rules:** follow `docs/coding-standard.md` (400 lines per file, 100 per function, 120 columns). `tests/components/test_devices.c` is at 366 lines, so the sound tests go in new files.
 - **Test values:** expected values come by hand from the specs, never from running the code.
 - **Commits:** one per task on this worktree's branch, with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nothing is pushed or merged without the owner.
@@ -106,7 +106,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - Create: `spec/devices/mmio-v3.md` (v2 plus the sound device, every value of the Global Constraints, the retired v1 block and IRQ bit 5)
-- Create: `spec/abi/c-odin-v8.md` (v6 plus the layout, the stereo `cons32_audio_read` and `cons32_sound_peek`, with the predecessor note)
+- Create: `spec/abi/c-odin-v8.md` (v6 plus the layout, the stereo `aevum_audio_read` and `aevum_sound_peek`, with the predecessor note)
 - Create: `spec/snapshots/format-v6.md` (v4 plus device payload v3, with the field-by-field layout from Task 2, every restore rejection rule and the predecessor note)
 - Modify: `archive/adr/0008-personal-computer-devices.md` (append an amendment line pointing to ADR 0012), `spec/devices/mmio-v1.md` (a note that v3 retires Audio)
 
@@ -117,9 +117,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - Create: `hardware/devices/sound_internal.h`, with the sound state word indices, the region offsets, `sound_asr`, `clamp_i16` and the internal function declarations
-- Create: `hardware/devices/sound_bus.c`, with the register decode for `F005B000–F005BFFF`, the SRAM port, the globals, `sound_reset` and `cons32_sound_peek`
-- Create: `hardware/devices/sound_output.c`, with the frame accumulator, `sound_tick`, the mixer sum and saturation, the ring and `cons32_audio_read`. Sources are summed through `sound_channel_frame` and `sound_voice_frame` stubs that return 0 until Tasks 3 and 4
-- Modify: `hardware/devices/internal.h` (drop VOICES, PCM, AUDIO_* and the v1 audio constants, and shrink the register block to 64 words), `devices.c` (remove the v1 audio and call `sound_reset`, `sound_tick` and `sound_valid`), `bus.c` (remove AUDIO_BASE and route `F005B000` to `sound_register_access`), `hardware/include/cons32_devices.h` (the new constants, `CONS32_DEVICE_BYTES` and both prototypes) and `hardware/include/cons32.h` (ABI 8)
+- Create: `hardware/devices/sound_bus.c`, with the register decode for `F005B000–F005BFFF`, the SRAM port, the globals, `sound_reset` and `aevum_sound_peek`
+- Create: `hardware/devices/sound_output.c`, with the frame accumulator, `sound_tick`, the mixer sum and saturation, the ring and `aevum_audio_read`. Sources are summed through `sound_channel_frame` and `sound_voice_frame` stubs that return 0 until Tasks 3 and 4
+- Modify: `hardware/devices/internal.h` (drop VOICES, PCM, AUDIO_* and the v1 audio constants, and shrink the register block to 64 words), `devices.c` (remove the v1 audio and call `sound_reset`, `sound_tick` and `sound_valid`), `bus.c` (remove AUDIO_BASE and route `F005B000` to `sound_register_access`), `hardware/include/aevum_devices.h` (the new constants, `AEVUM_DEVICE_BYTES` and both prototypes) and `hardware/include/aevum.h` (ABI 8)
 - Modify: `simulator/bindings/cpu.odin` (ABI 8, the constants and both procs), `simulator/machine/devices.odin` (`read_audio(machine, frames: []i16) -> int` in frames, where `len(frames)` is 2 × capacity), `simulator/desktop/main.odin` (`freq = 44100` and `channels = 2`), and `simulator/monitor/devices.odin` and the run loop (the WAV is stereo at 44,100 Hz with block align 4. With `--wav`, the monitor drains the ring after every run chunk of at most 1,000,000 clocks into a growing buffer, and past 2,646,000 frames, or 60 s, it fails with `audio longer than 60 s`)
 - Modify: `examples/devices.s32` and `examples/display.s32` (remove the v1 voice writes; Task 4 brings sound back) and `tests/integration/devices.sh` (the WAV header now reads `44ac0000` at offset 24 and has 2 channels, and the data is silent)
 - Modify: the Makefile (`build/sound-tests` from `tests/components/sound_*.c`, which `test-devices` runs)
@@ -135,12 +135,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 - [ ] **Step 1: Write failing tests** in `sound_output_test.c`:
   - `frame_clock_spacing`: from reset, the first frame appears after tick 363 (the accumulator reaches 16,000,000 at tick ⌈16,000,000 / 44,100⌉ = 363). After 16,000,000 ticks exactly 44,100 frames have been produced. Drain them as you go, and check that the gaps take only the values 362 and 363.
-  - `ring_drops_oldest`: after 4,097 frames without a read, `cons32_audio_read` returns 4,096.
+  - `ring_drops_oldest`: after 4,097 frames without a read, `aevum_audio_read` returns 4,096.
   - `sram_wrap_and_peek_no_side_effect`:
     - Set SRAM_ADDR = `1FFFFC`, write two words, and SRAM_ADDR reads 4.
-    - `cons32_sound_peek(state, 4, &v)` twice returns the same word without advancing.
+    - `aevum_sound_peek(state, 4, &v)` twice returns the same word without advancing.
     - SRAM_ADDR `200000` and 2 are ERROR.
-  - `sram_preserved_by_reset`: write a word, call `cons32_devices_reset`, and the word reads back. Contrast with a fresh zeroed array.
+  - `sram_preserved_by_reset`: write a word, call `aevum_devices_reset`, and the word reads back. Contrast with a fresh zeroed array.
   - `globals_ranges`: MASTER_VOLUME reads back masked to 16 bits, and the reset value is `FFFF`. FILTER_CUTOFF 2048, RESONANCE 16 and MODE 8 are ERROR. Byte-lane access is ERROR. `F005B01C` and `F005B0FC` are ERROR. `F0053000` is ERROR.
   - `mix_saturates`: call `sound_mix_add` 16 times with 32767 at pan 128 into a SoundMix, then run the output step with master FF. L and R are 32767, and with −32768 they are −32768. Expose the output step as `int16_t sound_mix_side(int32_t sum, uint32_t master)` for this test.
 - [ ] **Step 2:** Run `make build/sound-tests && build/sound-tests`, expecting FAIL. Implement the task. Run `make test` and `make test-desktop`, expecting PASS. Commit `devices: sound output path, sample RAM port, ABI v8`.
@@ -155,7 +155,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Consumes: `sound_sram_byte`, `sound_mix_add`
 - Produces: `void sound_channel_frame(uint8_t *state, SoundMix *mix)` (it sets STATUS bits and returns a raised flag through `uint32_t sound_channel_events(uint8_t *state)`, or the channel and IRQ tasks agree on one name, declared in `sound_internal.h`), `uint64_t sound_channel_access(uint8_t *state, uint32_t channel, uint32_t reg, bool write, uint32_t data)` and `uint32_t sound_channel_valid(const uint8_t *state)`
 
-- [ ] **Step 1: Write failing tests.** Each test loads distinct points through SRAM_DATA and reads output frames with `cons32_audio_read`, with master FF, volume FF and pan 0 (left only). For an 8-bit point p the expected left value is `L = asr(asr((p << 8) × 255, 8) × 255, 8)`, from the spec's mixer formula with PAN 0 and master FF applied as `asr(L × 255, 8)`. Write each expected value by hand in the test:
+- [ ] **Step 1: Write failing tests.** Each test loads distinct points through SRAM_DATA and reads output frames with `aevum_audio_read`, with master FF, volume FF and pan 0 (left only). For an 8-bit point p the expected left value is `L = asr(asr((p << 8) × 255, 8) × 255, 8)`, from the spec's mixer formula with PAN 0 and master FF applied as `asr(L × 255, 8)`. Write each expected value by hand in the test:
   - `channel_one_shot`: an 8-bit sample of 4 points at RATE `10000` plays 4 frames, then 0. CONTROL bit 0 reads 0 afterwards, and POSITION reads 4.
   - `channel_rate_half`: RATE `8000` repeats each point twice.
   - `channel_loop_wrap_overshoot`: LENGTH 16, LOOP_START 8, LOOP_LENGTH 8, RATE `30000` (3 points per frame). The frame sequence of positions is 0, 3, 6, 9, 12, 15, 10, 13, 8 …, the end being 16 and the wrap 8 + ((18 − 16) mod 8) = 10.
@@ -170,7 +170,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - Create: `hardware/devices/sound_voice.c` (registers, phase, sync and ring, waveforms and LFSR, `sound_voice_frame`) and `hardware/devices/sound_envelope.c` (the ADSR state machine with `RATE_FRAMES` and the k factor)
-- Modify: `examples/devices.s32` and `examples/display.s32` (re-add their tones on voice 0 with the pulse waveform, PULSE_WIDTH `800`, attack 0, sustain 15, and FREQ for the old pitch: `FREQ = round(Hz × 2^24 / 44100)`, which is 1,521,743 for the 4,000 Hz tone in devices.s32, with VOLUME 64 as before), `tests/integration/devices.sh` (the expected first frames, worked out by hand from the formulas and recorded in a comment as the old test does), and `compiler/runtime/include/cons32.h` (remove the v1 voice macros and add the sound register macros: `CONS32_SOUND_*`, `CONS32_CHANNEL_*(n)` and `CONS32_VOICE_*(n)`, plus the bit names)
+- Modify: `examples/devices.s32` and `examples/display.s32` (re-add their tones on voice 0 with the pulse waveform, PULSE_WIDTH `800`, attack 0, sustain 15, and FREQ for the old pitch: `FREQ = round(Hz × 2^24 / 44100)`, which is 1,521,743 for the 4,000 Hz tone in devices.s32, with VOLUME 64 as before), `tests/integration/devices.sh` (the expected first frames, worked out by hand from the formulas and recorded in a comment as the old test does), and `compiler/runtime/include/aevum.h` (remove the v1 voice macros and add the sound register macros: `AEVUM_SOUND_*`, `AEVUM_CHANNEL_*(n)` and `AEVUM_VOICE_*(n)`, plus the bit names)
 - Test: `tests/components/sound_voice_test.c` and `sound_envelope_test.c`
 
 **Interfaces:**
@@ -211,9 +211,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Test: `tests/components/sound_irq_test.c`, `simulator/machine/snapshot_test.odin` and the existing `test_irq_*` (widen to 6 bits)
 
 - [ ] **Step 1: Write failing tests:**
-  - `sound_irq_latch`: a one-shot channel with the IRQ bit ends, and PENDING bit 5 is set on that edge. With ENABLE bit 5, `cons32_devices_irq` returns 1. ACK bit 5 clears it while STATUS stays set until W1C.
+  - `sound_irq_latch`: a one-shot channel with the IRQ bit ends, and PENDING bit 5 is set on that edge. With ENABLE bit 5, `aevum_devices_irq` returns 1. ACK bit 5 clears it while STATUS stays set until W1C.
   - `sound_irq_masked_by_control`: the same channel without CONTROL bit 2 sets neither STATUS nor PENDING.
-  - `sound_valid_rejects`: corrupt each field class listed above, one at a time, in a copy of a valid state, and `cons32_devices_valid` returns 0 for each.
+  - `sound_valid_rejects`: corrupt each field class listed above, one at a time, in a copy of a valid state, and `aevum_devices_valid` returns 0 for each.
   - Odin `snapshot_sound_replay`: run a program state with a pending set, a mid-attack envelope and a non-zero filter, save, restore into a fresh machine, run 2,000 more frames on both and compare the frames.
   - Odin `snapshot_rejects_v4`: a v4 header fails restore.
 - [ ] **Step 2:** Run `make test`, expecting FAIL. Implement the task. Run `make test`, expecting PASS. Commit `devices: sound IRQ and snapshot v6`.
@@ -221,7 +221,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ### Task 7: MCP sound tools
 
 **Files:**
-- Create: `mcp/sound.odin`, with `sound_inspect` (globals, and per channel and voice every register through `cons32_sound_peek`, as JSON) and `sound_measure` (arguments `{clocks}`, at most 100,000,000. It runs in chunks while draining the ring and returns `{frames, peak_left, peak_right, rms_left, rms_right, nonsilent_frames}`, with RMS as an integer, the floor of the square root of the mean square)
+- Create: `mcp/sound.odin`, with `sound_inspect` (globals, and per channel and voice every register through `aevum_sound_peek`, as JSON) and `sound_measure` (arguments `{clocks}`, at most 100,000,000. It runs in chunks while draining the ring and returns `{frames, peak_left, peak_right, rms_left, rms_right, nonsilent_frames}`, with RMS as an integer, the floor of the square root of the mean square)
 - Modify: `mcp/tools.odin` (register the two tools only; 5c is splitting this file, so keep the change to the list and dispatch lines)
 - Test: `tests/integration/mcp.sh` (a jq-checked session that loads a native program playing a voice and calls `sound_measure` with 441,000 clocks. Expect `frames` equal to 1,215 or 1,216, computed by hand from the accumulator, `nonsilent_frames > 0` and the `sound_inspect` voice 0 FREQ equal to the written value)
 
@@ -230,9 +230,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ### Task 8: Kernel-free sound programs
 
 **Files:**
-- Create: `tests/compiler/programs/sound_channel.c`. It uploads a 32-point 8-bit ramp through `CONS32_SOUND_SRAM_*`, plays it as a one-shot with the IRQ bit, polls IRQ PENDING bit 5, then halts with `expect: 0x2001`: POSITION (32) in bits 15:8 and STATUS (1) in bits 7:0.
+- Create: `tests/compiler/programs/sound_channel.c`. It uploads a 32-point 8-bit ramp through `AEVUM_SOUND_SRAM_*`, plays it as a one-shot with the IRQ bit, polls IRQ PENDING bit 5, then halts with `expect: 0x2001`: POSITION (32) in bits 15:8 and STATUS (1) in bits 7:0.
 - Create: `tests/compiler/programs/sound_voice.HC`, in HolyC32. It gates voice 0 with attack 0 and sustain 15, waits on a timer for 300 frames' worth of edges (108,600 clocks plus margin), reads ENV and halts with `expect: 0xFF`. Then it releases and waits again, with a second program `sound_release.HC` halting with ENV equal to the hand-computed level.
-- Create: `tests/integration/sound.sh` (run `sound_channel.c` compiled by `cons32cc` under the monitor with `--wav`, and check the stereo header and the first 4 ramp frames' left values byte for byte, worked out by hand) and the Makefile target `test-sound`, added to `test`
+- Create: `tests/integration/sound.sh` (run `sound_channel.c` compiled by `aevumcc` under the monitor with `--wav`, and check the stereo header and the first 4 ramp frames' left values byte for byte, worked out by hand) and the Makefile target `test-sound`, added to `test`
 - Test: the files above
 
 - [ ] **Step 1:** Write the programs and the script. Run `make test-compiler test-sound`, expecting FAIL until the expectations are right against the spec values, never adjusted to observed output. Fix the code, not the expectation, unless the hand derivation was wrong; then record the corrected derivation. Commit `tests: kernel-free sound programs`.

@@ -119,7 +119,7 @@ expect_lines 2 '/SRC/T> run CC hello.c' '/SRC/T>' "exit 0"
 expect_lines 3 '/SRC/T> run CC -I INC util_with_long_name.HC' '/SRC/T>' "exit 0"
 expect_lines 4 '/SRC/T> run CC -o again.o hello.c &' '/SRC/T>' "task 5 started"
 expect_lines 5 '/SRC/T> run LD -o HELLO hello.o util_with_long_name.o' '/SRC/T>' "exit 0"
-expect_lines 6 '/SRC/T> run ./HELLO' '/SRC/T>' "Hello from ./HELLO, linked on CONS-32" \
+expect_lines 6 '/SRC/T> run ./HELLO' '/SRC/T>' "Hello from ./HELLO, linked on AEVUM" \
     "twice 6, argc 1" "exit 7"
 jq -e -s --argjson last "$last_overlap_id" 'any(.[] | select(.id >= 2001 and .id <= $last);
     .result.structuredContent.tasks |

@@ -13,7 +13,7 @@ static uint32_t band_rows;
 static int32_t load(const Art *art)
 {
     uint32_t handle, done, fence;
-    Cons32G2Asset asset;
+    AevumG2Asset asset;
     OK(g2_asset_alloc(sizeof(*art), 0, &handle));
     OK(g2_asset_upload(handle, 0, (const uint8_t *)art, sizeof(*art), &done));
     REQUIRE(done == sizeof(*art));
@@ -34,7 +34,7 @@ static int32_t load(const Art *art)
     OK(g2_raw_slot(33, load_maps));
     OK(g2_raw_words(0, list, 3));
     OK(g2_raw_commit(0, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 1000));
     OK(g2_asset_free(handle));
     return 0;
 }
@@ -78,8 +78,8 @@ static int32_t install(const World *world, uint32_t rows)
 
 int32_t raw_open(const Art *art, const World *world)
 {
-    Cons32G2Caps caps;
-    OK(g2_open(world->width == 640 ? CONS32_G2_640 : CONS32_G2_1024, 0));
+    AevumG2Caps caps;
+    OK(g2_open(world->width == 640 ? AEVUM_G2_640 : AEVUM_G2_1024, 0));
     OK(g2_caps(&caps));
     REQUIRE(!load(art));
     band_rows = caps.tram_output / world->width;
@@ -91,7 +91,7 @@ int32_t raw_draw(const World *world, uint32_t moving, bool emit, uint32_t *fence
     if (emit) {
         REQUIRE(!install(world, band_rows));
     } else if (moving) {
-        Cons32G2Patch patches[2 + BALLS];
+        AevumG2Patch patches[2 + BALLS];
         for (uint32_t i = 0; i < 2; i++) {
             patches[i].slot = 35 + i;
             patches[i].word = 0;
@@ -104,7 +104,7 @@ int32_t raw_draw(const World *world, uint32_t moving, bool emit, uint32_t *fence
         }
         OK(g2_raw_patch(patches, moving + 2));
     }
-    OK(g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, fence));
+    OK(g2_raw_commit(AEVUM_G2_RAW_FLIP_RASTER, fence));
     return 0;
 }
 

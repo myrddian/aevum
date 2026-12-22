@@ -21,17 +21,17 @@ def prepare(directory):
     guest = directory / "SEQUP"
     obj = directory / "upload.o"
     image = directory / "upload.img"
-    subprocess.run([BUILD / "cons32cc", "--isa=7", "-I", "kernel/include", "-o", obj, SOURCE],
+    subprocess.run([BUILD / "aevumcc", "--isa=7", "-I", "kernel/include", "-o", obj, SOURCE],
                    check=True)
-    subprocess.run([BUILD / "cons32-ld", "--libc", BUILD / "libc.o", "-o", guest, obj],
+    subprocess.run([BUILD / "aevum-ld", "--libc", BUILD / "libc.o", "-o", guest, obj],
                    check=True)
     shutil.copyfile(BUILD / "shell.img", image)
-    subprocess.run([BUILD / "cons32-disk", image, "put", guest, "/BIN/SEQUP"], check=True)
+    subprocess.run([BUILD / "aevum-disk", image, "put", guest, "/BIN/SEQUP"], check=True)
     return image
 
 
 def measure(image, policy, load, words):
-    with subprocess.Popen([BUILD / "cons32-mcp", "--disk", image, BUILD / "kernel.c32n"],
+    with subprocess.Popen([BUILD / "aevum-mcp", "--disk", image, BUILD / "kernel.c32n"],
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as mcp:
         def send(method, params, ident=None):
             request = {"jsonrpc": "2.0", "method": method, "params": params}

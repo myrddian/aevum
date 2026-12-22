@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# cons32cc Phase 2: SSA Optimiser Implementation Plan
+# aevumcc Phase 2: SSA Optimiser Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -20,7 +20,7 @@ for frame slots, a memory-state token), optimise, lower, and replace the functio
 image. A function the lifter refuses goes down today's path. All new code is `compiler/ssa_*.c` with
 one public header `compiler/ssa.h`.
 
-**Tech Stack:** C (strict C99 subset of `compiler/`), POSIX sh test harnesses, Make, the CONS-32
+**Tech Stack:** C (strict C99 subset of `compiler/`), POSIX sh test harnesses, Make, the ÆVUM
 emulator for runs and profiles.
 
 **Spec:** `archive/designs/2026-11-30-compiler-ssa-design.md` (branch `codegen-ssa`, which
@@ -107,7 +107,7 @@ Split further if a file nears 300 lines.
 - [ ] **Step 2: Run** `make build/compiler-ssa-test && build/compiler-ssa-test`. Expected: build fails (no `ssa.h`).
 - [ ] **Step 3: Implement** the three files. Blocks start at labels and after transfers (`JMP`, `JZ`, `RET`, `IRET`, `JMPI`, `HALT`); dominators by Cooper–Harvey–Kennedy over reverse post-order; natural loops from back edges whose head dominates the tail; a retreating edge whose head does not dominate marks its cycle irreducible.
 - [ ] **Step 4: Run** `build/compiler-ssa-test`. Expected: all cases PASS.
-- [ ] **Step 5: Run** `PATH=/usr/bin:$PATH LC_ALL=C make test`, then commit `cons32cc: control-flow graph, dominators and loops for the SSA optimiser`.
+- [ ] **Step 5: Run** `PATH=/usr/bin:$PATH LC_ALL=C make test`, then commit `aevumcc: control-flow graph, dominators and loops for the SSA optimiser`.
 
 ### Task 2: Tag check for joins
 
@@ -131,21 +131,21 @@ Split further if a file nears 300 lines.
 - Produces: a state at each block entry equal to the intersection of its predecessors' exit states (back-edge predecessors count as "nothing known" in this task); `value_guides` charges a hold when the function's static depth plus `VALUE_ENTRY_DEPTH` passes 64, where `VALUE_ENTRY_DEPTH` is a constant in `value_guides.h` set from Task 4's measurement (start at 0).
 
 - [ ] **Step 1: Write the failing shapes** in `load_reuse/joins.c` with `// loads:` lines (default, `--no-load-reuse`): `diamond_both_load` (a global loaded in both arms and after the join: 2 with reuse, 3 without), `diamond_one_arm_store` (stored in one arm: the load after the join stays), `join_after_call_in_arm` (a call in one arm kills it), and the existing `after_join` line updated to its new count.
-- [ ] **Step 2: Run** `sh tests/compiler/run.sh build/cons32cc build/cons32-monitor build/cons32-native build/elflink`. Expected: the new lines FAIL.
+- [ ] **Step 2: Run** `sh tests/compiler/run.sh build/aevumcc build/aevum-monitor build/aevum-native build/elflink`. Expected: the new lines FAIL.
 - [ ] **Step 3: Implement** the meet and the depth charge.
 - [ ] **Step 4: Run** the same command and `make test`. Expected: PASS; runtime results in `programs/load_reuse.c` match host cc.
-- [ ] **Step 5: Commit** `cons32cc: value reuse meets at joins and charges for depth`.
+- [ ] **Step 5: Commit** `aevumcc: value reuse meets at joins and charges for depth`.
 
 ### Task 4: Step 1 measurement and the two regressions
 
 **Files:**
 - Modify: `archive/research/perf-log.md`, `compiler/value_guides.h` (`VALUE_ENTRY_DEPTH`), and whatever the cause turns out to be
 
-- [ ] **Step 1: Profile** `cons32_puts` of 40 characters and the one-page hold save, reuse off against on, with the native opcode profile (`--profile`, `simulator/monitor/profile.odin`) and a PC-sampled profile, and find where the extra clocks go (held values, spills past 64, or fetch layout of a loop head).
+- [ ] **Step 1: Profile** `aevum_puts` of 40 characters and the one-page hold save, reuse off against on, with the native opcode profile (`--profile`, `simulator/monitor/profile.odin`) and a PC-sampled profile, and find where the extra clocks go (held values, spills past 64, or fetch layout of a loop head).
 - [ ] **Step 2: Set** `VALUE_ENTRY_DEPTH` to the typical entry depth measured with `make bench-stacks` and the REPL profile; record the figure and how it was taken in a comment.
 - [ ] **Step 3: Fix** the cause where it belongs, or record it as layout noise with the evidence.
-- [ ] **Step 4: Measure** the full set (spec "Measurement at each step") against `--no-load-reuse` and main 12ad1c2; write a perf log entry "cons32cc phase 2, step 1".
-- [ ] **Step 5: Run** `make test`; commit `cons32cc: step 1 measurement; <cause> of the puts regression`.
+- [ ] **Step 4: Measure** the full set (spec "Measurement at each step") against `--no-load-reuse` and main 12ad1c2; write a perf log entry "aevumcc phase 2, step 1".
+- [ ] **Step 5: Run** `make test`; commit `aevumcc: step 1 measurement; <cause> of the puts regression`.
 
 ### Task 5: SSA form and lifting of stack code
 
@@ -166,7 +166,7 @@ Split further if a file nears 300 lines.
 - [ ] **Step 1: Write the failing tests.** `lift_test.c`: `LIT 2; LIT 3; ADD` lifts to three ops with `ADD` args the two `LIT`s; a diamond whose arms push different values gives the join one parameter fed by both; `CALL` with recorded `pop` 2 `push` 1 consumes two values and defines one; `PICK 1`/`PUT 1`/`XCH 1`/`DUP`/`OVER`/`SWAP`/`ROT`/`DROP` produce no ops, only stack permutation. `ssa_shapes/lift.c` with `// ssa-has: FUNC TEXT` lines checked by `run_ssa.sh` against `--ssa-dump` output (e.g. `// ssa-has: add2 = ADD v`).
 - [ ] **Step 2: Run** `build/compiler-ssa-test` and `run.sh`. Expected: FAIL.
 - [ ] **Step 3: Implement** lifting in reverse post-order, using each instruction's stack effect (`effect`/`pop`/`push` on `Insn`, as `stack_locals_flow.c` reads them) and the join depth agreement already proven by that flow; a mismatch refuses with `SSA_REFUSE_EFFECT`. `fn->is_interrupt` refuses `SSA_REFUSE_INTERRUPT`; `fixed` refuses `SSA_REFUSE_FIXED`; `RDCTX`/`WRCTX`/`SPILL`/`SETTVEC`/`SETIVEC`/`IRET`/`EI`/`DI` refuse `SSA_REFUSE_CONTEXT`.
-- [ ] **Step 4: Run** both. Expected: PASS. **Step 5:** `make test`; commit `cons32cc: lift stack code into SSA, with --ssa-dump`.
+- [ ] **Step 4: Run** both. Expected: PASS. **Step 5:** `make test`; commit `aevumcc: lift stack code into SSA, with --ssa-dump`.
 
 ### Task 6: Frame slots as SSA variables, memory states, refusal report
 
@@ -179,7 +179,7 @@ Split further if a file nears 300 lines.
 
 - [ ] **Step 1: Write the failing tests.** `vars_test.c`: a local assigned in both arms of an `if` and read after gets a join parameter; a loop counter gets a header parameter fed by entry and back edge; an `LEAL`-taken local stays `LDL`/`STL` ops. `ssa_shapes/vars.c`: `// ssa-not: FUNC LDL` for a plain counter loop; `// ssa-has: FUNC LDL` for `addr_taken` (passes `&x`), `vararg_sum` (variadic: refused, `// ssa-refused: vararg_sum variadic`) and `ret_record` (struct return: the return slot stays memory). `memory.c`: a store to global `a` does not clobber a load of global `b` (`ssa_memory_clobbers` 0); a pointer store clobbers both; a call clobbers everything; a `.fresh` load keeps its own token step.
 - [ ] **Step 2: Run** the tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5:** `make test`; commit `cons32cc: frame slots as SSA variables, memory states and the refusal report`.
+- [ ] **Step 5:** `make test`; commit `aevumcc: frame slots as SSA variables, memory states and the refusal report`.
 
 ### Task 7: Naive lowering and the round trip
 
@@ -188,21 +188,21 @@ Split further if a file nears 300 lines.
 - Test: `tests/compiler/run.sh` (repeat every program with `--ssa`, as it repeats them as ELF objects)
 
 **Interfaces:**
-- Produces: `int ssa_lower_naive(SsaFunc *f, Image *im);` writes the function's new instructions in place of `[begin, end)` the way `gen_stack_locals` replaces its range; `int gen_ssa_function(Gen *g, int enter, int marker);` returns 1 when the SSA path handled the function, else 0 and `gen_function` continues with `gen_stack_locals` as today. Makefile variable `CONS32CC_SSA ?= 0` adds `-DCONS32CC_SSA_DEFAULT=$(CONS32CC_SSA)` to the `build/cons32cc` compile, so `make test CONS32CC_SSA=1` (from a clean `build/`) builds every guest program through the SSA path.
+- Produces: `int ssa_lower_naive(SsaFunc *f, Image *im);` writes the function's new instructions in place of `[begin, end)` the way `gen_stack_locals` replaces its range; `int gen_ssa_function(Gen *g, int enter, int marker);` returns 1 when the SSA path handled the function, else 0 and `gen_function` continues with `gen_stack_locals` as today. Makefile variable `AEVUMCC_SSA ?= 0` adds `-DAEVUMCC_SSA_DEFAULT=$(AEVUMCC_SSA)` to the `build/aevumcc` compile, so `make test AEVUMCC_SSA=1` (from a clean `build/`) builds every guest program through the SSA path.
 - Naive lowering: ops in block order; a value with one use, consumed next in stack order, stays a temporary; any other value is stored to a fresh frame slot and reloaded at each use; block parameters are stored by each predecessor before its transfer. The old stack-locals pass then runs on the result.
 
-- [ ] **Step 1: Add** the `--ssa` repeat of `programs/` to `run.sh`: results and balanced stacks must match, and the `-S` output must still reassemble byte for byte with `cons32-native`.
+- [ ] **Step 1: Add** the `--ssa` repeat of `programs/` to `run.sh`: results and balanced stacks must match, and the `-S` output must still reassemble byte for byte with `aevum-native`.
 - [ ] **Step 2: Run** `run.sh`. Expected: FAIL (`--ssa` does nothing yet, or wrong code).
 - [ ] **Step 3: Implement** both files and the hook.
-- [ ] **Step 4: Run** `run.sh`, then `rm -rf build && PATH=/usr/bin:$PATH LC_ALL=C make test CONS32CC_SSA=1`. Expected: PASS, with `--ssa-report` showing which kernel functions were refused and why.
-- [ ] **Step 5:** `rm -rf build && make test`; commit `cons32cc: SSA round trip with naive lowering (--ssa)`.
+- [ ] **Step 4: Run** `run.sh`, then `rm -rf build && PATH=/usr/bin:$PATH LC_ALL=C make test AEVUMCC_SSA=1`. Expected: PASS, with `--ssa-report` showing which kernel functions were refused and why.
+- [ ] **Step 5:** `rm -rf build && make test`; commit `aevumcc: SSA round trip with naive lowering (--ssa)`.
 
 ### Task 8: Step 2 measurement
 
 **Files:** Modify: `archive/research/perf-log.md`
 
-- [ ] **Step 1: Measure** the spec's full set, `CONS32CC_SSA=1` builds against `0`, plus `--ssa-report` coverage for kernel.o, LISP.o, DUEL and ROBOLISP, host compile time and peak arena bytes per function (add a counter behind `--ssa-report`).
-- [ ] **Step 2: Write** the perf log entry "cons32cc phase 2, step 2". Slower is expected; the bar is correctness.
+- [ ] **Step 1: Measure** the spec's full set, `AEVUMCC_SSA=1` builds against `0`, plus `--ssa-report` coverage for kernel.o, LISP.o, DUEL and ROBOLISP, host compile time and peak arena bytes per function (add a counter behind `--ssa-report`).
+- [ ] **Step 2: Write** the perf log entry "aevumcc phase 2, step 2". Slower is expected; the bar is correctness.
 - [ ] **Step 3:** `make test`; commit `docs: step 2 measurement of the SSA round trip`.
 
 ### Task 9: Tag check for loops
@@ -221,8 +221,8 @@ Split further if a file nears 300 lines.
 **Interfaces:** `int ssa_sccp(SsaFunc *f);` `int ssa_dce(SsaFunc *f);` each returns the number of changes; SCCP replaces constant values with `LIT` ops and turns a `JZ` on a constant into a jump, deleting unreachable blocks; folding is in `ssa_fold.c` (`int ssa_fold(int code, uint32_t a, uint32_t b, uint32_t *out);` returns 0 for division or modulo by zero and for any op it does not fold).
 
 - [ ] **Step 1: Failing tests:** constant through a join folds (`x = c ? 4 : 4; return x * 2` lowers with `LIT 8`); a branch on a constant drops the dead arm; `div_by_zero_const` (`return 7 / z` with `z` a constant 0) still traps (`// trap: <divide-by-zero reason from spec/isa/native-v6.md>`); `dead_division` (result unused) still traps; an unused pure `ADD` disappears (`// asm-not:`); an unused `.fresh` load stays.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh` and `make test CONS32CC_SSA=1` from a clean build. PASS.
-- [ ] **Step 5:** `make test`; commit `cons32cc: SCCP and DCE on SSA`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh` and `make test AEVUMCC_SSA=1` from a clean build. PASS.
+- [ ] **Step 5:** `make test`; commit `aevumcc: SCCP and DCE on SSA`.
 
 ### Task 11: GVN and store-to-load forwarding
 
@@ -231,8 +231,8 @@ Split further if a file nears 300 lines.
 **Interfaces:** `int ssa_gvn(SsaFunc *f);` dominator-tree walk with a scoped hash table keyed by (code, args, imm, ref, access, mem_in for loads). Two `.tracked` loads with equal address values and equal memory state are one value. A `.tracked` store with a symbol or frame base followed, on a dominated path with no clobber per `ssa_memory_clobbers`, by a load of the same base and range forwards the stored value.
 
 - [ ] **Step 1: Failing tests:** `queue_first`'s shape (`if (a[i]) return a[i];`) has one load; `diamond_load_after_join` has one load in total when both arms leave memory unclobbered; `store_then_load` forwards; `fresh_twice` keeps two loads; `device_twice` keeps two loads in order; `call_between` keeps two loads; `pointer_store_between` keeps two loads.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test CONS32CC_SSA=1`. PASS.
-- [ ] **Step 5:** `make test`; commit `cons32cc: global value numbering and store forwarding`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test AEVUMCC_SSA=1`. PASS.
+- [ ] **Step 5:** `make test`; commit `aevumcc: global value numbering and store forwarding`.
 
 ### Task 12: LICM
 
@@ -241,16 +241,16 @@ Split further if a file nears 300 lines.
 **Interfaces:** `int ssa_licm(SsaFunc *f);` hoists pure ops with invariant operands and `.tracked` loads whose memory state is not clobbered by any op in the loop, to the preheader, innermost loops first. Skips loops marked `irreducible`. Never moves trapping ops out of a loop that may run zero times, unless the loop is guarded by a test the hoisted copy can share.
 
 - [ ] **Step 1: Failing tests:** `invariant_global_in_loop` (a tracked global read each iteration, no store or call in the loop: one load, in the preheader); `fresh_poll_loop` (a `__shared` flag: the load stays in the loop); `store_in_loop` (a store to the same global: stays); `call_in_loop`: stays; `irreducible_goto`: nothing moves; `zero_trip_division`: an invariant `DIV` in a loop that may not run stays inside.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test CONS32CC_SSA=1` (kernel suites must not hang). PASS.
-- [ ] **Step 5:** `make test`; commit `cons32cc: loop-invariant code motion`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test AEVUMCC_SSA=1` (kernel suites must not hang). PASS.
+- [ ] **Step 5:** `make test`; commit `aevumcc: loop-invariant code motion`.
 
 ### Task 13: Step 3 measurement
 
 **Files:** Modify: `archive/research/perf-log.md`, `compiler/ssa_cost.c` (create with the measured `LIT.long` cost constant)
 
-- [ ] **Step 1: Measure** the full set (passes on, naive lowering) against `CONS32CC_SSA=0`, including how many loads each pass removed statically (`--ssa-report` counts per pass).
+- [ ] **Step 1: Measure** the full set (passes on, naive lowering) against `AEVUMCC_SSA=0`, including how many loads each pass removed statically (`--ssa-report` counts per pass).
 - [ ] **Step 2: Measure** `LIT.long` clocks with the existing xch/stack bench method and record it in `ssa_cost.c`.
-- [ ] **Step 3:** perf log entry "cons32cc phase 2, step 3"; `make test`; commit `docs: step 3 measurement of the SSA passes`.
+- [ ] **Step 3:** perf log entry "aevumcc phase 2, step 3"; `make test`; commit `docs: step 3 measurement of the SSA passes`.
 
 ### Task 14: Liveness and the cost model
 
@@ -263,7 +263,7 @@ Split further if a file nears 300 lines.
 - `SsaHome ssa_cost_choose(const SsaFunc *f, int value, int depth_here);` uses weighted uses, the costs in Global Constraints, `VALUE_ENTRY_DEPTH` for the spill charge past 64, and returns `SSA_HOME_REMAKE` for constants and constant addresses.
 
 - [ ] **Step 1: Failing tests:** liveness of a diamond and a loop; `ssa_block_weight` is 1, 8, 64, 512, 4096, 4096 for depths 0–5; a constant chooses REMAKE; a load used three times in a loop chooses SLOT; a value used once next in order chooses TEMP; a value held where depth would pass 64 with high entry depth chooses FRAME.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run.** PASS. **Step 5:** `make test`; commit `cons32cc: liveness and the SSA cost model`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run.** PASS. **Step 5:** `make test`; commit `aevumcc: liveness and the SSA cost model`.
 
 ### Task 15: Stack allocation and lowering
 
@@ -272,7 +272,7 @@ Split further if a file nears 300 lines.
 **Interfaces:** `int ssa_alloc(SsaFunc *f);` assigns each SLOT value a slot index below the block's temporaries, sharing slots between values whose live ranges do not overlap, at most `STACK_LOCALS_MAX` slots, every access at depth ≤ 62; values that don't fit become FRAME. `int ssa_lower(SsaFunc *f, Image *im);` replaces the naive lowering in `gen_ssa_function` (the naive one stays reachable as `--ssa-naive` for tests): `PICK`/`DUP`/`OVER` for slot reads, `PUT` for writes, `LDL`/`STL` for FRAME, re-emitted `LIT` for REMAKE; `ENTER`/`LEAVE` only when a FRAME home exists. `ssa_edges.c` reconciles block parameters at each edge as a parallel copy with `PUT`/`XCH`, breaking cycles with one extra `PICK`.
 
 - [ ] **Step 1: Failing tests:** two non-overlapping values share one slot; 13 simultaneously live values give one FRAME home; `deep_expression` with 70 live words falls back to FRAME/`LDL` and never emits a far `PICK` (`// asm-not: PICK.long`); a swap of two loop-carried values at the back edge is one `XCH`; all `programs/` still match under `--ssa`.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test CONS32CC_SSA=1`. PASS. **Step 5:** `make test`; commit `cons32cc: SSA stack allocation and lowering`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run** `run.sh`, `make test AEVUMCC_SSA=1`. PASS. **Step 5:** `make test`; commit `aevumcc: SSA stack allocation and lowering`.
 
 ### Task 16: Shuffle reduction
 
@@ -281,16 +281,16 @@ Split further if a file nears 300 lines.
 **Interfaces:** `int ssa_shuffle(SsaFunc *f, Image *im, int begin, int end);` after lowering: for commutative ops (`ADD`, `MUL`, `AND`, `OR`, `XOR`, `EQ`) chooses operand order that removes a `SWAP`/`XCH 1`; folds `PICK n; PUT n+1` and adjacent `PICK`/`DROP` pairs; for non-commutative compares uses the reversed compare (`LT`↔`GT`) instead of a swap.
 
 - [ ] **Step 1: Failing tests** with `// asm-seq-not:` for `SWAP | ADD`, `XCH 1 | MUL`, and `SWAP | LT` in three small functions.
-- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run.** PASS. **Step 5:** `make test`; commit `cons32cc: shuffle reduction after SSA lowering`.
+- [ ] **Step 2: Run.** FAIL. **Step 3: Implement.** **Step 4: Run.** PASS. **Step 5:** `make test`; commit `aevumcc: shuffle reduction after SSA lowering`.
 
 ### Task 17: Default, records and final measurement
 
-**Files:** Modify: `compiler/options.c` (SSA on by default, `--no-ssa` selects the old path; `--ssa` kept as an accepted no-op), `Makefile` (`CONS32CC_SSA` default 1), `archive/adr/0036-ssa-optimiser.md` (new), `spec/abi/c-calling-v1.md`, `docs/compiler-optimisations.md`, `archive/research/perf-log.md`
+**Files:** Modify: `compiler/options.c` (SSA on by default, `--no-ssa` selects the old path; `--ssa` kept as an accepted no-op), `Makefile` (`AEVUMCC_SSA` default 1), `archive/adr/0036-ssa-optimiser.md` (new), `spec/abi/c-calling-v1.md`, `docs/compiler-optimisations.md`, `archive/research/perf-log.md`
 
 - [ ] **Step 1: Measure** the full set: SSA path against `--no-ssa`, and against main 12ad1c2, each bench on its own, repeated when noisy. Apply the spec's end-state rule: default on only if it gains overall and every bench slower than noise has an understood reason; otherwise keep it opt-in and say why.
 - [ ] **Step 2: Write** ADR 0036 (design, rulings, refusal coverage, tags added in Tasks 2 and 9, measurements, phase 3 candidates: inliner, type-based aliasing, PGO through `ssa_block_weight`), update `c-calling-v1.md` where stack use changes, move the SSA rows in `docs/compiler-optimisations.md` from In progress to On by default or Behind a flag, and add "loop-head alignment" if the measurements support it.
 - [ ] **Step 3: Run** `rm -rf build && PATH=/usr/bin:$PATH LC_ALL=C make -k test-all` and record its exit status captured directly, not through a pipe.
-- [ ] **Step 4:** commit `cons32cc: SSA optimiser on by default; ADR 0036`. Report to the owner and ask whether to run `make test-selfhost`.
+- [ ] **Step 4:** commit `aevumcc: SSA optimiser on by default; ADR 0036`. Report to the owner and ask whether to run `make test-selfhost`.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

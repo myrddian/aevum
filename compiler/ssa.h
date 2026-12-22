@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Enzo Reyes. GNU Lesser General Public License, version 3 or later. See COPYING.LESSER. */
-#ifndef CONS32_COMPILER_SSA_H
-#define CONS32_COMPILER_SSA_H
+#ifndef AEVUM_COMPILER_SSA_H
+#define AEVUM_COMPILER_SSA_H
 
 #include "arena.h"
 #include "buffer.h"
@@ -251,7 +251,7 @@ int ssa_memory_clobbers(const SsaOp *store_or_call, const SsaOp *load);
 int ssa_lower_naive(SsaFunc *f, Image *im);
 
 /* ssa_fold.c: the result of operation code on constant operands a and b (b unused by NEG and
- * NOT), in CONS-32 arithmetic (spec/isa/native-v2.md). Returns 0, leaving out alone, for a
+ * NOT), in AEVUM arithmetic (spec/isa/native-v2.md). Returns 0, leaving out alone, for a
  * division or remainder by zero, which must trap at run time, and for an operation it does not
  * fold. ssa_fold_arity is the operands of an operation ssa_fold folds, else 0. */
 int ssa_fold(int code, uint32_t a, uint32_t b, uint32_t *out);

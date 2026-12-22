@@ -145,7 +145,7 @@ static void put_operand(ElfOut *e, int i)
     }
     elf_put_u32(&e->sec[sec == SEC_TEXT ? SEC_REL_TEXT : SEC_REL_DATA], (uint32_t)e->sec[sec].len);
     elf_put_u32(&e->sec[sec == SEC_TEXT ? SEC_REL_TEXT : SEC_REL_DATA],
-                (sym << 8) | (sec == SEC_TEXT ? R_CONS32_N32 : R_CONS32_32));
+                (sym << 8) | (sec == SEC_TEXT ? R_AEVUM_N32 : R_AEVUM_32));
     elf_put_u32(&e->sec[sec], addend);
 }
 

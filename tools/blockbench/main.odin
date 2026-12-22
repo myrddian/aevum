@@ -14,8 +14,8 @@ package blockbench
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 LARGE :: 4096
 SMALL_COUNTS :: [4]u32{1, 2, 32, 33}

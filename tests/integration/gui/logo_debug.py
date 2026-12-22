@@ -14,7 +14,7 @@ from logo import Logo, boot, key
 
 
 def check_binary(disk, name):
-    subprocess.run(["build/cons32-disk", disk, "get", "/BIN/LOGO", name], check=True)
+    subprocess.run(["build/aevum-disk", disk, "get", "/BIN/LOGO", name], check=True)
     assert name.read_bytes() == Path("build/programs/LOGO").read_bytes()
 
 

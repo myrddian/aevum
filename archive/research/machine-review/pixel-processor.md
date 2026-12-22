@@ -13,7 +13,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 Start with **one four-lane array**. The GBA drawer has the closest match for the tiled
 address calculations. PSX shows how a pixel pipeline handles a texture miss. Vortex shows
 how to split shared instruction control from repeated integer logic. None of these cores
-implements the CONS-32 word. Keep the issue, forwarding and band commit rules local.
+implements the ÆVUM word. Keep the issue, forwarding and band commit rules local.
 
 ## Simulation baseline
 
@@ -71,21 +71,21 @@ choosing a layout. A second array remains an open question.
 
 ### Sampling and memory
 
-| Function | Pinned circuit to inspect | CONS-32 implementation boundary |
+| Function | Pinned circuit to inspect | ÆVUM implementation boundary |
 | --- | --- | --- |
 | `LIN`, `AFF` | GBA [mode 2 stepping and bounds](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_mode2.vhd#L117-L175) and [its caller](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_gpu_drawer.vhd#L1129-L1157) | Compute the signed 52-bit AX and AY seeds at row setup. Lane k adds 2k × (PA, PC). Step groups by 8 × (PA, PC). Floor by 2¹⁷ only at sampling. Recompute for ROWTAB changes and respect the sprite origin. |
 | `TILE` | GBA [mode 0 map and flips](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_mode0.vhd#L175-L211) and [nibble selection](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_mode0.vhd#L285-L306) | The 16-bit entry has a 10-bit tile, two flips and a four-bit bank. Read the map before the 4 bpp tile. Keep the 13-bit tile wrap and transparent zero. Return an index before RGB palette lookup. |
-| `SPR` | GBA [object row offsets](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_obj.vhd#L485-L523) and [tile and column offsets](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_obj.vhd#L584-L626) | Use U24–U27 and the CONS-32 matrix. Clip the source point, flip across the full sprite, then address the tile and nibble. The CP already supplies the descriptor. Omit GBA object scanning and priority logic. |
+| `SPR` | GBA [object row offsets](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_obj.vhd#L485-L523) and [tile and column offsets](https://github.com/MiSTer-devel/GBA_MiSTer/blob/93790a023395bbd90e5eaf4dfb2cb5910afd55f5/rtl/gba_drawer_obj.vhd#L584-L626) | Use U24–U27 and the ÆVUM matrix. Clip the source point, flip across the full sprite, then address the tile and nibble. The CP already supplies the descriptor. Omit GBA object scanning and priority logic. |
 | `TEX`, `REG` | PSX [tag comparison and packed texels](https://github.com/MiSTer-devel/PSX_MiSTer/blob/94c0dec69e6c062b0790851d1ea0e68974f80726/rtl/gpu_pixelpipeline.vhd#L380-L429) and [stall and miss handling](https://github.com/MiSTer-devel/PSX_MiSTer/blob/94c0dec69e6c062b0790851d1ea0e68974f80726/rtl/gpu_pixelpipeline.vhd#L530-L570) | Read a byte or the even-low / odd-high nibble. Only TEX accepts signed register coordinates. Check wrap, negative coordinates and extent bounds. PSX filter taps have different semantics from four independent lanes. |
 | Managed miss | Vortex [request context and reply ID](https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/tex/VX_tex_fetch.sv#L78-L133) | Start with one outstanding group. Hold its mask, word and lane destinations until replies arrive. Add tags only for concurrent work. A valid miss waits for data. Ignore a hint without changing output. Explicit scratch LOAD still copies. |
-| `DST`, `OUT` | CONS-32 [group tests](../../../tests/components/gfx2_pp_run_test.c) | Retain the pre-run band word for DST. Accumulate the last enabled OUT byte per lane. Write one aligned 32-bit group with four byte enables. A later draw observes committed bytes in list order. |
+| `DST`, `OUT` | ÆVUM [group tests](../../../tests/components/gfx2_pp_run_test.c) | Retain the pre-run band word for DST. Accumulate the last enabled OUT byte per lane. Write one aligned 32-bit group with four byte enables. A later draw observes committed bytes in list order. |
 
 ### Program and integer lanes
 
 | Function | Starting circuit | What to keep small |
 | --- | --- | --- |
 | FETCH / ALU `NOP`, `LDI`, `LDU`, `LDX`, `LDY` | [Program layout](../../../spec/graphics/pixel-processor-v1.md#program-words) and [Vortex lane instantiation](https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/core/VX_alu_int.sv#L185-L213) | One shared sequencer for 1–16 words. Decode the two 32-bit slots once. Broadcast immediates and selected uniforms. Derive x from group and lane. Each NOP leaves its slot idle. No warp scheduler is needed. |
-| `ADD SUB AND OR XOR SHL SHR SAR` | [Local CPU ALU](../../../fpga/processor/cons32_alu.sv) and [Vortex shifts and logic](https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/core/VX_alu_int_lane.sv#L51-L80) | Compare a 32-bit adder and logic path with a shared shifter. Use only five shift bits. Drop CPU flags, bitfields and full-width multiplication. |
+| `ADD SUB AND OR XOR SHL SHR SAR` | [Local CPU ALU](../../../fpga/processor/aevum_alu.sv) and [Vortex shifts and logic](https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/core/VX_alu_int_lane.sv#L51-L80) | Compare a 32-bit adder and logic path with a shared shifter. Use only five shift bits. Drop CPU flags, bitfields and full-width multiplication. |
 | `MUL16` | [Vortex parameterised multiplier](https://github.com/vortexgpgpu/vortex/blob/aeb3e323e43b152e2d4a0bb490568bb2495be55e/hw/rtl/libs/VX_multiplier.sv#L16-L49) | Unsigned low 16 × 16 → 32. Compare a time-shared multiplier with lane-local products. Include pipeline stalls and check DSP inference. Measure row setup separately. |
 | `MIN MAX CMPEQ CMPLT CMPGE KEY SEL` | [Lane arithmetic tests](../../../tests/components/gfx2_pp_alu_test.c) | Share equality and signed comparison results. KEY tests inequality. SEL reads P. Each lane starts with P set and eight 32-bit registers zeroed logically. FETCH leaves P unchanged. |
 | `BANK REMAP` | GBA nibble selection above and the [PP ALU contract](../../../spec/graphics/pixel-processor-v1.md#alu-slot) | BANK preserves zero, otherwise adds 16 × (b & 15) to a. Concatenation only works for a nibble. REMAP selects one of four 256-byte tables using the low byte of a. Budget four unrelated indices, including collisions. |

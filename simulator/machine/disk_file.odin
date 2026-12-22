@@ -9,7 +9,7 @@ package machine
 import "core:fmt"
 import "core:io"
 import "core:os"
-import "cons32:simulator/hostfile"
+import "aevum:simulator/hostfile"
 
 // The host-file side of the disk medium, shared by the monitor, MCP and desktop front ends.
 // Each routine prints its own error and returns false.

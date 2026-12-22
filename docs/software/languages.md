@@ -7,20 +7,20 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Languages
 
-ÆVUM 32 runs five languages. C and HolyC32 are compiled ahead of time by one compiler, `cons32cc`, into ELF objects that `ld` links into programs and the kernel loads. The kernel, the libraries, the shell, the tools and the three interpreters are all written in these two languages. Lisp, BASIC and Logo run inside programs built that way: Lisp compiles to native code while the program runs, and BASIC and Logo interpret their source. Hand-written native assembly and microcode exist too, but only for low-level work. This page explains what each language is for, shows a small example from the repository, says how to run it on the machine, and lists its limits. It ends with the build path that turns a source file into a running task.
+ÆVUM 32 runs five languages. C and HolyC32 are compiled ahead of time by one compiler, `aevumcc`, into ELF objects that `ld` links into programs and the kernel loads. The kernel, the libraries, the shell, the tools and the three interpreters are all written in these two languages. Lisp, BASIC and Logo run inside programs built that way: Lisp compiles to native code while the program runs, and BASIC and Logo interpret their source. Hand-written native assembly and microcode exist too, but only for low-level work. This page explains what each language is for, shows a small example from the repository, says how to run it on the machine, and lists its limits. It ends with the build path that turns a source file into a running task.
 
-![Sources pass through cons32cc to ELF objects, ld merges them with the C library and other libraries into a program file on the disk, and the kernel's TaskRun loads it as a task; make drives cc and ld by change stamps, the same tools run on the host and on the machine, and Lisp, BASIC and Logo run inside interpreter programs built the same way](../diagrams/build-pipeline.svg)
+![Sources pass through aevumcc to ELF objects, ld merges them with the C library and other libraries into a program file on the disk, and the kernel's TaskRun loads it as a task; make drives cc and ld by change stamps, the same tools run on the host and on the machine, and Lisp, BASIC and Logo run inside interpreter programs built the same way](../diagrams/build-pipeline.svg)
 
 ## At a glance
 
 | Language | Source files | How it runs | Program | Spec |
 | --- | --- | --- | --- | --- |
-| C | `.c`, `.h` | Compiled by `cons32cc`, linked by `ld` | `/BIN/CC`, `/BIN/LD` | [c-builtins-v1](../../spec/lang/c-builtins-v1.md), [c-calling-v7](../../spec/abi/c-calling-v7.md) |
+| C | `.c`, `.h` | Compiled by `aevumcc`, linked by `ld` | `/BIN/CC`, `/BIN/LD` | [c-builtins-v1](../../spec/lang/c-builtins-v1.md), [c-calling-v7](../../spec/abi/c-calling-v7.md) |
 | HolyC32 | `.HC` | The same compiler and linker | `/BIN/CC`, `/BIN/LD` | [holyc32-v1](../../spec/lang/holyc32-v1.md) |
 | Lisp | `.LSP` | Compiled to native modules at run time inside a Lisp world | `/BIN/LISP` | [lisp-v1](../../spec/lang/lisp-v1.md), [compiler-v1](../../spec/lisp/compiler-v1.md), [band-v1](../../spec/lisp/band-v1.md) |
 | BASIC | `.BAS` | Interpreted | `/BIN/BASIC` | [basic-v1](../../spec/lang/basic-v1.md) |
 | Logo | `.LGO` | Interpreted | `/BIN/LOGO` | [logo-v1](../../spec/lang/logo-v1.md), [tools/logo-v1](../../spec/tools/logo-v1.md) |
-| Native assembly | `.s32` | Assembled on the host | `build/cons32-native` | [native-v7](../../spec/isa/native-v7.md) |
+| Native assembly | `.s32` | Assembled on the host | `build/aevum-native` | [native-v7](../../spec/isa/native-v7.md) |
 
 None of the languages has floating point. Where fractions are needed, Lisp uses signed 16.16 fixed point and Logo uses signed thousandths.
 
@@ -28,11 +28,11 @@ None of the languages has floating point. Where fractions are needed, Lisp uses 
 
 C is the systems language. The kernel is C, and so are the C library, the device and GUI libraries, the Lisp core and the BASIC and Logo interpreters. See [Kernel in C, user environment above it](../decisions.md#kernel-in-c-user-environment-above-it).
 
-`cons32cc` compiles a freestanding subset of C99. It refuses floating point, `long long` and other 64-bit integers, variable-length arrays, bit-fields, complex types, wide character literals, multi-character constants and old-style parameter lists, each with its own error. `char` and `_Bool` are 1 byte, `short` is 2, and `int`, `long`, enums and pointers are 4. The compiler is written in the same subset, reaches the host only through `compiler/sys.h` and compiles itself. See [One compiler for C and HolyC32](../decisions.md#one-compiler-for-c-and-holyc32).
+`aevumcc` compiles a freestanding subset of C99. It refuses floating point, `long long` and other 64-bit integers, variable-length arrays, bit-fields, complex types, wide character literals, multi-character constants and old-style parameter lists, each with its own error. `char` and `_Bool` are 1 byte, `short` is 2, and `int`, `long`, enums and pointers are 4. The compiler is written in the same subset, reaches the host only through `compiler/sys.h` and compiles itself. See [One compiler for C and HolyC32](../decisions.md#one-compiler-for-c-and-holyc32).
 
 ### Builtins and tags
 
-A kernel needs machine operations that C cannot say. `cons32cc` provides them as builtins with names C reserves, so C mode gains no new syntax. A builtin is recognised when its name is followed by `(` and no declaration of the same name is visible.
+A kernel needs machine operations that C cannot say. `aevumcc` provides them as builtins with names C reserves, so C mode gains no new syntax. A builtin is recognised when its name is followed by `(` and no declaration of the same name is visible.
 
 | Group | Examples | What they do |
 | --- | --- | --- |
@@ -49,10 +49,10 @@ Three source tags tell the compiler which objects change behind its back. By def
 
 ### Example
 
-This is `/SRC/T/hello.c` from the system disk ([source](../../tests/integration/kernel/src-t/hello.c)). `cons32.h` and `string.h` come from `/SYS/INCLUDE`. `Greet` and `Twice` live in a HolyC32 file shown in the next section.
+This is `/SRC/T/hello.c` from the system disk ([source](../../tests/integration/kernel/src-t/hello.c)). `aevum.h` and `string.h` come from `/SYS/INCLUDE`. `Greet` and `Twice` live in a HolyC32 file shown in the next section.
 
 ```c
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 #include "greet.h"
@@ -81,7 +81,7 @@ On the machine, compile each file, link, and run:
 
 `cc FILE` writes `FILE.o` with no runtime. `-I dir` adds a header directory searched before `/SYS/INCLUDE`, `-S` writes assembly, `-E` writes preprocessed text and `--check` only parses. `make` runs the same steps from a `MAKEFILE` (see [Building programs](#building-programs)). The on-machine help pages are [CC.TXT](../../system/help/CC.TXT), [LD.TXT](../../system/help/LD.TXT) and [MAKE.TXT](../../system/help/MAKE.TXT).
 
-On the host the same compiler is `build/cons32cc` and the linker is `build/cons32-ld`. The host build uses them for every system program. See [toolchain.md](toolchain.md) for the host commands.
+On the host the same compiler is `build/aevumcc` and the linker is `build/aevum-ld`. The host build uses them for every system program. See [toolchain.md](toolchain.md) for the host commands.
 
 ### How C maps to the machine
 
@@ -139,7 +139,7 @@ It needs no header and no `main`. The top-level statement is the program. A larg
 
 U0 Greet(U8 *name)
 {
-    "Hello from %s, linked on CONS-32\n", name;
+    "Hello from %s, linked on AEVUM\n", name;
 }
 
 I32 Twice(I32 x)
@@ -162,7 +162,7 @@ A program on ÆVUM 32 is a relocatable ELF object on the disk. The kernel links 
 
 ### Step by step
 
-1. **Compile.** `cons32cc FILE` preprocesses, parses and compiles one source file into one ELF32 relocatable object, with `e_machine` `0xC032` and one relocation type, `R_CONS32_32`. Calls to functions in other files, the C library or the kernel stay undefined symbols. A file that defines `main` or has HolyC32 top-level statements becomes a **program object**, whose `__cc_entry` is at offset 0 of `.text`. Any other file is a **library object**.
+1. **Compile.** `aevumcc FILE` preprocesses, parses and compiles one source file into one ELF32 relocatable object, with `e_machine` `0xC032` and one relocation type, `R_AEVUM_32`. Calls to functions in other files, the C library or the kernel stay undefined symbols. A file that defines `main` or has HolyC32 top-level statements becomes a **program object**, whose `__cc_entry` is at offset 0 of `.text`. Any other file is a **library object**.
 2. **Link.** `ld -o OUT OBJ...` merges exactly one program object with any number of library objects, then appends the C library, `/SYS/LIB/LIBC.O` on the machine. It resolves globals between the inputs. Names no input defines, such as `Print` or `TaskRun`, stay undefined as kernel imports. The output is still a relocatable object, and `ld` can link it again. `ld --library` merges library objects into one library object instead. That is how the C library and the other `/SYS/LIB` libraries are built.
 3. **Store.** The program is an ordinary file on the [FAT disk](../hardware/devices.md#fat-v3). System programs live in `/BIN`, demos in `/DEMO`.
 4. **Load.** The shell, `make` or the GUI calls the kernel's `TaskRun` family. The kernel reads the file, checks every header, section, symbol and relocation, and makes a new protected process. It places `.text`, `.data` and `.bss` at virtual address `00010000`, points each undefined symbol at the slot of the kernel export of that name, applies the relocations, and starts a task in user mode at `__cc_entry`. Pages of the image are filled when they are first touched ([boot-and-kernel.md](boot-and-kernel.md#loading-and-running-programs)). The entry calls `__cc_libc_init` to set up the heap, runs any HolyC32 top-level statements, then calls `main`. Its return value is the task's exit code. See [kernel-api.md](kernel-api.md) for the call itself.
@@ -175,7 +175,7 @@ A linked program exports nothing by default. `ld --export NAME` keeps a function
 
 ### make
 
-`make` rebuilds targets from a `MAKEFILE`. The same source builds `build/cons32-make` for the host and `/BIN/MAKE` for the machine. See [make-v1](../../spec/tools/make-v1.md) and [One object per file, with ld and make on the machine](../decisions.md#one-object-per-file-with-ld-and-make-on-the-machine).
+`make` rebuilds targets from a `MAKEFILE`. The same source builds `build/aevum-make` for the host and `/BIN/MAKE` for the machine. See [make-v1](../../spec/tools/make-v1.md) and [One object per file, with ld and make on the machine](../decisions.md#one-object-per-file-with-ld-and-make-on-the-machine).
 
 This is `/SRC/T/MAKEFILE` ([source](../../tests/integration/kernel/src-t/MAKEFILE)), trimmed to its main rules:
 
@@ -204,7 +204,7 @@ Lisp is the live, interactive language. A person or an agent can redefine a func
 
 `/BIN/LISP` is a C program built through the pipeline above. Each copy runs one **world**: a heap of Lisp objects with logical processes, a precise, non-moving, incremental collector, and conditions and restarts that act before hardware faults would. See [The Lisp world](../decisions.md#the-lisp-world).
 
-- **Compiler.** The Lisp compiler is written in Lisp (`system/lisp/compiler/`). It turns forms into native v7 code in a **C32M module**. Every `DEFUN` is compiled before it is published, so defined functions run as native code. A small C interpreter in the core starts the compiler from its seed source on a cold build, and `lisp --seed` selects it directly. The system disk carries the compiler already compiled (`/LISP/COMP.B2`, `/LISP/PRE.B2`, `/LISP/COND.B2`), built on the host by `build/cons32-lispcache`, so a normal start does no cold build.
+- **Compiler.** The Lisp compiler is written in Lisp (`system/lisp/compiler/`). It turns forms into native v7 code in a **C32M module**. Every `DEFUN` is compiled before it is published, so defined functions run as native code. A small C interpreter in the core starts the compiler from its seed source on a cold build, and `lisp --seed` selects it directly. The system disk carries the compiler already compiled (`/LISP/COMP.B2`, `/LISP/PRE.B2`, `/LISP/COND.B2`), built on the host by `build/aevum-lispcache`, so a normal start does no cold build.
 - **Bands.** `:save NAME` writes the whole quiescent world, compiled code included, to a **band** file. Two slots, `/SYS/LISP/WORLD.A` and `/SYS/LISP/WORLD.B`, alternate, so a failed save keeps the previous world. The next start loads the newer valid band and calls `NAME` without recompiling anything. See [band-v1](../../spec/lisp/band-v1.md).
 - **Programs.** `FILE.LSP` compiles the file into a native module in a fresh world and runs its top-level forms. The module is cached in `/LISP/RUN` and reused until the source or the toolchain changes.
 
@@ -317,8 +317,8 @@ Numbers are signed thousandths up to ±2,147,483.647. Angles are in degrees. A w
 
 Two lower layers exist for work the compiler cannot do.
 
-- **Native assembly** (`.s32`) is assembled on the host by `build/cons32-native` into native v7 code. [examples/console.s32](../../examples/console.s32) is a complete console echo loop in it. Inside a program, HolyC32 `asm { }` blocks are the usual way to write a few native instructions.
-- **Microcode** (`.uasm`) defines the native instruction set itself. The host microassembler `build/cons32-microasm` builds it. See [CPU and microcode](../hardware/cpu.md).
+- **Native assembly** (`.s32`) is assembled on the host by `build/aevum-native` into native v7 code. [examples/console.s32](../../examples/console.s32) is a complete console echo loop in it. Inside a program, HolyC32 `asm { }` blocks are the usual way to write a few native instructions.
+- **Microcode** (`.uasm`) defines the native instruction set itself. The host microassembler `build/aevum-microasm` builds it. See [CPU and microcode](../hardware/cpu.md).
 
 Neither tool runs on the machine. See [toolchain.md](toolchain.md).
 
@@ -337,7 +337,7 @@ These are directions the owner has set. None of them is built yet.
 | Calling convention and objects | `spec/abi/c-calling-v7.md`, `spec/abi/elf-v1.md` |
 | Lisp compiler and bands | `spec/lisp/compiler-v1.md`, `spec/lisp/band-v1.md`, `spec/abi/packed-native-v6.md` |
 | Tools specs | `spec/tools/make-v1.md`, `spec/tools/logo-v1.md` |
-| Compiler (`cons32cc`, `/BIN/CC`) | `compiler/` |
+| Compiler (`aevumcc`, `/BIN/CC`) | `compiler/` |
 | C runtime and headers | `compiler/runtime/`, `compiler/runtime/include/` |
 | Linker and make | `tools/ld/`, `tools/make/` |
 | Kernel loader | `kernel/load.c`, `kernel/elf.c`, `kernel/reloc.c` |

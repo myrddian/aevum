@@ -37,7 +37,7 @@ static Bool CompactDisplay()
 
 static volatile U32 *ScreenMap()
 {
-    return compact_display ? compact_cells : CONS32_GLYPH_MAP;
+    return compact_display ? compact_cells : AEVUM_GLYPH_MAP;
 }
 
 static I32 CompactSurface(Bool boot, CoreResource *resource, CoreView *view)
@@ -119,7 +119,7 @@ static Bool CompactBounds(I32 x, I32 y, I32 w, I32 h)
 {
     if (x < 0 || y < 0 || x >= GUI_COLUMNS || y >= COMPACT_ROWS ||
         w < 0 || h < 0 || w > GUI_COLUMNS - x || h > COMPACT_ROWS - y) {
-        failure = CONS32_DEVICE_INVALID;
+        failure = AEVUM_DEVICE_INVALID;
         return false;
     }
     return w && h;

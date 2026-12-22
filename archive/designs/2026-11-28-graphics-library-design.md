@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 graphics library design
+# ÆVUM graphics library design
 
 **Date** 2026-11-28  
 **Status** Proposed for owner review. The implementation and its delivery plan follow Phase 5e.  
@@ -103,7 +103,7 @@ writes on task death would require an explicit kernel decision.
   endpoints. Normalize endpoint order lexicographically and use the integer Bresenham
   tie rule with the two inclusive tests `2*error >= -dy` and `2*error <= dx`. Clipping
   preserves the visible subset of that same path. Checked range bounds keep sums, differences,
-  products and address calculations inside the cons32cc 32-bit subset.
+  products and address calculations inside the aevumcc 32-bit subset.
 - Pixels, thin spans, lines and small fills use validated CPU stores. Aligned words are used
   where the byte lanes cover exactly the desired pixels. Large buffered rectangles use
   Blitter fill. The CPU/Blitter crossover is an internal policy based on measured guest
@@ -202,8 +202,8 @@ shared fault API.
 
 ## ABI and logical Lisp processes
 
-Use the same `<cons32_gfx.h>` for both languages and the FAT v2 path
-`/SYS/INCLUDE/cons32_gfx.h` on the guest. Public calls use the existing C calling convention.
+Use the same `<aevum_gfx.h>` for both languages and the FAT v2 path
+`/SYS/INCLUDE/aevum_gfx.h` on the guest. Public calls use the existing C calling convention.
 Use fixed word-sized signed or unsigned scalars and explicitly sized byte buffers or aligned
 word outputs. No records passed by value, variadic calls, callbacks or borrowed pointers
 returned by the library. Public calls validate arity at the language boundary and domain,
@@ -371,7 +371,7 @@ evidence. Library, bridge and demo tests are delivery requirements.
 | Scratch | 64 KiB reserved for the atlases and 192 KiB allocated through checked bitmap handles. | Large uploads must split into bounded surfaces when the area will not fit. |
 | Completion | Synchronous default and a single nonqueued progress slot for long operations. | Lisp peers remain runnable, and one graphics caller owns progress until completion or cancellation. |
 | Ownership on close | Restore controls and use a common owner-checked release if approved. | With today's kernel, close retains the claim until exit. Palette edits survive forced cleanup. |
-| Linking | Explicit extra object and one `cons32_gfx.h` for C, HolyC32 and bridge metadata. | A linked program opts into the library and gets no new default-link requirement. |
+| Linking | Explicit extra object and one `aevum_gfx.h` for C, HolyC32 and bridge metadata. | A linked program opts into the library and gets no new default-link requirement. |
 
 Review the shared ADR 0020 status and buffer conventions, the refusal observation
 contract and the timing wait contract with the other deliverables. These choices are

@@ -1,4 +1,4 @@
-CONS-32 help. help NAME prints a page. Try help demos for V2 shows.
+AEVUM help. help NAME prints a page. Try help demos for V2 shows.
 Programs in /BIN:
   SHELL    the console shell and its built-in commands
   LISP     start the Lisp world    LOGO    draw and learn with a turtle

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v6
+# ÆVUM kernel ABI v6
 
 Kernel ABI v6 adds the kernel side of the glyph plane and Blitter signalling of
 [ADR 0030](../../archive/adr/0030-glyph-plane.md) and [peripherals v10](../devices/mmio-v10.md) to
@@ -66,7 +66,7 @@ With [peripherals v11](../devices/mmio-v11.md) the release also ends Blitter v2 
   queue, or one between entries or in a fetch, ends in that write and draws nothing more; one with
   an entry in flight lets that entry retire and starts no later entry. Either way interrupt source
   7 rises once, and `BlitWait` sleepers wake as for any queue end. A program that exits
-  before the next vertical blank after `gfx_queue_submit(CONS32_GFX_AT_VBLANK)` therefore leaves no
+  before the next vertical blank after `gfx_queue_submit(AEVUM_GFX_AT_VBLANK)` therefore leaves no
   work behind.
 - **The region table.** The kernel writes the reset table, region 0 the 1024 × 768 identity and
   regions 1–15 zero, so the next owner starts with a plain raster. `GraphicsAcquire` does not save
@@ -188,10 +188,10 @@ its results are unchanged.
 The kernel queues two event types of its own on a console, beside the
 [FIFO's](kernel-v5.md#console-input):
 
-| Type | Bits | `<cons32.h>` |
+| Type | Bits | `<aevum.h>` |
 | --- | --- | --- |
-| 8, resize | width in bits 7:0, height in bits 15:8 | `CONS32_EVENT_RESIZE` |
-| 9, graphics | subtype in bits 7:0 (1 lent, 2 held, 3 returned), task id in bits 15:8, bit 16 when it ended because the save did not fit | `CONS32_EVENT_GRAPHICS` |
+| 8, resize | width in bits 7:0, height in bits 15:8 | `AEVUM_EVENT_RESIZE` |
+| 9, graphics | subtype in bits 7:0 (1 lent, 2 held, 3 returned), task id in bits 15:8, bit 16 when it ended because the save did not fit | `AEVUM_EVENT_GRAPHICS` |
 
 - `ConResize` queues one type-8 event, for the new size, on the console it resized: 40 × 10 is
   `08000A28`. [Lending the screen](#lending-the-screen) queues type 9 on the lender's console:
@@ -625,7 +625,7 @@ most one lease is held at a time.
   that is still busy publishes as usual.
 
 **When the lease returns.** The kernel ends the lease, without an event, in each of these cases.
-After a return, the lessee's LIBGFX session reports `CONS32_DEVICE_CONFLICT` for its scene calls,
+After a return, the lessee's LIBGFX session reports `AEVUM_DEVICE_CONFLICT` for its scene calls,
 and the owner's scene calls work again.
 
 | Case | The lease |
@@ -826,7 +826,7 @@ tick after a console key does. The bench lands ticks on purpose straight after t
 steps and a borrow's steps (phases 30 to 36, with a tick that shows another console in 35 and the
 tick after it in 36), and in the input FIFO's drains (phases 37 to 39), whose runs and steps are
 sized for it. `Print`,
-`cons32_print`, `cons32_vprint` and `cons32_puts` write runs of at most 16 characters with
+`aevum_print`, `aevum_vprint` and `aevum_puts` write runs of at most 16 characters with
 interrupts off, not the 32 of [kernel v5](kernel-v5.md#console-output), so another task's output
 may come between any 16; a borrow takes four steps with a window between them. The
 longest chained span it measures is 6,725 clocks, a `Print` run with six events and a show tick

@@ -114,7 +114,7 @@ static U0 DrawEdit(class EditableLine *edit, I32 first, I32 old_length)
         I32 scroll = target - edit->height + 1;
         ConGoto(0, edit->height - 1);
         for (I32 i = 0; i < scroll && i < edit->height; i++) {
-            cons32_putc('\n');
+            aevum_putc('\n');
         }
         edit->row -= scroll;
         first = 0;
@@ -134,7 +134,7 @@ static U0 DrawEdit(class EditableLine *edit, I32 first, I32 old_length)
 static U0 StartEdit(class EditableLine *edit)
 {
     ConWhere(&edit->column, &edit->row);
-    cons32_set_attr(LINE_ATTR);
+    aevum_set_attr(LINE_ATTR);
     "%s> ", edit->directory;
     I32 end_row;
     ConWhere(NULL, &end_row);
@@ -166,7 +166,7 @@ static U0 ResizeEdit(class EditableLine *edit)
         edit->width = width;
         edit->height = height;
         if (x != 0) {
-            cons32_putc('\n');
+            aevum_putc('\n');
         }
         StartEdit(edit);
         return;
@@ -199,7 +199,7 @@ static U0 SyncEdit(class EditableLine *edit)
     ConWhere(&x, &y);
     if (x != EditColumn(edit, position) || y != EditRow(edit, position)) {
         if (x != 0) {
-            cons32_putc('\n');
+            aevum_putc('\n');
         }
         StartEdit(edit);
     }
@@ -217,7 +217,7 @@ static U0 InsertByte(class EditableLine *edit, I32 ch)
     edit->length++;
     edit->caret++;
     if (position == old_length) {
-        cons32_putc(ch);
+        aevum_putc(ch);
         if (EditRow(edit, edit->prefix + edit->caret) >= edit->height) {
             edit->row--;
         }
@@ -292,7 +292,7 @@ static U0 ReadLine(U8 *line)
         if (event >> 24 == EVENT_KEY && ClipboardKey(&edit, event, &control)) {
             continue;
         }
-        if (event >> 24 == CONS32_EVENT_RESIZE) {
+        if (event >> 24 == AEVUM_EVENT_RESIZE) {
             ResizeEdit(&edit);
         } else if (event >> 24 == EVENT_KEY && (event & KEY_PRESS) != 0) {
             U32 key = event & 0xFFFFu;
@@ -307,7 +307,7 @@ static U0 ReadLine(U8 *line)
             if (ch == '\n' || ch == '\r') {
                 edit.caret = edit.length;
                 DrawEdit(&edit, edit.prefix + edit.length, edit.length);
-                cons32_putc('\n');
+                aevum_putc('\n');
                 Remember(line);
                 return;
             }

@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-CONS-32 programs use shared graphics and sound hardware. Existing examples drive the devices
+ÆVUM programs use shared graphics and sound hardware. Existing examples drive the devices
 through registers and kernel ownership calls. LIBGFX and LIBSND provide the reusable operations
 needed by C, HolyC32 and the Lisp world. The M2 linker already supports ordinary library objects
 and links libc into each program. [ADR 0016](0016-memory-layout.md) · [ELF linking](../../spec/abi/elf-v1.md#merged-objects)

@@ -17,15 +17,15 @@ trade voice count for work per voice. Thirty-two simple synth voices plus twelve
 
 ## Reference systems and design choice
 
-| Reference evidence | Decision for CONS-32 |
+| Reference evidence | Decision for ÆVUM |
 | --- | --- |
 | [Analog Devices ADAU1701, Rev. C, pp. 29–30, 37–39](https://www.analog.com/media/en/technical-documentation/data-sheets/ADAU1701.pdf) has a fixed per-sample program, separate parameters and a five-word safeload mechanism that consumes program cycles. | Primary model. Budget all work against the shortest sample, reserve time for coherent parameter changes and load code while stopped. Repeat one body over voices to reduce program memory. |
 | [Spin Semiconductor FV-1 architecture](https://spinsemi.com/knowledge_base/arch.html) describes 128 processing cycles per sample, 32-bit instructions and programs selected from ROM or EEPROM. | Keep a permanent factory sound and one replaceable device-local program. Use the guest filesystem to distribute sounds. |
 | [Linux EMU10K1 FX8010 interface](https://github.com/torvalds/linux/blob/master/include/uapi/sound/emu10k1.h#L25-L56) exposes fixed-point multiply operations with different overflow semantics. | Define phase wrapping, sample saturation and accumulator rounding separately. |
 | [MAME's SCSP DSP model](https://github.com/mamedev/mame/blob/master/src/devices/sound/scspdsp.cpp#L76-L164) shows a stepped program receiving mixer inputs. This is emulator evidence. | Put the programmable stage on the synthesis side of the mixer. A bad program cannot intercept, block or replace PCM samples. |
-| [Access Virus TI](https://www.virus.info/virusti/specs) uses two DSP cores. The [hardware comparison](https://theusualsuspects.io/technical/osirus-c) identifies two [24-bit DSP56367s](https://www.nxp.com/products/DSP56367) in the original TI. | Use programmable voices with a cost per patch. CONS-32 defines a single core and its own fixed-point arithmetic. |
+| [Access Virus TI](https://www.virus.info/virusti/specs) uses two DSP cores. The [hardware comparison](https://theusualsuspects.io/technical/osirus-c) identifies two [24-bit DSP56367s](https://www.nxp.com/products/DSP56367) in the original TI. | Use programmable voices with a cost per patch. ÆVUM defines a single core and its own fixed-point arithmetic. |
 
-The addresses, opcodes, widths and scheduling rules below define the CONS-32 device.
+The addresses, opcodes, widths and scheduling rules below define the ÆVUM device.
 No external firmware, implementation or instruction encoding is required.
 
 ## Boundaries
@@ -61,7 +61,7 @@ A synth fault suppresses its next contribution. An already published sample and 
 
 ### Sample deadline
 
-The [board PLL](../../fpga/mister/compact/emu.sv) and [audio endpoint](../../fpga/mister/compact/cons32_machine.sv)
+The [board PLL](../../fpga/mister/compact/emu.sv) and [audio endpoint](../../fpga/mister/compact/aevum_machine.sv)
 currently use 16 MHz for the GUS and 128 MHz for its memory service.
 A 16 MHz phase accumulator initially zero adds 441 each clock and subtracts 160,000 on overflow.
 In 160,000 CPU clocks there are 441 samples, 83 intervals of 362 clocks and 358 of 363.

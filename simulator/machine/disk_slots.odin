@@ -8,8 +8,8 @@ package machine
 
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/hostfile"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/hostfile"
 
 // The host media of the I/O adapter's disk slots 1-9 (spec/devices/mmio-v15.md, Media). Slot 0 is
 // the resident medium of the disk session. Each image is held in memory, sized by its file, and
@@ -46,7 +46,7 @@ mount_disk_slot :: proc(system: ^Machine, target: int, path: string, read_only: 
 		return false
 	}
 	flags := u32(cpu.MEDIUM_READ_ONLY) if read_only else 0
-	if cpu.cons32_adapter_mount(&system.devices[0], u32(target), u32(len(data) / 512), flags) == 0 {
+	if cpu.aevum_adapter_mount(&system.devices[0], u32(target), u32(len(data) / 512), flags) == 0 {
 		fmt.eprintfln("%s: the I/O adapter is busy", path)
 		delete(data, system.allocator)
 		return false
@@ -106,7 +106,7 @@ mount_disk_slots :: proc(system: ^Machine, slots: Disk_Slot_Paths) -> bool {
 @(private)
 adapter_pending :: proc(system: ^Machine) -> bool {
 	target, lba, tag: u32
-	return cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, nil) != 0
+	return cpu.aevum_adapter_request(&system.devices[0], &target, &lba, &tag, nil) != 0
 }
 
 // Answers the adapter's pending block request from the slot's image and returns true, or returns
@@ -118,7 +118,7 @@ serve_adapter :: proc(system: ^Machine) -> bool {
 	}
 	target, lba, tag: u32
 	block: [512]byte
-	command := cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, &block[0])
+	command := cpu.aevum_adapter_request(&system.devices[0], &target, &lba, &tag, &block[0])
 	if command == 0 {
 		return false
 	}
@@ -132,7 +132,7 @@ serve_adapter :: proc(system: ^Machine) -> bool {
 		copy(slot.image[start:][:512], block[:])
 		slot.changed = true
 	}
-	answered := cpu.cons32_adapter_reply(&system.devices[0], target, lba, tag, u32(ok), &block[0])
+	answered := cpu.aevum_adapter_reply(&system.devices[0], target, lba, tag, u32(ok), &block[0])
 	assert(answered != 0)
 	return true
 }

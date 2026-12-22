@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_synth
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_synth
 set_global_assignment -name SYSTEMVERILOG_FILE synth.sv
 set_global_assignment -name SDC_FILE synth.sdc
 set_global_assignment -name SEED 7

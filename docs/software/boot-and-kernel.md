@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Boot and the kernel
 
-The ÆVUM kernel is a small preemptive multitasking kernel written in C and compiled by `cons32cc`. It runs in supervisor mode on physical addresses. It owns the CPU's single interrupt line, the timers, the I/O adapter and its disks, console input, the MMU and the ownership of graphics and sound. It runs up to 64 tasks. Every program runs in user mode as a protected process, in an address space of its own that the kernel builds with the MMU. A program reaches the kernel only with system calls, and reaches devices only through the kernel's trapped-device drivers. Everything above the kernel, the shell, the object desktop, the Lisp world and the tools, is ordinary programs. This page explains how the machine gets from power-on to a shell prompt and how the kernel then runs processes, tasks, memory, consoles, files and programs. For the call-by-call reference see [kernel-api.md](kernel-api.md).
+The ÆVUM kernel is a small preemptive multitasking kernel written in C and compiled by `aevumcc`. It runs in supervisor mode on physical addresses. It owns the CPU's single interrupt line, the timers, the I/O adapter and its disks, console input, the MMU and the ownership of graphics and sound. It runs up to 64 tasks. Every program runs in user mode as a protected process, in an address space of its own that the kernel builds with the MMU. A program reaches the kernel only with system calls, and reaches devices only through the kernel's trapped-device drivers. Everything above the kernel, the shell, the object desktop, the Lisp world and the tools, is ordinary programs. This page explains how the machine gets from power-on to a shell prompt and how the kernel then runs processes, tasks, memory, consoles, files and programs. For the call-by-call reference see [kernel-api.md](kernel-api.md).
 
 ## From power-on to the shell prompt
 
@@ -25,7 +25,7 @@ Two images must be in place before the CPU runs: the microcode and a native imag
 | `build/kernel.c32n` | C32N, version 7 header | The boot stage with the whole kernel object embedded in it |
 | `build/disk-loader.c32n`, copied as `boot0.rom` | C32N, version 7 header | The same boot stage without a kernel. It reads `/KERNEL` from disk target 0 |
 
-Both native images end with the 16-byte suffix `CONS32:MMU:USER1`. The reference emulator carries both microcode images built in, and the suffix tells it to load the MMU handlers. Its `run-*` targets load `kernel.c32n`, for example `build/cons32-desktop --disk build/default.img --disk-volatile build/kernel.c32n`. On the MiSTer board the split images of `make CC=clang split-images` start the machine from disk: the board loads `boot0.rom` and then the microcode `boot1.rom`, and reads the kernel from the boot disk in `S0` ([kernel v20](../../spec/abi/kernel-v20.md#images), [The kernel lives on the boot disk](../decisions.md#the-kernel-lives-on-the-boot-disk-owner)). The CPU starts as soon as a valid microcode image is accepted ([mister.md](../hardware/mister.md#reset-and-start-up)).
+Both native images end with the 16-byte suffix `CONS32:MMU:USER1`. The reference emulator carries both microcode images built in, and the suffix tells it to load the MMU handlers. Its `run-*` targets load `kernel.c32n`, for example `build/aevum-desktop --disk build/default.img --disk-volatile build/kernel.c32n`. On the MiSTer board the split images of `make CC=clang split-images` start the machine from disk: the board loads `boot0.rom` and then the microcode `boot1.rom`, and reads the kernel from the boot disk in `S0` ([kernel v20](../../spec/abi/kernel-v20.md#images), [The kernel lives on the boot disk](../decisions.md#the-kernel-lives-on-the-boot-disk-owner)). The CPU starts as soon as a valid microcode image is accepted ([mister.md](../hardware/mister.md#reset-and-start-up)).
 
 The 128 KiB ROM at `FFFE0000` takes no part in starting the kernel.
 
@@ -35,7 +35,7 @@ Micro-address 0 is the reset vector ([cpu.md](../hardware/cpu.md#vectors)). The 
 
 ### 3. The boot stage
 
-`boot/stage.c` is a small C program compiled into the C32N image. In `kernel.c32n` it carries the kernel as one relocatable ELF object, generated into `build/kernel_object.c` by `scripts/words2c.sh`. The disk loader, `boot/disk_stage.c`, is the same program built with `CONS32_DISK_LOADER`. Instead of an embedded object it reads the kernel file:
+`boot/stage.c` is a small C program compiled into the C32N image. In `kernel.c32n` it carries the kernel as one relocatable ELF object, generated into `build/kernel_object.c` by `scripts/words2c.sh`. The disk loader, `boot/disk_stage.c`, is the same program built with `AEVUM_DISK_LOADER`. Instead of an embedded object it reads the kernel file:
 
 1. It prints `boot: loading KERNEL from target 0`, waits with TEST UNIT READY until target 0 has a medium, and reads its capacity and its FAT v3 boot block (`boot/disk.c`). It polls the adapter and never writes.
 2. It finds `/KERNEL` in the root directory and reads its cluster chain, at most 1 MiB, into a buffer.
@@ -64,7 +64,7 @@ From there `boot()` continues as task 0, the idle task. It runs with interrupts 
 1. hands the system heap to the runtime allocator and empties the page pool;
 2. creates the system console and the text palette;
 3. makes the task table, with itself as task 0, `idle`;
-4. prints the banner `CONS-32 kernel MAJOR.MINOR.PATCH+BUILD` and the memory sizes;
+4. prints the banner `AEVUM kernel MAJOR.MINOR.PATCH+BUILD` and the memory sizes;
 5. builds the symbol table and its shims, writes the info block and installs the trap handler;
 6. sets up the sequencer and the graphics device, and notes whether the machine has the I/O adapter;
 7. probes the adapter's targets and mounts the volumes ([below](#volumes));
@@ -82,7 +82,7 @@ boot: validating kernel image
 boot: native ISA 7, 32 MiB RAM, kernel ELF <bytes> bytes
 boot: relocating kernel to <address>
 boot: transferring control to kernel
-CONS-32 kernel <release>
+AEVUM kernel <release>
 boot: memory and tasks ready (32 MiB RAM)
 boot: page pool <n> KiB, kernel heap <n> KiB
 boot: <n> kernel exports, debugger info and traps ready

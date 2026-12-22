@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 #define PAIR_ARENA_PAGES 256u
@@ -68,7 +68,7 @@ int main(void)
             TaskKill(id);
             return 4;
         }
-        cons32_puts("\nLisp reserved 288 arena pages and 275 sparse metadata pages.\n");
+        aevum_puts("\nLisp reserved 288 arena pages and 275 sparse metadata pages.\n");
     } else {
         if (TaskMem(id, &lisp) != 0 ||
             active.pool_pages_used != before.pool_pages_used + lisp.code_pages + lisp.heap_pages +
@@ -77,7 +77,7 @@ int main(void)
             TaskKill(id);
             return 4;
         }
-        cons32_puts("\nLisp pool has 288 arena pages and 20 metadata pages.\n");
+        aevum_puts("\nLisp pool has 288 arena pages and 20 metadata pages.\n");
     }
 
     /* Keep the parent alive while Lisp exits. Pages charged to it would still be in use. */
@@ -87,7 +87,7 @@ int main(void)
         after.pool_largest_free_run != before.pool_largest_free_run) {
         return 5;
     }
-    cons32_puts("Lisp pool returned to baseline.\n");
+    aevum_puts("Lisp pool returned to baseline.\n");
     return 0;
 }
 

@@ -10,7 +10,7 @@
 #include "../devices/internal.h"
 #include "list_internal.h"
 
-#define SECTOR_WORDS (CONS32_SECTOR_BYTES / UINT32_C(4))
+#define SECTOR_WORDS (AEVUM_SECTOR_BYTES / UINT32_C(4))
 
 static uint32_t disk_owner(const ListEngine *engine)
 {
@@ -29,10 +29,10 @@ static bool disk_config_valid(const ListConfig *config, uint32_t ram_bytes)
     uint32_t size = config->data_bytes;
     if (target & LIST_DISK_ADAPTER) {
         if ((target & UINT32_C(0x3ff00000)) || ((target >> 16) & 15u) >= ADAPTER_DISKS ||
-            !size || size % CONS32_SECTOR_BYTES || size > ADAPTER_MAX_BLOCKS * CONS32_SECTOR_BYTES) {
+            !size || size % AEVUM_SECTOR_BYTES || size > ADAPTER_MAX_BLOCKS * AEVUM_SECTOR_BYTES) {
             return false;
         }
-    } else if (target >= CONS32_SECTOR_COUNT || size != CONS32_SECTOR_BYTES) {
+    } else if (target >= AEVUM_SECTOR_COUNT || size != AEVUM_SECTOR_BYTES) {
         return false;
     }
     return config->authority == LIST_AUTHORITY_DISK &&
@@ -73,8 +73,8 @@ uint64_t list_disk_start(ListEngine *engine, uint8_t *devices, uint32_t index, u
                     reg_read(devices, DISK_STATUS) != DISK_IDLE)) {
         return BUS_REFUSAL(BUSY);
     }
-    uint64_t reply = adapter ? CONS32_BUS_READY : disk_start_read(devices, target);
-    if (reply != CONS32_BUS_READY) {
+    uint64_t reply = adapter ? AEVUM_BUS_READY : disk_start_read(devices, target);
+    if (reply != AEVUM_BUS_READY) {
         return reply;
     }
     uint32_t generation = job->generation + 1;
@@ -86,7 +86,7 @@ uint64_t list_disk_start(ListEngine *engine, uint8_t *devices, uint32_t index, u
         .desc_read = 4, .desc = {job->config.data_base, DISK_BASE, job->config.data_bytes / 4, !write},
         .system_kind = LIST_SYSTEM_DISK,
     };
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 bool list_disk_descriptor_valid(const ListChannel *job)
@@ -109,10 +109,10 @@ static uint64_t issue_block(const ListChannel *job, uint8_t *devices)
     }
     uint32_t cdb[] = {(target >> 16) & 15u, write ? 0x2au : 0x28u,
                       ((target >> 8) & 255u) | ((target & 255u) << 8),
-                      job->config.data_bytes / CONS32_SECTOR_BYTES};
+                      job->config.data_bytes / AEVUM_SECTOR_BYTES};
     for (uint32_t i = 0; i < 4; i++) {
         uint64_t reply = adapter_register_access(devices, ADAPTER_TARGET_ADDRESS + 4 * i, true, cdb[i]);
-        if (reply != CONS32_BUS_READY) {
+        if (reply != AEVUM_BUS_READY) {
             return reply;
         }
     }
@@ -123,7 +123,7 @@ static void adapter_step(ListEngine *engine, uint32_t index, uint8_t *devices)
 {
     ListChannel *job = &engine->channels[index];
     if (job->state == LIST_RUNNING) {
-        if (issue_block(job, devices) != CONS32_BUS_READY) {
+        if (issue_block(job, devices) != AEVUM_BUS_READY) {
             list_terminal(engine, index, LIST_ERROR, LIST_ENDPOINT, ADAPTER_ISSUE_ADDRESS);
         } else {
             job->state = LIST_WAITING;
@@ -170,7 +170,7 @@ void list_disk_tick(ListEngine *engine, uint8_t *devices)
 bool list_disk_cpu_write_locked(const ListEngine *engine, uint32_t address, uint32_t lanes)
 {
     bool disk_word = (address & 3u) == 0 && lanes != 0 && lanes <= 15 &&
-                     list_range(DISK_BASE, CONS32_SECTOR_BYTES, address, 4);
+                     list_range(DISK_BASE, AEVUM_SECTOR_BYTES, address, 4);
     bool disk_register = lanes == 15 &&
                          (address == DISK_LBA_ADDRESS || address == DISK_COMMAND_ADDRESS ||
                           (address >= ADAPTER_TARGET_ADDRESS && address <= ADAPTER_ISSUE_ADDRESS));
@@ -189,13 +189,13 @@ uint64_t list_disk_read_word(const ListEngine *engine, uint8_t *devices, const L
         if (job->generation != request->generation || !list_disk_descriptor_valid(job) ||
             job->progress >= job->desc[2] || request->phase != job->phase ||
             job->phase != (write ? LIST_PHASE_COPY_WRITE : LIST_PHASE_COPY_READ) ||
-            request->command != (write ? CONS32_BUS_WRITE : CONS32_BUS_READ) ||
+            request->command != (write ? AEVUM_BUS_WRITE : AEVUM_BUS_READ) ||
             request->address != DISK_BASE + 4 * (job->progress % SECTOR_WORDS)) {
             return BUS_FAILURE;
         }
         return disk_buffer_access(devices, request->address, write, request->data, 15);
     }
-    if (request->command != CONS32_BUS_READ || request->phase != LIST_PHASE_COPY_READ ||
+    if (request->command != AEVUM_BUS_READ || request->phase != LIST_PHASE_COPY_READ ||
         job->generation != request->generation || job->phase != LIST_PHASE_COPY_READ ||
         !list_disk_descriptor_valid(job) || job->progress >= SECTOR_WORDS ||
         request->address != DISK_BASE + 4 * job->progress ||

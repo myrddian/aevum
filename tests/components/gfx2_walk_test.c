@@ -111,7 +111,7 @@ static void execute_cost_matches(void)
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_frame_state(state) == 1);
     assert(gfx2_reg(state, FRAME_COST) == cost);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 

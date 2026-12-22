@@ -9,8 +9,8 @@ package disk_irq
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 DISK_IRQ :: 1 << 3
 
@@ -34,7 +34,7 @@ on_screen :: proc(system: ^machine.Machine, text: string) -> bool {
 // Whether the adapter waits for the host's answer to a block of target 0.
 held_request :: proc(system: ^machine.Machine) -> bool {
 	target, lba, tag: u32
-	command := cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, nil)
+	command := cpu.aevum_adapter_request(&system.devices[0], &target, &lba, &tag, nil)
 	return command == cpu.ADAPTER_READ && target == 0
 }
 
@@ -61,7 +61,7 @@ main :: proc() {
 	advance(&system, 48_000_000)
 	devices := &system.devices[0]
 	// The host takes over target 0's medium and holds each block until it answers.
-	assert(cpu.cons32_adapter_mount(devices, 0, 65_536, 0) == 1)
+	assert(cpu.aevum_adapter_mount(devices, 0, 65_536, 0) == 1)
 	system.adapter_hold = true
 	_, ok := machine.type_text(&system, "cat /README.TXT\n")
 	assert(ok)
@@ -79,14 +79,14 @@ main :: proc() {
 	delivered := false
 	for _ in 0 ..< 400 {
 		target, lba, tag: u32
-		cmd := cpu.cons32_adapter_request(devices, &target, &lba, &tag, nil)
+		cmd := cpu.aevum_adapter_request(devices, &target, &lba, &tag, nil)
 		if cmd != 0 {
 			assert(cmd == cpu.ADAPTER_READ && target == 0)
 			sector := &system.devices[cpu.DISK_OFFSET + int(lba) * 512]
-			assert(cpu.cons32_adapter_reply(devices, target, lba, tag, 1, sector) == 1)
+			assert(cpu.aevum_adapter_reply(devices, target, lba, tag, 1, sector) == 1)
 		}
 		advance(&system, 100_000)
-		if on_screen(&system, "CONS-32 system disk") {
+		if on_screen(&system, "AEVUM system disk") {
 			delivered = true
 			break
 		}

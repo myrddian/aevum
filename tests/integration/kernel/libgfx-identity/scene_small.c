@@ -18,17 +18,17 @@
  * a streamed scene shown three times, with uploads to what its first frame left resident; one
  * whose loads are too many to cut; and one whose run wraps and is cut past the store's end. */
 
-static Cons32GfxCaps caps;
+static AevumGfxCaps caps;
 
 static int32_t v2(void)
 {
-    return caps.driver == CONS32_GFX_DRIVER_V2;
+    return caps.driver == AEVUM_GFX_DRIVER_V2;
 }
 
 /* What gfx_frame_status tells of the scene just shown: only the minimum machine streams. */
 static int32_t streamed_is(uint32_t streams)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     OK(gfx_frame_status(&frame));
     CHECK(frame.streamed == (v2() && caps.tram_input == 65536u ? streams : 0u));
@@ -61,9 +61,9 @@ static int32_t streamed(void)
 {
     static const uint8_t order[3][2] = {{2, 3}, {3, 0}, {1, 1}};
 
-    Cons32GfxSprite shared = {420, 60, 0, 0, 1020, 4, 4, CONS32_GFX_SPRITE_ENABLE, 0, 2,
+    AevumGfxSprite shared = {420, 60, 0, 0, 1020, 4, 4, AEVUM_GFX_SPRITE_ENABLE, 0, 2,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
-    Cons32GfxSprite big = {300, 100, 0, 0, 2990, 26, 40, CONS32_GFX_SPRITE_ENABLE, 3, 6,
+    AevumGfxSprite big = {300, 100, 0, 0, 2990, 26, 40, AEVUM_GFX_SPRITE_ENABLE, 3, 6,
                            {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     for (uint32_t i = 0; i < 16u; i++) {
@@ -100,8 +100,8 @@ static int32_t no_space(void)
 
     OK(gfx_fill(250, 180, 140, 90, 0xA7));
     if (v2() && caps.tram_map < 32768u) {
-        PART(layer_set(0, CONS32_BG_CTRL(1, 2, 2, 2, 0, 0, 0), 0, 0, NULL));
-        IS(gfx_scene_submit(&fence), CONS32_DEVICE_NO_SPACE);
+        PART(layer_set(0, AEVUM_BG_CTRL(1, 2, 2, 2, 0, 0, 0), 0, 0, NULL));
+        IS(gfx_scene_submit(&fence), AEVUM_DEVICE_NO_SPACE);
         PART(layer_set(0, BG_ON(2, 0, 0), 500, 250, NULL));
     }
     OK(gfx_present(NULL));
@@ -114,7 +114,7 @@ static int32_t no_space(void)
  * loads and then the scene's frame. */
 static int32_t many_loads(void)
 {
-    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 2, 2, CONS32_GFX_SPRITE_ENABLE, 1, 0,
+    AevumGfxSprite sprite = {0, 0, 0, 0, 0, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 1, 0,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     uint32_t fence = 0, started = 0;
 
@@ -142,14 +142,14 @@ static int32_t many_loads(void)
  * on tiles 0 and 1, with every flip. */
 static int32_t wrapped(void)
 {
-    Cons32GfxSprite sprite = {0, 300, 0, 0, 8190, 2, 2, CONS32_GFX_SPRITE_ENABLE, 1, 3,
+    AevumGfxSprite sprite = {0, 300, 0, 0, 8190, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 1, 3,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(0, 128));
     OK(gfx_tile_upload(8190, (const uint8_t *)art[5], 64));
     for (uint32_t i = 0; i < 4u; i++) {
         sprite.x = 100 + 110 * (int32_t)i;
-        sprite.flags = CONS32_GFX_SPRITE_ENABLE | i << 2;
+        sprite.flags = AEVUM_GFX_SPRITE_ENABLE | i << 2;
         OK(gfx_scene_sprite(i, &sprite));
     }
     PART(scene_show(16));
@@ -162,9 +162,9 @@ static int32_t wrapped(void)
  * kept row lies where neither of the others has room beside it: the driver lays TRAM out anew. */
 static int32_t relaid(void)
 {
-    Cons32GfxSprite small = {60, 60, 0, 0, 5000, 2, 2, CONS32_GFX_SPRITE_ENABLE, 0, 4,
+    AevumGfxSprite small = {60, 60, 0, 0, 5000, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 0, 4,
                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
-    Cons32GfxSprite large = {200, 40, 0, 0, 6000, 22, 46, CONS32_GFX_SPRITE_ENABLE, 1, 9,
+    AevumGfxSprite large = {200, 40, 0, 0, 6000, 22, 46, AEVUM_GFX_SPRITE_ENABLE, 1, 9,
                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(0, 128));
@@ -195,7 +195,7 @@ static int32_t relaid(void)
  * frames. */
 static int32_t many_runs(void)
 {
-    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 2, 2, CONS32_GFX_SPRITE_ENABLE, 1, 0,
+    AevumGfxSprite sprite = {0, 0, 0, 0, 0, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 1, 0,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(0, 128));
@@ -204,7 +204,7 @@ static int32_t many_runs(void)
         sprite.y = 60 + 80 * (int32_t)(i / 12u);
         sprite.tile = 6800u + 16u * i;
         sprite.bank = i & 15u;
-        sprite.flags = CONS32_GFX_SPRITE_ENABLE | (i & 3u) << 2;
+        sprite.flags = AEVUM_GFX_SPRITE_ENABLE | (i & 3u) << 2;
         OK(gfx_tile_upload(sprite.tile, (const uint8_t *)art[i], 4u * 32u));
         OK(gfx_scene_sprite(i, &sprite));
     }
@@ -221,7 +221,7 @@ static int32_t many_runs(void)
  * end and where the block begins, in every band. */
 static int32_t uncut_and_wrapped(void)
 {
-    Cons32GfxSprite big = {300, 100, 0, 0, 7680, 26, 40, CONS32_GFX_SPRITE_ENABLE, 3, 6,
+    AevumGfxSprite big = {300, 100, 0, 0, 7680, 26, 40, AEVUM_GFX_SPRITE_ENABLE, 3, 6,
                            {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(22, 106));

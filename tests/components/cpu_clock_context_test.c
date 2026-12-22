@@ -25,7 +25,7 @@ static void spill_stalls_sampling_until_retirement(void)
     Program program;
     prelude(&program, 20, 2);
     emit(&program, write_latch(M_ONE));
-    for (uint32_t depth = 0; depth < CONS32_STACK_BUFFER_WORDS; depth++) {
+    for (uint32_t depth = 0; depth < AEVUM_STACK_BUFFER_WORDS; depth++) {
         emit(&program, push_m(M_FOUR));
     }
     Microinstruction low =
@@ -35,46 +35,46 @@ static void spill_stalls_sampling_until_retirement(void)
     emit(&program, read_clock(17, 2));
 
     Bench bench, fork;
-    bench_init_profile(&bench, &program, CONS32_BUS_PROFILE_V5_1);
-    bench_init_profile(&fork, &program, CONS32_BUS_PROFILE_V5_1);
+    bench_init_profile(&bench, &program, AEVUM_BUS_PROFILE_V5_1);
+    bench_init_profile(&fork, &program, AEVUM_BUS_PROFILE_V5_1);
     assert(run_edges(&bench, 71) == 71);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == address);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 64);
-    uint64_t words[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(bench.cpu, words);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == address);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 64);
+    uint64_t words[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(bench.cpu, words);
     words[CLOCK_WORD] = UINT64_C(0x00000008fffffffe);
-    assert(cons32_cpu_restore(bench.cpu, words));
+    assert(aevum_cpu_restore(bench.cpu, words));
 
     assert(run_edges(&bench, 1) == 1); /* Issue the spill just before rollover. */
-    assert(bench_observe(&bench, CONS32_CLOCKS) == UINT64_C(0x00000008ffffffff));
-    cons32_cpu_save(bench.cpu, words);
-    assert(words[LATCH_WORD] == 1 && cons32_cpu_restore(fork.cpu, words));
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == UINT64_C(0x00000008ffffffff));
+    aevum_cpu_save(bench.cpu, words);
+    assert(words[LATCH_WORD] == 1 && aevum_cpu_restore(fork.cpu, words));
     for (uint32_t stalled = 0; stalled < 2; stalled++) {
         assert(run_edges(&bench, 1) == 1 && run_edges(&fork, 1) == 1);
-        assert(bench_observe(&bench, CONS32_CLOCK_HIGH_LATCH) == 1);
-        assert(bench_observe(&fork, CONS32_CLOCK_HIGH_LATCH) == 1);
-        assert(bench_observe(&bench, CONS32_MICRO_PC) == address);
+        assert(bench_observe(&bench, AEVUM_CLOCK_HIGH_LATCH) == 1);
+        assert(bench_observe(&fork, AEVUM_CLOCK_HIGH_LATCH) == 1);
+        assert(bench_observe(&bench, AEVUM_MICRO_PC) == address);
     }
-    assert(bench_observe(&bench, CONS32_CLOCKS) == UINT64_C(0x0000000900000001));
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == UINT64_C(0x0000000900000001));
 
     assert(run_edges(&bench, 4) == 4 && run_edges(&fork, 4) == 4);
-    assert(bench_observe(&bench, CONS32_TOS) == 1 && bench_observe(&fork, CONS32_TOS) == 1);
-    assert(bench_observe(&bench, CONS32_CLOCK_HIGH_LATCH) == 9);
+    assert(bench_observe(&bench, AEVUM_TOS) == 1 && bench_observe(&fork, AEVUM_TOS) == 1);
+    assert(bench_observe(&bench, AEVUM_CLOCK_HIGH_LATCH) == 9);
     assert(bench_a(&bench, 1) == 9 && bench_a(&bench, 2) == 9);
     assert(bench.log[1].clock == UINT64_C(0x0000000900000001) &&
-           (bench.log[1].response & CONS32_BUS_READY));
+           (bench.log[1].response & AEVUM_BUS_READY));
 
-    uint64_t replay[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(bench.cpu, words);
-    cons32_cpu_save(fork.cpu, replay);
+    uint64_t replay[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(bench.cpu, words);
+    aevum_cpu_save(fork.cpu, replay);
     assert(words[LATCH_WORD] == 9 && memcmp(words, replay, sizeof words) == 0);
-    assert(cons32_cpu_restore(fork.cpu, words));
+    assert(aevum_cpu_restore(fork.cpu, words));
     words[LATCH_WORD] = UINT64_C(0x100000000);
-    assert(!cons32_cpu_restore(fork.cpu, words));
-    assert(bench_observe(&fork, CONS32_CLOCK_HIGH_LATCH) == 9);
-    cons32_cpu_reset(fork.cpu);
-    assert(bench_observe(&fork, CONS32_CLOCK_HIGH_LATCH) == 0);
-    assert(bench_observe(&fork, CONS32_BUS_PROFILE) == CONS32_BUS_PROFILE_V5_1);
+    assert(!aevum_cpu_restore(fork.cpu, words));
+    assert(bench_observe(&fork, AEVUM_CLOCK_HIGH_LATCH) == 9);
+    aevum_cpu_reset(fork.cpu);
+    assert(bench_observe(&fork, AEVUM_CLOCK_HIGH_LATCH) == 0);
+    assert(bench_observe(&fork, AEVUM_BUS_PROFILE) == AEVUM_BUS_PROFILE_V5_1);
     bench_free(&fork);
     bench_free(&bench);
 }
@@ -90,25 +90,25 @@ static void suppressed_sample_and_index_checks(void)
     emit(&program, suppressed);
 
     Bench bench;
-    bench_init_profile(&bench, &program, CONS32_BUS_PROFILE_V5_1);
+    bench_init_profile(&bench, &program, AEVUM_BUS_PROFILE_V5_1);
     assert(run_edges(&bench, 2) == 2);
-    uint64_t words[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(bench.cpu, words);
+    uint64_t words[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(bench.cpu, words);
     words[CLOCK_WORD] = UINT64_C(0x0000000800000010);
-    assert(cons32_cpu_restore(bench.cpu, words));
-    assert(run_edges(&bench, 1) == 1 && bench_observe(&bench, CONS32_FAULT) == CONS32_MICRO_TRAP);
-    assert(bench_observe(&bench, CONS32_CLOCK_HIGH_LATCH) == 1 && bench_a(&bench, 1) == 0);
-    assert(cons32_cpu_write_control(bench.cpu, 4, mw(read_clock(16, 1))));
-    assert(!cons32_cpu_write_control(bench.cpu, 4,
+    assert(aevum_cpu_restore(bench.cpu, words));
+    assert(run_edges(&bench, 1) == 1 && bench_observe(&bench, AEVUM_FAULT) == AEVUM_MICRO_TRAP);
+    assert(bench_observe(&bench, AEVUM_CLOCK_HIGH_LATCH) == 1 && bench_a(&bench, 1) == 0);
+    assert(aevum_cpu_write_control(bench.cpu, 4, mw(read_clock(16, 1))));
+    assert(!aevum_cpu_write_control(bench.cpu, 4,
                                      mw(to(word(ALU_PASS_M, L_A, 16, M_ONE), DEST_M_SPACE, 29))));
-    assert(!cons32_cpu_load_program_profile(bench.cpu, program.control, program.dispatch, 0));
+    assert(!aevum_cpu_load_program_profile(bench.cpu, program.control, program.dispatch, 0));
 
     program_init(&program);
-    assert(cons32_cpu_load_program(bench.cpu, program.control, program.dispatch));
-    cons32_cpu_save(bench.cpu, words);
-    assert(words[LATCH_WORD] == 0 && bench_observe(&bench, CONS32_CLOCK_HIGH_LATCH) == 0);
+    assert(aevum_cpu_load_program(bench.cpu, program.control, program.dispatch));
+    aevum_cpu_save(bench.cpu, words);
+    assert(words[LATCH_WORD] == 0 && bench_observe(&bench, AEVUM_CLOCK_HIGH_LATCH) == 0);
     words[LATCH_WORD] = 1;
-    assert(!cons32_cpu_restore(bench.cpu, words));
+    assert(!aevum_cpu_restore(bench.cpu, words));
     bench_free(&bench);
 }
 

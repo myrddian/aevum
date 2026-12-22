@@ -11,8 +11,8 @@
 #include "mmu.h"
 #include "units.h"
 
-#define LAST_MICRO_ADDRESS (CONS32_CONTROL_WORDS - 1u)
-#define LAST_DISPATCH_INDEX (CONS32_DISPATCH_WORDS - 1u)
+#define LAST_MICRO_ADDRESS (AEVUM_CONTROL_WORDS - 1u)
+#define LAST_DISPATCH_INDEX (AEVUM_DISPATCH_WORDS - 1u)
 #define MEMORY_ERROR_VECTOR UINT32_C(7)
 
 static void load_mir(Cpu *cpu, uint32_t address)
@@ -26,12 +26,12 @@ static void load_mir(Cpu *cpu, uint32_t address)
 
 static uint32_t fault_edge(Cpu *cpu, uint32_t fault)
 {
-    cpu->exec.phase = CONS32_FAULTED;
+    cpu->exec.phase = AEVUM_FAULTED;
     cpu->exec.fault = fault;
     cpu->exec.clocks++;
     cpu->bus = (BusState){0};
     fetch_discard_operand(cpu);
-    return CONS32_TRAPPED;
+    return AEVUM_TRAPPED;
 }
 
 /* Entering vectors 1-4 suppresses the microword. The vector word executes on the next edge. */
@@ -39,16 +39,16 @@ static uint32_t vector_edge(Cpu *cpu, uint32_t vector)
 {
     fetch_discard_operand(cpu);
     load_mir(cpu, vector);
-    cpu->exec.phase = CONS32_EXECUTE;
+    cpu->exec.phase = AEVUM_EXECUTE;
     unit_prefetch(cpu);
     cpu->exec.clocks++;
-    return CONS32_ADVANCED;
+    return AEVUM_ADVANCED;
 }
 
 /* ABI v7: a Memory_Error enters vector 7 in native mode with FAULT_VECTOR set, or in user mode. */
 static bool memory_vectored(const Cpu *cpu, uint32_t fault)
 {
-    return fault == CONS32_MEMORY_ERROR && cpu->fetch.native_mode && (cpu->exec.fault_vector || mmu_user(cpu));
+    return fault == AEVUM_MEMORY_ERROR && cpu->fetch.native_mode && (cpu->exec.fault_vector || mmu_user(cpu));
 }
 
 /*
@@ -74,7 +74,7 @@ static uint32_t microword_fault(Cpu *cpu, uint32_t fault, BusOutcome ended)
 
 static bool sequencing_taken(const Microinstruction *ins, uint32_t flags)
 {
-    return ins->seq != SEQ_NEXT && (ins->cond == COND_ALWAYS || cons32_condition(ins->cond, flags));
+    return ins->seq != SEQ_NEXT && (ins->cond == COND_ALWAYS || aevum_condition(ins->cond, flags));
 }
 
 /* Fault point 1 for the faults the sequencer owns, evaluated on the taken path. */
@@ -84,15 +84,15 @@ static uint32_t sequencing_fault(const ExecutionState *exec, const Microinstruct
     bool needs_next = !taken || ins->seq == SEQ_CALL;
 
     if (needs_next && exec->pc == LAST_MICRO_ADDRESS) {
-        return CONS32_PC_OVERFLOW;
+        return AEVUM_PC_OVERFLOW;
     }
-    if (taken && ins->seq == SEQ_CALL && exec->return_depth == CONS32_RETURN_WORDS) {
-        return CONS32_RETURN_OVERFLOW;
+    if (taken && ins->seq == SEQ_CALL && exec->return_depth == AEVUM_RETURN_WORDS) {
+        return AEVUM_RETURN_OVERFLOW;
     }
     if (taken && ins->seq == SEQ_RET && exec->return_depth == 0) {
-        return CONS32_RETURN_UNDERFLOW;
+        return AEVUM_RETURN_UNDERFLOW;
     }
-    return CONS32_NO_FAULT;
+    return AEVUM_NO_FAULT;
 }
 
 static uint32_t dispatch_index(const Microinstruction *ins, uint32_t m)
@@ -106,14 +106,14 @@ static uint32_t retire_fault(const Cpu *cpu, const Microinstruction *ins, uint32
     if (taken && ins->seq == SEQ_DISPATCH) {
         uint32_t index = dispatch_index(ins, m);
         if (index > LAST_DISPATCH_INDEX) {
-            return CONS32_DISPATCH_OVERFLOW;
+            return AEVUM_DISPATCH_OVERFLOW;
         }
-        if (cpu->dispatch[index] == CONS32_DISPATCH_UNSET) {
-            return CONS32_DISPATCH_MISSING;
+        if (cpu->dispatch[index] == AEVUM_DISPATCH_UNSET) {
+            return AEVUM_DISPATCH_MISSING;
         }
     }
     bool trap = (taken && ins->seq == SEQ_TRAP) || mmu_enter_disarmed(cpu, ins);
-    return trap ? CONS32_MICRO_TRAP : CONS32_NO_FAULT;
+    return trap ? AEVUM_MICRO_TRAP : AEVUM_NO_FAULT;
 }
 
 static void write_destination(Cpu *cpu, const Microinstruction *ins, uint32_t value)
@@ -121,7 +121,7 @@ static void write_destination(Cpu *cpu, const Microinstruction *ins, uint32_t va
     ExecutionState *exec = &cpu->exec;
     if (ins->dest_kind == DEST_A) {
         exec->a[ins->dest] = value;
-    } else if (ins->dest_kind == DEST_M_SPACE && ins->dest < CONS32_M_WORDS) {
+    } else if (ins->dest_kind == DEST_M_SPACE && ins->dest < AEVUM_M_WORDS) {
         exec->m[ins->dest] = value;
     } else if (ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_IE) {
         exec->ie = value & 1u;
@@ -171,22 +171,22 @@ static void native_step(Cpu *cpu)
     switch (status.kind) {
     case UNIT_STALL:
         cpu->fetch.waiting = 1;
-        exec->phase = CONS32_FETCH;
+        exec->phase = AEVUM_FETCH;
         break;
     case UNIT_FAULT:
         cpu->fetch.waiting = 0;
         if (memory_vectored(cpu, status.code)) {
-            exec->phase = CONS32_EXECUTE;
+            exec->phase = AEVUM_EXECUTE;
             load_mir(cpu, MEMORY_ERROR_VECTOR);
             break;
         }
-        exec->phase = CONS32_FAULTED;
+        exec->phase = AEVUM_FAULTED;
         exec->fault = status.code;
         cpu->bus = (BusState){0};
         break;
     default:
         cpu->fetch.waiting = 0;
-        exec->phase = CONS32_EXECUTE;
+        exec->phase = AEVUM_EXECUTE;
         load_mir(cpu, next);
         break;
     }
@@ -200,7 +200,7 @@ static uint32_t retire(Cpu *cpu, const Microinstruction *ins, uint32_t l, uint32
 
     exec->a_operand = l;
     exec->m_operand = m;
-    exec->phase = CONS32_EXECUTE;
+    exec->phase = AEVUM_EXECUTE;
     unit_apply(cpu, ins, m, loaded, refused, &result);
     write_destination(cpu, ins, result.value);
     if (ins->flags) {
@@ -209,15 +209,15 @@ static uint32_t retire(Cpu *cpu, const Microinstruction *ins, uint32_t l, uint32
     exec->clocks++;
 
     if (ins->seq == SEQ_HALT) {
-        exec->phase = CONS32_HALTED;
+        exec->phase = AEVUM_HALTED;
         unit_halt(cpu);
-        return CONS32_RETIRED;
+        return AEVUM_RETIRED;
     }
     if (ins->seq == SEQ_WAIT_IRQ && exec->ie) {
-        exec->phase = CONS32_INTERRUPT_WAIT;
+        exec->phase = AEVUM_INTERRUPT_WAIT;
         fetch_discard_operand(cpu);
         fetch_flush(cpu);
-        return CONS32_RETIRED;
+        return AEVUM_RETIRED;
     }
     /*
      * ABI v7: DEST MRET_CLEAR empties the micro-return stack at the end of the microword. ins is
@@ -232,10 +232,10 @@ static uint32_t retire(Cpu *cpu, const Microinstruction *ins, uint32_t l, uint32
     if (clears) {
         exec->return_depth = 0;
     }
-    if (exec->phase != CONS32_FAULTED) {
+    if (exec->phase != AEVUM_FAULTED) {
         unit_prefetch(cpu);
     }
-    return CONS32_RETIRED;
+    return AEVUM_RETIRED;
 }
 
 static uint32_t execute_edge(Cpu *cpu, uint64_t response)
@@ -244,7 +244,7 @@ static uint32_t execute_edge(Cpu *cpu, uint64_t response)
     const Microinstruction *ins = &exec->decoded;
 
     if (!exec->mir_valid) {
-        return fault_edge(cpu, CONS32_BAD_INSTRUCTION);
+        return fault_edge(cpu, AEVUM_BAD_INSTRUCTION);
     }
     BusOutcome ended = unit_sample(cpu, response);
     UnitStatus entry = unit_entry_check(cpu, ins);
@@ -253,7 +253,7 @@ static uint32_t execute_edge(Cpu *cpu, uint64_t response)
     }
     bool taken = sequencing_taken(ins, exec->flags);
     uint32_t fault = sequencing_fault(exec, ins, taken);
-    if (fault != CONS32_NO_FAULT) {
+    if (fault != AEVUM_NO_FAULT) {
         return fault_edge(cpu, fault);
     }
     if (entry.kind == UNIT_VECTOR) {
@@ -267,18 +267,18 @@ static uint32_t execute_edge(Cpu *cpu, uint64_t response)
         return microword_fault(cpu, poll.code, ended);
     }
     if (poll.kind == UNIT_STALL) {
-        exec->phase = unit_prefetch(cpu) ? CONS32_BUS_WAIT : CONS32_EXECUTE;
+        exec->phase = unit_prefetch(cpu) ? AEVUM_BUS_WAIT : AEVUM_EXECUTE;
         exec->clocks++;
-        return CONS32_ADVANCED;
+        return AEVUM_ADVANCED;
     }
 
     uint32_t l = unit_read_l(cpu, ins);
     uint32_t m = unit_operand_m(cpu, ins, poll.code);
     fault = retire_fault(cpu, ins, m, taken);
-    if (fault != CONS32_NO_FAULT) {
+    if (fault != AEVUM_NO_FAULT) {
         return fault_edge(cpu, fault);
     }
-    DatapathResult result = cons32_alu(ins->alu, l, m, ins->position, ins->width);
+    DatapathResult result = aevum_alu(ins->alu, l, m, ins->position, ins->width);
     return retire(cpu, ins, l, m, poll.code, ended.refusal != 0, result, taken);
 }
 
@@ -288,11 +288,11 @@ static uint32_t fetch_wait_edge(Cpu *cpu, uint64_t response)
     (void)unit_sample(cpu, response);
     native_step(cpu);
     cpu->exec.clocks++;
-    if (cpu->exec.phase == CONS32_FAULTED) {
-        return CONS32_TRAPPED;
+    if (cpu->exec.phase == AEVUM_FAULTED) {
+        return AEVUM_TRAPPED;
     }
     unit_prefetch(cpu);
-    return CONS32_ADVANCED;
+    return AEVUM_ADVANCED;
 }
 
 static uint32_t interrupt_wait_edge(Cpu *cpu)
@@ -302,26 +302,26 @@ static uint32_t interrupt_wait_edge(Cpu *cpu)
         return vector_edge(cpu, NATIVE_INTERRUPT_VECTOR);
     }
     cpu->exec.clocks++;
-    return CONS32_ADVANCED;
+    return AEVUM_ADVANCED;
 }
 
-uint32_t cons32_sequencer_edge(Cpu *cpu, uint64_t response)
+uint32_t aevum_sequencer_edge(Cpu *cpu, uint64_t response)
 {
     ExecutionState *exec = &cpu->exec;
-    if (exec->phase == CONS32_HALTED || exec->phase == CONS32_FAULTED) {
-        return CONS32_IDLE;
+    if (exec->phase == AEVUM_HALTED || exec->phase == AEVUM_FAULTED) {
+        return AEVUM_IDLE;
     }
-    if (exec->phase == CONS32_FETCH) {
+    if (exec->phase == AEVUM_FETCH) {
         if (cpu->fetch.waiting) {
             return fetch_wait_edge(cpu, response);
         }
         /* Reset fill. */
         load_mir(cpu, exec->pc);
-        exec->phase = CONS32_EXECUTE;
+        exec->phase = AEVUM_EXECUTE;
         exec->clocks++;
-        return CONS32_ADVANCED;
+        return AEVUM_ADVANCED;
     }
-    if (exec->phase == CONS32_INTERRUPT_WAIT) {
+    if (exec->phase == AEVUM_INTERRUPT_WAIT) {
         return interrupt_wait_edge(cpu);
     }
     return execute_edge(cpu, response);

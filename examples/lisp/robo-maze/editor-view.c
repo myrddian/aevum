@@ -8,7 +8,7 @@
 #include "editor-view.h"
 #include "field-guide.h"
 #include "lisp.h"
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <string.h>
 
 enum Layout { LEFT = 5, TOP = 9, WIDTH = 80, HEIGHT = 30, GUTTER = 6, SOURCE_ROWS = HEIGHT - 2 };
@@ -43,7 +43,7 @@ static bool publish(int row)
     if (memcmp(last[row], cells, sizeof(cells)) == 0) {
         return true;
     }
-    if (rm_cells(LEFT, TOP + row, cells, WIDTH) != CONS32_DEVICE_OK) {
+    if (rm_cells(LEFT, TOP + row, cells, WIDTH) != AEVUM_DEVICE_OK) {
         return false;
     }
     memcpy(last[row], cells, sizeof(cells));

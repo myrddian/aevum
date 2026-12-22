@@ -5,11 +5,11 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Logo language
+# ÆVUM Logo language
 
 **Proposal · 13 December 2026.** The [Logo application](2026-12-13-logo-application-design.md)
 uses this language at the prompt, in the editor and in every lesson. This describes a
-CONS-32 dialect. It makes no compatibility claim for a particular historical implementation.
+ÆVUM dialect. It makes no compatibility claim for a particular historical implementation.
 
 ## Teach the turtle a word
 

@@ -38,7 +38,7 @@ if "$1" --restore "$scratch/invalid.c32s" > "$scratch/output" 2>&1; then
     echo "Monitor accepted an invalid snapshot phase" >&2
     exit 1
 fi
-grep -F 'invalid CONS-32 snapshot' "$scratch/output" >/dev/null
+grep -F 'invalid AEVUM snapshot' "$scratch/output" >/dev/null
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_BLIT_TEST_H
-#define CONS32_VIDEO_BLIT_TEST_H
+#ifndef AEVUM_VIDEO_BLIT_TEST_H
+#define AEVUM_VIDEO_BLIT_TEST_H
 
 #include "video_test.h"
 
 #include <assert.h>
 
-#define BUS_FAILURE (CONS32_BUS_READY | CONS32_BUS_ERROR)
+#define BUS_FAILURE (AEVUM_BUS_READY | AEVUM_BUS_ERROR)
 
 #define REG_STATUS UINT32_C(0xf005c000)
 #define REG_SUBMIT UINT32_C(0xf005c004)
@@ -48,18 +48,18 @@
 
 static inline void write_word(uint8_t *state, uint32_t address, uint32_t value)
 {
-    assert(vwrite(state, address, value) == CONS32_BUS_READY);
+    assert(vwrite(state, address, value) == AEVUM_BUS_READY);
 }
 
 static inline void expect_word(uint8_t *state, uint32_t address, uint32_t value)
 {
-    assert(vread(state, address) == (CONS32_BUS_READY | value));
+    assert(vread(state, address) == (AEVUM_BUS_READY | value));
 }
 
 static inline void tick(uint8_t *state, uint32_t count)
 {
     for (uint32_t i = 0; i < count; i++) {
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
     }
 }
 

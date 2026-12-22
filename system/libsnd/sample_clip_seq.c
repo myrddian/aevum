@@ -6,7 +6,7 @@
 
 #include "sample_clip.h"
 
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
 #include "seq_backend.h"
 
 #include <stdlib.h>

@@ -9,7 +9,7 @@
 #include "gfx_device.h"
 #include "graphics_lend.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Device LOST (spec/abi/kernel-v15.md#device-lost, a prototype of ADR 0070 decision 3). After a
  * severe fault the device resets its engines and sets GFX_STATUS bit 11 until software writes
@@ -24,14 +24,14 @@
  * interrupts off around the acknowledgement so the change is one span. */
 void graphics_lost_poll(void)
 {
-    if (!gfx_device_v2 || (*CONS32_GFX2_STATUS & CONS32_GFX2_LOST) == 0) {
+    if (!gfx_device_v2 || (*AEVUM_GFX2_STATUS & AEVUM_GFX2_LOST) == 0) {
         return;
     }
     uint32_t enabled = __builtin_rdctx(7);
 
     __builtin_di();
-    if ((*CONS32_GFX2_STATUS & CONS32_GFX2_LOST) != 0) {
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE | CONS32_GFX2_LOST_ACK;
+    if ((*AEVUM_GFX2_STATUS & AEVUM_GFX2_LOST) != 0) {
+        *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE | AEVUM_GFX2_LOST_ACK;
         graphics_locks_empty();
         graphics_locks_count_lost();
         graphics_epoch_bump();

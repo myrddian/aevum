@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private = "file")
 counts_since :: proc(system: ^Machine, start: Bus_Idle) -> Bus_Idle {
@@ -35,8 +35,8 @@ bus_idle_quiet_skip_matches_scalar_edges :: proc(t: ^testing.T) {
 		return
 	}
 	devices := &scalar.devices[0]
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, PERIOD, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, TIMER0_PERIOD, PERIOD, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15), cpu.BUS_READY)
 	snapshot := make([]byte, SNAPSHOT_SIZE)
 	defer delete(snapshot)
 	if !testing.expect(t, save_snapshot(&scalar, snapshot) && restore_snapshot(&batch, snapshot)) {

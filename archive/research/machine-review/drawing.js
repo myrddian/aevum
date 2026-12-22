@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 const root = document.querySelector('main')
-const base = 'https://github.com/myrddian/fantasy-os/blob/8ff82c5a932857b3d7214a58256f9bf3fe5e4886/'
+const base = 'https://github.com/myrddian/aevum/blob/8ff82c5a932857b3d7214a58256f9bf3fe5e4886/'
 const template = 'https://github.com/MiSTer-devel/Template_MiSTer/blob/d6324f239f43d3b357ddcd82326e10533e32af6e/sys/emu_ports.vh'
 const spec = 'spec/devices/mmio-v14.md'
 const adr = 'archive/adr/0038-graphics-v2-contract.md'
@@ -14,7 +14,7 @@ function sheet(id,tab,name,desc) {
   const el=document.createElement('section')
   el.id=id
   listings.push([id,tab])
-  el.innerHTML=`<div class="kicker">CONS-32 &nbsp; / &nbsp; Sheet ${String(listings.length).padStart(2,'0')} &nbsp; · &nbsp; ${tab}</div>
+  el.innerHTML=`<div class="kicker">AEVUM &nbsp; / &nbsp; Sheet ${String(listings.length).padStart(2,'0')} &nbsp; · &nbsp; ${tab}</div>
     <h1>${name}</h1><p class="lede">${desc}</p>`
   root.append(el)
   return el

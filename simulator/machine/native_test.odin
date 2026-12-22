@@ -8,7 +8,7 @@ package machine
 
 import "core:log"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private = "file")
 expect_result :: proc(

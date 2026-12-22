@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_V2_RESIDENCY_H
-#define CONS32_TEST_LIBGFX_V2_RESIDENCY_H
+#ifndef AEVUM_TEST_LIBGFX_V2_RESIDENCY_H
+#define AEVUM_TEST_LIBGFX_V2_RESIDENCY_H
 
 #include "scene.h"
 
@@ -18,7 +18,7 @@
  * nothing committed. */
 extern uint32_t residency_tiles[8u * 4u];
 
-int32_t residency_shown(Cons32GfxFrame *frame);
+int32_t residency_shown(AevumGfxFrame *frame);
 int32_t residency_ground(uint32_t layer, uint32_t block, uint32_t enabled);
 int32_t residency_sprite(uint32_t index, uint32_t tile, uint32_t width, uint32_t height);
 int32_t residency_refused(void);

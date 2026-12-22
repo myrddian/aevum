@@ -13,7 +13,7 @@ Which library to link for V2 graphics, and how to check and measure the result. 
 defaults to that machine. `make v2-graphics` builds LIBGFX, LIBG2, its debug
 build and the CORE driver for V2. The standard image installs them under
 `/SYS/LIB`. Opening them on the obsolete `emulator_1` or `emulator_2` profiles returns
-`CONS32_DEVICE_FAULT_UNAVAILABLE`. For porting and regression comparisons,
+`AEVUM_DEVICE_FAULT_UNAVAILABLE`. For porting and regression comparisons,
 `make compat-graphics` places the old dispatch build in `build/compat/`.
 Several prebuilt programs shared with legacy images still link that build.
 

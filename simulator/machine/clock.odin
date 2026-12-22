@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private)
 run :: proc(machine: ^Machine, limit: u32, stop_on_retire: bool, trace_bus: Bus_Trace = nil) -> Run_Result {
@@ -92,7 +92,7 @@ batch_segment :: proc(
 	for {
 		edges, words: u32
 		posting := !adapter_pending(machine)
-		event = cpu.cons32_machine_run(
+		event = cpu.aevum_machine_run(
 			machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
 			limit - clocks, u32(stop_at_terminal), &edges, &words,
 		)
@@ -110,7 +110,7 @@ batch_segment :: proc(
 clock_edge :: proc(machine: ^Machine, trace_bus: Bus_Trace) -> cpu.Event {
 	serve_adapter(machine)
 	bus: cpu.Machine_Bus_Report
-	event := cpu.cons32_machine_step_profile(
+	event := cpu.aevum_machine_step_profile(
 		machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
 		&bus if trace_bus != nil else nil, machine.gfx_profile,
 	)
@@ -130,7 +130,7 @@ clock_edge :: proc(machine: ^Machine, trace_bus: Bus_Trace) -> cpu.Event {
 		response := u64(bus.reply_high) << 32 | u64(bus.reply_low)
 		ready := (response & cpu.BUS_READY) != 0
 		trace_bus({
-			clock = cpu.cons32_cpu_observe(machine.cpu_state, .Clocks),
+			clock = cpu.aevum_cpu_observe(machine.cpu_state, .Clocks),
 			request = {bus.command, bus.address, bus.data, bus.lanes, bus.waited},
 			ready = ready,
 			failed = ready && (response & cpu.BUS_ERROR) != 0,

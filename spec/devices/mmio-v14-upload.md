@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v14: the upload window
+# ÆVUM peripherals v14: the upload window
 
 **Status:** Implemented. It is part of [peripherals v14](mmio-v14.md) and specifies §4 of
 [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). Items marked *ruling* were decided by the

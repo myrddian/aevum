@@ -9,7 +9,7 @@
 #include "../seq_internal.h"
 #include "../machine_profile.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 static const uint32_t signal_list[] = {0x50000003u, 0, 0, 0};
 static const uint32_t wait_list[] = {0x20000001u, 10000000u, 0x50000004u, 0, 0, 0};
 static volatile int32_t child_handle;
@@ -66,7 +66,7 @@ static void sample_job(void)
     }
     SleepUntil(target + 4096u);
     if (SeqStopStatus((uint32_t)first, &status) != 0 || status.state != 10 ||
-        status.progress != 1 || status.pc != 3 || *CONS32_CHANNEL_PAN(0) != 79u ||
+        status.progress != 1 || status.pc != 3 || *AEVUM_CHANNEL_PAN(0) != 79u ||
         SeqStatus((uint32_t)first, &status) != KERR_INVALID) {
         TaskExit(93);
     }
@@ -139,7 +139,7 @@ bool test_seq_private_abi(void)
         return false;
     }
     if (!seq_available()) {
-        return SeqOpen(&config) == KERR_BUSY && (*CONS32_IRQ_ENABLE & IRQ_SEQ) == 0;
+        return SeqOpen(&config) == KERR_BUSY && (*AEVUM_IRQ_ENABLE & IRQ_SEQ) == 0;
     }
     config.authority = 4;
     if (SeqOpen(&config) != KERR_INVALID) {

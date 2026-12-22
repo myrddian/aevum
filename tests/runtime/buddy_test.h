@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BUDDY_TEST_H
-#define CONS32_BUDDY_TEST_H
+#ifndef AEVUM_BUDDY_TEST_H
+#define AEVUM_BUDDY_TEST_H
 
 /* What buddy_test.c, the heap's calls, and buddy_misuse_test.c, its misuse, share. */
 
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 #define PAGE 4096u
 #define LARGE (600u * 1024u)
@@ -27,7 +27,7 @@
 
 /* The heap under test, and what its callbacks saw: the pages of each grow, the base of each give
  * and the count of misuse reports. grow gives nothing while grow_fails is set. */
-extern Cons32Buddy heap;
+extern AevumBuddy heap;
 extern uint32_t grow_count;
 extern uint32_t give_count;
 extern uint32_t bad_count;

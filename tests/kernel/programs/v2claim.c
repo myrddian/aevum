@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* V2CLAIM, for tests/integration/kernel/graphics_claim_v2.sh: the kernel's graphics claim, its
  * lending and the hold key on a Graphics V2 machine (peripherals v14), without a LIBGFX session.
@@ -49,7 +49,7 @@ static uint32_t graphics_event(void)
     for (;;) {
         int32_t e = GetEvent();
 
-        if (e < 0 || EVENT_TYPE(e) == CONS32_EVENT_GRAPHICS) {
+        if (e < 0 || EVENT_TYPE(e) == AEVUM_EVENT_GRAPHICS) {
             return (uint32_t)e;
         }
     }
@@ -57,7 +57,7 @@ static uint32_t graphics_event(void)
 
 static uint32_t event_word(uint32_t subtype, int32_t task)
 {
-    return ((uint32_t)CONS32_EVENT_GRAPHICS << 24) | ((uint32_t)task << 8) | subtype;
+    return ((uint32_t)AEVUM_EVENT_GRAPHICS << 24) | ((uint32_t)task << 8) | subtype;
 }
 
 /* A borrower thread on the program's second console, and the lent event. */
@@ -68,7 +68,7 @@ static int32_t spawn(void (*fn)(void), const char *name)
     ConChildren(console);
     child = TaskSpawnFn(fn, name, TASK_BACKGROUND, 0);
     ConChildren(0);
-    cons32_print("V2CLAIM lent %d\n", graphics_event() == event_word(LENT, child));
+    aevum_print("V2CLAIM lent %d\n", graphics_event() == event_word(LENT, child));
     return child;
 }
 
@@ -76,18 +76,18 @@ static void lend(void)
 {
     int32_t child;
 
-    cons32_print("V2CLAIM lend %d\n", GraphicsLend(1));
+    aevum_print("V2CLAIM lend %d\n", GraphicsLend(1));
     console = ConCreate(0, 0);
     child = spawn(&returner, "returner");
-    cons32_print("V2CLAIM returned %d\n", graphics_event() == event_word(RETURNED, child));
-    cons32_print("V2CLAIM child %d control %u\n", TaskWait(child), *GFX_CONTROL);
+    aevum_print("V2CLAIM returned %d\n", graphics_event() == event_word(RETURNED, child));
+    aevum_print("V2CLAIM child %d control %u\n", TaskWait(child), *GFX_CONTROL);
     *GFX_CONTROL = GFX_ONCE;
     child = spawn(&spinner, "spinner");
-    cons32_print("V2CLAIM waiting\n");
-    cons32_print("V2CLAIM held %d\n",
+    aevum_print("V2CLAIM waiting\n");
+    aevum_print("V2CLAIM held %d\n",
                  graphics_event() == event_word(RETURNED | NO_SPACE, child));
-    cons32_print("V2CLAIM resume %d control %u\n", GraphicsResume(child), *GFX_CONTROL);
-    cons32_print("V2CLAIM ended %d\n", TaskWait(child));
+    aevum_print("V2CLAIM resume %d control %u\n", GraphicsResume(child), *GFX_CONTROL);
+    aevum_print("V2CLAIM ended %d\n", TaskWait(child));
 }
 
 int main(int argc, char **argv)
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
     int32_t claimed = GraphicsAcquire();
 
     *GFX_CONTROL = GFX_ONCE;
-    cons32_print("V2CLAIM claim %d control %u\n", claimed, *GFX_CONTROL);
+    aevum_print("V2CLAIM claim %d control %u\n", claimed, *GFX_CONTROL);
     if (argc > 1 && argv[1][0] == 'l') {
         lend();
     }

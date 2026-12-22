@@ -19,24 +19,24 @@ See LICENSE for the terms governing use, modification, and redistribution.
 | Build | `ld --library` merges the library's objects and keeps only the names given with `--export` global. Everything else is local, so private helpers never clash with your names |
 | Linking | Static. `LD` copies the library into your program. Each program carries its own copy and its own state |
 | Calling convention | The ordinary C convention of [c-calling-v7](../../spec/abi/c-calling-v7.md). C and HolyC32 call the same entry points |
-| Results | Device libraries return a signed `Cons32DeviceStatus` word ([guest-device-v1](../../spec/abi/guest-device-v1.md)) |
+| Results | Device libraries return a signed `AevumDeviceStatus` word ([guest-device-v1](../../spec/abi/guest-device-v1.md)) |
 | Licence | The library sources are LGPL-3.0-or-later (each `system/lib*/LICENSE.md`), so you can link them into a program under any licence |
-| Language | Written in the strict C99 subset of `cons32cc` and compiled for ISA v7 (`--isa=7`) |
+| Language | Written in the strict C99 subset of `aevumcc` and compiled for ISA v7 (`--isa=7`) |
 
-Device libraries share one set of status words, defined in `cons32_device.h`:
+Device libraries share one set of status words, defined in `aevum_device.h`:
 
 | Constant | Value | Meaning |
 | --- | ---: | --- |
-| `CONS32_DEVICE_OK` | 0 | Done |
-| `CONS32_DEVICE_PENDING` | 1 | Admitted. Call the progress function again |
-| `CONS32_DEVICE_NO_SPACE` | -3 | A resource or storage area is full |
-| `CONS32_DEVICE_INVALID` | -4 | Bad argument, range, handle or session |
-| `CONS32_DEVICE_IO` | -5 | A device or file operation failed |
-| `CONS32_DEVICE_BUSY` | -6 | A resource is in use. Retry later |
-| `CONS32_DEVICE_CONFLICT` | -32 | Device state changed during a checked operation |
-| `CONS32_DEVICE_REFUSED` | -33 | The device refused an access in flagged mode |
-| `CONS32_DEVICE_FAULT_UNAVAILABLE` | -34 | Not available on this machine, for example a V2-only call on another graphics profile |
-| `CONS32_DEVICE_LOST` | -35 | The graphics epoch changed and the session lost its device state |
+| `AEVUM_DEVICE_OK` | 0 | Done |
+| `AEVUM_DEVICE_PENDING` | 1 | Admitted. Call the progress function again |
+| `AEVUM_DEVICE_NO_SPACE` | -3 | A resource or storage area is full |
+| `AEVUM_DEVICE_INVALID` | -4 | Bad argument, range, handle or session |
+| `AEVUM_DEVICE_IO` | -5 | A device or file operation failed |
+| `AEVUM_DEVICE_BUSY` | -6 | A resource is in use. Retry later |
+| `AEVUM_DEVICE_CONFLICT` | -32 | Device state changed during a checked operation |
+| `AEVUM_DEVICE_REFUSED` | -33 | The device refused an access in flagged mode |
+| `AEVUM_DEVICE_FAULT_UNAVAILABLE` | -34 | Not available on this machine, for example a V2-only call on another graphics profile |
+| `AEVUM_DEVICE_LOST` | -35 | The graphics epoch changed and the session lost its device state |
 
 The first four negative values equal the kernel's error codes, so a library can pass a kernel result straight through.
 
@@ -44,19 +44,19 @@ The first four negative values equal the kernel's error codes, so a library can 
 
 | Job | Link | Header | Notes |
 | --- | --- | --- | --- |
-| Text in a console, files, tasks | Nothing extra | `kernel.h`, `cons32.h` | `Print`, the console and the file calls are kernel exports. See [kernel-api.md](kernel-api.md) |
+| Text in a console, files, tasks | Nothing extra | `kernel.h`, `aevum.h` | `Print`, the console and the file calls are kernel exports. See [kernel-api.md](kernel-api.md) |
 | Strings and heap memory | Nothing extra (`LIBC.O` is automatic) | `string.h`, `stdlib.h` | [The C library](#the-c-library) |
-| A window on the desktop with your own pixels | `LIBGUI.O` | `cons32_gui.h` | One 8-bit pixel window per task |
+| A window on the desktop with your own pixels | `LIBGUI.O` | `aevum_gui.h` | One 8-bit pixel window per task |
 | A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Draws with draw lists. Host build only today. See [LIBKIT](#libkit) |
-| Full-screen 2D drawing: fills, lines, copies, text | `LIBDRAW.O` / `LIBTEXT.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `cons32_draw.h`, `cons32_text.h` | The current V2-native path |
-| Tilemaps and sprites | `LIBSCENE2.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `cons32_scene2.h` | Mix freely with LIBDRAW and LIBTEXT in one frame |
-| A quick standalone tile-and-sprite game | `LIBSCENE.O` + `LIBG2.O` | `cons32_scene.h` | Owns the whole session. Nothing else can draw |
-| Custom per-pixel effects or GPU-style compute | `LIBPP.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `cons32_pp.h`, `cons32_gfxcore.h` | Programs for the pixel processor |
-| Writing raw command lists yourself | `LIBG2.O` (or `LIBG2D.O` while debugging) | `cons32_g2.h` | Expert path. You own validity |
-| Porting an existing V1-style graphics program | `LIBGFX.O` | `cons32_gfx.h` | Frozen compatibility API |
-| 3D-style shading, trigonometry, curves | `LIBMATH.O` (+ LIBPP and CORE for PP lookups) | `cons32_math.h`, `cons32_math_pp.h` | Byte tables. There is no 3D library and no floating point |
-| Sound effects, synth voices, MOD music, DSP patches | `LIBSND.O` | `cons32_snd.h` | One sound owner per program |
-| Rectangle copies and fills in RAM | Nothing extra | `cons32_block.h` | Wraps the MOVER, FILLR and MOVEK instructions |
+| Full-screen 2D drawing: fills, lines, copies, text | `LIBDRAW.O` / `LIBTEXT.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_draw.h`, `aevum_text.h` | The current V2-native path |
+| Tilemaps and sprites | `LIBSCENE2.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_scene2.h` | Mix freely with LIBDRAW and LIBTEXT in one frame |
+| A quick standalone tile-and-sprite game | `LIBSCENE.O` + `LIBG2.O` | `aevum_scene.h` | Owns the whole session. Nothing else can draw |
+| Custom per-pixel effects or GPU-style compute | `LIBPP.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_pp.h`, `aevum_gfxcore.h` | Programs for the pixel processor |
+| Writing raw command lists yourself | `LIBG2.O` (or `LIBG2D.O` while debugging) | `aevum_g2.h` | Expert path. You own validity |
+| Porting an existing V1-style graphics program | `LIBGFX.O` | `aevum_gfx.h` | Frozen compatibility API |
+| 3D-style shading, trigonometry, curves | `LIBMATH.O` (+ LIBPP and CORE for PP lookups) | `aevum_math.h`, `aevum_math_pp.h` | Byte tables. There is no 3D library and no floating point |
+| Sound effects, synth voices, MOD music, DSP patches | `LIBSND.O` | `aevum_snd.h` | One sound owner per program |
+| Rectangle copies and fills in RAM | Nothing extra | `aevum_block.h` | Wraps the MOVER, FILLR and MOVEK instructions |
 
 ÆVUM has no 3D pipeline. "3D" effects such as GRAVITAS and the lighting demo are built from LIBMATH tables and pixel programs on the managed stack.
 
@@ -70,7 +70,7 @@ The first four negative values equal the kernel's error codes, so a library can 
 | [compiler/runtime/buddy.c](../../compiler/runtime/buddy.c), `buddy_blocks.c`, `buddy_resize.c` | The buddy heap behind `malloc` |
 | [compiler/runtime/profile/string.c](../../compiler/runtime/profile/string.c), `profile/memory.c` | `memcpy`, `memmove`, `memset`, `memcmp`, `memchr`, `strlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strcpy`, `strncpy`, `strcat` |
 
-The exported names are exactly the `LIBC_NAMES` list in the root `Makefile`. The build compiles all the sources as one unit (`cons32cc --compile-all -c`) so the register analysis sees calls between files, then `ld --library` exports only those names.
+The exported names are exactly the `LIBC_NAMES` list in the root `Makefile`. The build compiles all the sources as one unit (`aevumcc --compile-all -c`) so the register analysis sees calls between files, then `ld --library` exports only those names.
 
 How it works:
 
@@ -78,7 +78,7 @@ How it works:
 - **Heap.** `malloc` and friends grow the heap by reserving more page runs with `PagesTake` and give them back with `PagesGive`. A run is a range of the program's own virtual addresses, and the kernel backs each page with a zeroed frame when it is first touched. Each call holds `ProgramLock`, so a program's threads can share the heap. The heap lives in the program's own address space, so heap damage ends only that program ([pages only, and a libc in every program](../decisions.md#pages-only-and-a-libc-in-every-program)).
 - **Misuse.** A double `free` or a `free` of a pointer that is not a live block calls `abort`, which prints `abort` and ends the task with -1. `exit(n)` is `TaskExit(n)`.
 - **Your own definitions win.** A program that defines `memcpy` or `malloc` itself keeps its own. A program that defines `__cc_libc_init` replaces start-up and gets no heap.
-- **Not in libc.** There is no `printf`, no stdio and no floating point. Console output (`Print`, `cons32_puts`, `cons32_putc`) is a kernel export, because the console and its lock belong to the kernel.
+- **Not in libc.** There is no `printf`, no stdio and no floating point. Console output (`Print`, `aevum_puts`, `aevum_putc`) is a kernel export, because the console and its lock belong to the kernel.
 
 The headers `stdint.h`, `stddef.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `string.h` and `stdlib.h` come from [compiler/runtime/include](../../compiler/runtime/include/). There is no `int64_t`, because the compiler has no 64-bit integers. See [elf-v1, The C library](../../spec/abi/elf-v1.md#the-c-library) for the full contract.
 
@@ -87,12 +87,12 @@ The headers `stdint.h`, `stddef.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `string
 | Header | What it gives you |
 | --- | --- |
 | `kernel.h` ([kernel/include/kernel.h](../../kernel/include/kernel.h)) | Every kernel export: tasks, pages, files, consoles, ports, the graphics and sound claims, driver requests. Calls go through the slots and stubs that every process has, so no library is needed. See [kernel-api.md](kernel-api.md) |
-| `cons32.h` | Device register pointers, and the console output calls `Print`, `cons32_puts` and `cons32_putc`, which the kernel exports to program objects |
-| `cons32_device.h` | The status words above |
-| `cons32_gfx_values.h` | Packed coordinates, scene control words and Copper move words shared by all graphics libraries |
-| `cons32_gfx2.h`, `cons32_compact.h`, `cons32_dsp.h` | Register maps of the V2 graphics device, the board profile and the synth DSP, for drivers |
-| `cons32_sprite.h` | The sprite record shared by LIBSCENE and LIBSCENE2 |
-| [system/include/cons32_block.h](../../system/include/cons32_block.h) | `Cons32Rect` and C functions for the rectangle instructions MOVER, FILLR and MOVEK. Installed in `/SYS/INCLUDE` |
+| `aevum.h` | Device register pointers, and the console output calls `Print`, `aevum_puts` and `aevum_putc`, which the kernel exports to program objects |
+| `aevum_device.h` | The status words above |
+| `aevum_gfx_values.h` | Packed coordinates, scene control words and Copper move words shared by all graphics libraries |
+| `aevum_gfx2.h`, `aevum_compact.h`, `aevum_dsp.h` | Register maps of the V2 graphics device, the board profile and the synth DSP, for drivers |
+| `aevum_sprite.h` | The sprite record shared by LIBSCENE and LIBSCENE2 |
+| [system/include/aevum_block.h](../../system/include/aevum_block.h) | `AevumRect` and C functions for the rectangle instructions MOVER, FILLR and MOVEK. Installed in `/SYS/INCLUDE` |
 | [system/include/error_text.HC](../../system/include/error_text.HC) | `ErrorText(code)`, the wording the shell and tools use for kernel errors. Static, included into each tool at host build time |
 | [system/include/software_font.h](../../system/include/software_font.h) | The 8 × 16 boot font in guest memory, for programs that draw their own text. Host build only, since it includes a generated file |
 
@@ -114,7 +114,7 @@ Rules that apply to every graphics program:
 
 - **One library per claim.** Graphics ownership belongs to one task at a time ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff)). A launcher may link LIBGFX and one G2 implementation for separate claims, but one claim uses one library.
 - **One G2 implementation per program.** `LIBG2.O`, `LIBG2D.O` and `LIBG2DRV.O` all export `g2_open` and the other session calls, so link exactly one.
-- **V2 only.** The standard objects check for the V2 board profile before claiming and return `CONS32_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, `libg2.o` and `libg2-driver.o`, whose target check accepts the older compatibility profiles. The only difference is `system/libgfx/compat/target.c`.
+- **V2 only.** The standard objects check for the V2 board profile before claiming and return `AEVUM_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, `libg2.o` and `libg2-driver.o`, whose target check accepts the older compatibility profiles. The only difference is `system/libgfx/compat/target.c`.
 - **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits, fences and glyphs ([kernel-api.md](kernel-api.md#driver-requests)).
 
 ### Three layers in the managed stack
@@ -174,7 +174,7 @@ A CPU-side assembler for the pixel processor. **Status: current.** Spec: [libpp-
 
 ### LIBMATH
 
-Byte lookup tables that the CPU and the pixel processor can both use. **Status: current.** Spec: [libmath-v1](../../spec/abi/libmath-v1.md). CPU use needs only the C runtime and no graphics claim. `math_generate` fills a 256-entry `MathTable` with one of 20 standard functions (sine, tangent, `atan2`, reciprocal, square root, `log2`, gamma, smoothstep, fog, pan and more). `math_compose`, `math_blend4` and `math_diffuse` (diffuse lighting from normal vectors) build new tables. `math_q15_mac` is a saturating Q1.15 multiply-accumulate. The lookup macros (`math_lookup`, `math_sin127`) compile to plain C. A host script, `system/libmath/generate.py`, bakes about 5 KiB of table data into the library at build time. For PP use, include `cons32_math_pp.h`: `math_bind` installs a table as a REMAP binding, which needs LIBPP, CORE and LIBG2DRV as well.
+Byte lookup tables that the CPU and the pixel processor can both use. **Status: current.** Spec: [libmath-v1](../../spec/abi/libmath-v1.md). CPU use needs only the C runtime and no graphics claim. `math_generate` fills a 256-entry `MathTable` with one of 20 standard functions (sine, tangent, `atan2`, reciprocal, square root, `log2`, gamma, smoothstep, fog, pan and more). `math_compose`, `math_blend4` and `math_diffuse` (diffuse lighting from normal vectors) build new tables. `math_q15_mac` is a saturating Q1.15 multiply-accumulate. The lookup macros (`math_lookup`, `math_sin127`) compile to plain C. A host script, `system/libmath/generate.py`, bakes about 5 KiB of table data into the library at build time. For PP use, include `aevum_math_pp.h`: `math_bind` installs a table as a REMAP binding, which needs LIBPP, CORE and LIBG2DRV as well.
 
 ### LIBG2DRV, the G2 driver
 
@@ -250,7 +250,7 @@ Sound. **Status: current.** Spec: [libsnd-v1](../../spec/abi/libsnd-v1.md). Sits
 | Timed effects and clips scheduled against the sound clock | `snd_effect_sample_at`, `snd_synth_clip_at`, `snd_sample_clip_at`, `snd_time`, `snd_wait`, `snd_update` |
 | Programmable synthesis: user DSP patches | `snd_dsp_validate`, `snd_dsp_load`, `snd_dsp_play`, `snd_dsp_apply`, `snd_dsp_stop` |
 
-One program owns sound at a time, and the kernel releases the claim when the owning task exits, is killed or traps. On the board the ABI keeps eight channels and 256 KiB of resident sample storage. A direct driver can reach all twelve voices through `cons32_compact.h`. The DSP calls are added to the export list in `make/dsp.mk`. MODPLAY, MUSIC, DSP, LOGO, BASIC and the demos link LIBSND.
+One program owns sound at a time, and the kernel releases the claim when the owning task exits, is killed or traps. On the board the ABI keeps eight channels and 256 KiB of resident sample storage. A direct driver can reach all twelve voices through `aevum_compact.h`. The DSP calls are added to the export list in `make/dsp.mk`. MODPLAY, MUSIC, DSP, LOGO, BASIC and the demos link LIBSND.
 
 ## Linking a program
 
@@ -277,12 +277,12 @@ What each image installs in `/SYS/LIB`:
 
 ### On the host
 
-The host build makes the same objects with the same bytes. Each library has a rule that compiles its sources with `build/cons32cc --isa=7 -I kernel/include` and merges them with `build/cons32-ld --library --export …`. The host compiler finds the headers in `compiler/runtime/include` by default. A program rule then links:
+The host build makes the same objects with the same bytes. Each library has a rule that compiles its sources with `build/aevumcc --isa=7 -I kernel/include` and merges them with `build/aevum-ld --library --export …`. The host compiler finds the headers in `compiler/runtime/include` by default. A program rule then links:
 
 ```make
 build/mygame: mygame.c build/libscene2.o build/libgfxcore.o build/libg2-driver.o build/libc.o
-	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
-	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libscene2.o build/libgfxcore.o build/libg2-driver.o
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libscene2.o build/libgfxcore.o build/libg2-driver.o
 ```
 
 | Library | Host object | Rule |
@@ -306,19 +306,19 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | Library | Disk object | Header | Latest spec | Sits on | Status |
 | --- | --- | --- | --- | --- | --- |
 | libc | `LIBC.O` | `string.h`, `stdlib.h` | [elf-v1](../../spec/abi/elf-v1.md#the-c-library) | Kernel pages, tasks, program lock | Current |
-| LIBGUI | `LIBGUI.O` | `cons32_gui.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | Kernel ports and shared memory, `/BIN/GUI` | Current |
+| LIBGUI | `LIBGUI.O` | `aevum_gui.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | Kernel ports and shared memory, `/BIN/GUI` | Current |
 | LIBKIT | none | `kit.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI, draw lists | Current, host build only |
-| LIBGFXCORE | `LIBGFXCORE.O` | `cons32_gfxcore.h` | [libgfxcore-v1](../../spec/abi/libgfxcore-v1.md) | LIBG2DRV | Current |
-| LIBDRAW | `LIBDRAW.O` | `cons32_draw.h` | [libdraw-v1](../../spec/abi/libdraw-v1.md) | CORE | Current |
-| LIBTEXT | `LIBTEXT.O` | `cons32_text.h` | [libtext-v1](../../spec/abi/libtext-v1.md) | CORE | Current |
-| LIBSCENE2 | `LIBSCENE2.O` | `cons32_scene2.h` | [libscene-v2](../../spec/abi/libscene-v2.md) | CORE | Current |
-| LIBPP | `LIBPP.O` | `cons32_pp.h` | [libpp-v1](../../spec/abi/libpp-v1.md) | Nothing | Current |
-| LIBMATH | `LIBMATH.O` | `cons32_math.h` | [libmath-v1](../../spec/abi/libmath-v1.md) | Nothing (LIBPP and CORE for PP use) | Current |
-| LIBG2DRV | `LIBG2DRV.O` | `cons32_g2_driver.h` | [libg2-driver-v1](../../spec/abi/libg2-driver-v1.md) | Graphics claim, V2 device | Current |
-| LIBG2, LIBG2D | `LIBG2.O`, `LIBG2D.O` | `cons32_g2.h` | [libg2-v1](../../spec/abi/libg2-v1.md) | Graphics claim, V2 device | Current, expert |
-| LIBSCENE | `LIBSCENE.O` | `cons32_scene.h` | [libscene-v1](../../spec/abi/libscene-v1.md) | LIBG2 | Current, standalone |
-| LIBGFX | `LIBGFX.O` | `cons32_gfx.h` | [libgfx-v3](../../spec/abi/libgfx-v3.md) | Graphics claim, V2 device | Frozen |
-| LIBSND | `LIBSND.O` | `cons32_snd.h` | [libsnd-v1](../../spec/abi/libsnd-v1.md) | Sound claim, sound device | Current |
+| LIBGFXCORE | `LIBGFXCORE.O` | `aevum_gfxcore.h` | [libgfxcore-v1](../../spec/abi/libgfxcore-v1.md) | LIBG2DRV | Current |
+| LIBDRAW | `LIBDRAW.O` | `aevum_draw.h` | [libdraw-v1](../../spec/abi/libdraw-v1.md) | CORE | Current |
+| LIBTEXT | `LIBTEXT.O` | `aevum_text.h` | [libtext-v1](../../spec/abi/libtext-v1.md) | CORE | Current |
+| LIBSCENE2 | `LIBSCENE2.O` | `aevum_scene2.h` | [libscene-v2](../../spec/abi/libscene-v2.md) | CORE | Current |
+| LIBPP | `LIBPP.O` | `aevum_pp.h` | [libpp-v1](../../spec/abi/libpp-v1.md) | Nothing | Current |
+| LIBMATH | `LIBMATH.O` | `aevum_math.h` | [libmath-v1](../../spec/abi/libmath-v1.md) | Nothing (LIBPP and CORE for PP use) | Current |
+| LIBG2DRV | `LIBG2DRV.O` | `aevum_g2_driver.h` | [libg2-driver-v1](../../spec/abi/libg2-driver-v1.md) | Graphics claim, V2 device | Current |
+| LIBG2, LIBG2D | `LIBG2.O`, `LIBG2D.O` | `aevum_g2.h` | [libg2-v1](../../spec/abi/libg2-v1.md) | Graphics claim, V2 device | Current, expert |
+| LIBSCENE | `LIBSCENE.O` | `aevum_scene.h` | [libscene-v1](../../spec/abi/libscene-v1.md) | LIBG2 | Current, standalone |
+| LIBGFX | `LIBGFX.O` | `aevum_gfx.h` | [libgfx-v3](../../spec/abi/libgfx-v3.md) | Graphics claim, V2 device | Frozen |
+| LIBSND | `LIBSND.O` | `aevum_snd.h` | [libsnd-v1](../../spec/abi/libsnd-v1.md) | Sound claim, sound device | Current |
 
 ## Where it lives
 
@@ -326,7 +326,7 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | --- | --- |
 | Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/), [system/libsnd/](../../system/libsnd/) |
 | C library source | [compiler/runtime/](../../compiler/runtime/) |
-| Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/cons32_block.h](../../system/include/cons32_block.h) |
+| Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/aevum_block.h](../../system/include/aevum_block.h) |
 | Specs | [spec/abi/](../../spec/abi/) (`lib*-v*.md`, [guest-device-v1](../../spec/abi/guest-device-v1.md), [elf-v1](../../spec/abi/elf-v1.md)) |
 | Linker | [tools/ld/](../../tools/ld/), [system/help/LD.TXT](../../system/help/LD.TXT) |
 | Build rules | [Makefile](../../Makefile), [make/graphics-core.mk](../../make/graphics-core.mk), [make/libmath.mk](../../make/libmath.mk), [make/gui.mk](../../make/gui.mk), [make/kit.mk](../../make/kit.mk), [make/dsp.mk](../../make/dsp.mk) |

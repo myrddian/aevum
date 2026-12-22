@@ -55,9 +55,9 @@ bool video_blit_status_busy(const uint8_t *state)
 
 bool video_blit_queue_address_valid(uint32_t address)
 {
-    return (address & 3) == 0 && address >= CONS32_BLIT_SCRATCH_BASE &&
-           address - CONS32_BLIT_SCRATCH_BASE <=
-               CONS32_BLIT_SCRATCH_BYTES - VIDEO_BLIT_DESCRIPTOR_BYTES;
+    return (address & 3) == 0 && address >= AEVUM_BLIT_SCRATCH_BASE &&
+           address - AEVUM_BLIT_SCRATCH_BASE <=
+               AEVUM_BLIT_SCRATCH_BYTES - VIDEO_BLIT_DESCRIPTOR_BYTES;
 }
 
 static uint32_t buffer_read(const uint8_t *state, uint32_t index)
@@ -161,7 +161,7 @@ static void fetch_edge(uint8_t *state, uint32_t edge, bool guarded, uint32_t dra
         uint32_t half = edge / 2;
         uint32_t address = video_read(state, VIDEO_BLIT_QUEUE_NEXT) + 2 * half;
         const uint8_t *bytes =
-            state + CONS32_BLIT_SCRATCH_OFFSET + (address - CONS32_BLIT_SCRATCH_BASE);
+            state + AEVUM_BLIT_SCRATCH_OFFSET + (address - AEVUM_BLIT_SCRATCH_BASE);
         uint32_t value = (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8;
         uint32_t word = buffer_read(state, half / 2);
         buffer_write(state, half / 2, word | value << (16 * (half & 1)));
@@ -181,7 +181,7 @@ uint64_t video_blit_queue_write(uint8_t *state, uint32_t address)
     if (video_blit_status_busy(state)) {
         uint32_t current = queue_status(state) & ~QUEUE_RESULT_MASK;
         video_write(state, VIDEO_BLIT_QUEUE_STATUS, current | UINT32_C(1) << QUEUE_RESULT_SHIFT);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
 
     /* The first fetch edge is the tick of this edge, or of the next vertical blank. Control bit 0
@@ -193,7 +193,7 @@ uint64_t video_blit_queue_write(uint8_t *state, uint32_t address)
     video_write(state, VIDEO_BLIT_QUEUE, address);
     video_write(state, VIDEO_BLIT_QUEUE_NEXT, address);
     video_write(state, VIDEO_BLIT_QUEUE_STATUS, QUEUE_RUNNING | (wait ? QUEUE_WAITING : 0));
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 bool video_blit_queue_edge_due(const uint8_t *state)

@@ -29,7 +29,7 @@ static WaitFn wait_job;
 
 bool gfx_prepared_available(void)
 {
-    if ((*CONS32_IRQ_ENABLE & SEQ_IRQ) == 0) {
+    if ((*AEVUM_IRQ_ENABLE & SEQ_IRQ) == 0) {
         return false;
     }
     if (prepare_job == NULL) {
@@ -47,30 +47,30 @@ bool gfx_prepared_available(void)
 static bool owns_job(uint32_t handle)
 {
     return handle != 0 && handle == gfx_prepared_job.handle && gfx_state.opened &&
-           gfx_access() == CONS32_DEVICE_OK;
+           gfx_access() == AEVUM_DEVICE_OK;
 }
 
 static bool future_frame(uint32_t target)
 {
-    uint32_t distance = target - *CONS32_VIDEO_FRAME;
+    uint32_t distance = target - *AEVUM_VIDEO_FRAME;
     return distance != 0 && distance <= 0x7fffffffu;
 }
 
-static Cons32DeviceStatus prepare_copy(uint32_t destination, const void *source, uint32_t length,
+static AevumDeviceStatus prepare_copy(uint32_t destination, const void *source, uint32_t length,
                                        bool display, uint32_t frame, uint32_t *out)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (gfx_state.pane) {
-        return CONS32_GFX_REFUSED;
+        return AEVUM_GFX_REFUSED;
     }
     if (gfx_prepared_job.handle != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (!gfx_prepared_available()) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     const uint32_t list[] = {SEQ_COPY, 0, display ? SEQ_PUBLISH : 0, frame, 0, 0};
     const uint32_t descriptor[] = {0, destination, length / 4u, 0};
@@ -82,87 +82,87 @@ static Cons32DeviceStatus prepare_copy(uint32_t destination, const void *source,
     }
     gfx_prepared_job = (GfxPreparedJob){(uint32_t)handle, frame, display, false};
     *out = gfx_prepared_job.handle;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_tile_upload_prepare(uint32_t first, const uint8_t *bytes,
+AevumDeviceStatus gfx_tile_upload_prepare(uint32_t first, const uint8_t *bytes,
                                             uint32_t length, uint32_t *job)
 {
     if (first >= GFX_TILE_COUNT || length == 0 || length % GFX_TILE_BYTES != 0 ||
         length > (GFX_TILE_COUNT - first) * GFX_TILE_BYTES || !gfx_word_buffer(bytes, length) ||
         !gfx_word_pointer(job)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     /* The sequencer has no tile endpoint in peripherals v14 (ruling L7). */
     if (GFX_V2()) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
-    uint32_t destination = (uint32_t)(CONS32_TILE_RAM + first * GFX_TILE_BYTES);
+    uint32_t destination = (uint32_t)(AEVUM_TILE_RAM + first * GFX_TILE_BYTES);
     return prepare_copy(destination, bytes, length, false, 0, job);
 }
 
-Cons32DeviceStatus gfx_display_prepare(const Cons32GfxDisplayBank *bank, uint32_t target_frame,
+AevumDeviceStatus gfx_display_prepare(const AevumGfxDisplayBank *bank, uint32_t target_frame,
                                        uint32_t *job)
 {
     if (!gfx_word_buffer(bank, sizeof(*bank)) || !gfx_word_pointer(job) ||
         !future_frame(target_frame)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     return prepare_copy(SEQ_DISPLAY_STAGE, bank, sizeof(*bank), true, target_frame, job);
 }
 
-Cons32DeviceStatus gfx_prepared_start(uint32_t job)
+AevumDeviceStatus gfx_prepared_start(uint32_t job)
 {
     if (!owns_job(job) || gfx_prepared_job.started) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     uint32_t enabled = gfx_irq_save();
     if (gfx_prepared_job.display) {
         status = gfx_scene_owned();
-        if (status == CONS32_DEVICE_OK && !GFX_CURRENT()) {
-            status = CONS32_DEVICE_CONFLICT;
+        if (status == AEVUM_DEVICE_OK && !GFX_CURRENT()) {
+            status = AEVUM_DEVICE_CONFLICT;
         }
-        if (status == CONS32_DEVICE_OK && !future_frame(gfx_prepared_job.target_frame)) {
-            status = CONS32_DEVICE_REFUSED;
+        if (status == AEVUM_DEVICE_OK && !future_frame(gfx_prepared_job.target_frame)) {
+            status = AEVUM_DEVICE_REFUSED;
         }
     } else {
         status = gfx_scene_guard();
     }
     gfx_irq_restore(enabled);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = start_job(job);
-        gfx_prepared_job.started = status == CONS32_DEVICE_OK;
+        gfx_prepared_job.started = status == AEVUM_DEVICE_OK;
     }
     return status;
 }
 
-static void copy_status(const SeqStatusInfo *native, Cons32GfxPreparedStatus *out)
+static void copy_status(const SeqStatusInfo *native, AevumGfxPreparedStatus *out)
 {
-    uint32_t state = CONS32_GFX_PREPARED_RUNNING;
+    uint32_t state = AEVUM_GFX_PREPARED_RUNNING;
     switch (native->state) {
-    case SEQ_ARMED: state = CONS32_GFX_PREPARED_ARMED; break;
-    case SEQ_DONE: state = CONS32_GFX_PREPARED_DONE; break;
-    case SEQ_CANCELLED: state = CONS32_GFX_PREPARED_CANCELLED; break;
-    case SEQ_ERROR: state = CONS32_GFX_PREPARED_ERROR; break;
+    case SEQ_ARMED: state = AEVUM_GFX_PREPARED_ARMED; break;
+    case SEQ_DONE: state = AEVUM_GFX_PREPARED_DONE; break;
+    case SEQ_CANCELLED: state = AEVUM_GFX_PREPARED_CANCELLED; break;
+    case SEQ_ERROR: state = AEVUM_GFX_PREPARED_ERROR; break;
     }
-    *out = (Cons32GfxPreparedStatus){state, native->progress, native->error, native->error_address,
+    *out = (AevumGfxPreparedStatus){state, native->progress, native->error, native->error_address,
                                     (native->events & SEQ_EVENT_PUBLISHED) != 0};
 }
 
-static Cons32DeviceStatus query(uint32_t job, uint32_t timeout, bool wait,
-                                Cons32GfxPreparedStatus *out)
+static AevumDeviceStatus query(uint32_t job, uint32_t timeout, bool wait,
+                                AevumGfxPreparedStatus *out)
 {
     if (!owns_job(job) || !gfx_word_buffer(out, sizeof(*out)) ||
         (timeout > 0x7fffffffu && timeout != 0xffffffffu)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!gfx_prepared_job.started) {
-        *out = (Cons32GfxPreparedStatus){CONS32_GFX_PREPARED_STAGED, 0, 0, 0, 0};
-        return wait ? CONS32_DEVICE_PENDING : CONS32_DEVICE_OK;
+        *out = (AevumGfxPreparedStatus){AEVUM_GFX_PREPARED_STAGED, 0, 0, 0, 0};
+        return wait ? AEVUM_DEVICE_PENDING : AEVUM_DEVICE_OK;
     }
     SeqStatusInfo native;
     int32_t status = wait ? wait_job(job, SEQ_TERMINAL_EVENTS, timeout, &native)
@@ -179,25 +179,25 @@ static Cons32DeviceStatus query(uint32_t job, uint32_t timeout, bool wait,
         }
     }
     copy_status(&native, out);
-    return wait && native.state < SEQ_DONE ? CONS32_DEVICE_PENDING : CONS32_DEVICE_OK;
+    return wait && native.state < SEQ_DONE ? AEVUM_DEVICE_PENDING : AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_prepared_status(uint32_t job, Cons32GfxPreparedStatus *out)
+AevumDeviceStatus gfx_prepared_status(uint32_t job, AevumGfxPreparedStatus *out)
 {
     return query(job, 0, false, out);
 }
 
-Cons32DeviceStatus gfx_prepared_wait(uint32_t job, uint32_t timeout_ms, Cons32GfxPreparedStatus *out)
+AevumDeviceStatus gfx_prepared_wait(uint32_t job, uint32_t timeout_ms, AevumGfxPreparedStatus *out)
 {
     return query(job, timeout_ms, true, out);
 }
 
-Cons32DeviceStatus gfx_prepared_close(uint32_t job)
+AevumDeviceStatus gfx_prepared_close(uint32_t job)
 {
     if (!owns_job(job)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = close_job(job);
+    AevumDeviceStatus status = close_job(job);
     gfx_prepared_job = (GfxPreparedJob){0};
     return status;
 }

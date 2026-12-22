@@ -8,7 +8,7 @@ package machine
 
 import "core:slice"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Blitter v2, peripherals v11 (ADR 0031 §1–2): BLIT_MODE and the destination logic modes.
 // Expected bytes come from a model written here, and BLIT_EDGES values are spelled out.
@@ -34,7 +34,7 @@ Rig :: struct {
 rig_make :: proc(t: ^testing.T) -> Rig {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 	return {devices, state}
 }
@@ -87,7 +87,7 @@ run :: proc(
 	testing.expect_value(t, signal_peek(r.state, 0x0c0) >> 4, u32(0), loc)
 	edges := signal_peek(r.state, 0x0c8)
 	// A blit in flight carries its logic mode, so the state must still validate.
-	testing.expect_value(t, cpu.cons32_devices_valid(r.state), u32(1), loc)
+	testing.expect_value(t, cpu.aevum_devices_valid(r.state), u32(1), loc)
 	signal_ticks(r.state, edges)
 	testing.expect_value(t, signal_peek(r.state, 0x0cc), u32(0), loc)
 	return edges
@@ -254,24 +254,24 @@ blit_mode_register_values_and_refusals :: proc(t: ^testing.T) {
 	set_mode(t, r, 2)
 	refused := cpu.BUS_READY | cpu.BUS_REFUSED | u64(3) << cpu.BUS_REFUSAL_SHIFT
 	for value in ([?]u32{4, 0x80, 0xfc, 0x20000, 0x80000000, 0xffffffff}) {
-		strict := cpu.cons32_devices_bus_profile(r.state, .Write, address, value, 15, cpu.BUS_PROFILE_V5_1)
+		strict := cpu.aevum_devices_bus_profile(r.state, .Write, address, value, 15, cpu.BUS_PROFILE_V5_1)
 		testing.expect_value(t, strict, refused)
-		legacy := cpu.cons32_devices_bus(r.state, .Write, address, value, 15)
+		legacy := cpu.aevum_devices_bus(r.state, .Write, address, value, 15)
 		testing.expect_value(t, legacy, cpu.BUS_READY | cpu.BUS_ERROR)
 		testing.expect_value(t, signal_peek(r.state, BLIT_MODE_REG), u32(2))
 	}
 	width := cpu.BUS_READY | cpu.BUS_REFUSED | u64(2) << cpu.BUS_REFUSAL_SHIFT
-	partial := cpu.cons32_devices_bus_profile(r.state, .Write, address, 1, 3, cpu.BUS_PROFILE_V5_1)
+	partial := cpu.aevum_devices_bus_profile(r.state, .Write, address, 1, 3, cpu.BUS_PROFILE_V5_1)
 	testing.expect_value(t, partial, width)
 
 	// The rest of the page is unmapped until its own task adds it.
 	unmapped := cpu.BUS_READY | cpu.BUS_ERROR
 	for offset in ([?]u32{0x114, 0x1fc, 0x300}) {
-		reply := cpu.cons32_devices_bus_profile(r.state, .Read, cpu.VIDEO_BASE + offset, 0, 15, cpu.BUS_PROFILE_V5_1)
+		reply := cpu.aevum_devices_bus_profile(r.state, .Read, cpu.VIDEO_BASE + offset, 0, 15, cpu.BUS_PROFILE_V5_1)
 		testing.expect_value(t, reply, unmapped)
 	}
-	testing.expect_value(t, cpu.cons32_devices_valid(r.state), u32(1))
-	cpu.cons32_devices_reset(r.state, cpu.RAM_BYTES)
+	testing.expect_value(t, cpu.aevum_devices_valid(r.state), u32(1))
+	cpu.aevum_devices_reset(r.state, cpu.RAM_BYTES)
 	testing.expect_value(t, signal_peek(r.state, BLIT_MODE_REG), u32(0))
 }
 

@@ -34,7 +34,7 @@ bool fixture_request(const ListEngine *engine, uint32_t index, ListRequest *requ
         bool write = (tick + index) & 1;
         *request = (ListRequest){
             .channel = index, .priority = (uint32_t)priority, .generation = 1, .phase = LIST_PHASE_PAIR0,
-            .command = write ? CONS32_BUS_WRITE : CONS32_BUS_READ, .address = address,
+            .command = write ? AEVUM_BUS_WRITE : AEVUM_BUS_READ, .address = address,
             .data = write ? ~address : 0, .lanes = 15,
         };
         return true;
@@ -65,22 +65,22 @@ uint32_t fixture_cpu(Cpu *state, uint64_t reply)
 {
     BusState *bus = &state->bus;
     deny = state->list_bus.deny;
-    if ((reply & CONS32_BUS_READY) || cancel_cpu) {
+    if ((reply & AEVUM_BUS_READY) || cancel_cpu) {
         *bus = (BusState){0};
     } else if (bus->command && bus->waited != UINT32_MAX) {
         bus->waited++;
     }
     if (!bus->command && demand && !(deny & demand) && !terminal) {
-        *bus = (BusState){.command = demand == BUS_DENY_OWN ? CONS32_BUS_WRITE : CONS32_BUS_READ,
+        *bus = (BusState){.command = demand == BUS_DENY_OWN ? AEVUM_BUS_WRITE : AEVUM_BUS_READ,
                           .address = 4 * tick, .data = demand == BUS_DENY_OWN ? tick : 0,
                           .lanes = demand == BUS_DENY_OWN ? 3 : 15};
     }
     if (terminal) {
         *bus = (BusState){0};
     }
-    state->exec.phase = terminal ? CONS32_HALTED : CONS32_EXECUTE;
+    state->exec.phase = terminal ? AEVUM_HALTED : AEVUM_EXECUTE;
     state->exec.clocks++;
-    return CONS32_ADVANCED;
+    return AEVUM_ADVANCED;
 }
 
 static void print_bus(BusState bus)
@@ -94,7 +94,7 @@ static void edge(bool advance, bool ready, bool lock, bool discard)
     BusState before = cpu.bus;
     bool presented = old.command || before.command;
     bool hold = old.command && !ready;
-    uint64_t reply = ready ? CONS32_BUS_READY : lock ? CONS32_BUS_LOCK_WAIT : 0;
+    uint64_t reply = ready ? AEVUM_BUS_READY : lock ? AEVUM_BUS_LOCK_WAIT : 0;
     uint32_t armed = 0;
     after_step = false;
     deny = 0;
@@ -144,7 +144,7 @@ static void random_edge(void)
     demand = ((bits >> 19) & 3) % 3;
     bool ready = ((bits >> 21) & 3) != 0 && (cpu.bus.command || cpu.list_bus.request.command);
     bool lock = !ready && !cpu.list_bus.request.command && cpu.bus.command && (bits & (1u << 23));
-    cancel_cpu = cpu.bus.command == CONS32_BUS_READ && ((bits >> 24) & 3) == 0;
+    cancel_cpu = cpu.bus.command == AEVUM_BUS_READ && ((bits >> 24) & 3) == 0;
     terminal = ((bits >> 26) & 31) == 0;
     edge((bits >> 28) != 0, ready, lock, (bits >> 24) == 0);
 }

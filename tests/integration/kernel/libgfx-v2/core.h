@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_V2_CORE_H
-#define CONS32_TEST_LIBGFX_V2_CORE_H
+#ifndef AEVUM_TEST_LIBGFX_V2_CORE_H
+#define AEVUM_TEST_LIBGFX_V2_CORE_H
 
 /* The core probe reaches the gfx2_* layer through LIBGFX's internal header and is linked with
  * build/libgfx-core.o, which exports it. The device is read through the bus at addresses written
@@ -14,7 +14,7 @@
 
 #include "../libgfx/checkpoint.h"
 
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 
 #define GFX_REGISTER(offset) ((__device uint32_t *)(0xF005C000u + (offset)))

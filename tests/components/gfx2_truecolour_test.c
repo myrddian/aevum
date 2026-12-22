@@ -26,10 +26,10 @@ static uint8_t *tc_machine(void)
 {
     uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(aevum_devices_configure(state, GFX2_COMPACT_BYTES, AEVUM_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     return state;
 }
 
@@ -38,12 +38,12 @@ static void tc_register(void)
 {
     uint8_t *state = tc_machine();
     assert(gfx2_reg(state, 0x370) == 63);
-    assert(gfx2_write(state, RASTER, 4) == gfx2_refusal(CONS32_REFUSAL_VALUE));
-    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
-    assert(gfx2_reg(state, 0x010) == 3 && cons32_devices_valid(state) == 1);
+    assert(gfx2_write(state, RASTER, 4) == gfx2_refusal(AEVUM_REFUSAL_VALUE));
+    assert(gfx2_write(state, RASTER, 3) == AEVUM_BUS_READY);
+    assert(gfx2_reg(state, 0x010) == 3 && aevum_devices_valid(state) == 1);
     free(state);
     state = gfx2_machine();
-    assert(gfx2_write(state, RASTER, 2) == gfx2_refusal(CONS32_REFUSAL_VALUE));
+    assert(gfx2_write(state, RASTER, 2) == gfx2_refusal(AEVUM_REFUSAL_VALUE));
     gfx2_free(state);
 }
 
@@ -82,7 +82,7 @@ static uint32_t tc_expected(uint32_t x, uint32_t y)
 static void tc_pages(void)
 {
     uint8_t *state = tc_machine();
-    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
+    assert(gfx2_write(state, RASTER, 3) == AEVUM_BUS_READY);
     DrawSet set;
     tc_set(&set);
     set.slot[0][1] = TC_PAGE1 - 4096;
@@ -96,7 +96,7 @@ static void tc_pages(void)
 static void tc_frame(void)
 {
     uint8_t *state = tc_machine();
-    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
+    assert(gfx2_write(state, RASTER, 3) == AEVUM_BUS_READY);
     DrawSet set;
     tc_set(&set);
     draw_set_put(&set, state);
@@ -115,7 +115,7 @@ static void tc_frame(void)
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     static uint8_t rgb[3 * 1024 * 768];
     uint32_t width = 0, height = 0;
-    assert(cons32_video_compose(state, rgb, sizeof rgb, &width, &height));
+    assert(aevum_video_compose(state, rgb, sizeof rgb, &width, &height));
     assert(width == 1024 && height == 768);
     const uint8_t *pixel = rgb + 3 * ((TC_Y0 + 6) * 1024 + TC_X0 + 4);
     assert(pixel[0] == 0xa0 && pixel[1] == 0xb0 && pixel[2] == 0xc0);
@@ -131,7 +131,7 @@ static void tc_frame(void)
 static void tc_inherit(void)
 {
     uint8_t *state = tc_machine();
-    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
+    assert(gfx2_write(state, RASTER, 3) == AEVUM_BUS_READY);
     DrawSet set;
     tc_set(&set);
     draw_set_put(&set, state);
@@ -176,7 +176,7 @@ static void tc_library(void)
         0x10001100, 0x110006A1, UNI0, 0xFFFF, 0x22010064, 8, DRAW, 0, SIZE(16, 8), ENDB,
         0x10001200, 0x110006A1, UNI0, 0, 0x22010065, 6, DRAW, 0, SIZE(20, 6), ENDB, 0};
     uint8_t *state = tc_machine();
-    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
+    assert(gfx2_write(state, RASTER, 3) == AEVUM_BUS_READY);
     DrawSet set;
     memset(&set, 0, sizeof set);
     draw_set_program(&set, 160, lib_fill, 2);

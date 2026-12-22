@@ -32,7 +32,7 @@ These break silently. Fix them first.
 5. **`kernel/trap_guard.c:104-163`** pattern-matches the instruction words around a device access, `LIT; LOAD/STORE; [LEAVE;] RET`.
    - Fix: use `__builtin_mmio_*` and drop the disassembly.
 6. **Data-stack home range checks** in `compiler/runtime/profile/memory.c`, `system/libgfx/transfer.c`, `system/libsnd/sram.c` and `system/lisp/sequence_range.c`. They assume where the compiler puts locals.
-   - Fix: one arch-owned predicate, `cons32_block_op_ok(ptr, len)`.
+   - Fix: one arch-owned predicate, `aevum_block_op_ok(ptr, len)`.
 7. **`kernel/owner.c:31-33` (`calling_program`)** reads the return address at FP+4 to choose the owning program for:
    - `PagesTake` and `PagesGive`;
    - pairs;
@@ -61,8 +61,8 @@ These break silently. Fix them first.
 - **Interrupt entry** in `kernel/sched.c`, plus the profile-only `rdctx` splits.
 - **The pair arena registers** in `kernel/pairs.c` and `trap_guard.c`.
 - **Fixed stack sizes:** 16 KiB slots, the trap stacks and Lisp's `STACK_RESERVE`. More aggressive inlining can overflow them.
-- **The heap end** in `compiler/runtime/start.c`, set by `rdctx(2)` and `__CONS32_ISA__`.
-- **Relocations.** Only `R_CONS32_32` exists, in `kernel/elf.c`, `kernel/reloc.c` and `tools/ld`. PC-relative or compressed code needs new relocation types in all of them.
+- **The heap end** in `compiler/runtime/start.c`, set by `rdctx(2)` and `__AEVUM_ISA__`.
+- **Relocations.** Only `R_AEVUM_32` exists, in `kernel/elf.c`, `kernel/reloc.c` and `tools/ld`. PC-relative or compressed code needs new relocation types in all of them.
 - **Persisted Lisp bands** tag native code with `MODULE_ISA=5`. Bump it with every encoding change.
 
 Suggested fix: a `kernel/arch/` layer that owns the task context, trap entry, shims, the trap word, caller lookup and stack sizes.

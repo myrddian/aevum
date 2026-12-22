@@ -43,7 +43,7 @@ probe() {
     shift
     "$monitor" --native "$kernel" --disk "$scratch/scene.img" --disk-volatile "$@" \
         --vblanks "$BLANKS" --text "$scratch/screen-$driver.txt" >"$scratch/monitor.log" ||
-        fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
+        fail "aevum-monitor failed: $(cat "$scratch/monitor.log")"
     grep -F -q "LIBGFX scene checks passed on driver $driver" "$scratch/screen-$driver.txt" ||
         fail "the probe did not pass on driver $driver: $(grep -v '^ *$' "$scratch/screen-$driver.txt")"
 }
@@ -60,7 +60,7 @@ cp "$system_img" "$scratch/residency.img"
 "$disk_tool" "$scratch/residency.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
 "$monitor" --native "$kernel" --disk "$scratch/residency.img" --disk-volatile --graphics emulator_2 \
     --vblanks 1500 --text "$scratch/residency.txt" >"$scratch/monitor.log" ||
-    fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/monitor.log")"
 grep -F -q 'LIBGFX residency checks passed' "$scratch/residency.txt" ||
     fail "the residency probe did not pass: $(grep -v '^ *$' "$scratch/residency.txt")"
 echo "libgfx v2: eviction, streaming, load-only frames and the refusals passed on the minimum sizes"
@@ -74,7 +74,7 @@ cp "$system_img" "$scratch/write.img"
 tile_write() {
     "$monitor" --native "$kernel" --disk "$scratch/write.img" --disk-volatile "$@" \
         --vblanks 120 --text "$scratch/write.txt" >"$scratch/monitor.log" ||
-        fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
+        fail "aevum-monitor failed: $(cat "$scratch/monitor.log")"
 }
 tile_write --graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64
 grep -q 'TRAP task [0-9]* GFXSCENE: reason 12' "$scratch/write.txt" ||

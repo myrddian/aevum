@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STDBOOL_H
-#define CONS32_STDBOOL_H
+#ifndef AEVUM_STDBOOL_H
+#define AEVUM_STDBOOL_H
 
 #define bool _Bool
 #define true 1

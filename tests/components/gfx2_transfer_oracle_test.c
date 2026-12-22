@@ -69,16 +69,16 @@ static void fill_pattern(uint8_t *scratch, uint8_t *page)
 
 static void v1_write(uint8_t *state, uint32_t address, uint32_t value)
 {
-    uint64_t reply = address < CONS32_GFX_BASE
-                         ? cons32_devices_bus(state, CONS32_BUS_WRITE, address, value, 15)
-                         : cons32_video_bus(state, CONS32_BUS_WRITE, address, value, 15, 1);
-    assert(reply == CONS32_BUS_READY);
+    uint64_t reply = address < AEVUM_GFX_BASE
+                         ? aevum_devices_bus(state, AEVUM_BUS_WRITE, address, value, 15)
+                         : aevum_video_bus(state, AEVUM_BUS_WRITE, address, value, 15, 1);
+    assert(reply == AEVUM_BUS_READY);
 }
 
 static uint32_t v1_read(uint8_t *state, uint32_t address)
 {
-    uint64_t reply = cons32_devices_bus(state, CONS32_BUS_READ, address, 0, 15);
-    assert((reply & ~UINT64_C(0xffffffff)) == CONS32_BUS_READY);
+    uint64_t reply = aevum_devices_bus(state, AEVUM_BUS_READ, address, 0, 15);
+    assert((reply & ~UINT64_C(0xffffffff)) == AEVUM_BUS_READY);
     return (uint32_t)reply;
 }
 
@@ -90,13 +90,13 @@ static uint32_t xy_word(int32_t x, int32_t y)
 /* A V1 machine with a buffered 1,024 x 768 raster, whose draw page is page 1. */
 static uint8_t *v1_machine(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     v1_write(state, V1_BUFFER_CONTROL, 2);
     gfx2_ticks(state, GFX2_VBLANK_EDGES);
     v1_write(state, V1_FB_1024 + 8, 0x5a);
-    assert(state[CONS32_RASTER_1024_PAGE1_OFFSET + 8] == 0x5a);
+    assert(state[AEVUM_RASTER_1024_PAGE1_OFFSET + 8] == 0x5a);
     return state;
 }
 
@@ -220,8 +220,8 @@ static void oracle(const Case *c)
 {
     uint8_t *v1 = v1_machine();
     uint8_t *v2 = gfx2_machine();
-    uint8_t *v1_scratch = v1 + CONS32_BLIT_SCRATCH_OFFSET;
-    uint8_t *v1_page = v1 + CONS32_RASTER_1024_PAGE1_OFFSET;
+    uint8_t *v1_scratch = v1 + AEVUM_BLIT_SCRATCH_OFFSET;
+    uint8_t *v1_page = v1 + AEVUM_RASTER_1024_PAGE1_OFFSET;
     uint8_t *v2_scratch = gfx2_vram(v2) + V2_SCRATCH;
     uint8_t *v2_page = gfx2_vram(v2) + V2_PAGE;
     fill_pattern(v1_scratch, v1_page);

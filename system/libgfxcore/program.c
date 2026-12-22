@@ -9,8 +9,8 @@
 #include "pixel.h"
 #include "storage.h"
 
-#include <cons32_g2_driver.h>
-#include <cons32_gfx2.h>
+#include <aevum_g2_driver.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 #define PROGRAMS 32u
@@ -94,12 +94,12 @@ static GcProgram *lookup(CoreProgram id)
     return NULL;
 }
 
-Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *words,
+AevumDeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *words,
                                 uint32_t pairs, CoreProgram *out)
 {
     if (!gc_context(ctx) || isa != CORE_PP_V1 || !pairs || pairs > 256 ||
         !gc_buffer(words, 8 * pairs) || !gc_buffer(out, 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcProgram code = {0};
     bool extended = pairs > 16;
@@ -110,11 +110,11 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
         uint32_t fetch = words[2 * i];
         uint32_t alu = words[2 * i + 1];
         if ((fetch >> 28) == 1 && (fetch & 0xe0000u)) {
-            caps |= CONS32_GFX2_CAP_NUMERIC_TEX;
+            caps |= AEVUM_GFX2_CAP_NUMERIC_TEX;
         }
         extended |= (fetch & 0x7e0u) != 0 || (alu >> 26) >= 24;
         if (!pp_pair_valid(fetch, alu) || !sample(&code, fetch)) {
-            return CONS32_DEVICE_INVALID;
+            return AEVUM_DEVICE_INVALID;
         }
         if ((alu >> 26) == PP_LDU) {
             code.uniforms |= 1u << (alu & 31u);
@@ -124,11 +124,11 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
     }
     code.expanded = pp_length(words, pairs);
     if (!code.expanded) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (extended || caps != 1) {
-        Cons32DeviceStatus status = g2_driver_pp_check(caps);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = g2_driver_pp_check(caps);
+        if (status != AEVUM_DEVICE_OK) {
             return gc_result(status);
         }
     }
@@ -136,31 +136,31 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
     GcProgram *p = lookup(0);
     if (!p) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     code.words = program_words[p - programs];
     memcpy(code.words, words, 8 * pairs);
     code.id = gc_gen();
     if (!code.id) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     *p = code;
     *out = code.id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_drop_program(CoreContext ctx, CoreProgram program)
+AevumDeviceStatus core_drop_program(CoreContext ctx, CoreProgram program)
 {
     GcProgram *p = lookup(program);
     if (!gc_context(ctx) || !program || !p) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (p->refs) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     p->id = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static GcBinding *find(uint32_t first, uint32_t end, CoreBinding id)
@@ -183,43 +183,43 @@ static GcBinding *editable(CoreContext ctx, CoreBinding id)
     return id && gc_context(ctx) ? find(0, BINDINGS, id) : NULL;
 }
 
-Cons32DeviceStatus core_bind(CoreContext ctx, CoreProgram program, CoreBinding *out)
+AevumDeviceStatus core_bind(CoreContext ctx, CoreProgram program, CoreBinding *out)
 {
     GcProgram *p = lookup(program);
     if (!gc_context(ctx) || !program || !p || !gc_buffer(out, 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcBinding *b = find(0, BINDINGS, 0);
     if (!b) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     memset(b, 0, sizeof(*b));
     b->id = gc_gen();
     if (!b->id) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     b->program = p;
     b->uniform[18] = 65536;
     b->uniform[21] = 65536;
     p->refs++;
     *out = b->id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_drop_binding(CoreContext ctx, CoreBinding id)
+AevumDeviceStatus core_drop_binding(CoreContext ctx, CoreBinding id)
 {
     GcBinding *b = editable(ctx, id);
     if (!b) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (b->refs) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     b->program->refs--;
     b->id = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 void gc_retain(CoreBinding id)
@@ -238,26 +238,26 @@ void gc_unretain(CoreBinding id)
     }
 }
 
-Cons32DeviceStatus gc_capture(CoreBinding id, CoreBinding *out)
+AevumDeviceStatus gc_capture(CoreBinding id, CoreBinding *out)
 {
     GcBinding *b = gc_binding(id);
     GcBinding *copy = find(BINDINGS, BINDINGS + CAPTURES, 0);
     if (!b) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!copy) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     *copy = *b;
     copy->id = gc_gen();
     if (!copy->id) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     copy->program->refs++;
     *out = copy->id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 void gc_uncapture(CoreBinding id)
@@ -284,75 +284,75 @@ static bool matches(uint32_t type, CoreView view)
     return s.space == CORE_INPUT && (s.bpp == 4 || (type != GC_TILE && s.bpp == 8));
 }
 
-Cons32DeviceStatus core_bind_surface(CoreContext ctx, CoreBinding id, uint32_t s, CoreView view)
+AevumDeviceStatus core_bind_surface(CoreContext ctx, CoreBinding id, uint32_t s, CoreView view)
 {
     GcBinding *b = editable(ctx, id);
     if (!b || s >= 8 || !matches(b->program->samples[s], view)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     b->surfaces[s] = view;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_bind_uniform(CoreContext ctx, CoreBinding id, uint32_t u, uint32_t value)
+AevumDeviceStatus core_bind_uniform(CoreContext ctx, CoreBinding id, uint32_t u, uint32_t value)
 {
     GcBinding *b = editable(ctx, id);
     if (!b || u >= 28) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     b->uniform[u] = value;
     b->assigned |= 1u << u;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_bind_remap(CoreContext ctx, CoreBinding id, uint32_t t,
+AevumDeviceStatus core_bind_remap(CoreContext ctx, CoreBinding id, uint32_t t,
                                    const uint8_t *indices)
 {
     GcBinding *b = editable(ctx, id);
     if (!b || t >= 4 || !gc_bytes(indices, 256)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     b->lookup[t] = 0;
     memcpy(b->remap[t], indices, 256);
     b->tables |= 1u << t;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_bind_table(CoreContext ctx, CoreBinding id, uint32_t t, CoreView source)
+AevumDeviceStatus core_bind_table(CoreContext ctx, CoreBinding id, uint32_t t, CoreView source)
 {
     GcBinding *b = editable(ctx, id);
     CoreSurface s;
     if (!b || t >= 4 || !gc_view(source, &s) || s.space != CORE_VRAM || s.bpp != 8 ||
         s.role || (s.offset & 3) || s.width < 256) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = g2_driver_pp_check(4);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_driver_pp_check(4);
+    if (status == AEVUM_DEVICE_OK) {
         b->lookup[t] = source;
         b->tables |= 1u << t;
     }
     return gc_result(status);
 }
 
-Cons32DeviceStatus core_bind_rows(CoreContext ctx, CoreBinding id, CoreView rows, uint32_t first,
+AevumDeviceStatus core_bind_rows(CoreContext ctx, CoreBinding id, CoreView rows, uint32_t first,
                                   uint32_t count)
 {
     GcBinding *b = editable(ctx, id);
     CoreSurface s;
     if (!b || first >= 28 || count > 8 || first + count > 28) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (count) {
         if (!gc_view(rows, &s) || s.space != CORE_INPUT || (s.width * s.bpp + 7) / 8 < count * 4) {
-            return CONS32_DEVICE_INVALID;
+            return AEVUM_DEVICE_INVALID;
         }
     } else if (rows || first) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     b->rows = rows;
     b->first = first;
     b->count = count;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs)
@@ -393,12 +393,12 @@ bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs)
     return true;
 }
 
-Cons32DeviceStatus gc_override(CoreContext ctx, CoreBinding binding, const GcSceneInputs *inputs)
+AevumDeviceStatus gc_override(CoreContext ctx, CoreBinding binding, const GcSceneInputs *inputs)
 {
     if (!editable(ctx, binding) || !gc_ready(gc_binding(binding), inputs)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

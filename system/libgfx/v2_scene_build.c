@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Building a scene (spec/abi/libgfx-v3-frames.md#building-a-scene): the scene part renders the
  * scene record into the scene back page, in bands, in V1's painter's order. The commands are
@@ -66,7 +66,7 @@ static void row_begin(Gfx2Build *build, uint32_t index, const Gfx2RowTable *tabl
     uint32_t stride = 4u * table->words;
     uint32_t slot = GFX2_SCENE_ROWS + index;
 
-    gfx2_scene_surface(&build->part, slot, table->source, CONS32_PACK_XY(stride, table->height),
+    gfx2_scene_surface(&build->part, slot, table->source, AEVUM_PACK_XY(stride, table->height),
                        stride, WORD3_ROWS);
     bind(build, ROW_BINDING, slot);
     gfx2_part_command(&build->part, OP_ROWTAB | ROW_ENABLE | ROW_BINDING, 2);
@@ -129,7 +129,7 @@ static void sprite_slot(Gfx2Build *build, uint32_t index)
 {
     const Gfx2Scene *scene = build->scene;
     const uint32_t *words = scene->sprites[index];
-    volatile uint32_t *slot = CONS32_GFX2_SLOT(GFX2_SLOT_SPRITES + index);
+    volatile uint32_t *slot = AEVUM_GFX2_SLOT(GFX2_SLOT_SPRITES + index);
 
     uint32_t count = (words[3] & SPRITE_AFFINE) ? GFX2_SPRITE_WORDS : 4u;
     __builtin_movew(slot, words, count);
@@ -206,7 +206,7 @@ static void bands(Gfx2Build *build, const Gfx2Painter *painter)
 {
     const Gfx2Scene *scene = build->scene;
     uint32_t width = scene->size & 0xffffu, height = scene->size >> 16;
-    uint32_t band = *CONS32_GFX2_TRAM_OUTPUT_SIZE / ((width + 3u) & ~3u);
+    uint32_t band = *AEVUM_GFX2_TRAM_OUTPUT_SIZE / ((width + 3u) & ~3u);
 
     band = band > height ? height : band;
     band = band > 1024u ? 1024u : band;
@@ -235,7 +235,7 @@ static void bands(Gfx2Build *build, const Gfx2Painter *painter)
  * surface begins at its block. */
 static void uniforms(Gfx2Build *build)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {0};
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {0};
 
     for (uint32_t layer = 0; layer < 2u; layer++) {
         const uint32_t *values = build->scene->layer[layer];

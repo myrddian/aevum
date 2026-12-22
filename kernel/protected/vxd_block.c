@@ -8,7 +8,7 @@
 #include "../gfx_device.h"
 #include "../seq_internal.h"
 #include "../timing.h"
-#include <cons32_dsp.h>
+#include <aevum_dsp.h>
 
 /* Moves arrive with exact residual operands. Fills replay identical RAM
  * writes up to the first device unit. OUTW always holds its destination. */
@@ -110,7 +110,7 @@ static int32_t sound_words(PProcess *p, uint32_t dst, uint32_t src, uint32_t wor
     uint32_t pa;
     uint32_t left;
 
-    if ((dst != (uint32_t)CONS32_SOUND_SRAM_DATA && dst != (uint32_t)CONS32_DSP_IMAGE) || (src & 3u)) {
+    if ((dst != (uint32_t)AEVUM_SOUND_SRAM_DATA && dst != (uint32_t)AEVUM_DSP_IMAGE) || (src & 3u)) {
         return 0;
     }
     words = words > 32u ? 32u : words;

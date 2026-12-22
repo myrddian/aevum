@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -43,8 +43,8 @@ static int blocks(void)
     CHECK(__builtin_moveb((uint8_t *)1, (const uint8_t *)3, 0) == 0);
     CHECK(__builtin_movew(output + 1, output, record_count(0x80000001u)) == 0x80000001u);
     CHECK(order == 1233 && output[1] == 0x12345678u);
-    CHECK(__builtin_movew(output, CONS32_IRQ_ACK, 3) == 3 && output[0] == 0x12345678u);
-    CHECK(__builtin_outw(CONS32_MAILBOX_SEND, words, 3) == 2);
+    CHECK(__builtin_movew(output, AEVUM_IRQ_ACK, 3) == 3 && output[0] == 0x12345678u);
+    CHECK(__builtin_outw(AEVUM_MAILBOX_SEND, words, 3) == 2);
     return 0;
 }
 
@@ -59,13 +59,13 @@ static int checked_access(void)
     __builtin_wrctx(11, 0xffffffffu);
     __builtin_wrctx(12, 0xf0055008u);
     __builtin_wrctx(13, 0x105u);
-    status = __builtin_mmio_read32(CONS32_IRQ_ACK, &value);
+    status = __builtin_mmio_read32(AEVUM_IRQ_ACK, &value);
     CHECK(status == 1 && value == 0xffffffffu && __builtin_rdctx(7) == 1);
-    CHECK(__builtin_mmio_read32(CONS32_RAM_SIZE, &value) == 0 && value >= 16u * 1024u * 1024u);
-    status = __builtin_mmio_write32((volatile uint32_t *)CONS32_RAM_SIZE, 0);
+    CHECK(__builtin_mmio_read32(AEVUM_RAM_SIZE, &value) == 0 && value >= 16u * 1024u * 1024u);
+    status = __builtin_mmio_write32((volatile uint32_t *)AEVUM_RAM_SIZE, 0);
     CHECK(status == 0x101u && __builtin_rdctx(7) == 1);
     __builtin_di();
-    disable_status = __builtin_mmio_read32(CONS32_IRQ_ACK, &value);
+    disable_status = __builtin_mmio_read32(AEVUM_IRQ_ACK, &value);
     disabled = __builtin_rdctx(7);
     __builtin_ei();
     CHECK(disable_status == 1 && disabled == 0 && value == 0xffffffffu);

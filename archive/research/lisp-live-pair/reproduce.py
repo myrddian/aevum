@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Run the four primary comparisons from the CONS-32 repository root at revision 4379071."""
+"""Run the four primary comparisons from the AEVUM repository root at revision 4379071."""
 from pathlib import Path
 import shlex
 import shutil
@@ -19,7 +19,7 @@ out.mkdir(parents=True, exist_ok=True)
 def commands(*targets):
     text = subprocess.check_output(['make', '-Bn', *targets], text=True)
     return [shlex.split(line) for line in text.replace('\\\n', ' ').splitlines()
-            if line.startswith(('cc ', 'clang ', 'build/cons32cc ', 'build/cons32-ld '))]
+            if line.startswith(('cc ', 'clang ', 'build/aevumcc ', 'build/aevum-ld '))]
 
 
 def overlay(args, staged, guest):
@@ -41,7 +41,7 @@ def build_runtime(staged, guarded):
         for name in ('module_bridge.c', 'module_native.c', 'module_code.c'):
             shutil.copyfile(Path('system/lisp')/name, lisp/name)
         subprocess.run(['patch', '-s', '-p1', '-i', src/'guarded-compiler.patch'], cwd=staged, check=True)
-        host = next(args for args in commands('build/cons32-lispcache') if '-DLISP_HOST_COMPILER' in args)
+        host = next(args for args in commands('build/aevum-lispcache') if '-DLISP_HOST_COMPILER' in args)
         host = overlay(host, staged, False)
         host[-1] = str(staged/'lispcache')
         subprocess.run(host, check=True)
@@ -62,7 +62,7 @@ def build_runtime(staged, guarded):
         args = overlay(args, staged, True)
         args = [str(staged/Path(a).name) if a in ('build/system-objs/EMACS.o', 'build/system-objs/LISP.o',
                                                   'build/programs/EMACS', 'build/programs/LISP') else a for a in args]
-        if args[0] == 'build/cons32cc':
+        if args[0] == 'build/aevumcc':
             args.append(str(src/'take.HC'))
         subprocess.run(args, check=True)
 
@@ -78,13 +78,13 @@ def build_firmware():
     main = micro/'stack-v6.uasm'
     main.write_text(main.read_text() + '\n' + (src/'live-pair.uasm').read_text())
     with (out/'pair.c32u').open('wb') as output:
-        subprocess.run(['build/cons32-microasm', main], stdout=output, check=True)
+        subprocess.run(['build/aevum-microasm', main], stdout=output, check=True)
 
 
-subprocess.run(['make', 'build/bench-emacs.img', 'build/kernel.c32n', 'build/cons32-native',
-                'build/cons32-microasm', 'build/cons32-emacsbench', 'build/cons32-lispcache'], check=True)
+subprocess.run(['make', 'build/bench-emacs.img', 'build/kernel.c32n', 'build/aevum-native',
+                'build/aevum-microasm', 'build/aevum-emacsbench', 'build/aevum-lispcache'], check=True)
 build_firmware()
-subprocess.run(['odin', 'build', src/'boundaries', '-collection:cons32=.', '-o:speed',
+subprocess.run(['odin', 'build', src/'boundaries', '-collection:aevum=.', '-o:speed',
                 '-out:'+str(out/'boundaries')], check=True)
 subprocess.run([out/'boundaries', out/'pair.c32u'], check=True)
 plain, guarded = out/'plain', out/'guarded'
@@ -100,7 +100,7 @@ assert program.count(line) == 1
 shutil.copyfile(src/'compile/boot.odin', editor/'boot.odin')
 (editor/'boot.odin').write_text((editor/'boot.odin').read_text().replace('package main','package emacsbench'))
 for name, folder in [('editor', editor), ('compile', src/'compile')]:
-    subprocess.run(['odin', 'build', folder, '-collection:cons32=.', '-o:speed', '-out:'+str(out/(name+'-probe'))], check=True)
+    subprocess.run(['odin', 'build', folder, '-collection:aevum=.', '-o:speed', '-out:'+str(out/(name+'-probe'))], check=True)
 for name, runtime, assist, caches in [('reference',plain,False,None), ('pair',plain,True,None),
                                      ('old-modules',guarded,True,None), ('compiled',guarded,True,guarded)]:
     folder = out/name

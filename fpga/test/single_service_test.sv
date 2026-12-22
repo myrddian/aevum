@@ -13,7 +13,7 @@ module single_service_test;
 	wire [31:0] cpu_rdata, address, wdata;
 	wire [1:0] command, waited;
 	wire [3:0] lanes;
-	cons32_single_cpu_port dut (.*);
+	aevum_single_cpu_port dut (.*);
 
 	task automatic replay_bank;
 		string path;

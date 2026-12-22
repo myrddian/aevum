@@ -14,10 +14,10 @@ void fail(const char *file, uint32_t line)
 
 void KernelMain(void)
 {
-    *CONS32_MAILBOX_SEND = BOOT_READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    *AEVUM_MAILBOX_SEND = BOOT_READY;
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    if (*CONS32_MAILBOX_RECEIVE == 2) {
+    if (*AEVUM_MAILBOX_RECEIVE == 2) {
         irq_edge_races();
         kernel_halt(PASSED);
     }

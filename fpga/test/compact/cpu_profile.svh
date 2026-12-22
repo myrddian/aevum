@@ -10,7 +10,7 @@ longint local_reads, ir_req, dr_req, wr_req, wr_bytes, io_req, ir_hit, dr_hit, r
 longint dma_mem, demand, ahead, pcm, ir_stall_mem, dr_stall_mem, fetch_conflict, mem_busy, overlaps, posted;
 longint discard, stack_access, data_issue, io_wait, read_wait, write_wait, response_wait;
 // Capture is a CPU pipeline clock, even if a previous eviction just completed.
-`ifdef CONS32_SPLIT_NATIVE
+`ifdef AEVUM_SPLIT_NATIVE
 wire capture_response=`U.BUFFERED && (`U.data_hit || `U.store_hit ||
     (`U.own_done && !`U.failed && `U.bus_command==1));
 `else
@@ -98,7 +98,7 @@ always @(posedge cpu_clk) if (prof_on && phase!=3 && phase!=4) begin
         micro_ops++;
         by_micro[`U.ir]++;
         if (`U.fetching) overlaps++;
-`ifdef CONS32_SPLIT_NATIVE
+`ifdef AEVUM_SPLIT_NATIVE
     end else if (`U.pipe_issued) begin
         fast_ops++;
         by_fast[`U.ir]++;

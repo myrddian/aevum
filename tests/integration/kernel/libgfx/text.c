@@ -17,8 +17,8 @@
 static void font_setup(void)
 {
     for (uint32_t row = 0; row < 16; ++row) {
-        CONS32_FONT_RAM[DOT * 16u + row] = row == 0 ? 0x81u : 0u;
-        CONS32_FONT_RAM[BAR * 16u + row] = 0xF0u;
+        AEVUM_FONT_RAM[DOT * 16u + row] = row == 0 ? 0x81u : 0u;
+        AEVUM_FONT_RAM[BAR * 16u + row] = 0xF0u;
     }
 }
 
@@ -32,7 +32,7 @@ static int32_t queued(void)
     V1(PIXEL_1024(124, 100) != 5 && PIXEL_1024(100, 116) != 6);
 
     OK(gfx_fill(100, 120, 24, 16, 7));
-    OK(gfx_text(100, 120, glyphs, 3, 9, CONS32_GFX_TRANSPARENT));
+    OK(gfx_text(100, 120, glyphs, 3, 9, AEVUM_GFX_TRANSPARENT));
     V1(PIXEL_1024(100, 120) == 9 && PIXEL_1024(101, 120) == 7 && PIXEL_1024(108, 135) == 9);
     V1(PIXEL_1024(112, 135) == 7 && PIXEL_1024(123, 121) == 7);
     return 0;
@@ -46,9 +46,9 @@ static int32_t xor_bands(void)
         glyphs[i] = DOT;
     }
     OK(gfx_fill(0, 220, 1024, 16, 0x33));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_text(0, 220, glyphs, 128, 0x0F, 0x50));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     V1(PIXEL_1024(0, 220) == 0x6C && PIXEL_1024(1, 220) == 0x63);
     V1(PIXEL_1024(1023, 220) == 0x6C && PIXEL_1024(1022, 220) == 0x63);
     V1(PIXEL_1024(0, 235) == 0x63 && PIXEL_1024(1023, 235) == 0x63);
@@ -75,31 +75,31 @@ static int32_t clipped(void)
 static int32_t steps(void)
 {
     static const uint8_t glyphs[2] = {BAR, DOT};
-    Cons32GfxProgress next;
-    Cons32DeviceStatus status;
+    AevumGfxProgress next;
+    AevumDeviceStatus status;
     OK(gfx_fill(300, 200, 40, 16, 7));
-    CHECK(gfx_text_begin(300, 200, 2, 5, 6) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_text_begin(300, 200, 2, 5, 6) == AEVUM_DEVICE_PENDING);
     do {
-        CHECK(gfx_progress(&next) == CONS32_DEVICE_PENDING);
-        if (next.wait == CONS32_GFX_WAIT_FRAME) {
+        CHECK(gfx_progress(&next) == AEVUM_DEVICE_PENDING);
+        if (next.wait == AEVUM_GFX_WAIT_FRAME) {
             WaitFrame(); /* the V2 driver's batch waits for the earlier frame to start */
         }
         status = gfx_step(glyphs + next.offset, next.length, 0);
-    } while (status == CONS32_DEVICE_PENDING);
-    CHECK(status == CONS32_DEVICE_OK);
+    } while (status == AEVUM_DEVICE_PENDING);
+    CHECK(status == AEVUM_DEVICE_OK);
     V1(PIXEL_1024(300, 200) == 5 && PIXEL_1024(304, 215) == 6 && PIXEL_1024(308, 200) == 5);
     V1(PIXEL_1024(315, 200) == 5 && PIXEL_1024(309, 200) == 6);
 
-    CHECK(gfx_text_begin(320, 200, 2, 5, 6) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_step(glyphs, 1, 0) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_text_begin(320, 200, 2, 5, 6) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_step(glyphs, 1, 0) == AEVUM_DEVICE_PENDING);
     /* The V1 driver has drawn the first glyph and waits for its expand. The V2 driver records a
      * string with its last glyph, so its cancel ends the operation at once with nothing drawn. */
     status = gfx_cancel();
-    CHECK(status == (probe_v1() ? CONS32_DEVICE_PENDING : CONS32_DEVICE_OK));
-    while (status == CONS32_DEVICE_PENDING) {
+    CHECK(status == (probe_v1() ? AEVUM_DEVICE_PENDING : AEVUM_DEVICE_OK));
+    while (status == AEVUM_DEVICE_PENDING) {
         status = gfx_step(0, 0, 0);
     }
-    CHECK(status == CONS32_DEVICE_OK);
+    CHECK(status == AEVUM_DEVICE_OK);
     V1(PIXEL_1024(320, 200) == 5 && PIXEL_1024(324, 200) == 6 && PIXEL_1024(328, 200) == 7);
     return 0;
 }
@@ -109,7 +109,7 @@ int32_t probe_text(void)
     if (!probe_selected("text")) {
         return 0;
     }
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     font_setup();
     OK(gfx_font_reload());
     int32_t result = queued();

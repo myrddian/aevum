@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_SEQ_ABI_H
-#define CONS32_KERNEL_SEQ_ABI_H
+#ifndef AEVUM_KERNEL_SEQ_ABI_H
+#define AEVUM_KERNEL_SEQ_ABI_H
 
 #include <stdint.h>
 

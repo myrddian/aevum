@@ -22,7 +22,7 @@ module profile_probe;
 	ddram_fwd_t ddram_fwd;
 	scaler_rev_t scaler_rev;
 	scaler_fwd_t scaler_fwd;
-	cons32_video_port dut(.*);
+	aevum_video_port dut(.*);
 	int fd;
 	task automatic probe(input logic [31:0] addr, input logic [1:0] op=1,
 		input logic [3:0] be=15, input logic [31:0] value=0);

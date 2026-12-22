@@ -71,7 +71,7 @@ pins. The page tables and TLBs are independent of the installed RAM size.
 
 ## CPU control ABI
 
-The split native profile (`CONS32_SPLIT_NATIVE`) accepts the privileged
+The split native profile (`AEVUM_SPLIT_NATIVE`) accepts the privileged
 stack-v6-mmu context instructions below. Use `make build/native-stack-v6-mmu.c32u`.
 The standard stack-v6 image keeps the reserved slots trapped. The CPU
 owns these registers. No bus address, CSC command or device link is added.
@@ -140,7 +140,7 @@ enforces permissions and installed bounds, not ownership.
   return history. Prediction is advisory: resolution compares each
   predicted head with the dispatch PC, and `leave` and ENTER still drop
   the tracked prediction and flush the fetch queue. The sequential CSC continuation stays disabled in user mode.
-* The [data path](../compact/cons32_data_path.sv) owns the existing
+* The [data path](../compact/aevum_data_path.sv) owns the existing
   physical data cache, probe forwarding and word selection. Only a
   permitted translation can enable an operand hit or a dirty store.
   Page reads share the same coherent lookup. On a walk completion edge

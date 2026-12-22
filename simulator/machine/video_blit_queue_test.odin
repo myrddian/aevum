@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Blitter descriptor queue, peripherals v11 (ADR 0031 §3, rulings B-R2 and B-R3).
 
@@ -68,14 +68,14 @@ queue_of_200_copies_equals_200_starts :: proc(t: ^testing.T) {
 	queue_ticks(t, q, QUEUE_FETCH_EDGES)
 	testing.expect_value(t, signal_peek(q, 0x0c8), queue_copy_edges(x0) + QUEUE_FETCH_EDGES)
 	testing.expect_value(t, signal_peek(q, 0x0cc), queue_copy_edges(x0))
-	testing.expect_value(t, cpu.cons32_devices_valid(q), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(q), u32(1))
 
 	// BUSY stays set through every descriptor read, and the interrupt rises once, at the end.
 	rises, last := queue_ticks(t, q, total - QUEUE_FETCH_EDGES - 1)
 	testing.expect_value(t, rises, u32(0))
 	testing.expect_value(t, signal_peek(q, 0x0c0) & 1, u32(1))
 	testing.expect_value(t, queue_status(q), u32(LONG - 1) << 16 | 1)
-	testing.expect_value(t, cpu.cons32_devices_valid(q), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(q), u32(1))
 	rises, last = queue_ticks(t, q, 1)
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, signal_peek(q, 0x0c0) & 1, u32(0))
@@ -120,7 +120,7 @@ queue_stops_at_a_refused_entry :: proc(t: ^testing.T) {
 	testing.expect_value(t, queue_status(state), u32(5) << 16 | 1)
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
 	testing.expect_value(t, signal_peek(state, 0x0c0) & 1, u32(1))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	rises, _ = queue_ticks(t, state, 1)
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, queue_status(state), u32(5) << 16 | 5 << 4)
@@ -154,7 +154,7 @@ queue_invalid_and_empty_entries :: proc(t: ^testing.T) {
 	testing.expect_value(t, queue_status(state), u32(1) << 16 | 7 << 4)
 	testing.expect_value(t, signal_peek(state, 0x0dc), u32(100) << 16)
 	testing.expect_value(t, signal_peek(state, 0x0c0), u32(0))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	testing.expect_value(t, queue_draw_byte(state, 0, 120), u8(0))
 
 	// An empty entry still reads its descriptor: 48 edges and no locks.
@@ -167,7 +167,7 @@ queue_invalid_and_empty_entries :: proc(t: ^testing.T) {
 	testing.expect_value(t, signal_peek(state, 0x0c8), QUEUE_FETCH_EDGES)
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
 	testing.expect_value(t, queue_status(state), u32(1) << 16 | 1)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	rises, _ = queue_ticks(t, state, queue_fill_edges(0) + QUEUE_FETCH_EDGES)
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, queue_status(state), u32(2) << 16)
@@ -192,7 +192,7 @@ queue_starts_at_the_vertical_blank_after_the_flip :: proc(t: ^testing.T) {
 	testing.expect_value(t, signal_peek(state, QUEUE_CONTROL_REG), u32(0))
 	testing.expect_value(t, signal_peek(state, 0x0c0) & 1, u32(1))
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	// A START while the queue waits finds the Blitter busy.
 	signal_reg(t, state, 0x0c4, 2)
 	testing.expect_value(t, signal_peek(state, 0x0c0), u32(1) << 4 | 1)
@@ -201,7 +201,7 @@ queue_starts_at_the_vertical_blank_after_the_flip :: proc(t: ^testing.T) {
 	front := signal_peek(state, 0x0a8) >> 4 & 3
 	edges := queue_fill_edges(40) + QUEUE_FETCH_EDGES
 	for _ in 0 ..< 300_000 {
-		cpu.cons32_devices_tick(state)
+		cpu.aevum_devices_tick(state)
 		if queue_status(state) & 2 == 0 {
 			break
 		}
@@ -212,7 +212,7 @@ queue_starts_at_the_vertical_blank_after_the_flip :: proc(t: ^testing.T) {
 	testing.expect_value(t, signal_peek(state, 0x0a8) >> 4 & 3, front ~ 2)
 	testing.expect_value(t, queue_status(state), u32(1))
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	queue_ticks(t, state, QUEUE_FETCH_EDGES - 1)
 	testing.expect_value(t, signal_peek(state, 0x0c8), edges)
 	testing.expect_value(t, signal_peek(state, 0x0cc), edges - QUEUE_FETCH_EDGES)
@@ -243,7 +243,7 @@ queue_control_bit_is_one_shot :: proc(t: ^testing.T) {
 	testing.expect_value(t, queue_status(state), u32(3))
 	testing.expect_value(t, signal_peek(state, QUEUE_CONTROL_REG), u32(0))
 	for _ in 0 ..< 300_000 {
-		cpu.cons32_devices_tick(state)
+		cpu.aevum_devices_tick(state)
 		if queue_status(state) & 2 == 0 {
 			break
 		}
@@ -260,7 +260,7 @@ queue_control_bit_is_one_shot :: proc(t: ^testing.T) {
 	testing.expect_value(t, rises, u32(1))
 	testing.expect_value(t, last, edges)
 	testing.expect_value(t, queue_draw_byte(state, 48, 40), u8(0x55))
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -7,8 +7,8 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 code_symbol_command :: proc(v: ^debugview.Debug_View, ui: ^Ui, args: []string) -> string {
 	if len(args) > 1 {

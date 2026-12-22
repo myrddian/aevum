@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-/* The word loop of the runtime's memcpy (compiler/runtime/string.c), copied, for cons32cc to
+/* The word loop of the runtime's memcpy (compiler/runtime/string.c), copied, for aevumcc to
  * compile: COUNT aligned words, as memcpy-today.s32. Built with COUNT 20 and 220. */
 #include <stddef.h>
 #include <stdint.h>

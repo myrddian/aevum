@@ -86,7 +86,7 @@ def run(m):
 
 
 if __name__ == "__main__":
-    with Machine("build/cons32-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
+    with Machine("build/aevum-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
                  "--disk-volatile", "--graphics", "v2") as guest:
         run(guest)
 

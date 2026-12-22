@@ -68,7 +68,7 @@ uint32_t video_background_sample_row(const uint8_t *state, const VideoSceneRow *
     uint32_t height = 32u << ((control >> 6) & 3u);
     int64_t sx, sy;
     if (control & 0x1000u) {
-        if (layer != 1 || dx >= CONS32_SCENE_STRIDE || dy >= CONS32_SCREEN_HEIGHT) {
+        if (layer != 1 || dx >= AEVUM_SCENE_STRIDE || dy >= AEVUM_SCREEN_HEIGHT) {
             return 0;
         }
 
@@ -89,8 +89,8 @@ uint32_t video_background_sample_row(const uint8_t *state, const VideoSceneRow *
         sy = (int64_t)(((uint64_t)dy + (scroll >> 16)) % (8 * height));
     }
 
-    const uint32_t map_bytes = (CONS32_SPRITE_OFFSET - CONS32_MAP_OFFSET) / 2;
-    const uint8_t *map = state + CONS32_MAP_OFFSET + layer * map_bytes;
+    const uint32_t map_bytes = (AEVUM_SPRITE_OFFSET - AEVUM_MAP_OFFSET) / 2;
+    const uint8_t *map = state + AEVUM_MAP_OFFSET + layer * map_bytes;
     return map_pixel(map, state, control, width, (uint32_t)sx, (uint32_t)sy);
 }
 

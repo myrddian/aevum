@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_GFX_LEASE_H
-#define CONS32_TEST_GFX_LEASE_H
+#ifndef AEVUM_TEST_GFX_LEASE_H
+#define AEVUM_TEST_GFX_LEASE_H
 
 #include "identity.h"
 
@@ -18,10 +18,10 @@ enum { READY = 51, MERGE, SUBMITTED, SHOWN, RETURN, KILL, RELEASE, DISCARDED, RE
 
 static bool received(volatile uint32_t *palette, uint32_t value)
 {
-    uint32_t start = *CONS32_VIDEO_FRAME;
+    uint32_t start = *AEVUM_VIDEO_FRAME;
 
     while (palette[SIGNAL] != value) {
-        if (*CONS32_VIDEO_FRAME - start > 120u) {
+        if (*AEVUM_VIDEO_FRAME - start > 120u) {
             return false;
         }
         TaskYield();

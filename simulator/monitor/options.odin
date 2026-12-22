@@ -8,8 +8,8 @@ package monitor
 
 import "core:fmt"
 import "core:io"
-import "cons32:simulator/machine"
-import cpu "cons32:simulator/bindings"
+import "aevum:simulator/machine"
+import cpu "aevum:simulator/bindings"
 
 Options :: struct {
 	program, native_program, restore, save, rom: string,

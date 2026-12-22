@@ -9,11 +9,11 @@ package mcp
 import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // frame_read (ADR 0028 §5 and Amendment 1 §A6): a rectangle of what the screen shows, the RGB
-// that cons32_video_compose makes of the scene, the regions, the raster and the glyph plane, as
+// that aevum_video_compose makes of the scene, the regions, the raster and the glyph plane, as
 // frame export does. layer "raster" reads the displayed raster page's palette indices instead.
 // It reads device state only and never advances clocks.
 

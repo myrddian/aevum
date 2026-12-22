@@ -67,7 +67,7 @@ lines skipped before the page. Each page returns up to four matches and reports 
 when more matches exist. Edits between pages can change which matches follow that offset.
 `fs.search` exposes the same records through MCP for paths under `/WORK`.
 
-`hexdump FILE` recognizes a packed CONS-32 ELF relocatable object and prompts for sections,
+`hexdump FILE` recognizes a packed ÆVUM ELF relocatable object and prompts for sections,
 symbols, relocations, or all three. The selected report is paged. `hexdump
 sections|symbols|relocations [--from INDEX] FILE` selects one table and prints up to seven
 entries without waiting for input.

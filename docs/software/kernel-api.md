@@ -18,7 +18,7 @@ The kernel API is the set of functions that every ÆVUM program calls to print, 
 | Header | On the machine | Declares |
 | --- | --- | --- |
 | `kernel/include/kernel.h` | `/SYS/INCLUDE/KERNEL.H` | Every kernel call except the console exports and the sequencer, the `KERR_` codes and the records the calls fill |
-| `compiler/runtime/include/cons32.h` | `/SYS/INCLUDE/CONS32.H` | The console exports `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts` and `cons32_set_attr`, the device addresses and the event type numbers |
+| `compiler/runtime/include/aevum.h` | `/SYS/INCLUDE/AEVUM.H` | The console exports `Print`, `aevum_print`, `aevum_vprint`, `aevum_putc`, `aevum_puts` and `aevum_set_attr`, the device addresses and the event type numbers |
 | `kernel/seq_abi.h` | Not installed | The sequencer calls, a private interface between the kernel and the device libraries |
 
 `kernel.h` is plain C, so C and HolyC32 programs both include it. The specs write signatures with the HolyC32 type names of [HolyC32 v1](../../spec/lang/holyc32-v1.md#types), and so do the tables below:
@@ -36,7 +36,7 @@ The kernel API is the set of functions that every ÆVUM program calls to print, 
 
 ### The export table, slots and shims
 
-`kernel/exports.c` lists every export in a fixed order, and `kernel/profile_exports.h` adds nine entries in the middle. `cons32cc` always defines `__CONS32_PROFILE__`, so the profile entries are always present and the table always has 130 entries. Entry *i* is service number *i*, and its call address is `00002000 + 8·i` in every program. So `Print`, entry 0, is at `00002000`, and `FileRead`, entry 14, is at `00002070`. There is no second numbering.
+`kernel/exports.c` lists every export in a fixed order, and `kernel/profile_exports.h` adds nine entries in the middle. `aevumcc` always defines `__AEVUM_PROFILE__`, so the profile entries are always present and the table always has 130 entries. Entry *i* is service number *i*, and its call address is `00002000 + 8·i` in every program. So `Print`, entry 0, is at `00002000`, and `FileRead`, entry 14, is at `00002070`. There is no second numbering.
 
 What sits at that address depends on how the program runs:
 
@@ -51,7 +51,7 @@ The order only grows. A new kernel version appends its calls, so no existing slo
 
 ### Binding at load time
 
-1. `cons32cc` compiles a call to `FileRead` as a `CALL` whose target word is the undefined global symbol `FileRead`, with an `R_CONS32_32` relocation on that word ([ELF objects v1](../../spec/abi/elf-v1.md#relocations)).
+1. `aevumcc` compiles a call to `FileRead` as a `CALL` whose target word is the undefined global symbol `FileRead`, with an `R_AEVUM_32` relocation on that word ([ELF objects v1](../../spec/abi/elf-v1.md#relocations)).
 2. `ld` merges the program's objects and the C library `/SYS/LIB/LIBC.O`. It resolves every name that some object defines. A name that nobody defines stays undefined: it is a kernel import ([merged objects](../../spec/abi/elf-v1.md#merged-objects)).
 3. `TaskRun` (or `TaskRunWith`, `TaskRunArgs`, `TaskRunPipe`) reads the object and makes a new protected process for it. The loader links the image for its virtual address and gives each undefined symbol the slot of the kernel export of that name, never a kernel address (`kernel/load.c`, `kernel/protected/image.c`). A privileged launch instead takes a code block from the page pool and binds each name to its physical shim.
 4. A name that nobody exports fails the whole run with -10 (`KERR_UNRESOLVED`) and the console shows `TaskRun: unresolved symbol NAME`. A global function whose name is exported already fails with -2. Nothing runs half-linked.
@@ -73,7 +73,7 @@ Device registers are reached differently: no device page is mapped for a protect
 
 ### Calling convention
 
-Kernel functions are ordinary C compiled by `cons32cc`, so a kernel call follows the [C and HolyC32 calling convention for native ISA v7](../../spec/abi/c-calling-v7.md):
+Kernel functions are ordinary C compiled by `aevumcc`, so a kernel call follows the [C and HolyC32 calling convention for native ISA v7](../../spec/abi/c-calling-v7.md):
 
 - The CPU keeps operands in 64 private registers. The caller saves any values it needs after the call (with `SAVE`, or in frame slots), then pushes the arguments.
 - A call with at most 16 argument words passes them in source order in the operand registers. A variadic call, such as `Print`, passes one pointer to an argument block in the caller's frame.
@@ -123,11 +123,11 @@ These write at the cursor of the calling task's [virtual console](../decisions.m
 | # | Call | Signature | Meaning | Returns | Since |
 | ---: | --- | --- | --- | --- | --- |
 | 0 | `Print` | `I32 Print(U8 *fmt, ...)` | Formats and writes text, as `printf` does | Characters written | [v1](../../spec/abi/kernel-v1.md#exports) |
-| 1 | `cons32_print` | `I32 cons32_print(U8 *fmt, ...)` | Same as `Print` | Characters written | [v1](../../spec/abi/kernel-v1.md#exports) |
-| 2 | `cons32_vprint` | `I32 cons32_vprint(U8 *fmt, va_list ap)` | `Print` with a `va_list` | Characters written | [v1](../../spec/abi/kernel-v1.md#exports) |
-| 3 | `cons32_putc` | `U0 cons32_putc(I32 c)` | Writes one character; newline, return, tab and backspace move the cursor | none | [v1](../../spec/abi/kernel-v1.md#exports) |
-| 4 | `cons32_puts` | `U0 cons32_puts(U8 *s)` | Writes a string, adding no newline | none | [v1](../../spec/abi/kernel-v1.md#exports) |
-| 5 | `cons32_set_attr` | `U0 cons32_set_attr(U8 attr)` | Sets the attribute byte for later output | none | [v1](../../spec/abi/kernel-v1.md#exports) |
+| 1 | `aevum_print` | `I32 aevum_print(U8 *fmt, ...)` | Same as `Print` | Characters written | [v1](../../spec/abi/kernel-v1.md#exports) |
+| 2 | `aevum_vprint` | `I32 aevum_vprint(U8 *fmt, va_list ap)` | `Print` with a `va_list` | Characters written | [v1](../../spec/abi/kernel-v1.md#exports) |
+| 3 | `aevum_putc` | `U0 aevum_putc(I32 c)` | Writes one character; newline, return, tab and backspace move the cursor | none | [v1](../../spec/abi/kernel-v1.md#exports) |
+| 4 | `aevum_puts` | `U0 aevum_puts(U8 *s)` | Writes a string, adding no newline | none | [v1](../../spec/abi/kernel-v1.md#exports) |
+| 5 | `aevum_set_attr` | `U0 aevum_set_attr(U8 attr)` | Sets the attribute byte for later output | none | [v1](../../spec/abi/kernel-v1.md#exports) |
 | 38 | `ConGoto` | `U0 ConGoto(I32 x, I32 y)` | Moves the cursor; off the grid changes nothing | none | [v1](../../spec/abi/kernel-v1.md#console-output) |
 | 39 | `ConClear` | `U0 ConClear()` | Blanks the grid with the current attribute, cursor to 0, 0 | none | [v1](../../spec/abi/kernel-v1.md#console-output) |
 | 40 | `ConPutAt` | `U0 ConPutAt(I32 x, I32 y, U8 ch, U8 attr)` | Writes one CP437 cell without moving the cursor | none | [v1](../../spec/abi/kernel-v1.md#console-output) |
@@ -383,7 +383,7 @@ A trap normally ends the task with a crash record, and the system runs on. `Trap
 | System calls, slots and stubs, services | `kernel/protected/syscall.c`, `kernel/protected/image.c`, `kernel/protected/services*.c`, `kernel/protected/uaccess.c` |
 | Driver requests | `kernel/driver_request.c`, `kernel/include/driver_ops.h`, `kernel/protected/vxd_*.c` |
 | Program-facing header | `kernel/include/kernel.h` |
-| Console exports header | `compiler/runtime/include/cons32.h` |
+| Console exports header | `compiler/runtime/include/aevum.h` |
 | Sequencer header | `kernel/seq_abi.h` |
 | Symbol table and shims | `kernel/symbols.c` |
 | Program loader and relocation | `kernel/load.c`, `kernel/elf.c`, `kernel/reloc.c`, `kernel/protected/process.c` |

@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v15 · Graphics page tracker and device LOST
+# ÆVUM kernel ABI v15 · Graphics page tracker and device LOST
 
 The kernel implements [ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)
 decisions 3 to 5. The compact core relies on the kernel for page exclusion.
@@ -64,13 +64,13 @@ pages, such as the emulator, the device's result is compared with the prediction
 | 6 COMMITS | Sets recorded |
 | 7 LOSTS | Device LOSTs acknowledged |
 
-`kernel.h` names them `CONS32_LOCKS_CHECKS` to `CONS32_LOCKS_LOSTS`, and `CONS32_LOCKS_STATS`
+`kernel.h` names them `AEVUM_LOCKS_CHECKS` to `AEVUM_LOCKS_LOSTS`, and `AEVUM_LOCKS_STATS`
 is 8.
 
 ## Device LOST
 
-GFX_STATUS bit 11 (`CONS32_GFX2_LOST`) is set by the device after a severe fault and stays set
-until software writes GFX_CONTROL with bit 2 (`CONS32_GFX2_LOST_ACK`), a write-one strobe that
+GFX_STATUS bit 11 (`AEVUM_GFX2_LOST`) is set by the device after a severe fault and stays set
+until software writes GFX_CONTROL with bit 2 (`AEVUM_GFX2_LOST_ACK`), a write-one strobe that
 GFX_CONTROL does not keep. The kernel looks for it at every vertical-blank interrupt and inside
 `GraphicsEpoch`, which every LIBG2 and LIBGFX span reads, so a library sees the change at its
 next span and the kernel at most a frame late. On seeing it, with interrupts off, the kernel:
@@ -80,7 +80,7 @@ next span and the kernel at most a frame late. On seeing it, with interrupts off
 3. raises `GraphicsEpoch` once, which also wakes every `GraphicsWait` sleeper.
 
 The owner keeps the screen, and nothing else changes: no working bank is zeroed, no bind frame
-is published and no type-9 event is queued. LIBG2 calls then return `CONS32_DEVICE_LOST` until
+is published and no type-9 event is queued. LIBG2 calls then return `AEVUM_DEVICE_LOST` until
 `g2_restore` ([LIBG2](libg2-v1.md#holds-and-the-epoch)). A LIBGFX session rebuilds the device
 from its history at its next call, as after a hold. On a device without LOST the look is one
 register read.

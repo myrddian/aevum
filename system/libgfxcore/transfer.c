@@ -25,30 +25,30 @@ uint32_t gc_transfers(uint32_t offset, uint32_t stride, uint32_t width, uint32_t
     return pairs;
 }
 
-Cons32DeviceStatus gc_record_transfer(uint32_t op, CoreView dst, CoreView src, GcTransfer *t)
+AevumDeviceStatus gc_record_transfer(uint32_t op, CoreView dst, CoreView src, GcTransfer *t)
 {
     GcMark mark;
     gc_mark(&mark);
     if (!gc_charge(1, t->edges, t->bytes)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     t->words[0] = src ? gc_surface(src, 0) : 0;
     t->words[1] = gc_surface(dst, op != 0x30u);
     if (!t->words[1] || (src && !t->words[0])) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     uint32_t slot = gc_slot(t->words, 10);
     uint32_t command = (op << 24) | slot;
     if (!slot || !gc_words(&command, 1)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gc_line(CoreView dst, uint32_t start, uint32_t end, uint32_t color,
+AevumDeviceStatus gc_line(CoreView dst, uint32_t start, uint32_t end, uint32_t color,
                            uint32_t logic, uint32_t steps, uint32_t drawn)
 {
     GcTransfer t = {0};
@@ -146,28 +146,28 @@ static bool resolve(const GcRectangle *r, const CoreSurface *dst, const CoreSurf
     return true;
 }
 
-Cons32DeviceStatus gc_rectangle(CoreFrame *frame, const GcRectangle *r)
+AevumDeviceStatus gc_rectangle(CoreFrame *frame, const GcRectangle *r)
 {
     CoreSurface dst, src;
     Clip c;
     if (!gc_frame(frame) || gc_in_bands() || !validate(r, &dst, &src)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!intersect(r, &dst, &src, &c)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     GcTransfer t = {0};
     if (!resolve(r, &dst, &src, &c, &t)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     return gc_record_transfer(r->op, r->dst, r->src, &t);
 }
 
-Cons32DeviceStatus gc_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
+AevumDeviceStatus gc_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
                              CoreRect rect, CoreInk ink)
 {
     if (ink.bg > 255 || ink.opaque > 1 || ink.logic > 3) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t mode = ink.logic | (ink.bg << 8) | (ink.opaque ? 0u : 0x10000u);
     GcRectangle r = {dst, src, x, y, rect, GC_EXPAND, ink.fg, mode};

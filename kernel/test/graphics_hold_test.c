@@ -31,7 +31,7 @@ static void held_checks(int32_t child)
     mark = hold_fx_progress;
     TaskSleep(50);
     frozen = hold_fx_progress == mark;
-    lender_back = *CONS32_PRESENT_KEY == LENDER_KEY && *CONS32_VIDEO_RASTER == 1 &&
+    lender_back = *AEVUM_PRESENT_KEY == LENDER_KEY && *AEVUM_VIDEO_RASTER == 1 &&
                   vcon_shown() == sched_current()->vcon->id && graphics_owner() == sched_current();
     theme = PaletteSet(3, 0x405060u);
 }
@@ -129,7 +129,7 @@ bool test_hold_lender_ends(void)
     }
     lend_fx_tidy();
     return held_event && TaskWait(held_child) == -1 && lend_fx_pool_used() == before &&
-           graphics_owner() == NULL && *CONS32_MODE == 1;
+           graphics_owner() == NULL && *AEVUM_MODE == 1;
 }
 
 static uint32_t taken[64];
@@ -199,14 +199,14 @@ static void sound_borrower(void)
     if (GraphicsAcquire() != 0 || SoundAcquire() != 0) {
         TaskExit(90);
     }
-    *CONS32_CHANNEL_CONTROL(7) = CONS32_CHANNEL_IRQ;
+    *AEVUM_CHANNEL_CONTROL(7) = AEVUM_CHANNEL_IRQ;
     sound_ready = 1;
     first_wait = SoundWait(128u);
-    *CONS32_CHANNEL_START(7) = 0;
-    *CONS32_CHANNEL_LENGTH(7) = 8;
-    *CONS32_CHANNEL_LOOP_LENGTH(7) = 0;
-    *CONS32_CHANNEL_RATE(7) = 0x10000u;
-    *CONS32_CHANNEL_CONTROL(7) = CONS32_CHANNEL_IRQ | CONS32_CHANNEL_PLAY;
+    *AEVUM_CHANNEL_START(7) = 0;
+    *AEVUM_CHANNEL_LENGTH(7) = 8;
+    *AEVUM_CHANNEL_LOOP_LENGTH(7) = 0;
+    *AEVUM_CHANNEL_RATE(7) = 0x10000u;
+    *AEVUM_CHANNEL_CONTROL(7) = AEVUM_CHANNEL_IRQ | AEVUM_CHANNEL_PLAY;
     second_wait = SoundWait(128u);
     TaskExit(7);
 }

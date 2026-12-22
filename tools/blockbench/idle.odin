@@ -11,8 +11,8 @@ package blockbench
 // and a Lisp computation typed into the REPL. Each is traced edge by edge.
 
 import "core:fmt"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 LOOP_TURNS :: 20_000
 REPL_FORM :: "(let ((a nil)) (dotimes (i 300 (length a)) (setq a (cons (* i i) a))))"

@@ -22,9 +22,9 @@ void TaskSleep(uint32_t ms)
     now_ms += ms;
 }
 
-Cons32DeviceStatus snd_owner(void)
+AevumDeviceStatus snd_owner(void)
 {
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 bool snd_buffer(const void *data, uint32_t length, uint32_t alignment)
@@ -51,20 +51,20 @@ int main(void)
     }
 
     deadline = now;
-    if (snd_wait(&deadline) != CONS32_DEVICE_OK || slept_ms != 0) {
+    if (snd_wait(&deadline) != AEVUM_DEVICE_OK || slept_ms != 0) {
         return 3;
     }
     snd_edge_add_word(&deadline, 1);
-    if (snd_wait(&deadline) != CONS32_DEVICE_OK || slept_ms != 10) {
+    if (snd_wait(&deadline) != AEVUM_DEVICE_OK || slept_ms != 10) {
         return 4;
     }
     snd_clock_sample(&deadline);
     snd_edge_add_word(&deadline, 160001u);
-    if (snd_wait(&deadline) != CONS32_DEVICE_OK || slept_ms != 20) {
+    if (snd_wait(&deadline) != AEVUM_DEVICE_OK || slept_ms != 20) {
         return 5;
     }
     deadline.high++;
-    if (snd_wait(&deadline) != CONS32_DEVICE_PENDING || slept_ms != 1000) {
+    if (snd_wait(&deadline) != AEVUM_DEVICE_PENDING || slept_ms != 1000) {
         return 6;
     }
     return 0;

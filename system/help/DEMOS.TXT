@@ -1,4 +1,4 @@
-CONS-32 V2 demos
+AEVUM V2 demos
 Type a command at the shell prompt. Press Q to return from a show.
 
 run afterglow  Nine scenes with a soundtrack. 1-9 jump, R restarts.

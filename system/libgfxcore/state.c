@@ -7,18 +7,18 @@
 
 #include "pixel.h"
 #include "storage.h"
-#include <cons32_g2_driver.h>
+#include <aevum_g2_driver.h>
 
-Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank)
+AevumDeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank)
 {
     CoreSurface s;
     uint32_t bytes = bank == CORE_PALETTE_ALL ? 1024 : 64;
     if (!gc_frame(frame) || gc_in_bands() || bank > CORE_PALETTE_ALL || !gc_view(source, &s) ||
         s.space != CORE_VRAM || s.bpp != 8 || s.role || (s.offset & 3) || s.width < bytes) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = g2_driver_pp_check(4);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_driver_pp_check(4);
+    if (status != AEVUM_DEVICE_OK) {
         return gc_result(status);
     }
     GcMark mark;
@@ -28,9 +28,9 @@ Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t
     uint32_t word = 0x17000000u | select | slot;
     if (!slot || !gc_words(&word, 1) || !gc_charge(1, 1 + bytes / 4, bytes)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static bool surface(CoreView view, uint32_t s)

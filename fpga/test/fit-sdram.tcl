@@ -12,7 +12,7 @@ cd $output
 project_new ram
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_sdram
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_sdram
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 4
 foreach source [glob -directory $rtl *.sv] {set_global_assignment -name SYSTEMVERILOG_FILE $source}
 set_location_assignment PIN_V11 -to clk_mem

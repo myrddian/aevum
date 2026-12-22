@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_pp.h>
+#include <aevum_pp.h>
 
 #include "gfx2_draw_test.h"
 #include "gfx2_pp.h"
@@ -15,7 +15,7 @@ static void validate(PPProgram *p)
 {
     DrawSet set;
     draw_set_reset(&set);
-    assert(pp_end(p) == CONS32_DEVICE_OK);
+    assert(pp_end(p) == AEVUM_DEVICE_OK);
     draw_set_program(&set, 36, p->words, p->pairs);
     Gfx2Cp cp = {.set = draw_set_bytes(&set)};
     assert(gfx2_program_decode(&cp, 36, p->pairs, true) == GFX2_VALID);
@@ -87,8 +87,8 @@ static void test_bad_operands(void)
  * is flipped in turn for every opcode, mode and immediate flag. */
 static void check_pair(uint32_t fetch, uint32_t alu)
 {
-    static uint8_t set[CONS32_V2_SET_BYTES];
-    uint8_t *code = set + CONS32_V2_LIST_BYTES + 32 * 64;
+    static uint8_t set[AEVUM_V2_SET_BYTES];
+    uint8_t *code = set + AEVUM_V2_LIST_BYTES + 32 * 64;
     gfx2_le_put(code, fetch);
     gfx2_le_put(code + 4, alu);
     Gfx2Cp cp = {.set = set};
@@ -96,7 +96,7 @@ static void check_pair(uint32_t fetch, uint32_t alu)
     PPProgram p;
     pp_begin(&p);
     pp_emit(&p, fetch, alu);
-    assert(pp_end(&p) == (valid ? CONS32_DEVICE_OK : CONS32_DEVICE_INVALID));
+    assert(pp_end(&p) == (valid ? AEVUM_DEVICE_OK : AEVUM_DEVICE_INVALID));
     assert(!valid || p.pairs == 1);
     if (valid) {
         assert(p.words[0] == fetch && p.words[1] == alu);
@@ -137,7 +137,7 @@ static void test_limits(void)
     PPProgram other;
     assert(sizeof(PPProgram) == 2056);
     pp_begin(p);
-    assert(pp_end(p) == CONS32_DEVICE_INVALID);
+    assert(pp_end(p) == AEVUM_DEVICE_INVALID);
     pp_begin(p);
     pp_begin(&other);
     pp_emit(&other, 0, pp_out(5));
@@ -153,13 +153,13 @@ static void test_limits(void)
     memcpy(saved, p->words, sizeof(saved));
     pp_emit(p, 0, 0);
     pp_emit(p, 0xffffffff, 0);
-    assert(pp_end(p) == CONS32_DEVICE_NO_SPACE && p->pairs == 256);
+    assert(pp_end(p) == AEVUM_DEVICE_NO_SPACE && p->pairs == 256);
     assert(memcmp(saved, p->words, sizeof(saved)) == 0);
     assert(guard.before == 0xfeed && guard.after == 0xbeef);
     pp_begin(p);
     pp_emit(p, pp_nop(), pp_key(0, 65536));
     pp_emit(p, pp_nop(), pp_out(0));
-    assert(pp_end(p) == CONS32_DEVICE_INVALID && p->pairs == 0);
+    assert(pp_end(p) == AEVUM_DEVICE_INVALID && p->pairs == 0);
     pp_begin(p);
     pp_emit(p, pp_dst(0), pp_out(0));
     validate(p);
@@ -265,7 +265,7 @@ static void test_extended(void)
     validate(&p);
     assert(p.words[2] == 0x1f003ee0 && p.words[3] == 0x07f00000);
     pp_emit(&p, 0, 0);
-    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    assert(pp_end(&p) == AEVUM_DEVICE_INVALID);
     pp_begin(&p);
     pp_emit_out(&p, pp_tex_lin(15, 0), 15);
     validate(&p);
@@ -273,7 +273,7 @@ static void test_extended(void)
     pp_begin(&p);
     pp_emit(&p, 0, pp_repeat(2));
     pp_emit(&p, 0, pp_endrep());
-    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    assert(pp_end(&p) == AEVUM_DEVICE_INVALID);
     assert(pp_repeat(0) == UINT32_MAX && pp_repeat(257) == UINT32_MAX);
 }
 
@@ -285,14 +285,14 @@ static void test_load_le(void)
         pp_load_le(&p, 15, 7, 8, 9, 10, bits);
         assert(p.pairs == (bits == 16 ? 4u : 10u));
         pp_result(&p, 15);
-        assert(pp_end(&p) == CONS32_DEVICE_OK);
+        assert(pp_end(&p) == AEVUM_DEVICE_OK);
     }
     pp_begin(&p);
     pp_load_le(&p, 1, 0, 2, 3, 2, 16);
-    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    assert(pp_end(&p) == AEVUM_DEVICE_INVALID);
     pp_begin(&p);
     pp_load_le(&p, 1, 0, 2, 3, 4, 24);
-    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    assert(pp_end(&p) == AEVUM_DEVICE_INVALID);
 }
 
 int main(void)

@@ -7,9 +7,9 @@
 package monitor
 
 import "core:fmt"
-import "cons32:microcode"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Prints one retired microword in the format-v1 trace line: the canonical source, then the
 // next micro-address when it is known and not uPC + 1, the written destination and the committed flags.
@@ -105,7 +105,7 @@ bit_value :: proc(
 	bit: cpu.Signal,
 ) -> u32 {
 	if micro.mem == .LOAD || micro.mem == .LOADB {
-		return u32(cpu.cons32_cpu_observe(system.cpu_state, bit))
+		return u32(cpu.aevum_cpu_observe(system.cpu_state, bit))
 	}
 	return microcode.alu_value(micro, after.a_operand, after.m_operand)
 }

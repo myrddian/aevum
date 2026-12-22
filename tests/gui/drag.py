@@ -180,15 +180,15 @@ def main():
         mode = "LIVE" if args.live else "OUTLINE"
         cfg = Path(tmp) / "boot.cfg"
         cfg.write_text(f"SESSION=/BIN/GUI\nUSER=USER\nTHEME={args.theme}\nDESKTOP=ON\nDRAG={mode}\nRESIZE={mode}\n")
-        subprocess.run(["build/cons32-disk", image, "write", cfg, "/SYS/BOOT.CFG"],
+        subprocess.run(["build/aevum-disk", image, "write", cfg, "/SYS/BOOT.CFG"],
                        stdout=subprocess.DEVNULL, check=True)
         print(args.theme, mode, "edges, tuples = (CPU excluding WAITIRQ, starts, graphics edges, VRAM bytes)")
         for action, six in [("move", False), ("resize", False), ("move", True)]:
-            with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+            with Machine("build/aevum-mcp", "build/kernel.c32n", image,
                          "--graphics", "emulator_2", "--disk-volatile") as m:
                 run(m, action, six, args.check, args.live)
         if not args.live:
-            with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+            with Machine("build/aevum-mcp", "build/kernel.c32n", image,
                          "--graphics", "emulator_2", "--disk-volatile") as m:
                 hover(m, args.check)
 

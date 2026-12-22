@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v7
+# ÆVUM kernel ABI v7
 
 Kernel ABI v7 appends a task-owned interface to the four sequencer channels of
 [peripherals v12](../devices/mmio-v12.md). It extends [kernel v6](kernel-v6.md)

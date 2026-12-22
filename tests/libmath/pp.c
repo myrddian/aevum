@@ -4,14 +4,14 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_math_pp.h>
+#include <aevum.h>
+#include <aevum_math_pp.h>
 #include <kernel.h>
 #include <string.h>
 
 #define OK(call)                                                                                   \
     do {                                                                                           \
-        if ((call) != CONS32_DEVICE_OK) {                                                          \
+        if ((call) != AEVUM_DEVICE_OK) {                                                          \
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
@@ -56,8 +56,8 @@ static int program(uint32_t row)
     OK(core_program(ctx, CORE_PP_V1, p.words, p.pairs, &code));
     OK(core_bind(ctx, code, &bands[row]));
     OK(prepare(row));
-    if (math_bind(ctx, bands[row], 4, &table) != CONS32_DEVICE_INVALID ||
-        math_bind(ctx, bands[row], t, NULL) != CONS32_DEVICE_INVALID) {
+    if (math_bind(ctx, bands[row], 4, &table) != AEVUM_DEVICE_INVALID ||
+        math_bind(ctx, bands[row], t, NULL) != AEVUM_DEVICE_INVALID) {
         return __LINE__;
     }
     OK(math_bind(ctx, bands[row], t, &table));

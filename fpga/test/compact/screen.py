@@ -147,7 +147,7 @@ def main():
         print(f"{source} -> {target}: {len(rows)} candidate destinations")
         for n, path in sorted(rows, reverse=True)[:args.limit]:
             print(f"  {n} RTL operations", " -> ".join(
-                net.removeprefix("cons32_machine.").removeprefix("video.graphics.")
+                net.removeprefix("aevum_machine.").removeprefix("video.graphics.")
                 for net in path if "__VdfgTmp" not in net and "__Vfunc_" not in net))
 
 

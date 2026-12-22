@@ -13,7 +13,7 @@ cd $output
 project_new cpu
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_processor
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_processor
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 4
 foreach source [glob -directory $rtl *.sv] {
     set_global_assignment -name SYSTEMVERILOG_FILE $source

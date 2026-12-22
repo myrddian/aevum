@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_SSA_GVN_H
-#define CONS32_COMPILER_SSA_GVN_H
+#ifndef AEVUM_COMPILER_SSA_GVN_H
+#define AEVUM_COMPILER_SSA_GVN_H
 
 #include "ssa.h"
 

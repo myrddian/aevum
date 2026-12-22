@@ -25,7 +25,7 @@ static void table_name(const char *name, bool records)
     } else {
         for (uint32_t i = 0; i < count; i++) {
             uint8_t c = (uint8_t)name[i];
-            cons32_putc(c >= ' ' && c <= '~' ? c : '?');
+            aevum_putc(c >= ' ' && c <= '~' ? c : '?');
         }
         if (count != length) {
             Print("...");
@@ -78,7 +78,7 @@ static void relocation_row(const ElfObject *obj, uint32_t i, bool records)
     const uint32_t *record = elf_words(obj, rel) + index * ELF_REL_WORDS;
     uint32_t sym = record[1] >> 8;
     uint32_t addend = hexdump_relocation_addend(obj->file + obj->offset[section] + record[0]);
-    const char *type = text ? "R_CONS32_N32" : "R_CONS32_32";
+    const char *type = text ? "R_AEVUM_N32" : "R_AEVUM_32";
     ElfSymbol s;
     elf_symbol(obj, sym, &s);
     if (records) {

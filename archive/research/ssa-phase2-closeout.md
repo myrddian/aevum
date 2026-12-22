@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# cons32cc phase 2 close-out measurements
+# aevumcc phase 2 close-out measurements
 
 Same-source normal and SSA system images were built separately with the stock native v6 microcode. Automatic inlining was off. The four fixed-end workloads use the original study profiler and markers. Its clock column charges dispatched instructions, so reset and halt edges can differ slightly from the standalone bench totals. Each workload ran separately. The historical comparison uses the software and guest compiler shipped at 12ad1c2.
 
@@ -75,7 +75,7 @@ Across 43 console phases the geometric-mean change in clocks per operation was -
 | --- | --- | --- | --- |
 | Ctrl+Alt+F1, no graphics owner | 511,949 | 597,827 | +16.77% |
 | idle (handlers only) | 607,787 | 647,407 | +6.52% |
-| cons32_puts of 40 chars | 7,385 | 7,781 | +5.36% |
+| aevum_puts of 40 chars | 7,385 | 7,781 | +5.36% |
 | GraphicsResume, 1 page | 4,941,761 | 5,012,202 | +1.43% |
 
 Each DUEL sample spans 30 vblanks and eight million edges. The first two columns sum clocks in DUEL functions. The final column prices matching functions at normal call counts, compensating for differences in the work reached inside each time window.

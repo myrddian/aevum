@@ -103,7 +103,7 @@ def corrupt(disk, home):
     # A damaged latest project must not destroy another project or be run.
     bad = home / "broken"
     bad.write_bytes(b"LWS1" + bytes(128))
-    subprocess.run(["build/cons32-disk", disk, "write", bad, "/WORK/LOGO/DESK/002.LWS"], check=True)
+    subprocess.run(["build/aevum-disk", disk, "write", bad, "/WORK/LOGO/DESK/002.LWS"], check=True)
 
 
 with tempfile.TemporaryDirectory() as directory:

@@ -7,7 +7,7 @@
 #include "debugger.h"
 #include "condition.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 #define FRAME_DISPLAY_LIMIT 8u
 #define RESTART_DISPLAY_LIMIT 8u
@@ -35,28 +35,28 @@ static const char *frame_name(LispFrameKind kind)
 static void frames(LispWorld *world, LispFrame *frame)
 {
     uint32_t depth = 0;
-    cons32_puts("Logical frames:\n");
+    aevum_puts("Logical frames:\n");
     for (; frame != NULL && depth < FRAME_DISPLAY_LIMIT; frame = frame->caller, depth++) {
         Print("  #%u %s", depth, frame_name(frame->kind));
         if (frame->kind == FRAME_APPLY && frame->slot_count != 0 &&
             lisp_object(world, frame->slots[0], LISP_SYMBOL) != NULL) {
-            cons32_putc(' ');
+            aevum_putc(' ');
             lisp_print(world, frame->slots[0]);
         } else if (frame->kind == FRAME_NATIVE) {
             Print(" entry %u", frame->continuation);
         }
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
     if (frame != NULL) {
-        cons32_puts("  ...\n");
+        aevum_puts("  ...\n");
     }
 }
 
 static void restarts(LispWorld *world, const LispProcess *process)
 {
-    cons32_puts("Restarts: ABORT");
+    aevum_puts("Restarts: ABORT");
     if (lisp_condition_retry_available(world, process)) {
-        cons32_puts(" USE-VALUE");
+        aevum_puts(" USE-VALUE");
     }
     uint32_t count = 0;
     for (const LispFrame *frame = process->frame; frame != NULL; frame = frame->caller) {
@@ -68,12 +68,12 @@ static void restarts(LispWorld *world, const LispProcess *process)
         while (count < RESTART_DISPLAY_LIMIT && lisp_take(world, &pending, &clause)) {
             count++;
             if (lisp_take(world, &clause, &name) && !lisp_named(world, name, "ABORT")) {
-                cons32_putc(' ');
+                aevum_putc(' ');
                 lisp_print(world, name);
             }
         }
     }
-    cons32_putc('\n');
+    aevum_putc('\n');
 }
 
 static const char *skip_blanks(const char *text)
@@ -108,15 +108,15 @@ static bool choose(LispWorld *world, LispProcess *process, const char *line)
 
 void lisp_debug_break(LispWorld *world, LispProcess *process, bool (*read_line)(char *))
 {
-    cons32_puts("Error: ");
+    aevum_puts("Error: ");
     lisp_condition_report(world, process->frame->slots[0]);
-    cons32_putc('\n');
+    aevum_putc('\n');
     frames(world, process->frame);
     restarts(world, process);
     for (;;) {
         char line[LISP_LINE];
         world->error = NULL;
-        cons32_puts("DEBUG> ");
+        aevum_puts("DEBUG> ");
         if (!read_line(line)) {
             world->debugger_aborted = true;
             lisp_condition_abort(world, process, NULL);
@@ -125,7 +125,7 @@ void lisp_debug_break(LispWorld *world, LispProcess *process, bool (*read_line)(
         if (choose(world, process, line)) {
             break;
         }
-        cons32_puts("Enter a restart name and optional argument list. USE-VALUE takes one datum.\n");
+        aevum_puts("Enter a restart name and optional argument list. USE-VALUE takes one datum.\n");
     }
     world->error = NULL;
     lisp_queue_top(world);

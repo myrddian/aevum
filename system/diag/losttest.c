@@ -4,9 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_g2.h>
-#include <cons32_gfx2.h>
+#include <aevum.h>
+#include <aevum_g2.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 
 /* LOSTTEST: loses the graphics device on purpose and checks that the session recovers without a
@@ -32,41 +32,41 @@ static uint32_t emulated;
 
 static uint32_t losts(void)
 {
-    uint32_t stats[CONS32_LOCKS_STATS];
+    uint32_t stats[AEVUM_LOCKS_STATS];
 
     (void)GraphicsLocks(0, stats);
-    return stats[CONS32_LOCKS_LOSTS];
+    return stats[AEVUM_LOCKS_LOSTS];
 }
 
-static Cons32DeviceStatus colour(uint32_t rgb)
+static AevumDeviceStatus colour(uint32_t rgb)
 {
     return g2_palette_set(0, 0, &rgb, 1u);
 }
 
 /* A 4-byte VRAM source in slot 1, a map RAM target at map_base in slot 2, and the transfer in slot
  * 32, as fpga/test/compact/lost_test.sv builds them; the list is LOAD 32, END. */
-static Cons32DeviceStatus load_map(uint32_t map_base, uint32_t *fence)
+static AevumDeviceStatus load_map(uint32_t map_base, uint32_t *fence)
 {
     uint32_t source[16] = {0x100000u, 0x10004u, 4u, 0x80000003u};
     uint32_t target[16] = {0, 0x10004u, 4u, 0x80000023u};
     uint32_t transfer[16] = {1u, 2u, 0, 0, 0, 0, 0x10004u};
     uint32_t list[2] = {0x30000020u, 0};
-    Cons32DeviceStatus status = g2_raw_begin();
+    AevumDeviceStatus status = g2_raw_begin();
 
     target[0] = map_base;
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_raw_slot(1u, source);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_raw_slot(2u, target);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_raw_slot(32u, transfer);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_raw_words(0, list, 2u);
     }
-    return status == CONS32_DEVICE_OK ? g2_raw_commit(0, fence) : status;
+    return status == AEVUM_DEVICE_OK ? g2_raw_commit(0, fence) : status;
 }
 
 /* Waits until the kernel has seen LOST and raised the epoch past `epoch`. */
@@ -86,45 +86,45 @@ static bool publish(void)
 {
     uint32_t fence = 0, code = 1u, index, cost;
 
-    return g2_raw_begin() == CONS32_DEVICE_OK &&
-           g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, &fence) == CONS32_DEVICE_OK &&
-           g2_frame_wait(fence, CONS32_G2_PUBLISHED, WAIT_MS) == CONS32_DEVICE_OK &&
-           g2_raw_result(&code, &index, &cost) == CONS32_DEVICE_OK && code == 0 &&
-           g2_raw_end() == CONS32_DEVICE_OK;
+    return g2_raw_begin() == AEVUM_DEVICE_OK &&
+           g2_raw_commit(AEVUM_G2_RAW_FLIP_RASTER, &fence) == AEVUM_DEVICE_OK &&
+           g2_frame_wait(fence, AEVUM_G2_PUBLISHED, WAIT_MS) == AEVUM_DEVICE_OK &&
+           g2_raw_result(&code, &index, &cost) == AEVUM_DEVICE_OK && code == 0 &&
+           g2_raw_end() == AEVUM_DEVICE_OK;
 }
 
 /* Overruns map RAM, or on the model raises LOST with its strobe. Returns 0 or the failing step. */
 static uint32_t lose(void)
 {
     uint32_t fence = 0;
-    Cons32DeviceStatus status = load_map(*CONS32_GFX2_TRAM_MAP_SIZE, &fence);
+    AevumDeviceStatus status = load_map(*AEVUM_GFX2_TRAM_MAP_SIZE, &fence);
 
-    if (status == CONS32_DEVICE_INVALID) {
+    if (status == AEVUM_DEVICE_INVALID) {
         emulated = 1u; /* the model refused the overrun at COMMIT */
         (void)g2_raw_end();
-        uint32_t keep = *CONS32_GFX2_CONTROL & (CONS32_GFX2_STOP | CONS32_GFX2_ONCE);
-        *CONS32_GFX2_CONTROL = keep | LOST_TEST;
+        uint32_t keep = *AEVUM_GFX2_CONTROL & (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE);
+        *AEVUM_GFX2_CONTROL = keep | LOST_TEST;
         return 0;
     }
-    return status == CONS32_DEVICE_OK || status == CONS32_DEVICE_LOST ? 0 : 2u;
+    return status == AEVUM_DEVICE_OK || status == AEVUM_DEVICE_LOST ? 0 : 2u;
 }
 
 /* What the session sees after the loss: LOST from LIBG2, the bit acknowledged, the epoch raised
  * once with the session still the owner, one LOST counted and the asset marked lost. */
 static uint32_t seen(uint32_t asset, uint32_t epoch, uint32_t before)
 {
-    Cons32G2Asset info;
+    AevumG2Asset info;
 
-    if (colour(RUNNING) != CONS32_DEVICE_LOST) {
+    if (colour(RUNNING) != AEVUM_DEVICE_LOST) {
         return 4u;
     }
-    if ((*CONS32_GFX2_STATUS & CONS32_GFX2_LOST) != 0) {
+    if ((*AEVUM_GFX2_STATUS & AEVUM_GFX2_LOST) != 0) {
         return 5u;
     }
     if (GraphicsEpoch() != epoch + 1u || GraphicsOwned() != 1 || losts() != before + 1u) {
         return 6u;
     }
-    if (g2_asset_info(asset, &info) != CONS32_DEVICE_OK || info.lost != 1u) {
+    if (g2_asset_info(asset, &info) != AEVUM_DEVICE_OK || info.lost != 1u) {
         return 7u;
     }
     return 0;
@@ -142,7 +142,7 @@ static uint32_t round_trip(uint32_t asset, uint32_t step)
     if (failed == 0) {
         failed = seen(asset, epoch, before);
     }
-    if (failed == 0 && (g2_restore() != CONS32_DEVICE_OK || colour(RUNNING) != CONS32_DEVICE_OK)) {
+    if (failed == 0 && (g2_restore() != AEVUM_DEVICE_OK || colour(RUNNING) != AEVUM_DEVICE_OK)) {
         failed = 8u;
     }
     if (failed == 0 && !publish()) {
@@ -159,12 +159,12 @@ static uint32_t run(void)
     static const uint8_t bytes[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     uint32_t asset = 0, done = 0, failed = 0;
 
-    if (colour(RUNNING) != CONS32_DEVICE_OK ||
-        g2_asset_alloc(4096u, 0, &asset) != CONS32_DEVICE_OK) {
+    if (colour(RUNNING) != AEVUM_DEVICE_OK ||
+        g2_asset_alloc(4096u, 0, &asset) != AEVUM_DEVICE_OK) {
         return 1u;
     }
     for (uint32_t n = 0; n < ROUNDS && failed == 0; n++) {
-        if (g2_asset_upload(asset, 0, bytes, 16u, &done) != CONS32_DEVICE_OK) {
+        if (g2_asset_upload(asset, 0, bytes, 16u, &done) != AEVUM_DEVICE_OK) {
             return 2u;
         }
         failed = round_trip(asset, 16u * (n + 1u));
@@ -174,7 +174,7 @@ static uint32_t run(void)
 
 int main(void)
 {
-    if (g2_open(CONS32_G2_640, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_640, 0) != AEVUM_DEVICE_OK) {
         Print("LOSTTEST open failed\n");
         return 1;
     }

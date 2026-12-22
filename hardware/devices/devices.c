@@ -14,7 +14,7 @@
 
 #include <stddef.h>
 
-_Static_assert(SOUND_RAM_OFFSET + CONS32_SOUND_RAM_BYTES == CONS32_VIDEO_OFFSET,
+_Static_assert(SOUND_RAM_OFFSET + AEVUM_SOUND_RAM_BYTES == AEVUM_VIDEO_OFFSET,
                "Graphics follows sample RAM");
 
 /* RGB332 boot palette. The guest may replace any entry. */
@@ -29,7 +29,7 @@ void palette_reset(uint8_t *palette)
     }
 }
 
-void cons32_devices_reset(uint8_t *state, uint32_t ram_bytes)
+void aevum_devices_reset(uint8_t *state, uint32_t ram_bytes)
 {
     uint32_t disk_tag = reg_read(state, DISK_TAG);
     uint32_t disk_service = reg_read(state, DISK_SERVICE);
@@ -37,7 +37,7 @@ void cons32_devices_reset(uint8_t *state, uint32_t ram_bytes)
     for (uint32_t i = 0; i < 5; i++) {
         config[i] = reg_read(state, GRAPHICS_SELECT + i);
     }
-    for (uint32_t i = 0; i < CONS32_DISK_OFFSET; i++) {
+    for (uint32_t i = 0; i < AEVUM_DISK_OFFSET; i++) {
         state[i] = 0;
     }
     for (uint32_t i = REGISTER_OFFSET; i < SOUND_STATE_OFFSET; i++) {
@@ -51,7 +51,7 @@ void cons32_devices_reset(uint8_t *state, uint32_t ram_bytes)
         reg_write(state, GRAPHICS_SELECT + i, config[i]);
     }
     adapter_reset(state);
-    palette_reset(state + CONS32_PALETTE_OFFSET);
+    palette_reset(state + AEVUM_PALETTE_OFFSET);
     text_reset(state);
     sound_reset(state);
     if (graphics_is_v2(state)) {
@@ -68,7 +68,7 @@ bool devices_between_edges_valid(const uint8_t *state)
     return !graphics_is_v2(state) || gfx2_between_edges_valid(state);
 }
 
-uint32_t cons32_devices_valid(const uint8_t *state)
+uint32_t aevum_devices_valid(const uint8_t *state)
 {
     if (reg_read(state, INPUT_HEAD) >= INPUT_CAPACITY ||
         reg_read(state, INPUT_COUNT) > INPUT_CAPACITY || reg_read(state, MAIL_FLAGS) > 3 ||
@@ -81,7 +81,7 @@ uint32_t cons32_devices_valid(const uint8_t *state)
     }
     uint32_t config[5];
     /* The adapter part's offset depends on the configuration, so it is checked after it. */
-    if (!cons32_devices_config(state, config) || !adapter_state_valid(state)) {
+    if (!aevum_devices_config(state, config) || !adapter_state_valid(state)) {
         return 0;
     }
     for (uint32_t timer = TIMER0; timer <= TIMER1; timer += 3) {
@@ -95,7 +95,7 @@ uint32_t cons32_devices_valid(const uint8_t *state)
     return graphics_is_v2(state) ? gfx2_valid(state) : video_valid(state);
 }
 
-uint32_t cons32_input_push(uint8_t *state, uint32_t event)
+uint32_t aevum_input_push(uint8_t *state, uint32_t event)
 {
     if (graphics_is_compact(state) && (event >> 24) == 2) {
         uint32_t x = event & 1023u;
@@ -116,7 +116,7 @@ uint32_t cons32_input_push(uint8_t *state, uint32_t event)
     return 1;
 }
 
-uint32_t cons32_mail_send(uint8_t *state, uint32_t word)
+uint32_t aevum_mail_send(uint8_t *state, uint32_t word)
 {
     if (graphics_is_compact(state)) {
         return 0;
@@ -130,7 +130,7 @@ uint32_t cons32_mail_send(uint8_t *state, uint32_t word)
     return 1;
 }
 
-uint32_t cons32_mail_receive(uint8_t *state, uint32_t *word)
+uint32_t aevum_mail_receive(uint8_t *state, uint32_t *word)
 {
     if (graphics_is_compact(state)) {
         return 0;
@@ -186,7 +186,7 @@ static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed
     return published;
 }
 
-void cons32_devices_tick(uint8_t *state)
+void aevum_devices_tick(uint8_t *state)
 {
     devices_tick_profile(state, NULL);
 }

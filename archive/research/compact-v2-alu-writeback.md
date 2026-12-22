@@ -13,7 +13,7 @@ one outstanding scratch reply. The CP owns up to eight group credits,
 including the registered issue and completion edges. Reconfiguration,
 row updates and band export still drain earlier group operations.
 
-The private cons32_pp port adds one input bit vector_mode from vr_pp
+The private aevum_pp port adds one input bit vector_mode from vr_pp
 (176 inputs, 145 outputs). It selects the pipelined schedule during a
 run of register-only groups ending with a single OUT. It stays asserted
 until the last result drains. The adapter can fold OUT into the preceding

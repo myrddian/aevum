@@ -14,7 +14,7 @@ bool load_score(const char *path)
 
     CHECK(snd_mod_load_begin(path) == OK);
     for (uint32_t step = 0; step < 80; step++) {
-        Cons32DeviceStatus status = snd_mod_load_step(&omitted);
+        AevumDeviceStatus status = snd_mod_load_step(&omitted);
 
         if (status == OK) {
             return omitted == 0;

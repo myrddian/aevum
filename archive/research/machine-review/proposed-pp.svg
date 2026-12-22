@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1530" viewBox="0 0 1800 1530"
      role="img" aria-labelledby="title desc">
-  <title id="title">Proposed CONS-32 PP · one four-lane FETCH / ALU pair per clock</title>
+  <title id="title">Proposed AEVUM PP · one four-lane FETCH / ALU pair per clock</title>
   <desc id="desc">One scheduler launches texture vectors from up to twelve groups. A second
     picks a ready pair. TEX.REG waits for its own coordinate producers. REMAP uses local
     tables alongside the integer ALUs. Two write banks retire one pair. Finished groups
@@ -48,7 +48,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
       <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
   </defs>
   <rect width="1800" height="1530" fill="#fff"/>
-  <text x="48" y="54" class="title">CONS-32  /  Proposed PP pipeline</text>
+  <text x="48" y="54" class="title">AEVUM  /  Proposed PP pipeline</text>
   <text x="50" y="87" class="small">Design study   ·   MiSTer compact V2   ·   Build 51 baseline   ·   64 MHz target</text>
   <path d="M878 47h42" class="control"/><text x="935" y="53">Pair flow</text>
   <path d="M1053 47h42" class="reply"/><text x="1110" y="53">Texture</text>

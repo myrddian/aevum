@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #include "../../system/sound/mod_input.h"
@@ -32,13 +32,13 @@ static I32 Prepare(SndSamplePlay *play)
         status = snd_mod_load_begin(SCORE);
     }
 
-    while (status == 0 || status == CONS32_DEVICE_PENDING) {
+    while (status == 0 || status == AEVUM_DEVICE_PENDING) {
         if (KeyAvail() && GetChar() == CTRL_C) {
             snd_mod_load_cancel();
-            return CONS32_DEVICE_PENDING;
+            return AEVUM_DEVICE_PENDING;
         }
         status = snd_mod_load_step(&omitted);
-        if (status != CONS32_DEVICE_PENDING) {
+        if (status != AEVUM_DEVICE_PENDING) {
             break;
         }
     }

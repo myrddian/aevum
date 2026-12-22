@@ -19,7 +19,7 @@ static int32_t prepare(void)
     uint32_t bits[16] = {0x820000, SIZE(320, 240), 40, 0x80000000};
     uint32_t input[16] = {0, SIZE(320, 240), 320, 0x80000013};
 
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     OK(g2_raw_begin());
     OK(g2_raw_slot(3, pixels));
     OK(g2_raw_slot(4, bits));
@@ -34,7 +34,7 @@ static int32_t publish(uint32_t flags, uint32_t w, uint32_t h)
 {
     uint32_t fence;
     OK(g2_raw_commit(flags, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 1000));
     Print("gb frame %u %u %u %u\n", fence, w, h, *FRAME_COST);
     GetChar();
     return 0;
@@ -59,7 +59,7 @@ static int32_t transfer(uint32_t op, uint32_t w, uint32_t h)
     }
     OK(g2_raw_slot(32, slot));
     OK(g2_raw_words(0, words, 2));
-    return publish(slot[1] == 1 ? CONS32_G2_RAW_FLIP_RASTER : 0, w, h);
+    return publish(slot[1] == 1 ? AEVUM_G2_RAW_FLIP_RASTER : 0, w, h);
 }
 
 /* Timeline list E from gfx2_timeline_test.h, on the scene back page. The program
@@ -72,7 +72,7 @@ static int32_t bands(uint32_t rows)
     OK(g2_raw_slot(7, scene));
     OK(g2_raw_slot(32, program));
     OK(g2_raw_words(0, list, 8));
-    return publish(CONS32_G2_RAW_FLIP_SCENE, 640, rows);
+    return publish(AEVUM_G2_RAW_FLIP_SCENE, 640, rows);
 }
 
 int32_t main(void)

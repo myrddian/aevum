@@ -23,7 +23,7 @@ static uint32_t moves[2u * (MOVES + 9u)];
 static void list(uint32_t count, uint32_t seed)
 {
     for (uint32_t i = 0; i < count; i++) {
-        moves[2u * i] = CONS32_COPPER_MOVE(16u * i, CONS32_COPPER_RASTER_RGB(i & 7u));
+        moves[2u * i] = AEVUM_COPPER_MOVE(16u * i, AEVUM_COPPER_RASTER_RGB(i & 7u));
         moves[2u * i + 1u] = (seed * 0x0F0F0Fu + i * 0x030201u) & 0xFFFFFFu;
     }
 }
@@ -46,9 +46,9 @@ static int32_t quiet(void)
 {
     list(MOVES, 1u);
     WaitFrame();
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     OK(g2_copper_commit(moves, MOVES));
-    CHECK(*CONS32_VIDEO_FRAME - blank <= 3u && latched(MOVES) == 0);
+    CHECK(*AEVUM_VIDEO_FRAME - blank <= 3u && latched(MOVES) == 0);
     list(5u, 2u);
     OK(g2_copper_commit(moves, 5u));
     return latched(5u);
@@ -59,15 +59,15 @@ static int32_t interrupts_off(void)
     uint32_t before = *DISPLAY_COPPER;
 
     __builtin_di();
-    Cons32DeviceStatus commit = g2_copper_commit(moves, 5u);
-    Cons32DeviceStatus disable = g2_copper_disable();
+    AevumDeviceStatus commit = g2_copper_commit(moves, 5u);
+    AevumDeviceStatus disable = g2_copper_disable();
     __builtin_ei();
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
-        CHECK(commit == CONS32_DEVICE_OK && disable == CONS32_DEVICE_OK);
+        CHECK(commit == AEVUM_DEVICE_OK && disable == AEVUM_DEVICE_OK);
         CHECK(*DISPLAY_COPPER == 0 && __builtin_rdctx(7));
         return 0;
     }
-    CHECK(commit == CONS32_DEVICE_BUSY && disable == CONS32_DEVICE_BUSY);
+    CHECK(commit == AEVUM_DEVICE_BUSY && disable == AEVUM_DEVICE_BUSY);
     CHECK(*DISPLAY_COPPER == before);
     return 0;
 }
@@ -83,7 +83,7 @@ static int32_t running(void)
     g2_part_open();
     g2_part_add(&t);
     OK(g2_part_commit(1u, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     uint32_t published = *FRAME_PUBLISHED;
     CHECK((*GFX_STATUS & 3u) == 1u);
     list(MOVES, 3u);
@@ -99,18 +99,18 @@ static int32_t refused(void)
     uint32_t selection = *DISPLAY_COPPER;
 
     list(9u, 4u);
-    moves[0] = CONS32_COPPER_MOVE(768u, CONS32_COPPER_RASTER_RGB(0));
-    CHECK(g2_copper_commit(moves, 1u) == CONS32_DEVICE_INVALID);
+    moves[0] = AEVUM_COPPER_MOVE(768u, AEVUM_COPPER_RASTER_RGB(0));
+    CHECK(g2_copper_commit(moves, 1u) == AEVUM_DEVICE_INVALID);
     for (uint32_t i = 0; i < 9u; i++) {
-        moves[2u * i] = CONS32_COPPER_MOVE(7u, CONS32_COPPER_RASTER_RGB(i));
+        moves[2u * i] = AEVUM_COPPER_MOVE(7u, AEVUM_COPPER_RASTER_RGB(i));
     }
-    CHECK(g2_copper_commit(moves, 9u) == CONS32_DEVICE_INVALID);
+    CHECK(g2_copper_commit(moves, 9u) == AEVUM_DEVICE_INVALID);
     OK(g2_copper_commit(moves, 8u));
-    moves[2] = CONS32_COPPER_MOVE(6u, CONS32_COPPER_RASTER_RGB(1));
-    CHECK(g2_copper_commit(moves, 2u) == CONS32_DEVICE_INVALID);
-    moves[2] = CONS32_COPPER_MOVE(8u, CONS32_COPPER_SCENE_RGB(0) + 256u);
-    CHECK(g2_copper_commit(moves, 2u) == CONS32_DEVICE_INVALID);
-    CHECK(g2_copper_commit(moves, 1024u) == CONS32_DEVICE_INVALID);
+    moves[2] = AEVUM_COPPER_MOVE(6u, AEVUM_COPPER_RASTER_RGB(1));
+    CHECK(g2_copper_commit(moves, 2u) == AEVUM_DEVICE_INVALID);
+    moves[2] = AEVUM_COPPER_MOVE(8u, AEVUM_COPPER_SCENE_RGB(0) + 256u);
+    CHECK(g2_copper_commit(moves, 2u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_copper_commit(moves, 1024u) == AEVUM_DEVICE_INVALID);
     CHECK(*DISPLAY_COPPER != selection);
     return 0;
 }

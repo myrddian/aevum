@@ -32,7 +32,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **RAM size:**
   - A multiple of 1 MiB, from 16 MiB to 256 MiB, with a default of 16 MiB (*ruling*: 256 MiB bounds the emulator's allocation and the snapshot size).
   - Hosts take `--ram-mib N`; the monitor, the desktop and MCP all accept it. A value outside the range is a usage error.
-  - The constant `CONS32_RAM_BYTES` becomes the default and the minimum, not the size.
+  - The constant `AEVUM_RAM_BYTES` becomes the default and the minimum, not the size.
 - **`RAM_SIZE`:**
   - A read-only full word at `F005D000` holding the size in bytes.
   - Any other offset in `F005D000–F005DFFF`, any write and any partial-lane access return ERROR.
@@ -115,7 +115,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - **Hardware model:**
-  - `hardware/include/cons32.h`: the ABI version goes to 10, and `CONS32_RAM_BYTES` becomes the minimum.
+  - `hardware/include/aevum.h`: the ABI version goes to 10, and `AEVUM_RAM_BYTES` becomes the minimum.
   - `hardware/memory/bus.c`: the RAM size becomes a parameter.
   - `hardware/devices/bus.c`, `internal.h` and a new `ram_size.c`.
   - `hardware/devices/devices.c`: validation.
@@ -128,8 +128,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Interfaces:**
 - **Produces:**
-  - `cons32_memory_cycle` takes the RAM size in bytes as a new parameter after `rom`.
-  - The device state holds the RAM size, set by `cons32_devices_reset(devices, ram_bytes)`.
+  - `aevum_memory_cycle` takes the RAM size in bytes as a new parameter after `rom`.
+  - The device state holds the RAM size, set by `aevum_devices_reset(devices, ram_bytes)`.
   - `machine.Machine` has `ram_bytes: u32`, with `machine.init(..., ram_bytes)` defaulting to 16 MiB.
   - Snapshot v8 is v7 plus a RAM-size word right after the header, with RAM of that length.
 
@@ -157,7 +157,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Consumes:** Task 1's `RAM_SIZE` register and the run-time RAM size.
 - **Produces:**
   - C32N v4.
-  - `cons32cc --isa=4`.
+  - `aevumcc --isa=4`.
   - For bare-metal v4 programs, the runtime heap from `__heap_start` to DS_LIMIT.
 
 - [ ] **Step 1: Write failing tests.**
@@ -176,9 +176,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - **Shared relocation:** `kernel/reloc.c` and `kernel/reloc.h`. These hold `section_base` and `relocate` from `kernel/load.c`, plus symbol resolution through a resolver callback, `typedef uint32_t (*RelocResolve)(const char *name, void *ctx)`, which returns 0 for unknown. `kernel/load.c` uses it. `kernel/elf.c` is shared as it is.
-- **Boot stage:** `boot/stage.c`. It is a v4 bare-metal program with no BSS of its own beyond what it declares. It is built with `cons32cc --compile-all --isa=4` together with `kernel/elf.c`, `kernel/reloc.c` and a generated `build/kernel_object.c`.
+- **Boot stage:** `boot/stage.c`. It is a v4 bare-metal program with no BSS of its own beyond what it declares. It is built with `aevumcc --compile-all --isa=4` together with `kernel/elf.c`, `kernel/reloc.c` and a generated `build/kernel_object.c`.
 - **Generated object:** `build/kernel_object.c` holds `const uint32_t kernel_object_words[]` and `const uint32_t kernel_object_bytes`. A script, `scripts/words2c.sh`, makes it from `build/kernel.o` with `od`.
-- **Kernel object:** the kernel sources compiled per file with `--isa=4 -nostart` and merged with `build/cons32-ld`.
+- **Kernel object:** the kernel sources compiled per file with `--isa=4 -nostart` and merged with `build/aevum-ld`.
   - `-nostart` object builds emit `__cc_entry` as `CALL _start; HALT`, so ld's one-entry rule holds and the boot stage jumps to `__cc_entry`.
   - `kernel/memory.c` takes the system heap from `__heap_start` to `__heap_end`.
 - **Makefile:** `build/kernel.c32n` becomes the boot stage image, and the test and selfhost kernels follow the same recipe.
@@ -258,20 +258,20 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - `kernel/heap.c`: a per-task run table of 64 entries, and teardown.
   - `kernel/exports.c`: `PagesTake` and `PagesGive` appended to the export order.
   - `kernel/include/kernel.h`.
-- **Runtime:** `compiler/runtime/buddy.c` and `compiler/runtime/include/cons32.h`.
-  - **The type:** `Cons32Buddy`.
+- **Runtime:** `compiler/runtime/buddy.c` and `compiler/runtime/include/aevum.h`.
+  - **The type:** `AevumBuddy`.
   - **Calls:**
 
     | Call | Returns |
     | --- | --- |
-    | `cons32_buddy_create(Cons32Buddy *, void *base, uint32_t pages, Cons32BuddyGrow grow, Cons32BuddyGive give)` | nothing |
-    | `cons32_buddy_alloc(Cons32Buddy *, size_t)` | `void *` |
-    | `cons32_buddy_free(Cons32Buddy *, void *)` | nothing |
-    | `cons32_buddy_realloc(Cons32Buddy *, void *, size_t)` | `void *` |
-    | `cons32_buddy_usage(const Cons32Buddy *, uint32_t *total, uint32_t *used)` | nothing |
+    | `aevum_buddy_create(AevumBuddy *, void *base, uint32_t pages, AevumBuddyGrow grow, AevumBuddyGive give)` | nothing |
+    | `aevum_buddy_alloc(AevumBuddy *, size_t)` | `void *` |
+    | `aevum_buddy_free(AevumBuddy *, void *)` | nothing |
+    | `aevum_buddy_realloc(AevumBuddy *, void *, size_t)` | `void *` |
+    | `aevum_buddy_usage(const AevumBuddy *, uint32_t *total, uint32_t *used)` | nothing |
 
-  - **Callback types:** `typedef uint32_t (*Cons32BuddyGrow)(uint32_t pages)` returns a run base or 0. `typedef void (*Cons32BuddyGive)(uint32_t base)`.
-- **Kernel heaps:** task heaps use the buddy. The system heap keeps `cons32_heap_*`. Bare-metal programs keep today's allocator.
+  - **Callback types:** `typedef uint32_t (*AevumBuddyGrow)(uint32_t pages)` returns a run base or 0. `typedef void (*AevumBuddyGive)(uint32_t base)`.
+- **Kernel heaps:** task heaps use the buddy. The system heap keeps `aevum_heap_*`. Bare-metal programs keep today's allocator.
 - **Specs:** `spec/abi/kernel-v2.md` (the calls, `KERR_BAD_RUN` -11, the heap rules) and `spec/abi/elf-v1.md` (`__cc_heap_pages` is a start size).
 - **Tests:**
   - host unit tests of `buddy.c` in `tests/runtime/`;
@@ -306,7 +306,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ### Task 6: Heap requests, self-host and the docs
 
 **Files:**
-- `compiler/heap_cons32.c`, `tools/ld/heap_cons32.c` and `tools/make/heap_cons32.c`.
+- `compiler/heap_aevum.c`, `tools/ld/heap_aevum.c` and `tools/make/heap_aevum.c`.
 - `tests/integration/kernel/cc_ld.sh`.
 - `tests/integration/selfhost.sh`.
 - README and `system/README.TXT`.

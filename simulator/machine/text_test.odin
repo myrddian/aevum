@@ -10,7 +10,7 @@ import "core:encoding/endian"
 import "core:strconv"
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The font source is embedded only under `odin test`. The expected glyph bits are read
 // from the text art itself, independently of the generated C header.

@@ -6,13 +6,13 @@
 
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 typedef int32_t (*OpenFn)(const SeqConfig *);
 typedef int32_t (*CloseFn)(uint32_t);
 typedef int32_t (*StatusFn)(uint32_t, SeqStatusInfo *);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 typedef int32_t (*WaitFn)(uint32_t, uint32_t, uint32_t, SeqStatusInfo *);
 typedef int32_t (*StopStatusFn)(uint32_t, SeqStatusInfo *);
 #define SEQ_FEATURES ((const volatile uint32_t *)0xf005e018u)
@@ -26,7 +26,7 @@ typedef int32_t (*PublishFn)(uint32_t, uint32_t);
 static OpenFn open_job;
 static CloseFn close_job;
 static StatusFn status_job;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 static WaitFn wait_job;
 static StopStatusFn stop_sample_job;
 #endif
@@ -38,7 +38,7 @@ static PublishFn publish_job;
 bool snd_seq_available(void)
 {
     /* Both old machines and old kernels leave bit 8 clear. Avoid probing an unmapped page. */
-    if (snd_session.compact || (*CONS32_IRQ_ENABLE & (1u << 8)) == 0) {
+    if (snd_session.compact || (*AEVUM_IRQ_ENABLE & (1u << 8)) == 0) {
         return false;
     }
     if (open_job == 0) {
@@ -77,7 +77,7 @@ bool snd_seq_status(uint32_t handle, SeqStatusInfo *out)
     return handle != 0 && status_job(handle, out) == 0;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool snd_seq_sample_available(void)
 {
     if (!snd_seq_available()) {
@@ -115,7 +115,7 @@ int32_t snd_seq_wait_result(uint32_t handle, uint32_t timeout_ms)
     SeqStatusInfo status;
     uint32_t terminal = SEQ_EVENT_DONE | SEQ_EVENT_ERROR | SEQ_EVENT_CANCELLED;
     return wait_job != 0 ? wait_job(handle, terminal, timeout_ms, &status)
-                         : CONS32_DEVICE_FAULT_UNAVAILABLE;
+                         : AEVUM_DEVICE_FAULT_UNAVAILABLE;
 }
 
 bool snd_seq_wait_terminal(uint32_t handle, uint32_t timeout_ms)

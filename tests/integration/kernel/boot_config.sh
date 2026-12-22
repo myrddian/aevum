@@ -22,7 +22,7 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 STEP_CLOCKS=5000000
 ECHO_CLOCKS=30000000
-GREETING='CONS-32 shell. Type help for the commands.'
+GREETING='AEVUM shell. Type help for the commands.'
 WORKSPACE='boot: guest workspace interface ready'
 LAUNCH_SHELL='boot: launching /BIN/SHELL'
 

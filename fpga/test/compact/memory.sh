@@ -12,7 +12,7 @@ trap 'rm -rf -- "$work"' EXIT
 "$work/oracle" > "$work/vectors"
 for cache in 0 1; do
     verilator --binary --timing --assert -j 2 --top-module buffered --Mdir "$work/sim$cache" \
-        -GCACHE=$cache -Wno-WIDTH -Wno-TIMESCALEMOD "$root/fpga/memory/cons32_ram_bus.sv" \
-        "$root/fpga/memory/compact/cons32_sdram.sv" "$tests/../sdram_chip.sv" "$tests/buffered.sv"
+        -GCACHE=$cache -Wno-WIDTH -Wno-TIMESCALEMOD "$root/fpga/memory/aevum_ram_bus.sv" \
+        "$root/fpga/memory/compact/aevum_sdram.sv" "$tests/../sdram_chip.sv" "$tests/buffered.sv"
     "$work/sim$cache/Vbuffered" "+vectors=$work/vectors"
 done

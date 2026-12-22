@@ -8,7 +8,7 @@
 
 /*
  * Constant expressions (C99 6.6). Values are 32-bit patterns computed with unsigned
- * arithmetic, so the result is the same on the host and on CONS-32; the node types say
+ * arithmetic, so the result is the same on the host and on AEVUM; the node types say
  * where signed semantics apply. Division by zero, shift counts outside 0..31 and signed
  * INT_MIN / -1 make an expression non-constant.
  */

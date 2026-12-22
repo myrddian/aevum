@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Graphics V2 registers beyond the ones named in video.odin (spec/devices/mmio-v14.md and
 // mmio-v14-upload.md).
@@ -26,7 +26,7 @@ GFX_UPLOAD_REMAINING_OFFSET :: 0x350
 GFX_TRAM_INPUT_SIZE_OFFSET :: 0x360
 
 // The Graphics V2 state a host can see without a guest bus cycle: the sixteen words of
-// cons32_gfx_frame and the readable registers (ABI v22, Inspection). Pages are VRAM byte
+// aevum_gfx_frame and the readable registers (ABI v22, Inspection). Pages are VRAM byte
 // addresses. The four sizes are the registers TRAM_INPUT_SIZE to VRAM_SIZE.
 Gfx2_State :: struct {
 	frame_state, commit_state, control:                    u32,
@@ -45,7 +45,7 @@ Gfx2_State :: struct {
 // Reads the V2 state, or returns false on a V1 machine. Changes nothing.
 inspect_gfx2 :: proc(system: ^Machine) -> (state: Gfx2_State, ok: bool) {
 	words: [cpu.GFX_FRAME_WORDS]u32
-	if cpu.cons32_gfx_frame(&system.devices[0], &words) == 0 {
+	if cpu.aevum_gfx_frame(&system.devices[0], &words) == 0 {
 		return {}, false
 	}
 	peek :: proc(system: ^Machine, offset: u32) -> u32 {

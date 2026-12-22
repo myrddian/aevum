@@ -43,7 +43,7 @@ static U0 CmdCat(I32 argc, U8 **argv)
         read = size;
     }
     for (i = 0; i < read; i++) {
-        cons32_putc(buf[i]);
+        aevum_putc(buf[i]);
     }
     if (read > 0 && buf[read - 1] != '\n') {
         "\n";

@@ -5,7 +5,7 @@
  */
 
 #include "fs.h"
-#include "cons32.h"
+#include "aevum.h"
 #include <string.h>
 
 /* Read-only boot path for ADR 0074. The image buffer is in loader BSS
@@ -27,21 +27,21 @@ uint32_t disk_sectors(void)
 /* Only single-block commands. The response is consumed before RELEASE. */
 static bool command(uint32_t opcode, uint32_t lba, uint32_t *data, uint32_t words)
 {
-    *CONS32_SCSI_TARGET = 0;
-    *CONS32_SCSI_CDB0 = opcode | (lba >> 24) << 16 | (lba >> 16) << 24;
-    *CONS32_SCSI_CDB1 = ((lba >> 8) & 255u) | ((lba & 255u) << 8);
-    *CONS32_SCSI_CDB2 = opcode == 0x28u ? 1u : 0u;
-    *CONS32_SCSI_ISSUE = START;
-    while (*CONS32_SCSI_STATE == BUSY) {
+    *AEVUM_SCSI_TARGET = 0;
+    *AEVUM_SCSI_CDB0 = opcode | (lba >> 24) << 16 | (lba >> 16) << 24;
+    *AEVUM_SCSI_CDB1 = ((lba >> 8) & 255u) | ((lba & 255u) << 8);
+    *AEVUM_SCSI_CDB2 = opcode == 0x28u ? 1u : 0u;
+    *AEVUM_SCSI_ISSUE = START;
+    while (*AEVUM_SCSI_STATE == BUSY) {
     }
-    bool ok = *CONS32_SCSI_STATE == DONE && *CONS32_SCSI_STATUS == 0;
+    bool ok = *AEVUM_SCSI_STATE == DONE && *AEVUM_SCSI_STATUS == 0;
     if (ok && words) {
-        volatile uint32_t *window = (volatile uint32_t *)CONS32_DISK_BUFFER;
+        volatile uint32_t *window = (volatile uint32_t *)AEVUM_DISK_BUFFER;
         for (uint32_t i = 0; i < words; i++) {
             data[i] = window[i];
         }
     }
-    *CONS32_SCSI_ISSUE = RELEASE;
+    *AEVUM_SCSI_ISSUE = RELEASE;
     return ok;
 }
 

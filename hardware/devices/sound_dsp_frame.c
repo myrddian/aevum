@@ -7,7 +7,7 @@
 
 static void clear_factory(uint8_t *state)
 {
-    for (uint32_t v = 0; v < CONS32_SOUND_VOICE_COUNT; v++) {
+    for (uint32_t v = 0; v < AEVUM_SOUND_VOICE_COUNT; v++) {
         uint32_t base = sound_voice_index(v);
         for (uint32_t i = 0; i < SOUND_VOICE_WORDS; i++) {
             sound_write(state, base + i, i == VOICE_LFSR ? SOUND_LFSR_MASK : 0);
@@ -24,7 +24,7 @@ static void launch_factory(uint8_t *state)
     }
     /* The previous scan's oscillator and envelope become visible now. Hidden
      * envelope counters already consumed all intervening writes in bus order. */
-    for (uint32_t v = 0; v < CONS32_SOUND_VOICE_COUNT; v++) {
+    for (uint32_t v = 0; v < AEVUM_SOUND_VOICE_COUNT; v++) {
         uint32_t value = sound_voice_read(state, v, VOICE_ENV) |
                          (sound_voice_read(state, v, VOICE_OSC) << 8);
         dsp_put(state, DSP_READBACK + v, value);

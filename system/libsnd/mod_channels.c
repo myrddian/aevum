@@ -15,14 +15,14 @@ static uint32_t mod_pan(uint32_t channel)
     return side == 0 || side == 3 ? 64 : 192;
 }
 
-static void mod_check(ModSong *song, Cons32DeviceStatus status)
+static void mod_check(ModSong *song, AevumDeviceStatus status)
 {
-    if (song->status == CONS32_DEVICE_OK) {
+    if (song->status == AEVUM_DEVICE_OK) {
         song->status = status;
     }
 }
 
-static Cons32DeviceStatus write_stage(ModSong *song, uint32_t channel, const SndSamplePlay *play)
+static AevumDeviceStatus write_stage(ModSong *song, uint32_t channel, const SndSamplePlay *play)
 {
     if (song->output != NULL) {
         return song->output->stage(channel, play);
@@ -30,12 +30,12 @@ static Cons32DeviceStatus write_stage(ModSong *song, uint32_t channel, const Snd
     return play == NULL ? snd_music_stage_empty(channel) : snd_music_stage(channel, play);
 }
 
-static Cons32DeviceStatus write_start(ModSong *song, uint32_t channel, const SndSamplePlay *play)
+static AevumDeviceStatus write_start(ModSong *song, uint32_t channel, const SndSamplePlay *play)
 {
     return song->output == NULL ? snd_music_start(channel, play) : song->output->start(channel, play);
 }
 
-static Cons32DeviceStatus write_stop(ModSong *song, uint32_t channel)
+static AevumDeviceStatus write_stop(ModSong *song, uint32_t channel)
 {
     return song->output == NULL ? snd_music_stop(channel) : song->output->stop(channel);
 }
@@ -60,7 +60,7 @@ void mod_stage_instrument(ModSong *song, uint32_t channel)
     ModInstrument *instrument = &song->instrument[track->selected];
     SndSamplePlay play;
 
-    if (song->status != CONS32_DEVICE_OK) {
+    if (song->status != AEVUM_DEVICE_OK) {
         return;
     }
     if (instrument->sample == 0) {
@@ -82,7 +82,7 @@ static void start_note(ModSong *song, uint32_t channel, uint32_t instrument_inde
     uint32_t end = loop == 0 ? instrument->length : loop_start + loop;
     SndSamplePlay play;
 
-    if (song->status != CONS32_DEVICE_OK) {
+    if (song->status != AEVUM_DEVICE_OK) {
         return;
     }
     track->tuned = false;
@@ -103,7 +103,7 @@ static void start_note(ModSong *song, uint32_t channel, uint32_t instrument_inde
         play.offset = loop_start;
         play.length = loop;
         play.loop_length = loop;
-        if (song->status == CONS32_DEVICE_OK) {
+        if (song->status == AEVUM_DEVICE_OK) {
             mod_check(song, write_stage(song, channel, &play));
         }
         mod_tune(song, channel, track->rate);
@@ -111,7 +111,7 @@ static void start_note(ModSong *song, uint32_t channel, uint32_t instrument_inde
         play.loop_start = loop == 0 ? 0 : loop_start - offset;
         mod_check(song, write_start(song, channel, &play));
         track->output_volume = play.volume;
-        track->tuned = song->status == CONS32_DEVICE_OK;
+        track->tuned = song->status == AEVUM_DEVICE_OK;
     }
 }
 
@@ -132,15 +132,15 @@ void mod_tune(ModSong *song, uint32_t channel, uint32_t rate)
 
     uint32_t volume = (uint32_t)track->volume * 255 / 64;
 
-    if (song->status == CONS32_DEVICE_OK &&
+    if (song->status == AEVUM_DEVICE_OK &&
         (!track->tuned || track->rate != rate || track->output_volume != volume)) {
         uint32_t pan = mod_pan(channel);
-        Cons32DeviceStatus status = song->output == NULL ? snd_music_tune(channel, rate, volume, pan) :
+        AevumDeviceStatus status = song->output == NULL ? snd_music_tune(channel, rate, volume, pan) :
                                    song->output->tune(channel, rate, volume, pan);
         mod_check(song, status);
         track->rate = rate;
         track->output_volume = volume;
-        track->tuned = song->status == CONS32_DEVICE_OK;
+        track->tuned = song->status == AEVUM_DEVICE_OK;
     }
 }
 

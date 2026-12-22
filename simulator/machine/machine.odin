@@ -8,9 +8,9 @@ package machine
 
 import "base:runtime"
 import "core:mem"
-import "cons32:microcode"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:microcode"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 MAX_CLOCKS :: 4096
 MAX_CLOCKS_PER_MICROINSTRUCTION :: 256
@@ -127,7 +127,7 @@ init :: proc(
 	ram_bytes: u32 = cpu.RAM_BYTES,
 	config := EMULATOR_1_CONFIG,
 ) -> bool {
-	if cpu.cons32_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
+	if cpu.aevum_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
 		return false
 	}
 	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES && ram_bytes != V2_RAM_BYTES {
@@ -149,7 +149,7 @@ init :: proc(
 @(private = "file")
 create_cpu :: proc(machine: ^Machine) -> bool {
 	allocator := machine.allocator
-	state, err := mem.alloc(int(cpu.cons32_cpu_size()), int(cpu.cons32_cpu_alignment()), allocator)
+	state, err := mem.alloc(int(cpu.aevum_cpu_size()), int(cpu.aevum_cpu_alignment()), allocator)
 	if err != nil {
 		return false
 	}
@@ -160,8 +160,8 @@ create_cpu :: proc(machine: ^Machine) -> bool {
 	if ram_error != nil || rom_error != nil {
 		return false
 	}
-	cpu.cons32_cpu_reset(state)
-	return cpu.cons32_cpu_configure(state, config_bus_contract(machine.config)) == 1
+	cpu.aevum_cpu_reset(state)
+	return cpu.aevum_cpu_configure(state, config_bus_contract(machine.config)) == 1
 }
 
 // Allocates zeroed device storage of the configuration's size, writes the configuration into it
@@ -174,7 +174,7 @@ create_devices :: proc(machine: ^Machine, device_bytes: int) -> bool {
 	}
 	machine.devices = devices
 	config := machine.config
-	configured := cpu.cons32_devices_configure(
+	configured := cpu.aevum_devices_configure(
 		&devices[0],
 		u32(device_bytes),
 		config.graphics,
@@ -186,7 +186,7 @@ create_devices :: proc(machine: ^Machine, device_bytes: int) -> bool {
 	if int(configured) != device_bytes {
 		return false
 	}
-	cpu.cons32_devices_reset(&devices[0], machine.ram_bytes)
+	cpu.aevum_devices_reset(&devices[0], machine.ram_bytes)
 	return true
 }
 
@@ -212,13 +212,13 @@ reset :: proc(machine: ^Machine) -> bool {
 	if !load_program(machine, &program) {
 		return false
 	}
-	cpu.cons32_devices_reset(&machine.devices[0], machine.ram_bytes)
+	cpu.aevum_devices_reset(&machine.devices[0], machine.ram_bytes)
 	return true
 }
 
 load_rom :: proc(machine: ^Machine, image: []byte) -> bool {
 	if len(image) > len(machine.rom) || bus_request(machine).command != .Idle ||
-	   cpu.cons32_machine_bus_request(machine.cpu_state, nil) != .Idle {
+	   cpu.aevum_machine_bus_request(machine.cpu_state, nil) != .Idle {
 		return false
 	}
 	copy(machine.rom, image)
@@ -227,10 +227,10 @@ load_rom :: proc(machine: ^Machine, image: []byte) -> bool {
 }
 
 load_program :: proc(machine: ^Machine, program: ^microcode.Program) -> bool {
-	if cpu.cons32_cpu_load_private_program(machine.cpu_state, &program.control[0], &program.dispatch[0]) == 0 {
+	if cpu.aevum_cpu_load_private_program(machine.cpu_state, &program.control[0], &program.dispatch[0]) == 0 {
 		return false
 	}
-	cpu.cons32_machine_seq_reset(machine.cpu_state, &machine.devices[0])
+	cpu.aevum_machine_seq_reset(machine.cpu_state, &machine.devices[0])
 	gfx_profile_clear(machine)
 	profile_clear(machine)
 	hotspot_restart(machine)
@@ -239,22 +239,22 @@ load_program :: proc(machine: ^Machine, program: ^microcode.Program) -> bool {
 }
 
 clock_count :: proc(machine: ^Machine) -> u64 {
-	return cpu.cons32_cpu_observe(machine.cpu_state, .Clocks)
+	return cpu.aevum_cpu_observe(machine.cpu_state, .Clocks)
 }
 
 inspect :: proc(machine: ^Machine) -> State {
 	state := machine.cpu_state
 	result := State{
-		micro_pc = u32(cpu.cons32_cpu_observe(state, .Micro_PC)),
-		phase = cpu.Phase(cpu.cons32_cpu_observe(state, .Phase)),
+		micro_pc = u32(cpu.aevum_cpu_observe(state, .Micro_PC)),
+		phase = cpu.Phase(cpu.aevum_cpu_observe(state, .Phase)),
 		clocks = clock_count(machine),
-		fault = cpu.Fault(cpu.cons32_cpu_observe(state, .Fault)),
-		flags = u32(cpu.cons32_cpu_observe(state, .Flags)),
-		instruction = cpu.cons32_cpu_observe(state, .Instruction),
-		a_operand = u32(cpu.cons32_cpu_observe(state, .A_Operand)),
-		m_operand = u32(cpu.cons32_cpu_observe(state, .M_Operand)),
-		dispatch_index = u32(cpu.cons32_cpu_observe(state, .Dispatch_Index)),
-		return_depth = u32(cpu.cons32_cpu_observe(state, .Return_Depth)),
+		fault = cpu.Fault(cpu.aevum_cpu_observe(state, .Fault)),
+		flags = u32(cpu.aevum_cpu_observe(state, .Flags)),
+		instruction = cpu.aevum_cpu_observe(state, .Instruction),
+		a_operand = u32(cpu.aevum_cpu_observe(state, .A_Operand)),
+		m_operand = u32(cpu.aevum_cpu_observe(state, .M_Operand)),
+		dispatch_index = u32(cpu.aevum_cpu_observe(state, .Dispatch_Index)),
+		return_depth = u32(cpu.aevum_cpu_observe(state, .Return_Depth)),
 		bus = bus_report(machine),
 		native = {
 			npc = observe(state, .NPC),
@@ -265,8 +265,8 @@ inspect :: proc(machine: ^Machine) -> State {
 			nos = observe(state, .NOS),
 			buffered = observe(state, .Buffered),
 			prefetched = observe(state, .Prefetched),
-			mode = cpu.cons32_cpu_observe(state, .Native_Mode) != 0,
-			dispatches = cpu.cons32_cpu_observe(state, .Native_Count),
+			mode = cpu.aevum_cpu_observe(state, .Native_Mode) != 0,
+			dispatches = cpu.aevum_cpu_observe(state, .Native_Count),
 			ds_limit = observe(state, .DS_Limit),
 			ds_base = observe(state, .DS_Base),
 			rs_limit = observe(state, .RS_Limit),
@@ -285,20 +285,20 @@ inspect :: proc(machine: ^Machine) -> State {
 			length = observe(state, .Native_Length),
 			operand = observe(state, .Native_Operand),
 			operand_valid = observe(state, .Native_Operand_Valid) != 0,
-			fault_vector = cpu.cons32_cpu_observe(state, .Fault_Vector) != 0,
-			ie = cpu.cons32_cpu_observe(state, .IE) != 0,
+			fault_vector = cpu.aevum_cpu_observe(state, .Fault_Vector) != 0,
+			ie = cpu.aevum_cpu_observe(state, .IE) != 0,
 		},
 	}
 	for index in 0..<cpu.SCRATCH_WORDS {
-		result.a[index] = cpu.cons32_cpu_read_scratch(state, .A, u32(index))
-		result.m[index] = cpu.cons32_cpu_read_scratch(state, .M, u32(index))
+		result.a[index] = cpu.aevum_cpu_read_scratch(state, .A, u32(index))
+		result.m[index] = cpu.aevum_cpu_read_scratch(state, .M, u32(index))
 	}
 	return result
 }
 
 @(private)
 observe :: proc(state: rawptr, signal: cpu.Signal) -> u32 {
-	return u32(cpu.cons32_cpu_observe(state, signal))
+	return u32(cpu.aevum_cpu_observe(state, signal))
 }
 
 // Fills the caller's buffer with count words of a scratchpad bank starting at start. It fails
@@ -314,7 +314,7 @@ read_scratch :: proc(
 		return nil, false
 	}
 	for index in 0..<count {
-		buffer[index] = cpu.cons32_cpu_read_scratch(machine.cpu_state, bank, start + index)
+		buffer[index] = cpu.aevum_cpu_read_scratch(machine.cpu_state, bank, start + index)
 	}
 	return buffer[:count], true
 }
@@ -337,7 +337,7 @@ step_micro :: proc(
 @(private)
 bus_request :: proc(machine: ^Machine) -> Bus_Request {
 	request: Bus_Request
-	request.command = cpu.cons32_cpu_bus_request(
+	request.command = cpu.aevum_cpu_bus_request(
 		machine.cpu_state, &request.address, &request.data, &request.lanes, &request.waited,
 	)
 	return request

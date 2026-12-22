@@ -25,7 +25,7 @@ module mister_machine_test;
 	tri [15:0] dq;
 	wire [31:0] architectural_a2 = machine.one_list.soc.cpu.a_valid[2] ? machine.one_list.soc.cpu.a_regs[2] : 32'd0;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(15), .SOUND_BITS(15), .ROM_BITS(8), .WITH_WAIT(1)) machine (
+	aevum_machine #(.RAM_BITS(15), .SOUND_BITS(15), .ROM_BITS(8), .WITH_WAIT(1)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.CHIP(0), .RAM_BITS(17)) chip0 (.*);

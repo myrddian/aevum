@@ -21,8 +21,8 @@ private build of the same library with `GFX_SEQ_QUEUE_TRIAL=1` in its queue back
 Both runs use the same kernel, system disk contents and guest ABI.
 
 ```sh
-make build/cons32-mcp build/kernel.c32n build/cons32cc build/cons32-ld \
-    build/cons32-disk build/system.img build/libc.o build/libgfx.o
+make build/aevum-mcp build/kernel.c32n build/aevumcc build/aevum-ld \
+    build/aevum-disk build/system.img build/libc.o build/libgfx.o
 sh tests/benchmarks/sequencer-gfx.sh > gfx-queue.tsv
 ```
 

@@ -46,7 +46,7 @@ static void run_frame(uint8_t *state)
     uint32_t committed = gfx2_reg(state, COMMIT_COST);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_COST) == committed);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static uint8_t pixel(uint8_t *state, uint32_t x, uint32_t y)

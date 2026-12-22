@@ -4,12 +4,12 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBGFX_V2_INTERNAL_H
-#define CONS32_LIBGFX_V2_INTERNAL_H
+#ifndef AEVUM_LIBGFX_V2_INTERNAL_H
+#define AEVUM_LIBGFX_V2_INTERNAL_H
 
 /* The V2 driver's core (spec/abi/libgfx-v3-frames.md), included by internal.h after its types:
  * the layout of the working set, the commit span and the fences. Only the v2_*.c files reach the
- * device, through <cons32_gfx2.h>. */
+ * device, through <aevum_gfx2.h>. */
 
 bool gfx2_target_allowed(void);
 
@@ -80,7 +80,7 @@ void gfx2_lease_open(void);
 void gfx2_lease_close(void);
 void gfx2_reclaim_scene(void);
 bool gfx2_lease_busy(void);
-Cons32DeviceStatus gfx2_owner_slot(bool sleeps);
+AevumDeviceStatus gfx2_owner_slot(bool sleeps);
 void gfx2_rowtabs_forget(void);
 void gfx2_slot_write(uint32_t slot, const uint32_t *words);
 bool gfx2_gate_armed(uint32_t part, uint32_t *stamp);
@@ -89,13 +89,13 @@ void gfx2_gate_disarm(uint32_t part);
 void gfx2_gate_flip(uint32_t part);
 
 /* v2_commit.c: gfx2_commit is the commit span, the wait for its copy window and the PENDING
- * span. It returns CONS32_DEVICE_BUSY, changing nothing, when a window is open and the caller
- * has interrupts off, and CONS32_DEVICE_IO for a refused list, with the part's gate disarmed.
+ * span. It returns AEVUM_DEVICE_BUSY, changing nothing, when a window is open and the caller
+ * has interrupts off, and AEVUM_DEVICE_IO for a refused list, with the part's gate disarmed.
  * gfx2_commit_start is the first span alone and gfx2_commit_settle the second, which returns
- * CONS32_DEVICE_PENDING while the window is open: the pair never sleeps. */
-Cons32DeviceStatus gfx2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
-Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *stamp);
-Cons32DeviceStatus gfx2_commit_settle(void);
+ * AEVUM_DEVICE_PENDING while the window is open: the pair never sleeps. */
+AevumDeviceStatus gfx2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
+AevumDeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *stamp);
+AevumDeviceStatus gfx2_commit_settle(void);
 
 /* v2_fence.c: whether the frame that runs a stamp has started or is published, the waits, and
  * the frame calls under the V2 driver. */
@@ -107,26 +107,26 @@ bool gfx2_list_error(uint32_t status, uint32_t stamp);
 void gfx2_fences_note(void);
 void gfx2_fences_observe(uint32_t published, uint32_t started);
 bool gfx2_submit_once(uint32_t part, uint32_t flip, uint32_t *result);
-Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms);
-Cons32DeviceStatus gfx2_idle(void);
-void gfx2_frame_status(Cons32GfxFrame *out);
+AevumDeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms);
+AevumDeviceStatus gfx2_idle(void);
+void gfx2_frame_status(AevumGfxFrame *out);
 
 /* Yield for a slot when scheduling is possible. Preserve the masked caller's BUSY path. */
 #define GFX2_WAIT_HINT()                                                                           \
-    (gfx2_state.settling || (GFX_CAN_SLEEP() && gfx2_slot_busy()) ? CONS32_GFX_WAIT_NONE   \
-                                                                          : CONS32_GFX_WAIT_FRAME)
+    (gfx2_state.settling || (GFX_CAN_SLEEP() && gfx2_slot_busy()) ? AEVUM_GFX_WAIT_NONE   \
+                                                                          : AEVUM_GFX_WAIT_FRAME)
 
 /* v2_session.c: sessions under the V2 driver. gfx2_open and gfx2_close begin the operation that
  * gfx_step finishes, as gfx_open_begin and gfx_close_begin do, and gfx2_present_begin and
  * gfx2_frame_begin are gfx_present_begin and gfx_wait_frame_begin after their shared checks.
  * gfx2_present is the blocking present. gfx2_route_current is gfx_epoch_current: false once a
  * GRAPHICS_RELEASE or a changed RASTER or MODE has taken the display from the session. */
-Cons32DeviceStatus gfx2_open(uint32_t mode);
-Cons32DeviceStatus gfx2_close(void);
-Cons32DeviceStatus gfx2_present_begin(void);
-Cons32DeviceStatus gfx2_present(uint32_t *fence);
-Cons32DeviceStatus gfx2_frame_begin(void);
-Cons32DeviceStatus gfx2_session_step(void);
+AevumDeviceStatus gfx2_open(uint32_t mode);
+AevumDeviceStatus gfx2_close(void);
+AevumDeviceStatus gfx2_present_begin(void);
+AevumDeviceStatus gfx2_present(uint32_t *fence);
+AevumDeviceStatus gfx2_frame_begin(void);
+AevumDeviceStatus gfx2_session_step(void);
 bool gfx2_route_current(void);
 /* v2_sync.c: the direct session's page sync (ruling F6): what the batch drew on the raster, the
  * box its next owner part copies from the front page first, and a flush's effect on both. */
@@ -161,24 +161,24 @@ bool gfx2_copy_program(Gfx2Copies *copies, const Gfx2SurfaceKey *keys, uint32_t 
 /* v2_batch.c: the drawing recorded since the last flush. gfx2_reserve opens the batch, waiting
  * for the earlier flush to start, and makes room for `transfers` commands of `cost` edges in all,
  * flushing a full batch without a flip (ruling F8). Where it would wait and cannot (`sleeps` is
- * false, or interrupts are off) it returns CONS32_DEVICE_BUSY, as it does for more than an empty
- * batch holds, and CONS32_DEVICE_CONFLICT once the display is lost. gfx2_append adds one transfer
+ * false, or interrupts are off) it returns AEVUM_DEVICE_BUSY, as it does for more than an empty
+ * batch holds, and AEVUM_DEVICE_CONFLICT once the display is lost. gfx2_append adds one transfer
  * with its reserved charge. gfx2_record reserves one transfer and appends it.
  * gfx2_surface gives the slot, 3 to 15, of a surface for this batch, and 0 when
  * none is left: the caller flushes with gfx2_flush_full and asks again. gfx2_cost is an upper
  * bound of a transfer's edges, 1 + 32 + 8 x H + 2 x T, and 0 for an empty one; gfx2_charge adds
  * its share of the frame's memory term, and is what gfx2_reserve counts. gfx2_flush closes
  * the batch and commits the owner part; gfx2_flush_step is the same for a step, which never
- * sleeps: CONS32_DEVICE_BUSY asks for another step. */
-Cons32DeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps);
-Cons32DeviceStatus gfx2_record(const Gfx2Transfer *transfer);
+ * sleeps: AEVUM_DEVICE_BUSY asks for another step. */
+AevumDeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps);
+AevumDeviceStatus gfx2_record(const Gfx2Transfer *transfer);
 void gfx2_append(const Gfx2Transfer *transfer, uint32_t charge);
 uint32_t gfx2_surface(const GfxSurface *surface, uint32_t format);
 /* gfx2_record_on reserves one transfer and gives its operands their slots in the same batch,
  * then appends it: `source` and `destination` are the surfaces, or NULL for the slot the
  * transfer already carries. A raster surface is a window of the back page, and the whole page is
  * slot 1. gfx2_batch_id tells the open batch from the others, and is 0 while none is open. */
-Cons32DeviceStatus gfx2_record_on(Gfx2Transfer *transfer, const GfxSurface *source,
+AevumDeviceStatus gfx2_record_on(Gfx2Transfer *transfer, const GfxSurface *source,
                                   const GfxSurface *destination, bool sleeps);
 uint32_t gfx2_batch_id(void);
 /* Whether the open batch has a surface at this VRAM address, and whether a flushed batch whose
@@ -189,16 +189,16 @@ bool gfx2_flight_names(uint32_t base, uint32_t *stamp);
  * GFX2_OWNER_SURFACES each. */
 void gfx2_flight_note(uint32_t stamp, const uint32_t *bases, uint32_t count);
 void gfx2_flight_reset(void);
-Cons32DeviceStatus gfx2_flush(uint32_t flags, uint32_t *fence);
-Cons32DeviceStatus gfx2_flush_step(uint32_t flags, uint32_t *fence);
-Cons32DeviceStatus gfx2_flush_full(bool sleeps);
+AevumDeviceStatus gfx2_flush(uint32_t flags, uint32_t *fence);
+AevumDeviceStatus gfx2_flush_step(uint32_t flags, uint32_t *fence);
+AevumDeviceStatus gfx2_flush_full(bool sleeps);
 void gfx2_batch_reset(void);
 /* For the scene (v2_scene.c): the transfers the open batch holds, 0 with none open;
  * gfx2_batch_commit, which closes the owner part and commits `part`, GFX2_PART_OWNER or
  * GFX2_PART_BOTH, as a flush does; and gfx2_batch_close, after a commit of the scene part alone,
  * so that the next batch waits for that frame to start. */
 uint32_t gfx2_batch_count(void);
-Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, uint32_t *stamp);
+AevumDeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, uint32_t *stamp);
 void gfx2_batch_close(void);
 /* v2_cost.c: the two figures above, and a descriptor's signed 16-bit field. */
 int32_t gfx2_signed_half(uint32_t value);
@@ -208,74 +208,74 @@ uint32_t gfx2_charge(const Gfx2Transfer *transfer);
 /* v2_fill.c: filled drawing. Each is the call after its shared checks and clipping: a fill, a
  * rectangle outline, a rectangle begun for gfx_step, its step, and the buffered bands.
  * gfx2_window is the role-1 window surface of a clip, or slot 1 for the whole page. */
-Cons32DeviceStatus gfx2_fill(const GfxBox *clipped, uint32_t color);
-Cons32DeviceStatus gfx2_rectangle_begin(uint32_t kind, const GfxBox *original,
+AevumDeviceStatus gfx2_fill(const GfxBox *clipped, uint32_t color);
+AevumDeviceStatus gfx2_rectangle_begin(uint32_t kind, const GfxBox *original,
                                         const GfxBox *clipped, uint32_t color);
-Cons32DeviceStatus gfx2_raster_step(void);
-Cons32DeviceStatus gfx2_bands(const Cons32GfxBand *bands, uint32_t count);
+AevumDeviceStatus gfx2_raster_step(void);
+AevumDeviceStatus gfx2_bands(const AevumGfxBand *bands, uint32_t count);
 GfxSurface gfx2_window_surface(const GfxBox *clip);
 uint32_t gfx2_window(const GfxBox *clip);
 
 /* v2_step.c: a drawing call that waits for the batch, as a GFX_DRAW2 operation. The caller sets
  * the job up and gfx2_draw_start runs its first step. The steps below record the call or return
- * CONS32_DEVICE_BUSY, and never sleep. */
-Cons32DeviceStatus gfx2_draw_start(void);
-Cons32DeviceStatus gfx2_draw_step(void);
+ * AEVUM_DEVICE_BUSY, and never sleep. */
+AevumDeviceStatus gfx2_draw_start(void);
+AevumDeviceStatus gfx2_draw_step(void);
 
 /* v2_line.c, v2_blit.c and v2_raster_copy.c: each is the call after its shared checks. */
-Cons32DeviceStatus gfx2_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color);
-Cons32DeviceStatus gfx2_line_step(void);
-Cons32DeviceStatus gfx2_blit_begin(const GfxSurface *source, const GfxSurface *destination,
+AevumDeviceStatus gfx2_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color);
+AevumDeviceStatus gfx2_line_step(void);
+AevumDeviceStatus gfx2_blit_begin(const GfxSurface *source, const GfxSurface *destination,
                                    const GfxBox *box, int32_t source_x, int32_t source_y,
                                    bool keyed, uint32_t key);
-Cons32DeviceStatus gfx2_blit_step(void);
-Cons32DeviceStatus gfx2_expand(const GfxExpand *e, int32_t x, int32_t y, uint32_t w, uint32_t h);
-Cons32DeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source, uint32_t stride,
+AevumDeviceStatus gfx2_blit_step(void);
+AevumDeviceStatus gfx2_expand(const GfxExpand *e, int32_t x, int32_t y, uint32_t w, uint32_t h);
+AevumDeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source, uint32_t stride,
                                     uint32_t width, uint32_t height);
 
 /* v2_text.c: raster text. gfx2_text_begin is gfx_text_begin after its checks and clipping,
  * gfx2_text_step the session's text step, which takes a glyph and records the string with the
  * last, and gfx2_text_finish the rest of gfx_text, which has every glyph at hand. */
-Cons32DeviceStatus gfx2_text_begin(const GfxBox *text, const GfxBox *clipped, uint32_t length,
+AevumDeviceStatus gfx2_text_begin(const GfxBox *text, const GfxBox *clipped, uint32_t length,
                                    uint32_t color, uint32_t background);
-Cons32DeviceStatus gfx2_text_step(const uint8_t *slice);
-Cons32DeviceStatus gfx2_text_finish(const uint8_t *glyphs);
+AevumDeviceStatus gfx2_text_step(const uint8_t *slice);
+AevumDeviceStatus gfx2_text_finish(const uint8_t *glyphs);
 
 /* v2_upload.c: uploads through the window, in chunks of at most 1,024 bytes. `vram` and `length`
  * are multiples of 4. gfx2_upload sends the range and gives the bytes written. It sleeps while
  * the window is busy (OPEN results 1 and 2) and, for a locked destination (4), until the frame in
- * flight is published; where it cannot sleep it returns CONS32_DEVICE_BUSY. A lock that cannot
- * clear is CONS32_GFX_REFUSED, a bad range (3) CONS32_DEVICE_IO and a refused push
- * CONS32_DEVICE_REFUSED. gfx2_upload_step sends one chunk and never sleeps. gfx2_upload_rows
+ * flight is published; where it cannot sleep it returns AEVUM_DEVICE_BUSY. A lock that cannot
+ * clear is AEVUM_GFX_REFUSED, a bad range (3) AEVUM_DEVICE_IO and a refused push
+ * AEVUM_DEVICE_REFUSED. gfx2_upload_step sends one chunk and never sleeps. gfx2_upload_rows
  * uploads rows `stride` apart in RAM to rows `pitch` apart, zero-padded. gfx2_uploads_drained is
  * OK when no upload is open or draining. gfx2_upload_direct tells bytes a block store can read
  * in place. The gfx2_pack_ calls fill one chunk piece by piece. */
-Cons32DeviceStatus gfx2_upload(uint32_t vram, const uint8_t *bytes, uint32_t length,
+AevumDeviceStatus gfx2_upload(uint32_t vram, const uint8_t *bytes, uint32_t length,
                                uint32_t *done);
-Cons32DeviceStatus gfx2_upload_step(uint32_t vram, const uint8_t *bytes, uint32_t length);
-Cons32DeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32_t stride,
+AevumDeviceStatus gfx2_upload_step(uint32_t vram, const uint8_t *bytes, uint32_t length);
+AevumDeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32_t stride,
                                     uint32_t width, uint32_t rows, uint32_t pitch);
-Cons32DeviceStatus gfx2_uploads_drained(void);
+AevumDeviceStatus gfx2_uploads_drained(void);
 void gfx2_upload_init(void);
 bool gfx2_upload_direct(const uint8_t *bytes, uint32_t length);
 void gfx2_pack_begin(uint32_t vram);
 uint32_t gfx2_pack_room(void);
 void gfx2_pack_add(const uint8_t *bytes, uint32_t count, uint32_t zeros);
-Cons32DeviceStatus gfx2_pack_send(bool sleeps);
+AevumDeviceStatus gfx2_pack_send(bool sleeps);
 
 /* v2_pages.c: the upload locks, through the kernel's page tracker (kernel v15, a prototype).
  * gfx2_commit_write is every COMMIT the library makes, in its commit span after the last
  * working-set write, and returns COMMIT_SEQ. gfx2_upload_open is every OPEN, with interrupts off:
  * the device's result, or 4 with no OPEN for a range a live set holds. gfx2_upload_result is
  * that result again. gfx2_pages_probe is for probes only; its counters are kernel v15's. */
-#define GFX2_PAGES_CHECKS CONS32_LOCKS_CHECKS
-#define GFX2_PAGES_SKIPPED CONS32_LOCKS_SKIPPED
-#define GFX2_PAGES_MISSED CONS32_LOCKS_MISSED
-#define GFX2_PAGES_CONFIRMED CONS32_LOCKS_CONFIRMED
-#define GFX2_PAGES_FALSE_BLOCKS CONS32_LOCKS_FALSE_BLOCKS
-#define GFX2_PAGES_UNKNOWN CONS32_LOCKS_UNKNOWN
-#define GFX2_PAGES_LOSTS CONS32_LOCKS_LOSTS
-#define GFX2_PAGE_STATS CONS32_LOCKS_STATS
+#define GFX2_PAGES_CHECKS AEVUM_LOCKS_CHECKS
+#define GFX2_PAGES_SKIPPED AEVUM_LOCKS_SKIPPED
+#define GFX2_PAGES_MISSED AEVUM_LOCKS_MISSED
+#define GFX2_PAGES_CONFIRMED AEVUM_LOCKS_CONFIRMED
+#define GFX2_PAGES_FALSE_BLOCKS AEVUM_LOCKS_FALSE_BLOCKS
+#define GFX2_PAGES_UNKNOWN AEVUM_LOCKS_UNKNOWN
+#define GFX2_PAGES_LOSTS AEVUM_LOCKS_LOSTS
+#define GFX2_PAGE_STATS AEVUM_LOCKS_STATS
 uint32_t gfx2_commit_write(void);
 uint32_t gfx2_upload_open(uint32_t vram, uint32_t bytes);
 uint32_t gfx2_upload_result(void);
@@ -297,23 +297,23 @@ typedef struct {
     bool sourced; /* a COPY, KEY or EXPAND, which has a source surface */
 } Gfx2QueueEntry;
 
-bool gfx2_queue_entry(const Cons32GfxBlit *blit, uint32_t op, Gfx2QueueEntry *entry, bool *drawn);
-Cons32DeviceStatus gfx2_queue_record(const Gfx2QueueEntry *entry);
+bool gfx2_queue_entry(const AevumGfxBlit *blit, uint32_t op, Gfx2QueueEntry *entry, bool *drawn);
+AevumDeviceStatus gfx2_queue_record(const Gfx2QueueEntry *entry);
 
 /* v2_queue.c: the queue calls after their shared checks. gfx2_queue_feed appends the submitted
  * entries that no batch has yet to the batch just taken, gfx2_queue_pump commits the batch that
  * the driver owes a queue, and neither sleeps. gfx2_queue_drain waits until every entry is in a
- * batch, or returns CONS32_DEVICE_BUSY where it cannot wait: a flush begins with it, so its fence
+ * batch, or returns AEVUM_DEVICE_BUSY where it cannot wait: a flush begins with it, so its fence
  * is the last frame of a queue that was spread over several (ruling L6). gfx2_queue_wait is
  * gfx_frame_wait, which pumps first. */
-Cons32DeviceStatus gfx2_queue_begin(void);
-Cons32DeviceStatus gfx2_queue_add(const Cons32GfxBlit *blit, uint32_t op);
-Cons32DeviceStatus gfx2_queue_submit(uint32_t flags);
-Cons32DeviceStatus gfx2_queue_feed(void);
+AevumDeviceStatus gfx2_queue_begin(void);
+AevumDeviceStatus gfx2_queue_add(const AevumGfxBlit *blit, uint32_t op);
+AevumDeviceStatus gfx2_queue_submit(uint32_t flags);
+AevumDeviceStatus gfx2_queue_feed(void);
 bool gfx2_queue_feeding(void);
 void gfx2_queue_pump(void);
-Cons32DeviceStatus gfx2_queue_drain(bool sleeps);
-Cons32DeviceStatus gfx2_queue_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);
+AevumDeviceStatus gfx2_queue_drain(bool sleeps);
+AevumDeviceStatus gfx2_queue_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);
 void gfx2_queue_reset(void);
 
 /* v2_stage.c: a word-aligned extent of raster staging for the open batch, or 0 when the batch
@@ -325,9 +325,9 @@ void gfx2_stage_reset(void);
  * gfx2_bitmap_idle is gfx_bitmap_free's wait, for the bitmap at a VRAM address. */
 uint32_t gfx2_heap_base(void);
 uint32_t gfx2_heap_bytes(void);
-Cons32DeviceStatus gfx2_bitmap_idle(uint32_t base);
-Cons32DeviceStatus gfx2_bitmap_upload(const uint8_t *bytes);
-Cons32DeviceStatus gfx2_bitmap_upload_step(const uint8_t *slice);
+AevumDeviceStatus gfx2_bitmap_idle(uint32_t base);
+AevumDeviceStatus gfx2_bitmap_upload(const uint8_t *bytes);
+AevumDeviceStatus gfx2_bitmap_upload_step(const uint8_t *slice);
 
 #include "v2_scene.h"
 

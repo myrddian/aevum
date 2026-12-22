@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -156,9 +156,9 @@ static bool run_stream(uint32_t mode)
     RESULT[BUFFER_1] = slot_base[1];
     RESULT[BUFFER_BYTES] = pages * 4096u * (mode == PIPELINE ? 2u : 1u);
     RESULT[PHASE] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    (void)*CONS32_MAILBOX_RECEIVE;
+    (void)*AEVUM_MAILBOX_RECEIVE;
     RESULT[PHASE] = RUNNING;
     started = TimeEdges();
     bool valid = mode == PIPELINE ? pipeline() : serial(mode);

@@ -13,9 +13,9 @@ module handoff;
 	wire [63:0] word_data;
 	int cycles, count, controls, dispatches;
 	wire ready=cycles%11!=3;
-	cons32_native_loader #(.IMAGE_VERSION(7)) loader(.clk,.cold(reset),.initialized(1'b1),.download(native_dl),
+	aevum_native_loader #(.IMAGE_VERSION(7)) loader(.clk,.cold(reset),.initialized(1'b1),.download(native_dl),
 		.wr,.ready,.file_address,.file_data,.stall,.hold_cpu,.request,.address,.data,.lanes);
-	cons32_download #(.IMAGE_VERSION(4)) micro(.clk,.reset,.download(micro_dl),.wr,.accepted(1'b1),
+	aevum_download #(.IMAGE_VERSION(4)) micro(.clk,.reset,.download(micro_dl),.wr,.accepted(1'b1),
 		.address(file_address),.data(file_data),.loaded,.control_we(cw),.dispatch_we(dw),
 		.program_addr(index),.program_data(word_data));
 	bit buffer_wr, selected;
@@ -29,7 +29,7 @@ module handoff;
 	wire [9:0] sd_rd,sd_wr;
 	wire read_failed,read_done;
 	wire [2:0] refusal;
-	cons32_disk disk(.clk,.clk_mem,.reset,.advance(1'b1),.selected,.list_start(1'b0),
+	aevum_disk disk(.clk,.clk_mem,.reset,.advance(1'b1),.selected,.list_start(1'b0),
 		.list_target(0),.idle(),.read_done,.read_failed,.cmd,.offset,.lanes(4'hf),
 		.data(value),.q,.refusal,.irq_event(),.mount,.readonly_image(1'b1),.image_bytes(64'd33554432),
 		.sd_lba,.sd_rd,.sd_wr,.ack,.buffer_wr,.buffer_addr,.buffer_data,.buffer_q());

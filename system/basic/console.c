@@ -6,7 +6,7 @@
 
 #include "media.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -62,11 +62,11 @@ static void erase_char(void)
     int x, y, width;
     ConWhere(&x, &y);
     if (x > 0) {
-        cons32_puts("\b \b");
+        aevum_puts("\b \b");
     } else if (y > 0) {
         ConSize(&width, NULL);
         ConGoto(width - 1, y - 1);
-        cons32_putc(' ');
+        aevum_putc(' ');
         ConGoto(width - 1, y - 1);
     }
 }
@@ -81,7 +81,7 @@ bool read_line(char *line, const char **error)
         if (c < 0 || c == '\n' || c == '\r' || c == 27 || c == 3) {
             line[length] = 0;
             if (echo) {
-                cons32_putc('\n');
+                aevum_putc('\n');
             }
             if (c == 27 || c == 3) {
                 *error = "Break";
@@ -103,7 +103,7 @@ bool read_line(char *line, const char **error)
         } else if (c == '\t' || (c >= ' ' && c <= '~')) {
             line[length++] = c == '\t' ? ' ' : c;
             if (echo) {
-                cons32_putc(line[length - 1]);
+                aevum_putc(line[length - 1]);
             }
         } else {
             *error = "Expected ASCII text";

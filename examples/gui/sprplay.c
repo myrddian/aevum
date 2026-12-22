@@ -6,8 +6,8 @@
 
 /* A small game loop for PIXEL exports. Compile with LIBGFX and libc.
  * Run SPRPLAY /WORK/HERO.SPR after saving and exporting in the editor. */
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -76,7 +76,7 @@ static bool setup(void)
     };
     expand();
     for (uint32_t i = 0; i < 16; i++) {
-        if (gfx_palette_set(i, palette[i]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(i, palette[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -119,9 +119,9 @@ static bool play(void)
         }
         x = move(x, arrows[0] - arrows[1], 320 - art.side);
         y = move(y, arrows[2] - arrows[3], 240 - art.side);
-        if (gfx_fill(0, 0, 640, 480, 0) != CONS32_DEVICE_OK ||
-            gfx_raster_copy(2 * x, 2 * y, (const uint8_t *)pixels[frame], side, side, side) != CONS32_DEVICE_OK ||
-            gfx_present(NULL) != CONS32_DEVICE_OK) {
+        if (gfx_fill(0, 0, 640, 480, 0) != AEVUM_DEVICE_OK ||
+            gfx_raster_copy(2 * x, 2 * y, (const uint8_t *)pixels[frame], side, side, side) != AEVUM_DEVICE_OK ||
+            gfx_present(NULL) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -134,11 +134,11 @@ int main(int argc, char **argv)
         Print("Save and export in PIXEL first. Try sprplay /WORK/HERO.SPR\n");
         return 1;
     }
-    if (gfx_open(CONS32_GFX_BUFFERED_640, 0) != CONS32_DEVICE_OK) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0) != AEVUM_DEVICE_OK) {
         return 2;
     }
     bool ok = setup() && play();
-    return gfx_close() == CONS32_DEVICE_OK && ok ? 0 : 3;
+    return gfx_close() == AEVUM_DEVICE_OK && ok ? 0 : 3;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

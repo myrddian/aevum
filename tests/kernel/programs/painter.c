@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* PAINTER, for tests/integration/gui/pixels.sh and make bench-gui: a LIBGFX DEFAULT program for a
  * GUI pixel pane (spec/abi/libgfx-v2.md), which opens a pane session on its pixel console. It sets
@@ -43,12 +43,12 @@ static int32_t paint(int32_t w, int32_t h)
     for (y = 0; y < h; y += PAINTER_BLOCK) {
         for (x = 0; x < w; x += PAINTER_BLOCK) {
             index = PAINTER_FIRST + (uint32_t)(x / PAINTER_BLOCK % 4 + 4 * (y / PAINTER_BLOCK % 2));
-            if (gfx_fill(x, y, PAINTER_BLOCK, PAINTER_BLOCK, index) != CONS32_DEVICE_OK) {
+            if (gfx_fill(x, y, PAINTER_BLOCK, PAINTER_BLOCK, index) != AEVUM_DEVICE_OK) {
                 return 0;
             }
         }
     }
-    return gfx_present(NULL) == CONS32_DEVICE_OK;
+    return gfx_present(NULL) == AEVUM_DEVICE_OK;
 }
 
 /* The theme's colours: stripe i of 16 is index i. */
@@ -57,11 +57,11 @@ static int32_t swatch(int32_t w, int32_t h)
     int32_t i;
 
     for (i = 0; i < 16; i++) {
-        if (gfx_fill(i * w / 16, 0, (uint32_t)(w / 16), (uint32_t)h, (uint32_t)i) != CONS32_DEVICE_OK) {
+        if (gfx_fill(i * w / 16, 0, (uint32_t)(w / 16), (uint32_t)h, (uint32_t)i) != AEVUM_DEVICE_OK) {
             return 0;
         }
     }
-    return gfx_present(NULL) == CONS32_DEVICE_OK;
+    return gfx_present(NULL) == AEVUM_DEVICE_OK;
 }
 
 /* Bench-gui: the whole surface painted once, then marked changed and presented every frame
@@ -69,7 +69,7 @@ static int32_t swatch(int32_t w, int32_t h)
  * not this program's drawing interleaved with it. */
 static int32_t animate(int32_t w, int32_t h)
 {
-    Cons32GfxRect all = {0, 0, 0, 0};
+    AevumGfxRect all = {0, 0, 0, 0};
 
     all.width = (uint32_t)w;
     all.height = (uint32_t)h;
@@ -89,8 +89,8 @@ int main(int argc, char **argv)
     uint32_t e;
     uint32_t i;
 
-    if (gfx_open(CONS32_GFX_DEFAULT, 0) != CONS32_DEVICE_OK || ConSurface(0, NULL, &w, &h) != 0) {
-        cons32_print("PAINTER no pane\n");
+    if (gfx_open(AEVUM_GFX_DEFAULT, 0) != AEVUM_DEVICE_OK || ConSurface(0, NULL, &w, &h) != 0) {
+        aevum_print("PAINTER no pane\n");
         return 1;
     }
     for (i = 0; i < PAINTER_COLOURS; i++) {
@@ -101,7 +101,7 @@ int main(int argc, char **argv)
         return animate(w, h);
     }
     if (!(argc > 1 && argv[1][0] == 'S' ? swatch(w, h) : paint(w, h))) {
-        cons32_print("PAINTER paint failed\n");
+        aevum_print("PAINTER paint failed\n");
         return 1;
     }
     for (;;) {

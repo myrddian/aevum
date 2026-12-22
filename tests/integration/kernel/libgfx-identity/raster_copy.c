@@ -26,7 +26,7 @@ static void paint(uint32_t seed)
 
 static int32_t small(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     OK(identity_palette());
     paint(7);
     OK(gfx_fill(0, 0, 1024, 768, 1));
@@ -37,7 +37,7 @@ static int32_t small(void)
     OK(gfx_raster_copy(520, 100, image + 2, 308, 300, 200));
     OK(gfx_raster_copy(0, 400, image, 1024, 1024, 300));
     OK(gfx_raster_copy(30, 30, image, 64, 0, 9));
-    IS(gfx_raster_copy(1000, 0, image, 64, 37, 5), CONS32_DEVICE_INVALID);
+    IS(gfx_raster_copy(1000, 0, image, 64, 37, 5), AEVUM_DEVICE_INVALID);
     OK(identity_show(1));
     OK(gfx_close());
     return 0;
@@ -45,7 +45,7 @@ static int32_t small(void)
 
 static int32_t page(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     paint(91);
     OK(gfx_raster_copy(0, 0, image, 640, 640, 480));
     OK(gfx_fill(10, 10, 20, 20, 0xEE));
@@ -56,15 +56,15 @@ static int32_t page(void)
 
 static int32_t clipped(void)
 {
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     paint(33);
     OK(gfx_fill(0, 0, 640, 480, 2));
     OK(gfx_clip(100, 100, 200, 150));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_raster_copy(50, 60, image + 4, 400, 300, 120));
     OK(gfx_raster_copy(250, 200, image + 7, 123, 100, 100));
     OK(gfx_fill(0, 0, 640, 480, 0x0F));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_clip(0, 0, 640, 480));
     OK(identity_show(3));
     OK(gfx_close());

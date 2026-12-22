@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 TRAP_FRAME_WORDS :: 13
 
@@ -24,8 +24,8 @@ Trap_Frame :: struct {
 // address that is misaligned or does not fit in RAM.
 read_trap_frame :: proc(machine: ^Machine) -> (frame: Trap_Frame, ok: bool) {
 	state := machine.cpu_state
-	address := cpu.cons32_cpu_read_scratch(state, .A, 18)
-	if cpu.cons32_cpu_observe(state, .Native_Mode) == 0 || address == 0 {
+	address := cpu.aevum_cpu_read_scratch(state, .A, 18)
+	if cpu.aevum_cpu_observe(state, .Native_Mode) == 0 || address == 0 {
 		return {}, false
 	}
 	words: [TRAP_FRAME_WORDS]u32
@@ -36,7 +36,7 @@ read_trap_frame :: proc(machine: ^Machine) -> (frame: Trap_Frame, ok: bool) {
 		}
 	}
 	cause: Maybe(u32)
-	if words[1] == 14 && cpu.cons32_cpu_observe(state, .Bus_Profile) == cpu.BUS_PROFILE_V5_1 {
+	if words[1] == 14 && cpu.aevum_cpu_observe(state, .Bus_Profile) == cpu.BUS_PROFILE_V5_1 {
 		value, present := peek_ram_word(machine, address + TRAP_CAUSE_OFFSET)
 		if !present {
 			return {}, false

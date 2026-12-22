@@ -15,14 +15,14 @@ static void start_irq_channel(uint8_t *state, uint32_t channel, uint32_t control
 
 static void sound_irq_latch(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     set_word(state, IRQ_ENABLE_REG, SOUND_IRQ);
     start_irq_channel(state, 0, CH_IRQ);
     start_irq_channel(state, 7, CH_IRQ);
     tick(state, 362);
     expect_word(state, IRQ_PENDING_REG, 0);
     expect_word(state, SOUND_STATUS_REG, 0);
-    assert(cons32_devices_irq(state) == 0);
+    assert(aevum_devices_irq(state) == 0);
 
     /* Acknowledge and clear STATUS in the bus phase of the edge where both channels end. */
     set_word(state, IRQ_ACK_REG, SOUND_IRQ);
@@ -30,11 +30,11 @@ static void sound_irq_latch(uint8_t *state)
     tick(state, 1);
     expect_word(state, IRQ_PENDING_REG, SOUND_IRQ);
     expect_word(state, SOUND_STATUS_REG, 0x81);
-    assert(cons32_devices_irq(state) == 1);
+    assert(aevum_devices_irq(state) == 1);
 
     set_word(state, IRQ_ACK_REG, SOUND_IRQ);
     expect_word(state, SOUND_STATUS_REG, 0x81);
-    assert(cons32_devices_irq(state) == 0);
+    assert(aevum_devices_irq(state) == 0);
     set_word(state, SOUND_STATUS_REG, 0xffffff01);
     expect_word(state, SOUND_STATUS_REG, 0x80);
     tick_frames(state, 1, 1);
@@ -45,28 +45,28 @@ static void sound_irq_latch(uint8_t *state)
 
 static void sound_irq_masked_by_control(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     set_word(state, IRQ_ENABLE_REG, SOUND_IRQ);
     start_irq_channel(state, 0, 0);
     tick(state, 363);
     expect_word(state, CHANNEL(0) + CH_POSITION, 1);
     expect_word(state, SOUND_STATUS_REG, 0);
     expect_word(state, IRQ_PENDING_REG, 0);
-    assert(cons32_devices_irq(state) == 0);
+    assert(aevum_devices_irq(state) == 0);
 }
 
 static void sound_irq_masked_at_controller(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     start_irq_channel(state, 0, CH_IRQ);
     tick(state, 363);
     expect_word(state, SOUND_STATUS_REG, 1);
     expect_word(state, IRQ_PENDING_REG, SOUND_IRQ);
-    assert(cons32_devices_irq(state) == 0);
+    assert(aevum_devices_irq(state) == 0);
     set_word(state, SOUND_STATUS_REG, 1);
     expect_word(state, IRQ_PENDING_REG, SOUND_IRQ);
     set_word(state, IRQ_ENABLE_REG, SOUND_IRQ);
-    assert(cons32_devices_irq(state) == 1);
+    assert(aevum_devices_irq(state) == 1);
 }
 
 void test_sound_irq(uint8_t *state)

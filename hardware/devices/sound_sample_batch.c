@@ -37,7 +37,7 @@ bool sound_channel_batch_word_valid(uint32_t word, uint32_t lanes)
 
 bool sound_channel_batch(uint8_t *state, const uint32_t *words, uint32_t count, uint32_t *invalid)
 {
-    uint32_t staged[CONS32_SOUND_CHANNEL_COUNT][BATCH_SEGMENT_WORDS];
+    uint32_t staged[AEVUM_SOUND_CHANNEL_COUNT][BATCH_SEGMENT_WORDS];
     uint32_t lanes = 0;
     for (uint32_t i = 0; i < count; i++) {
         uint32_t word = words[i];

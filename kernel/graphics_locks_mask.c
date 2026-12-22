@@ -6,7 +6,7 @@
 
 #include "graphics_locks.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* A set's reference mask (spec/devices/mmio-v14-upload.md#vram-pages-and-reference-masks): the
@@ -74,7 +74,7 @@ static uint32_t surface_bytes(uint32_t base, uint32_t size, uint32_t stride, uin
 static void mark_surfaces(uint32_t *mask, uint32_t vram)
 {
     for (uint32_t slot = 1; slot < SURFACE_SLOTS; slot++) {
-        volatile uint32_t *words = CONS32_GFX2_SLOT(slot);
+        volatile uint32_t *words = AEVUM_GFX2_SLOT(slot);
         uint32_t word3 = words[3];
         if (!(word3 & WORD3_VALID) || ((word3 >> 12) & 7u) != 0 ||
             (((word3 >> 4) & 7u) != SPACE_VRAM && !(word3 & WORD3_MANAGED))) {
@@ -90,7 +90,7 @@ static void mark_surfaces(uint32_t *mask, uint32_t vram)
 /* The working set's masks as they stand, into set; its stamp is left to the caller. */
 void graphics_locks_measure(LockSet *set)
 {
-    volatile uint32_t *frame = CONS32_GFX2_SLOT(0);
+    volatile uint32_t *frame = AEVUM_GFX2_SLOT(0);
     uint32_t flags = frame[FRAME_FLAGS];
 
     memset(set->frame, 0, sizeof(set->frame));
@@ -103,7 +103,7 @@ void graphics_locks_measure(LockSet *set)
         mark(set->frame, frame[3], SCENE_PAGE_BYTES);
     }
     memcpy(set->pages, set->frame, sizeof(set->pages));
-    mark_surfaces(set->pages, *CONS32_GFX2_VRAM_SIZE);
+    mark_surfaces(set->pages, *AEVUM_GFX2_VRAM_SIZE);
 }
 
 /* Whether the mask has a page of the range. An upload chunk spans one page, at most two. */

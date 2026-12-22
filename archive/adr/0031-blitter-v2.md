@@ -200,11 +200,11 @@ Both join the owner's measurement list for idle bus edges and DMA.
   - `gfx_blit_mode`, which sets the logic mode;
   - `gfx_line`, which uses hardware lines in buffered 1024 sessions;
   - `gfx_expand`, for 1-bit images at any pixel position;
-  - `gfx_queue_begin`, `gfx_queue_add` and `gfx_queue_submit(flags)`. Flag `CONS32_GFX_AT_VBLANK` is the vertical-blank start.
+  - `gfx_queue_begin`, `gfx_queue_add` and `gfx_queue_submit(flags)`. Flag `AEVUM_GFX_AT_VBLANK` is the vertical-blank start.
 
   These are plain C over the registers. `BlitWait` from ADR 0030 waits for a queue's end.
 - **The logic mode applies on every LIBGFX path** (*ruling* B-R18). Where the CPU draws instead of the Blitter, in direct sessions, for outline rectangles and for lines the Blitter cannot take, it reads and rewrites each destination byte through the same function, so a call's result never depends on which path draws it. XOR rubber-banding in a clipped pane relies on this.
-- **LIBGFX also gains** `gfx_region_set(index, const Cons32GfxRegion *r)` and display-list helpers for the new targets.
+- **LIBGFX also gains** `gfx_region_set(index, const AevumGfxRegion *r)` and display-list helpers for the new targets.
 - **Measuring.** `make bench-video` adds Blitter v2 cases: a full-page expand, 1,000 lines, and a queue of 200 icon blits, each with its Blitter edges and the CPU edges spent issuing it. It is a measurement and never a test.
 
   **Measured** on 2026-11-29 ([perf-log](../research/perf-log.md)), with a hand-packed native program issuing the work:

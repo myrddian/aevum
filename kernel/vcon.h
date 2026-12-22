@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_VCON_H
-#define CONS32_KERNEL_VCON_H
+#ifndef AEVUM_KERNEL_VCON_H
+#define AEVUM_KERNEL_VCON_H
 
 /* Virtual consoles (archive/adr/0027-virtual-consoles.md, spec/abi/kernel-v5.md#virtual-consoles).
  * A console is a grid of text-mode cells, each a CP437 byte and an attribute byte, with its own
@@ -96,7 +96,7 @@ VConsole *vcon_of_task(Task *t);
 VConsole *vcon_open(int32_t width, int32_t height, uint8_t *cells, bool defer);
 void vcon_close(VConsole *c);
 
-/* vcon_grid.c: writes to the grid, and cons32_putc and ConPutAt, which take the lock. */
+/* vcon_grid.c: writes to the grid, and aevum_putc and ConPutAt, which take the lock. */
 uint8_t *vcon_row(const VConsole *c, int32_t y);
 void vcon_aim(VConsole *c);
 bool vcon_new_line(VConsole *c);
@@ -182,7 +182,7 @@ extern __shared int32_t vcon_view_top;
  * more, which the text plane does not display (peripherals v2). */
 #define VCON_CURSOR_WORD(x, y) ((uint32_t)(x) | (((uint32_t)VCON_SCREEN_ROW(y) & 0xFFu) << 8))
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 extern __shared int32_t vcon_seq_row; /* cleared as the sequencer's row completes */
 bool vcon_seq_available(void);
 void vcon_seq_cancel(void);
@@ -201,7 +201,7 @@ void vcon_seq_wait(void);
 #define vcon_write_target() (vcon_caller()->resizing ? vcon_writer() : vcon_caller())
 
 /* Whether the screen waits for a repaint row, so a caller can skip vcon_settle's call. */
-#define VCON_REPAINT_PENDING() (vcon_repaint_row < CONS32_TEXT_ROWS)
+#define VCON_REPAINT_PENDING() (vcon_repaint_row < AEVUM_TEXT_ROWS)
 
 #endif
 

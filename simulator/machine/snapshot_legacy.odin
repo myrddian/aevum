@@ -7,7 +7,7 @@
 package machine
 
 import "core:encoding/endian"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Reading legacy snapshots with shorter CPU and device payloads.
 
@@ -140,7 +140,7 @@ legacy_device_payload :: proc(devices: []byte, version: u8) -> ([]byte, bool) {
 	}
 	copy(payload, devices)
 	if version < 14 {
-		cpu.cons32_video_glyph_reset(&payload[0])
+		cpu.aevum_video_glyph_reset(&payload[0])
 	}
 	if version < 15 {
 		for offset in LEGACY_REGION_SIZES {

@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBG2_IDENTITY_TEXT_H
-#define CONS32_TEST_LIBG2_IDENTITY_TEXT_H
+#ifndef AEVUM_TEST_LIBG2_IDENTITY_TEXT_H
+#define AEVUM_TEST_LIBG2_IDENTITY_TEXT_H
 
-#include <cons32.h>
+#include <aevum.h>
 #include <stdint.h>
 
 /* What the twins of identity_text (plan Task 8) both draw in the 1024 mode: text_g1.c with
@@ -121,7 +121,7 @@ static int32_t text_before_frame(uint32_t index)
 {
     if (index == 5u) {
         for (uint32_t row = 0; row < 16u; row++) {
-            CONS32_FONT_RAM[TEXT_CHANGED * 16u + row] = (uint8_t)(0x81u ^ (row * 0x13u));
+            AEVUM_FONT_RAM[TEXT_CHANGED * 16u + row] = (uint8_t)(0x81u ^ (row * 0x13u));
         }
         return 1;
     }

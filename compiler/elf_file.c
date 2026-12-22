@@ -45,12 +45,12 @@ static void put_ehdr(Buffer *b, uint32_t shoff)
 
     buf_put(b, ident, sizeof ident);
     elf_put_u16(b, 1); /* ET_REL */
-    elf_put_u16(b, E_MACHINE_CONS32);
+    elf_put_u16(b, E_MACHINE_AEVUM);
     elf_put_u32(b, 1); /* EV_CURRENT */
     elf_put_u32(b, 0); /* e_entry */
     elf_put_u32(b, 0); /* e_phoff */
     elf_put_u32(b, shoff);
-    elf_put_u32(b, E_FLAGS_CONS32); /* e_flags */
+    elf_put_u32(b, E_FLAGS_AEVUM); /* e_flags */
     elf_put_u16(b, EHDR_SIZE);
     elf_put_u16(b, 0); /* e_phentsize */
     elf_put_u16(b, 0); /* e_phnum */

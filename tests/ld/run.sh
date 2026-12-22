@@ -6,7 +6,7 @@
 
 # ld tests. Usage: sh tests/ld/run.sh LD CC ELFLINK MONITOR SYMBOLS LIBC
 #
-# LD is build/cons32-ld, CC build/cons32cc, ELFLINK the host test linker, MONITOR the monitor and
+# LD is build/aevum-ld, CC build/aevumcc, ELFLINK the host test linker, MONITOR the monitor and
 # SYMBOLS build/ld-symbols, which prints an object's symbol table (tests/ld/symbols.c), and LIBC
 # build/libc.o, the C library.
 #

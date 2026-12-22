@@ -112,13 +112,13 @@ else
     includes=system/lisp/device
     set -- "$@" system/lisp/device/*.c system/lisp/device/*.HC
 fi
-build/cons32cc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I system/lisp \
+build/aevumcc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I system/lisp \
     -I "$demo" -o "$scratch/runtime.o" "$@"
 set -- "$scratch/runtime.o" "build/compat/lib$graphics.o" build/libsnd.o
 if [ "$flavor" = maze ]; then
     set -- "$@" build/libdraw.o build/libtext.o build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o
 fi
-build/cons32-ld --libc build/libc.o -o "$output" "$@"
+build/aevum-ld --libc build/libc.o -o "$output" "$@"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

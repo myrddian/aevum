@@ -6,26 +6,26 @@
 
 #include "raster.h"
 
-#include <cons32_copper_blitter.h>
-#include <cons32_g2.h>
-#include <cons32_gfx2.h>
+#include <aevum_copper_blitter.h>
+#include <aevum_g2.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 #include <string.h>
 
 /* LIBG2 raw mode. Slots 1 and 2 are the raster pages. Slot 3 holds the font,
  * 4..7 the pitch surfaces and 8 the scene target. The two pixel programs
  * start at 32, followed by five sprites and space for the HUD transfers. */
-#define XY(x, y) CONS32_PACK_XY(x, y)
+#define XY(x, y) AEVUM_PACK_XY(x, y)
 #define SCENE_SIZE XY(SCENE_WIDTH, SCENE_HEIGHT)
 #define SCENE_LIST 224u
 #define SPRITES 34u
 #define HUD 40u
 #define TRANSFERS (255u - HUD)
-#define OK(call) ((call) == CONS32_DEVICE_OK)
+#define OK(call) ((call) == AEVUM_DEVICE_OK)
 
 /* The serial control build changes only this event. */
 #ifndef SOCCER_WAIT_EVENT
-#define SOCCER_WAIT_EVENT CONS32_G2_STARTED
+#define SOCCER_WAIT_EVENT AEVUM_G2_STARTED
 #endif
 
 static uint32_t commands[TRANSFERS + 1];
@@ -39,7 +39,7 @@ bool soccer_pitch_raster;
 static bool flush(uint32_t flags)
 {
     uint32_t fence;
-    commands[pending] = flags & CONS32_G2_RAW_FLIP_SCENE ? 0x01000000u | SCENE_LIST : 0;
+    commands[pending] = flags & AEVUM_G2_RAW_FLIP_SCENE ? 0x01000000u | SCENE_LIST : 0;
     if (!OK(g2_raw_words(0, commands, pending + 1)) || !OK(g2_raw_commit(flags, &fence))) {
         return false;
     }
@@ -75,7 +75,7 @@ bool soccer_view_fill(int32_t x, int32_t y, uint32_t w, uint32_t h, uint32_t col
 
 bool soccer_display_text(int32_t x, int32_t y, const char *text, uint32_t length, uint32_t color)
 {
-    uint32_t expand[16] = {3, 1, 0, 0, 0, 0, XY(8, 16), color, CONS32_BLIT_TRANSPARENT};
+    uint32_t expand[16] = {3, 1, 0, 0, 0, 0, XY(8, 16), color, AEVUM_BLIT_TRANSPARENT};
     for (uint32_t i = 0; i < length; i++) {
         expand[2] = XY(0, 16u * (uint8_t)text[i]);
         expand[3] = XY(x + 8 * (int32_t)i, y);
@@ -88,7 +88,7 @@ bool soccer_display_text(int32_t x, int32_t y, const char *text, uint32_t length
 
 bool soccer_view_present(void)
 {
-    return flush(CONS32_G2_RAW_FLIP_RASTER);
+    return flush(AEVUM_G2_RAW_FLIP_RASTER);
 }
 
 bool soccer_display_wait(void)
@@ -103,12 +103,12 @@ static bool load_raster_art(void)
 {
     static uint8_t art[4096 + ATLAS_BYTES];
     uint32_t handle, done;
-    Cons32G2Asset asset;
+    AevumG2Asset asset;
     uint32_t font[16] = {0, XY(8, 4096), 1, 0x80000000};
     uint32_t atlas[16] = {0, XY(SCENE_WIDTH, ATLAS_HEIGHT), SCENE_WIDTH, 0x80000003};
 
     unpack_pitch(art + 4096);
-    if (!OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, soccer_palette, 16)) ||
+    if (!OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, soccer_palette, 16)) ||
         !OK(g2_font_read(0, art, 256)) || !OK(g2_asset_alloc(sizeof(art), 0, &handle)) ||
         !OK(g2_asset_upload(handle, 0, art, sizeof(art), &done)) || done != sizeof(art) ||
         !OK(g2_asset_info(handle, &asset))) {
@@ -130,7 +130,7 @@ static bool load_art(void)
 {
     static Art art;
     uint32_t handle, done;
-    Cons32G2Asset asset;
+    AevumG2Asset asset;
     uint32_t font[16] = {0, XY(8, 4096), 1, 0x80000000};
 
     memcpy(art.tiles, soccer_tiles, sizeof(art.tiles));
@@ -145,9 +145,9 @@ static bool load_art(void)
     font[0] = asset.vram;
     return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) &&
            OK(g2_raw_managed(6, handle, sizeof(art.font), 64, sizeof(art.tiles) / 32, 32,
-                             CONS32_G2_INPUT4)) &&
+                             AEVUM_G2_INPUT4)) &&
            OK(g2_raw_managed(7, handle, sizeof(art.font) + sizeof(art.tiles), 128, 32, 128,
-                             CONS32_G2_MAP8));
+                             AEVUM_G2_MAP8));
 }
 
 /* Backdrop index zero lets TILE write every pixel. Sprite texel zero is
@@ -171,16 +171,16 @@ static bool install_pitch(void)
 
 bool soccer_display_open(const uint32_t *colors, uint32_t count)
 {
-    if (!OK(g2_open(CONS32_G2_640, 0))) {
+    if (!OK(g2_open(AEVUM_G2_640, 0))) {
         return false;
     }
     pending = 0;
-    soccer_pitch_raster = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
-    bool ready = OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, INK, colors, count));
+    soccer_pitch_raster = (*AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP) != 0;
+    bool ready = OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, INK, colors, count));
     if (ready && soccer_pitch_raster) {
         ready = load_raster_art();
     } else if (ready) {
-        ready = OK(g2_palette_set(CONS32_G2_PALETTE_SCENE, 0, soccer_palette, 16)) &&
+        ready = OK(g2_palette_set(AEVUM_G2_PALETTE_SCENE, 0, soccer_palette, 16)) &&
                 load_art() && install_pitch();
     }
     if (!ready) {
@@ -192,9 +192,9 @@ bool soccer_display_open(const uint32_t *colors, uint32_t count)
 
 bool soccer_display_reveal(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     return OK(g2_frame_status(&frame)) &&
-           OK(g2_frame_wait(frame.issued, CONS32_G2_PUBLISHED, 1000));
+           OK(g2_frame_wait(frame.issued, AEVUM_G2_PUBLISHED, 1000));
 }
 
 void soccer_display_close(void)
@@ -207,7 +207,7 @@ bool soccer_pitch_setup(void)
     if (soccer_pitch_raster) {
         return true;
     }
-    Cons32G2Present view = {1, XY(SCENE_X, SCENE_Y), XY(SCENE_X, SCENE_Y), SCENE_SIZE,
+    AevumG2Present view = {1, XY(SCENE_X, SCENE_Y), XY(SCENE_X, SCENE_Y), SCENE_SIZE,
                             SOCCER_VIEW_PITCH_KEY};
     return OK(g2_present(&view)) && soccer_pitch_show();
 }
@@ -225,7 +225,7 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
     if (soccer_pitch_raster) {
         return stage_raster_player(slot, x, y, tile, size);
     }
-    uint32_t player[16] = {XY(x, y), XY(4 * size, 4 * size), CONS32_SPRITE_SIZE(tile, size, size),
+    uint32_t player[16] = {XY(x, y), XY(4 * size, 4 * size), AEVUM_SPRITE_SIZE(tile, size, size),
                            1};
     return OK(g2_raw_slot(SPRITES + slot, player));
 }
@@ -235,9 +235,9 @@ bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
     if (soccer_pitch_raster) {
         return raster_match(match);
     }
-    uint32_t flags = CONS32_G2_RAW_FLIP_SCENE;
+    uint32_t flags = AEVUM_G2_RAW_FLIP_SCENE;
     if (hud || pending != 0) {
-        flags |= CONS32_G2_RAW_FLIP_RASTER;
+        flags |= AEVUM_G2_RAW_FLIP_RASTER;
     }
     return stage_players(match) && flush(flags);
 }

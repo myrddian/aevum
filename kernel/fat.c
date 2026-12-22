@@ -25,7 +25,7 @@
  * ends only when the call completes (fs.c). */
 
 #define ENTRIES_PER_TABLE_SECTOR (SECTOR_BYTES / 2u)
-/* The cache holds FAT_ENTRY_LIMIT entries, written out as words and sectors: cons32cc folds no
+/* The cache holds FAT_ENTRY_LIMIT entries, written out as words and sectors: aevumcc folds no
  * constants. */
 #define TABLE_WORDS 0x8000u
 #define TABLE_CACHE_SECTORS 0x100u

@@ -6,7 +6,7 @@
 
 #include "../../kernel/seq_policy.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* Exercise the existing public calls with the experimental private backends admitted. */
 bool seq_disk_preferred(void)
 {

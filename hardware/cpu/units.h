@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_UNITS_H
-#define CONS32_UNITS_H
+#ifndef AEVUM_UNITS_H
+#define AEVUM_UNITS_H
 
 #include "bus_unit.h"
 
@@ -20,7 +20,7 @@
 typedef enum { UNIT_OK, UNIT_STALL, UNIT_FAULT, UNIT_VECTOR } UnitKind;
 
 /*
- * code is a cons32_fault for UNIT_FAULT and a vector number 1-6 for UNIT_VECTOR. The sequencer
+ * code is a aevum_fault for UNIT_FAULT and a vector number 1-6 for UNIT_VECTOR. The sequencer
  * turns a Memory_Error into vector 7 when native mode and FAULT_VECTOR are set (ABI v7). For UNIT_OK from
  * unit_poll it is the read data of the microword's own transaction, or zero.
  */

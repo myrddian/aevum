@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SEQ_POLICY_H
-#define CONS32_SEQ_POLICY_H
+#ifndef AEVUM_SEQ_POLICY_H
+#define AEVUM_SEQ_POLICY_H
 
 #include <stdbool.h>
 

@@ -7,7 +7,7 @@
 package mcp
 
 import "core:encoding/json"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 PROFILE_TOOL_COUNT :: 3
 // Both JSON forms of a reply and its escaped request ID need to fit the response cap.

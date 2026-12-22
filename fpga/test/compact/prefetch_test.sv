@@ -17,7 +17,7 @@ module prefetch_test;
 	bit [3:0] lanes;
 	wire [31:0] rdata, aux_q;
 	wire aux_accept, aux_reply;
-	cons32_sdram #(.RAM_BITS(15),.SOUND_BITS(12),.ROM_BITS(10),.CACHE(0),
+	aevum_sdram #(.RAM_BITS(15),.SOUND_BITS(12),.ROM_BITS(10),.CACHE(0),
 		.BUS_AGE(1),.REGISTERED_STORE(1),.PREFETCH_WORDS(4)) ram (
 		.clk_mem,.cpu_clk,.power_reset,.cpu_reset(1'b0),.host_hold(1'b0),
 		.rom_upload(1'b0),.external_age(1'b1),.command,.address,.lanes,.wdata,.age,

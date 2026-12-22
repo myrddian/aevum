@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "gravitas.h"
-#include <cons32_g2_driver.h>
-#include <cons32_gfx2.h>
-#include <cons32_pp.h>
+#include <aevum_g2_driver.h>
+#include <aevum_gfx2.h>
+#include <aevum_pp.h>
 
 CoreView state_view[2];
 bool numeric_tex;
@@ -15,7 +15,7 @@ static uint32_t words[2 * N], result[2 * N];
 static bool on_cpu;
 static Body saved_wells[3];
 
-static Cons32DeviceStatus surface(uint32_t width, uint32_t rows, CoreResource *res,
+static AevumDeviceStatus surface(uint32_t width, uint32_t rows, CoreResource *res,
                                   CoreView *out, CoreView *in)
 {
     CoreSurface s = {0, width, rows, width, 8, CORE_VRAM, 0, 0};
@@ -26,7 +26,7 @@ static Cons32DeviceStatus surface(uint32_t width, uint32_t rows, CoreResource *r
     return core_view(ctx, *res, &s, in);
 }
 
-static Cons32DeviceStatus copy_kernel(CoreProgram *code)
+static AevumDeviceStatus copy_kernel(CoreProgram *code)
 {
     PPProgram p;
     pp_begin(&p);
@@ -36,12 +36,12 @@ static Cons32DeviceStatus copy_kernel(CoreProgram *code)
     return core_program(ctx, CORE_PP_V1, p.words, p.pairs, code);
 }
 
-Cons32DeviceStatus gravity_init(void)
+AevumDeviceStatus gravity_init(void)
 {
     CoreProgram force, project, drift, copy;
     CoreResource grid, output, field;
     CoreView xy, fx, lut, x, y;
-    numeric_tex = numeric_tex && g2_driver_pp_check(CONS32_GFX2_CAP_NUMERIC_TEX) == CONS32_DEVICE_OK;
+    numeric_tex = numeric_tex && g2_driver_pp_check(AEVUM_GFX2_CAP_NUMERIC_TEX) == AEVUM_DEVICE_OK;
     if (numeric_tex) {
         Print("GRAVITAS native TEX enabled\n");
     }
@@ -75,7 +75,7 @@ Cons32DeviceStatus gravity_init(void)
         TRY(core_bind_surface(ctx, advance[i], 2, xy));
         TRY(core_bind_surface(ctx, advance[i], 3, lut));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static void pack(void)
@@ -87,7 +87,7 @@ static void pack(void)
 }
 
 /* Switching to CPU is the only interactive operation needing a snapshot. */
-static Cons32DeviceStatus recover(uint32_t bank)
+static AevumDeviceStatus recover(uint32_t bank)
 {
     CoreFrame f;
     TRY(core_begin(ctx, &f));
@@ -99,10 +99,10 @@ static Cons32DeviceStatus recover(uint32_t bank)
         bodies[i].vx = (int32_t)words[i] >> 18;
         bodies[i].vy = (int32_t)words[i + N] >> 18;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus configure(CoreBinding binding)
+static AevumDeviceStatus configure(CoreBinding binding)
 {
     uint32_t mass = sim.scene == CHAOS ? 64 : sim.scene == DISC ? 112 : 200;
     for (uint32_t k = 0; k < 3; k++) {
@@ -110,10 +110,10 @@ static Cons32DeviceStatus configure(CoreBinding binding)
         TRY(core_bind_uniform(ctx, binding, 3 * k + 1, wells[k].y / (5 * SCALE)));
         TRY(core_bind_uniform(ctx, binding, 3 * k + 2, k < well_count ? mass : 0));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus prepare(void)
+AevumDeviceStatus prepare(void)
 {
     uint32_t bank = sim.tick & 1;
     if (sim.scalar && !on_cpu && sim.tick) {
@@ -131,16 +131,16 @@ Cons32DeviceStatus prepare(void)
     if (!sim.scalar && !sim.paused) {
         TRY(configure(advance[bank]));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus solve(CoreFrame *frame, uint32_t bank)
+static AevumDeviceStatus solve(CoreFrame *frame, uint32_t bank)
 {
     TRY(core_compute(frame, bins, quantize[bank], 8));
     return core_compute(frame, forces, gravity, 32);
 }
 
-Cons32DeviceStatus record_step(CoreFrame *frame, uint32_t *bank)
+AevumDeviceStatus record_step(CoreFrame *frame, uint32_t *bank)
 {
     *bank = sim.tick & 1;
     if (!sim.paused) {
@@ -151,24 +151,24 @@ Cons32DeviceStatus record_step(CoreFrame *frame, uint32_t *bank)
         *bank ^= 1;
         move_wells();
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus compare(uint32_t *expected, uint32_t count)
+static AevumDeviceStatus compare(uint32_t *expected, uint32_t count)
 {
     for (uint32_t i = 0; i < count; i++) {
         if (result[i] != expected[i]) {
             Print("Mismatch scene %u tick %u word %u PP %x CPU %x\n",
                   sim.scene + 1, sim.tick, i, result[i], expected[i]);
-            return CONS32_DEVICE_IO;
+            return AEVUM_DEVICE_IO;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Diagnostic jobs only. The next pass consumes VRAM even when we download
  * a copy for comparison. Never feed the reference back after step zero. */
-Cons32DeviceStatus verify_step(void)
+AevumDeviceStatus verify_step(void)
 {
     CoreFrame frame;
     uint32_t bank = sim.tick & 1;
@@ -191,12 +191,12 @@ Cons32DeviceStatus verify_step(void)
     for (uint32_t k = 0; k < well_count; k++) {
         saved_wells[k] = wells[k];
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* The rendered frames ran with no intermediate reads. Advance the CPU
  * independently from its last verified state and inspect only the final bank. */
-Cons32DeviceStatus check_resident(void)
+AevumDeviceStatus check_resident(void)
 {
     uint32_t end = sim.tick;
     for (uint32_t k = 0; k < well_count; k++) {

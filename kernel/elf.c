@@ -27,8 +27,8 @@
 #define SHENTSIZE_AND_PHNUM 0x00280000u
 #define SHNUM_AND_SHSTRNDX 0x00060009u
 #define ELF_FLAGS_V7 7u
-#define R_CONS32_32 1u
-#define R_CONS32_N32 2u
+#define R_AEVUM_32 1u
+#define R_AEVUM_N32 2u
 
 enum { SH_NAME, SH_TYPE, SH_FLAGS, SH_ADDR, SH_OFFSET, SH_SIZE, SH_LINK, SH_INFO, SH_ALIGN };
 
@@ -44,7 +44,7 @@ static const uint32_t *words_at(const uint8_t *file, uint32_t offset)
     return (const uint32_t *)(const void *)(file + offset);
 }
 
-/* The header and the section header table's place: -9 for a file that is no CONS-32 object. */
+/* The header and the section header table's place: -9 for a file that is no AEVUM object. */
 static int32_t check_header(const uint8_t *file, uint32_t size, uint32_t *shoff)
 {
     const uint32_t *h = words_at(file, 0);
@@ -200,7 +200,7 @@ static int32_t check_relocations(const ElfObject *object, const ElfText *text, u
     uint32_t previous = 0;
     uint32_t i;
     bool in_text = rel == ELF_REL_TEXT;
-    uint32_t type = in_text ? R_CONS32_N32 : R_CONS32_32;
+    uint32_t type = in_text ? R_AEVUM_N32 : R_AEVUM_32;
     uint32_t length = object->length[in_text ? ELF_TEXT : ELF_DATA];
 
     for (i = 0; i < count; i++, r += ELF_REL_WORDS) {

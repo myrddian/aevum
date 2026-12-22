@@ -32,7 +32,7 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 25 : 1
     bit [31:0] aux_data;
     wire aux_accept,aux_reply;
     wire [31:0] aux_q;
-    cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS)) dut (
+    aevum_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS)) dut (
         .*,.SDRAM_CLK(clk),.SDRAM_nCS(cs_n),.SDRAM_nRAS(ras_n),.SDRAM_nCAS(cas_n),
         .SDRAM_nWE(we_n),.SDRAM_A(a),.SDRAM_BA(ba),.SDRAM_DQ(dq));
     sdram_chip #(.PSX96(1),.CHIP(0),.RAM_BITS(RAM_BITS+1)) chip0 (.*);

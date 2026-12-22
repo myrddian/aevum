@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SNAPSHOT_H
-#define CONS32_SNAPSHOT_H
+#ifndef AEVUM_SNAPSHOT_H
+#define AEVUM_SNAPSHOT_H
 
 #include "cpu_state.h"
 #include "snapshot_list.h"
@@ -67,12 +67,12 @@ enum snapshot_word {
     SW_FAULT_PC,
     SW_SCALARS_END,
     SW_STACK = 64,
-    SW_A = SW_STACK + CONS32_STACK_BUFFER_WORDS,
-    SW_M = SW_A + CONS32_A_WORDS,
-    SW_RETURNS = SW_M + CONS32_M_WORDS,
-    SW_DISPATCH = SW_RETURNS + CONS32_RETURN_WORDS,
-    SW_CONTROL = SW_DISPATCH + CONS32_DISPATCH_WORDS,
-    SW_END = SW_CONTROL + CONS32_CONTROL_WORDS
+    SW_A = SW_STACK + AEVUM_STACK_BUFFER_WORDS,
+    SW_M = SW_A + AEVUM_A_WORDS,
+    SW_RETURNS = SW_M + AEVUM_M_WORDS,
+    SW_DISPATCH = SW_RETURNS + AEVUM_RETURN_WORDS,
+    SW_CONTROL = SW_DISPATCH + AEVUM_DISPATCH_WORDS,
+    SW_END = SW_CONTROL + AEVUM_CONTROL_WORDS
 };
 
 /* CPU block v8 appends eight words to the list suffix. Block v9 assigns word 6018

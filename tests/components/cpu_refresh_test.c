@@ -10,7 +10,7 @@
 
 /*
  * The refresh rule of bus memory v9 on the CPU's own edges. Each edge-level test runs through
- * the machine loop (cons32_machine_step) and through cons32_cpu_tick_bus. The RAM load loop
+ * the machine loop (aevum_machine_step) and through aevum_cpu_tick_bus. The RAM load loop
  * latches on edge 2, presents a wait on 3 and completes on 4, and repeats every three edges.
  */
 
@@ -25,7 +25,7 @@ static uint32_t loop_completions(uint32_t contract, uint32_t edges)
     refresh_bench(&bench, &program, contract);
     uint32_t ready = 0;
     for (uint32_t i = 0; i < edges; i++) {
-        ready += (refresh_edge(&bench, true) & CONS32_BUS_READY) != 0;
+        ready += (refresh_edge(&bench, true) & AEVUM_BUS_READY) != 0;
         assert(contract == 9 || refresh_age(&bench) == 0);
     }
     bench_free(&bench);
@@ -36,7 +36,7 @@ static uint32_t loop_completions(uint32_t contract, uint32_t edges)
 static void run_batched(Bench *bench, uint32_t edges)
 {
     uint32_t clocks = 0, retired = 0;
-    (void)cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    (void)aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                              bench->devices, edges, 1, &clocks, &retired);
     assert(clocks == edges);
 }
@@ -55,7 +55,7 @@ static void refresh_contract_8(void)
     }
     run_batched(&bench, 1000);
     assert(refresh_age(&bench) == 0);
-    assert(refresh_cpu(&bench)->exec.phase == CONS32_INTERRUPT_WAIT);
+    assert(refresh_cpu(&bench)->exec.phase == AEVUM_INTERRUPT_WAIT);
     bench_free(&bench);
 }
 
@@ -76,8 +76,8 @@ static void free_idle_on(int path)
         }
         assert(refresh_age(&bench) == ages[s]);
     }
-    assert(refresh_cpu(&bench)->exec.phase == CONS32_INTERRUPT_WAIT);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 200);
+    assert(refresh_cpu(&bench)->exec.phase == AEVUM_INTERRUPT_WAIT);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 200);
     bench_free(&bench);
 }
 
@@ -175,15 +175,15 @@ static void stall_on_issue(bool machine)
     Bench bench = forced_bench(machine, 1);
     Cpu *cpu = refresh_cpu(&bench);
     uint64_t clocks = cpu->exec.clocks;
-    assert(refresh_edge(&bench, machine) & CONS32_BUS_READY);
+    assert(refresh_edge(&bench, machine) & AEVUM_BUS_READY);
     assert(cpu->refresh_age == 111 && bus_free(cpu));
     assert(refresh_edge(&bench, machine) == 0);
     assert(cpu->refresh_age == 0 && bus_free(cpu) && cpu->list_bus.deny == 0);
     assert(cpu->exec.clocks == clocks + 2);
     assert(refresh_edge(&bench, machine) == 0);
-    assert(cpu->bus.command == CONS32_BUS_READ && cpu->bus.waited == 0);
+    assert(cpu->bus.command == AEVUM_BUS_READ && cpu->bus.waited == 0);
     assert(refresh_edge(&bench, machine) == 0);
-    assert((refresh_edge(&bench, machine) & CONS32_BUS_READY) != 0);
+    assert((refresh_edge(&bench, machine) & AEVUM_BUS_READY) != 0);
     assert(cpu->refresh_age == 3 && cpu->exec.clocks == clocks + 5);
     assert(bench_a(&bench, 1) == 0x11111111);
     bench_free(&bench);
@@ -198,10 +198,10 @@ static void complete_on_forced(bool machine)
     assert(refresh_edge(&bench, machine) == 0);
     assert(cpu->refresh_age == 111);
     uint64_t reply = refresh_edge(&bench, machine);
-    assert(reply == (CONS32_BUS_READY | 0x22222222));
+    assert(reply == (AEVUM_BUS_READY | 0x22222222));
     assert(cpu->refresh_age == 0 && bench_a(&bench, 1) == 0x22222222);
     assert(refresh_edge(&bench, machine) == 0);
-    assert(cpu->bus.command == CONS32_BUS_READ && cpu->refresh_age == 1);
+    assert(cpu->bus.command == AEVUM_BUS_READ && cpu->refresh_age == 1);
     bench_free(&bench);
 }
 
@@ -217,7 +217,7 @@ static void refresh_forced_stall(void)
 static void forced_waits_on(bool machine)
 {
     Program program;
-    refresh_load_loop(&program, CONS32_ROM_BASE);
+    refresh_load_loop(&program, AEVUM_ROM_BASE);
     Bench bench;
     refresh_bench(&bench, &program, 9);
     static const uint8_t word_bytes[] = {0x78, 0x56, 0x34, 0x12};
@@ -230,10 +230,10 @@ static void forced_waits_on(bool machine)
     cpu->exec.a[1] = 0;
     assert(refresh_edge(&bench, machine) == 0 && cpu->refresh_age == 112);
     assert(refresh_edge(&bench, machine) == 0 && cpu->refresh_age == 113);
-    assert(refresh_edge(&bench, machine) == (CONS32_BUS_READY | 0x12345678));
+    assert(refresh_edge(&bench, machine) == (AEVUM_BUS_READY | 0x12345678));
     assert(cpu->refresh_age == 0 && bench_a(&bench, 1) == 0x12345678);
     assert(refresh_edge(&bench, machine) == 0);
-    assert(cpu->bus.command == CONS32_BUS_READ && cpu->refresh_age == 1);
+    assert(cpu->bus.command == AEVUM_BUS_READ && cpu->refresh_age == 1);
     bench_free(&bench);
 }
 
@@ -253,7 +253,7 @@ static void refresh_reset(void)
         refresh_edge(&bench, true);
     }
     assert(refresh_age(&bench) == 50);
-    cons32_cpu_reset(bench.cpu);
+    aevum_cpu_reset(bench.cpu);
     assert(refresh_age(&bench) == 0 && refresh_cpu(&bench)->bus_contract_9);
     bench_free(&bench);
 }
@@ -265,24 +265,24 @@ static void refresh_observe(void)
     park_program(&program);
     Bench bench;
     bench_init(&bench, &program);
-    assert(bench_observe(&bench, CONS32_BUS_CONTRACT) == 8);
-    assert(bench_observe(&bench, CONS32_REFRESH_AGE) == 0);
-    assert(cons32_cpu_configure(bench.cpu, 9) == 1);
-    assert(bench_observe(&bench, CONS32_BUS_CONTRACT) == 9);
+    assert(bench_observe(&bench, AEVUM_BUS_CONTRACT) == 8);
+    assert(bench_observe(&bench, AEVUM_REFRESH_AGE) == 0);
+    assert(aevum_cpu_configure(bench.cpu, 9) == 1);
+    assert(bench_observe(&bench, AEVUM_BUS_CONTRACT) == 9);
     refresh_cpu(&bench)->exec.ie = 1;
     refresh_cpu(&bench)->fetch.native_mode = 1;
     for (uint32_t i = 0; i < 200; i++) {
         refresh_edge(&bench, i % 2 == 0);
     }
-    assert(bench_observe(&bench, CONS32_REFRESH_AGE) == 8);
-    assert(bench_observe(&bench, CONS32_REFRESH_EDGES) == 3);
-    assert(bench_observe(&bench, CONS32_REFRESH_STALL_EDGES) == 0);
+    assert(bench_observe(&bench, AEVUM_REFRESH_AGE) == 8);
+    assert(bench_observe(&bench, AEVUM_REFRESH_EDGES) == 3);
+    assert(bench_observe(&bench, AEVUM_REFRESH_STALL_EDGES) == 0);
     run_batched(&bench, 200);
-    assert(bench_observe(&bench, CONS32_REFRESH_EDGES) == 6);
-    cons32_cpu_reset(bench.cpu);
-    assert(bench_observe(&bench, CONS32_REFRESH_EDGES) == 0);
-    assert(bench_observe(&bench, CONS32_REFRESH_STALL_EDGES) == 0);
-    assert(bench_observe(&bench, CONS32_BUS_CONTRACT) == 9);
+    assert(bench_observe(&bench, AEVUM_REFRESH_EDGES) == 6);
+    aevum_cpu_reset(bench.cpu);
+    assert(bench_observe(&bench, AEVUM_REFRESH_EDGES) == 0);
+    assert(bench_observe(&bench, AEVUM_REFRESH_STALL_EDGES) == 0);
+    assert(bench_observe(&bench, AEVUM_BUS_CONTRACT) == 9);
     bench_free(&bench);
 
     /* The Stage 2 stall scene: one forced edge denies the next load. complete_on_forced and
@@ -290,17 +290,17 @@ static void refresh_observe(void)
     for (int machine = 0; machine < 2; machine++) {
         Bench stalled = forced_bench(machine, 1);
         refresh_edge(&stalled, machine);
-        assert(bench_observe(&stalled, CONS32_REFRESH_STALL_EDGES) == 0);
+        assert(bench_observe(&stalled, AEVUM_REFRESH_STALL_EDGES) == 0);
         refresh_edge(&stalled, machine);
-        assert(bench_observe(&stalled, CONS32_REFRESH_STALL_EDGES) == 1);
-        assert(bench_observe(&stalled, CONS32_REFRESH_EDGES) >= 1);
-        cons32_cpu_reset(stalled.cpu);
-        assert(bench_observe(&stalled, CONS32_REFRESH_STALL_EDGES) == 0);
+        assert(bench_observe(&stalled, AEVUM_REFRESH_STALL_EDGES) == 1);
+        assert(bench_observe(&stalled, AEVUM_REFRESH_EDGES) >= 1);
+        aevum_cpu_reset(stalled.cpu);
+        assert(bench_observe(&stalled, AEVUM_REFRESH_STALL_EDGES) == 0);
         bench_free(&stalled);
         Bench completing = forced_bench(machine, 0);
         refresh_edge(&completing, machine);
         refresh_edge(&completing, machine);
-        assert(bench_observe(&completing, CONS32_REFRESH_STALL_EDGES) == 0);
+        assert(bench_observe(&completing, AEVUM_REFRESH_STALL_EDGES) == 0);
         bench_free(&completing);
     }
 }

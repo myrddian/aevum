@@ -8,7 +8,7 @@ package mcp
 
 import "core:encoding/json"
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 SOUND_TOOL_COUNT :: 2
 SOUND_MAX_CLOCKS :: 100_000_000

@@ -96,8 +96,8 @@ void bench_switch(void)
     if (acquire_fn == NULL || acquire_fn() != 0) {
         return;
     }
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
     own_console(ConCreate(0, 0));
     console_key(KEY_F1, 20, 40);
     console_key(KEY_F1 + (uint32_t)vcon_of_task(sched_current())->id - 1u, 24, 40);

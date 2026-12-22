@@ -55,7 +55,7 @@ host_dump() {
           print "|" }'
 }
 
-printf 'Hello, CONS-32!\n\001\177\377\n' >"$scratch/twenty.bin"
+printf 'Hello, AEVUM!\n\001\177\377\n' >"$scratch/twenty.bin"
 [ "$(wc -c <"$scratch/twenty.bin")" -eq 20 ] || fail "twenty.bin is not 20 bytes"
 printf 'The KERNEL boots\na plain line\nkernel panic test\nKernel again\n' >"$scratch/notes.txt"
 printf 'first\n\000 NUL line\nKERNEL after NUL\nlast' >"$scratch/nul.bin" # a NUL inside line 2

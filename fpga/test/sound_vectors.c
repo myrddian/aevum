@@ -5,28 +5,28 @@
 #include <inttypes.h>
 #include <stdio.h>
 
-static uint8_t devices[CONS32_DEVICE_BYTES];
+static uint8_t devices[AEVUM_DEVICE_BYTES];
 static unsigned clocks;
 static uint8_t ram[1u << 15];
 static unsigned waited;
-static const uint32_t sound = CONS32_SOUND_BASE;
+static const uint32_t sound = AEVUM_SOUND_BASE;
 static const uint32_t irq = UINT32_C(0xf005a000);
 
 static void tick(unsigned cmd, uint32_t address, uint32_t value, unsigned lanes)
 {
     uint64_t reply = 0;
     if (address < sizeof(ram)) {
-        reply = cons32_memory_cycle(ram, NULL, sizeof(ram), cmd, address, value, lanes, waited);
-        waited = !(reply & CONS32_BUS_READY);
+        reply = aevum_memory_cycle(ram, NULL, sizeof(ram), cmd, address, value, lanes, waited);
+        waited = !(reply & AEVUM_BUS_READY);
     } else if (cmd) {
-        reply = cons32_devices_bus_v8(devices, cmd, address, value, lanes, false);
+        reply = aevum_devices_bus_v8(devices, cmd, address, value, lanes, false);
     }
     sound_tick_ingress(devices, 0);
     int16_t samples[2] = {0, 0};
-    unsigned frame = cons32_audio_read(devices, samples, 1);
+    unsigned frame = aevum_audio_read(devices, samples, 1);
     uint32_t stereo = (uint16_t)samples[0] | ((uint32_t)(uint16_t)samples[1] << 16);
     printf("%x %08x %08x %x %011" PRIx64 " %x %x %08x\n", cmd, address, value, lanes,
-           reply, cons32_devices_irq(devices), frame, stereo);
+           reply, aevum_devices_irq(devices), frame, stereo);
     clocks++;
 }
 
@@ -213,7 +213,7 @@ static void play(void)
 
 int main(int argc, char **argv)
 {
-    cons32_devices_reset(devices, 1u << 24);
+    aevum_devices_reset(devices, 1u << 24);
     upload();
     configure();
     play();

@@ -32,35 +32,35 @@ static int32_t records(void)
 {
     uint32_t refusals = *UPLOAD_REFUSALS;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_fill(0, 0, 640, 480, 1));
     OK(gfx_text(16, 32, glyphs, 5, 9, 6));
     CHECK(LIST[2] == 0x360000C1u && SLOT(193)[0] == 3u && SLOT(193)[1] == 1u);
     CHECK(SLOT(193)[2] == 0 && SLOT(193)[3] == ((32u << 16) | 16u));
     CHECK(SLOT(193)[6] == ((ROWS << 16) | 40u) && SLOT(193)[7] == 9u);
-    CHECK(SLOT(193)[8] == CONS32_BLIT_BACKGROUND(6u));
+    CHECK(SLOT(193)[8] == AEVUM_BLIT_BACKGROUND(6u));
     CHECK(SLOT(3)[0] == STAGING && SLOT(3)[1] == ((ROWS << 16) | 40u) && SLOT(3)[2] == 8u);
     CHECK(SLOT(3)[3] == BITS_SURFACE);
 
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_clip(20, 40, 100, 10));
     OK(gfx_text(16, 32, glyphs, 5, 9, 6));
     CHECK(LIST[3] == 0x350000C2u && SLOT(194)[1] == 1u && SLOT(194)[3] == ((40u << 16) | 20u));
     CHECK(SLOT(194)[6] == ((8u << 16) | 36u) && SLOT(194)[7] == 6u && SLOT(194)[8] == 1u);
     CHECK(LIST[4] == 0x360000C3u && SLOT(195)[0] == 4u && SLOT(195)[1] == 5u);
     CHECK(SLOT(195)[3] == 0xFFF8FFFCu && SLOT(195)[7] == 9u);
-    CHECK(SLOT(195)[8] == (1u | CONS32_BLIT_TRANSPARENT));
+    CHECK(SLOT(195)[8] == (1u | AEVUM_BLIT_TRANSPARENT));
     CHECK(SLOT(4)[0] == STAGING + 8u * ROWS && SLOT(4)[3] == BITS_SURFACE);
     CHECK(SLOT(5)[0] == 40u * 640u + 20u && SLOT(5)[1] == ((10u << 16) | 100u));
-    OK(gfx_text(16, 32, glyphs, 5, 9, CONS32_GFX_TRANSPARENT));
-    CHECK(LIST[5] == 0x360000C4u && SLOT(196)[8] == (1u | CONS32_BLIT_TRANSPARENT));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_text(16, 32, glyphs, 5, 9, AEVUM_GFX_TRANSPARENT));
+    CHECK(LIST[5] == 0x360000C4u && SLOT(196)[8] == (1u | AEVUM_BLIT_TRANSPARENT));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_clip(0, 0, 640, 480));
 
     /* The longest string: 128 bytes a row, two chunks of 1,024 bytes. Three glyphs: 4 bytes. */
-    OK(gfx_text(-8, 100, line, 128, 3, CONS32_GFX_TRANSPARENT));
+    OK(gfx_text(-8, 100, line, 128, 3, AEVUM_GFX_TRANSPARENT));
     CHECK(LIST[6] == 0x360000C5u && SLOT(197)[3] == ((100u << 16) | 0xFFF8u));
-    CHECK(SLOT(197)[6] == ((ROWS << 16) | 1024u) && SLOT(197)[8] == CONS32_BLIT_TRANSPARENT);
+    CHECK(SLOT(197)[6] == ((ROWS << 16) | 1024u) && SLOT(197)[8] == AEVUM_BLIT_TRANSPARENT);
     uint32_t wide = SLOT(197)[0];
     CHECK(SLOT(wide)[0] == STAGING + 3u * 8u * ROWS && SLOT(wide)[2] == 128u);
     OK(gfx_text(0, 120, line, 3, 3, 4));
@@ -76,12 +76,12 @@ static int32_t finish_steps(void)
 {
     for (uint32_t i = 0; i < 600u; i++) {
         int32_t status = gfx_step(NULL, 0, NULL);
-        if (status != CONS32_DEVICE_PENDING) {
+        if (status != AEVUM_DEVICE_PENDING) {
             return status;
         }
         WaitFrame();
     }
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
 /* The step form takes a glyph a step and records the string with the last. While the earlier
@@ -90,19 +90,19 @@ static int32_t finish_steps(void)
  * room. */
 static int32_t steps(void)
 {
-    Cons32GfxProgress next;
+    AevumGfxProgress next;
     uint32_t fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_pixel(0, 0, 1));
-    CHECK(gfx_text_begin(8, 8, 3, 5, 6) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_progress(&next) == CONS32_DEVICE_PENDING && next.offset == 0 && next.length == 1u);
-    CHECK(gfx_step(glyphs, 0, NULL) == CONS32_DEVICE_INVALID);
-    CHECK(gfx_step(glyphs, 1, NULL) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_progress(&next) == CONS32_DEVICE_PENDING && next.offset == 1u && next.length == 1u);
-    CHECK(gfx_text(0, 0, glyphs, 1, 1, 2) == CONS32_DEVICE_BUSY);
+    CHECK(gfx_text_begin(8, 8, 3, 5, 6) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_progress(&next) == AEVUM_DEVICE_PENDING && next.offset == 0 && next.length == 1u);
+    CHECK(gfx_step(glyphs, 0, NULL) == AEVUM_DEVICE_INVALID);
+    CHECK(gfx_step(glyphs, 1, NULL) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_progress(&next) == AEVUM_DEVICE_PENDING && next.offset == 1u && next.length == 1u);
+    CHECK(gfx_text(0, 0, glyphs, 1, 1, 2) == AEVUM_DEVICE_BUSY);
     OK(gfx_cancel());
-    CHECK(gfx_step(glyphs, 1, NULL) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_step(glyphs, 1, NULL) == AEVUM_DEVICE_INVALID);
     OK(gfx_pixel(1, 0, 2));
     CHECK(LIST[2] == 0x350000C1u && SLOT(193)[7] == 2u);
 
@@ -111,12 +111,12 @@ static int32_t steps(void)
     OK(gfx_pixel(2, 0, 3));
     OK(gfx_flush(0, &fence));
     uint32_t seq = *COMMIT_SEQ;
-    CHECK(gfx_text_begin(8, 8, 2, 5, 6) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_step(glyphs, 1, NULL) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_step(glyphs + 1, 1, NULL) == CONS32_DEVICE_PENDING && !gfx2_started(fence));
-    CHECK(gfx_progress(&next) == CONS32_DEVICE_PENDING && next.length == 0);
-    CHECK(next.wait == CONS32_GFX_WAIT_FRAME || next.wait == CONS32_GFX_WAIT_NONE);
-    CHECK(finish_steps() == CONS32_DEVICE_OK && gfx2_started(fence) && *COMMIT_SEQ == seq);
+    CHECK(gfx_text_begin(8, 8, 2, 5, 6) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_step(glyphs, 1, NULL) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_step(glyphs + 1, 1, NULL) == AEVUM_DEVICE_PENDING && !gfx2_started(fence));
+    CHECK(gfx_progress(&next) == AEVUM_DEVICE_PENDING && next.length == 0);
+    CHECK(next.wait == AEVUM_GFX_WAIT_FRAME || next.wait == AEVUM_GFX_WAIT_NONE);
+    CHECK(finish_steps() == AEVUM_DEVICE_OK && gfx2_started(fence) && *COMMIT_SEQ == seq);
     CHECK(LIST[1] == 0x360000C0u && SLOT(192)[6] == ((ROWS << 16) | 16u) && SLOT(192)[7] == 5u);
     /* The batch before this one staged nothing, so its image is at the start of staging. */
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING && SLOT(SLOT(192)[0])[2] == 4u);
@@ -124,7 +124,7 @@ static int32_t steps(void)
     __builtin_di();
     int32_t masked = gfx_text(8, 40, line, 128, 7, 8);
     __builtin_ei();
-    CHECK(masked == CONS32_DEVICE_OK && LIST[2] == 0x360000C1u && *COMMIT_SEQ == seq);
+    CHECK(masked == AEVUM_DEVICE_OK && LIST[2] == 0x360000C1u && *COMMIT_SEQ == seq);
     OK(gfx_close());
     return 0;
 }
@@ -138,22 +138,22 @@ static int32_t steps(void)
  * before the step reaches its OPEN. */
 static int32_t busy_window(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_pixel(0, 0, 1));
-    CHECK(gfx_text_begin(8, 8, 2, 5, 6) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_step(glyphs, 1, NULL) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_text_begin(8, 8, 2, 5, 6) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_step(glyphs, 1, NULL) == AEVUM_DEVICE_PENDING);
     uint32_t refusals = *UPLOAD_REFUSALS;
     uint32_t seq = *COMMIT_SEQ;
     LIST[2] = JUMP_512;
     *UPLOAD_DEST = ASSETS;
     *UPLOAD_LENGTH = 4u;
     *UPLOAD_CONTROL = UPLOAD_OPEN;
-    CHECK(gfx_step(glyphs + 1, 1, NULL) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_step(glyphs + 1, 1, NULL) == AEVUM_DEVICE_PENDING);
     CHECK(*UPLOAD_REFUSALS == refusals + 1u && LIST[2] == JUMP_512);
-    CHECK(gfx_step(NULL, 0, NULL) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_step(NULL, 0, NULL) == AEVUM_DEVICE_PENDING);
     CHECK(*UPLOAD_REFUSALS == refusals + 2u && LIST[2] == JUMP_512);
     *UPLOAD_CONTROL = UPLOAD_ABORT;
-    CHECK(finish_steps() == CONS32_DEVICE_OK && *COMMIT_SEQ == seq);
+    CHECK(finish_steps() == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq);
     CHECK(*UPLOAD_REFUSALS == refusals + 2u);
     CHECK(LIST[2] == 0x360000C1u && SLOT(193)[6] == ((ROWS << 16) | 16u));
     CHECK(SLOT(SLOT(193)[0])[0] == STAGING && SLOT(SLOT(193)[0])[2] == 4u);
@@ -169,7 +169,7 @@ static int32_t staging(void)
 {
     uint32_t fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     uint32_t refusals = *UPLOAD_REFUSALS;
     OK(gfx_text(0, 0, line, 128, 1, 2));
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING);

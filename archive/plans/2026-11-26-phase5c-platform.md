@@ -9,9 +9,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Everything the 5c kernel stands on, except the kernel itself: catchable faults in the CPU, trap delivery in a native ISA v3 microprogram, MCP machine-level debugging, ELF relocatable objects from `cons32cc`, and the FAT-simple disk format with its host tool.
+**Goal:** Everything the 5c kernel stands on, except the kernel itself: catchable faults in the CPU, trap delivery in a native ISA v3 microprogram, MCP machine-level debugging, ELF relocatable objects from `aevumcc`, and the FAT-simple disk format with its host tool.
 
-**Architecture:** One additive CPU change (vector 7, a fault-address latch, M sources 28 and 29) becomes ABI v7 and snapshot v5. A third native microcode image, selected by C32N v3, turns microcode traps and vector 7 into delivery to a kernel handler through a trap frame. v1 and v2 images are untouched, byte for byte. MCP gains debug tools built on new `machine` package procedures. `cons32cc -c` writes an ELF32 subset that a host test linker relocates and runs. `cons32-disk` (Odin) owns the disk format until the kernel (Plan C2) implements it a second time.
+**Architecture:** One additive CPU change (vector 7, a fault-address latch, M sources 28 and 29) becomes ABI v7 and snapshot v5. A third native microcode image, selected by C32N v3, turns microcode traps and vector 7 into delivery to a kernel handler through a trap frame. v1 and v2 images are untouched, byte for byte. MCP gains debug tools built on new `machine` package procedures. `aevumcc -c` writes an ELF32 subset that a host test linker relocates and runs. `aevum-disk` (Odin) owns the disk format until the kernel (Plan C2) implements it a second time.
 
 **Tech Stack:** C17 hardware model, Odin hosts and tools, microassembly, the C99-subset compiler, POSIX sh tests.
 
@@ -30,7 +30,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - Vector 7 = native-mode `Memory_Error`.
   - C32N v3 header `43 33 32 4e 03 00 00 00`, same layout and size limit as v2. Assembly `.version 3`.
   - `SETTVEC` = opcode `3C`, stack effect `frame handler → —` (handler on top). Trap reason 12 = bus error.
-  - ELF: `ELFCLASS32`, `ELFDATA2LSB`, `ET_REL`, `e_machine` = `0xC032` (unofficial, recorded in the spec). One relocation type `R_CONS32_32` = 1 in `SHT_REL` sections, addend in place.
+  - ELF: `ELFCLASS32`, `ELFDATA2LSB`, `ET_REL`, `e_machine` = `0xC032` (unofficial, recorded in the spec). One relocation type `R_AEVUM_32` = 1 in `SHT_REL` sections, addend in place.
   - Disk: 512-byte sectors, 16,384 of them. 8.3 names, uppercase on disk.
 - Specs change with behaviour: new files `spec/abi/c-odin-v7.md`, `spec/snapshots/format-v5.md`, `spec/isa/native-v3.md`, `spec/abi/elf-v1.md`, `spec/disk/fat-v1.md`. Amend `spec/microarchitecture/processor-v1.md` and `spec/microcode/format-v1.md` in place, as 5a did for ABI v6. Update README's tables.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -41,20 +41,20 @@ See LICENSE for the terms governing use, modification, and redistribution.
 2. **A trap while the data-stack buffer holds entries:** delivery spills them first, so the RAM image of the trapped stack is exact. Owner: Task 2.
 3. **`memory_read` or `memory_write` outside RAM** (device range, ROM, unmapped, misaligned word access) is rejected with a clear error and no side effect. A device read would pop a FIFO. Owner: Task 3.
 4. **An ELF data initializer holding `&array[3]`** produces a relocation whose in-place addend is 12 and which runs correctly at a nonzero base. Owner: Task 4.
-5. **`cons32-disk` on a full disk, an oversize file, a non-8.3 name or a missing directory** fails with a clear message and leaves the image byte-identical. Owner: Task 5.
+5. **`aevum-disk` on a full disk, an oversize file, a non-8.3 name or a missing directory** fails with a clear message and leaves the image byte-identical. Owner: Task 5.
 
 ---
 
 ### Task 1: CPU amendment — vector 7, fault address, ABI v7, snapshot v5
 
 **Files:**
-- Modify: `hardware/cpu/{sequencer,units,fetch,stack,cpu,snapshot,snapshot_check}.c` and headers as the fault paths require, `hardware/include/cons32.h`
+- Modify: `hardware/cpu/{sequencer,units,fetch,stack,cpu,snapshot,snapshot_check}.c` and headers as the fault paths require, `hardware/include/aevum.h`
 - Modify: `simulator/bindings/cpu.odin`, `simulator/machine/{machine,snapshot}.odin`
 - Create: `spec/abi/c-odin-v7.md`, `spec/snapshots/format-v5.md`, `tests/components/cpu_fault_test.c`
 - Modify: `spec/microarchitecture/processor-v1.md`, `spec/microcode/format-v1.md`, `microcode` assembler tables for the new M source names, `tests/components/cpu_main.c`, README
 
 **Interfaces:**
-- Produces: `CONS32_ABI_VERSION` 7. M sources `FAULT_ADDRESS` (28) and `IR_ADDRESS` (29) in the microassembler. Observe signal `CONS32_FAULT_ADDRESS`. A new ABI call `bool cons32_cpu_stack_buffer(const void *cpu, uint32_t index, uint32_t *value)` returns on-chip data-stack entry `index` (0 = TOS) and false past the buffer depth. RAM belongs to the host, so Task 3 merges these entries with the RAM part of the stack.
+- Produces: `AEVUM_ABI_VERSION` 7. M sources `FAULT_ADDRESS` (28) and `IR_ADDRESS` (29) in the microassembler. Observe signal `AEVUM_FAULT_ADDRESS`. A new ABI call `bool aevum_cpu_stack_buffer(const void *cpu, uint32_t index, uint32_t *value)` returns on-chip data-stack entry `index` (0 = TOS) and false past the buffer depth. RAM belongs to the host, so Task 3 merges these entries with the RAM part of the stack.
 
 - [ ] **Step 1: Write failing component tests** in `cpu_fault_test.c`, using the existing harness:
   - `fault_own_load_enters_vector7`: native mode, a LOAD of `01000000` → micro-PC 7 on the next edge, phase not Faulted, `FAULT_ADDRESS` = `01000000`, the faulting microword's effects suppressed.
@@ -102,7 +102,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Modify: `mcp/tools.odin` (split the tool table and dispatch so neither file passes the soft limit), `tests/integration/mcp.sh`, README
 
 **Interfaces:**
-- Consumes: `cons32_cpu_stack_buffer` and `CONS32_FAULT_ADDRESS` (Task 1), the trap frame layout (Task 2).
+- Consumes: `aevum_cpu_stack_buffer` and `AEVUM_FAULT_ADDRESS` (Task 1), the trap frame layout (Task 2).
 - Produces in package `machine`:
   - `read_memory(m, address, count, width) -> ([]u32, Debug_Error)`, `write_memory(m, address, values, width) -> Debug_Error`. RAM only, `00000000–00FFFFFF`. Width 1 or 4. Word accesses need alignment. Count 1–256.
   - `step_native(m) -> Run_Result`: run until NATIVE_COUNT increases, a halt or a fault, at most 1,000,000 clocks.
@@ -117,7 +117,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - [ ] **Step 4: Run** `make test`. Expected: PASS.
 - [ ] **Step 5: Commit** `mcp: machine-level debugging tools`.
 
-### Task 4: ELF relocatable objects from `cons32cc -c`
+### Task 4: ELF relocatable objects from `aevumcc -c`
 
 **Files:**
 - Create: `spec/abi/elf-v1.md`, `compiler/elf_out.c`, `compiler/elf_out.h`, `tests/compiler/elflink/main.c` (host test linker, plain C17, not compiler source), `tests/compiler/run_elf.sh`
@@ -130,7 +130,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - Every symbol with an assembly name is in `.symtab`. Static symbols are `STB_LOCAL`, the rest `STB_GLOBAL`. A referenced but undefined symbol is `SHN_UNDEF`. Its relocations name it.
   - The entry is the global function `__cc_entry`: it runs the top-level statements in file order, then `main` if defined, and returns main's value (or 0).
   - `-c` compiles only the inputs. No runtime file is added, so runtime functions are undefined symbols. `-c` with `-S` or `-E` is an error.
-- `elflink`: `elflink -o out.c32n -base ADDR obj...`. It lays out each object's `.text`, `.data` and `.bss` from ADDR, resolves globals across objects, applies `R_CONS32_32`, and writes a C32N v2 image with a stub at 0 that does the setup `start.c` does before `main`, calls `__cc_entry` and halts with the result on TOS. It defines any symbol that `compiler/runtime/start.c` supplies to the runtime. An unresolved symbol is an error naming it.
+- `elflink`: `elflink -o out.c32n -base ADDR obj...`. It lays out each object's `.text`, `.data` and `.bss` from ADDR, resolves globals across objects, applies `R_AEVUM_32`, and writes a C32N v2 image with a stub at 0 that does the setup `start.c` does before `main`, calls `__cc_entry` and halts with the result on TOS. It defines any symbol that `compiler/runtime/start.c` supplies to the runtime. An unresolved symbol is an error naming it.
 
 - [ ] **Step 1: Write failing tests** in `run_elf.sh`: compile the runtime (`string.c malloc.c print.c console.c`) with `-c` once; then for every program in `tests/compiler/programs/`, build it with `-c`, link it with the runtime object at base `00100000` with `elflink`, run it, and require the same result as its C32N build. Plus: `readelf -h -S -r` (skip if absent) accepts every object; an object with `&array[3]` in a static initializer has an in-place addend of 12 and runs at the base (Review Focus 4); `-c -S` is rejected; an unresolved symbol makes `elflink` fail with its name.
 - [ ] **Step 2: Run** `make test-compiler`. Expected: the new tests fail.
@@ -138,11 +138,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - [ ] **Step 4: Run** `make test`. Expected: PASS, including `compiler-selfcheck`.
 - [ ] **Step 5: Commit** `compiler: ELF relocatable objects with -c`.
 
-### Task 5: The FAT-simple disk format and `cons32-disk`
+### Task 5: The FAT-simple disk format and `aevum-disk`
 
 **Files:**
 - Create: `spec/disk/fat-v1.md`, `toolchain/disk/{main,fat,directory,image}.odin`, `toolchain/disk/fat_test.odin`, `tests/integration/disk.sh`
-- Modify: `Makefile` (`build/cons32-disk`, `test-disk` in `make test`), README
+- Modify: `Makefile` (`build/aevum-disk`, `test-disk` in `make test`), README
 
 **Interfaces:**
 - Produces, pinned in `spec/disk/fat-v1.md`:
@@ -150,13 +150,13 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - The table is one 16-bit entry per cluster: 0 free, `FFFF` end of chain, `FFFE` reserved, otherwise the next cluster. 16,384 entries take 64 sectors.
   - A directory entry is 32 bytes: 8 + 3 name bytes padded with spaces, an attribute byte (bit 0 directory), reserved bytes, a 16-bit first cluster and a 32-bit size. A first name byte of 0 ends the directory, `E5` marks a deleted entry. The root directory has a fixed 32 sectors (512 entries). A subdirectory is a file of entries with `.` and `..`.
   - Names are uppercase on disk and compared case-insensitively. Paths use `/`.
-- `cons32-disk IMAGE format | ls PATH | mkdir PATH | put HOSTFILE PATH | get PATH HOSTFILE | rm PATH`. `format` writes an 8 MiB image.
+- `aevum-disk IMAGE format | ls PATH | mkdir PATH | put HOSTFILE PATH | get PATH HOSTFILE | rm PATH`. `format` writes an 8 MiB image.
 
 - [ ] **Step 1: Write failing tests.** `fat_test.odin`: format then list an empty root; put, get and compare files of 0, 1, 512, 513 and 100,000 bytes; nested `mkdir` and listing; `rm` frees the chain; refilling after `rm` reuses clusters. Errors leave the image byte-identical: full disk, a file larger than free space, a non-8.3 name, a missing directory, `rm` of a non-empty directory (Review Focus 5). `disk.sh` runs the binary through the same cases and checks exit statuses and messages.
 - [ ] **Step 2: Run** `make test-disk`. Expected: FAIL.
 - [ ] **Step 3: Implement** the tool and the spec. Writes go to a copy of the image that replaces the original only on success.
 - [ ] **Step 4: Run** `make test`. Expected: PASS.
-- [ ] **Step 5: Commit** `toolchain: FAT-simple disk format and cons32-disk`.
+- [ ] **Step 5: Commit** `toolchain: FAT-simple disk format and aevum-disk`.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

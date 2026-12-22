@@ -215,9 +215,9 @@ static void detail_empty_cases(void)
     assert_no_detail(state, SET_WORKING, 1);
     gfx2_free(state);
 
-    uint8_t *v1 = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *v1 = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(v1 != NULL);
-    cons32_devices_reset(v1, CONS32_RAM_BYTES);
+    aevum_devices_reset(v1, AEVUM_RAM_BYTES);
     assert_no_detail(v1, SET_WORKING, 1);
     assert_no_detail(v1, SET_ACTIVE, 1);
     free(v1);

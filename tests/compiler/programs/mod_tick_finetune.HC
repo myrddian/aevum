@@ -42,20 +42,20 @@ I32 main()
         ModTick(&Song);
     }
     // Instrument selection alone leaves the base C-2 (428) playing on tick zero.
-    if (*CONS32_CHANNEL_RATE(0) != 12315 || *CONS32_CHANNEL_RATE(1) != 12315) {
+    if (*AEVUM_CHANNEL_RATE(0) != 12315 || *AEVUM_CHANNEL_RATE(1) != 12315) {
         failures |= 2;
     }
     ModTick(&Song);
     // The tone slide lands at C-2 +7 (407). The instrument-only arpeggio uses C#2 +7 (384).
-    if (*CONS32_CHANNEL_RATE(0) != 12950) {
+    if (*AEVUM_CHANNEL_RATE(0) != 12950) {
         failures |= 4;
     }
-    if (*CONS32_CHANNEL_RATE(1) != 13726) {
+    if (*AEVUM_CHANNEL_RATE(1) != 13726) {
         failures |= 8;
     }
     ModTick(&Song);
     ModTick(&Song);
-    if (*CONS32_CHANNEL_RATE(0) != 13726) {
+    if (*AEVUM_CHANNEL_RATE(0) != 13726) {
         failures |= 16;
     }
     return failures;

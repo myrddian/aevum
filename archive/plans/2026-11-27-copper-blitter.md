@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Copper and Blitter implementation plan
+# ÆVUM Copper and Blitter implementation plan
 
 - **Date** 2026-11-27
 - **Decision** [ADR 0017](../adr/0017-copper-blitter.md)
@@ -25,7 +25,7 @@ and a filled rotating vector object.
 - The bus retains a single master. Allocate private device storage through the caller-owned C17
   byte array. Preserve old offsets and disabled-feature bus and presentation behavior.
 - Keep scene inputs frozen at SUBMIT and display inputs frozen at vertical blank. Use one frame
-  clock and `cons32_video_compose` for desktop, headless export and test images. Inspection never
+  clock and `aevum_video_compose` for desktop, headless export and test images. Inspection never
   advances clocks, consumes input or mutates device state.
 - Pay guest timing costs with deterministic edge counts. Resolve exact ready and publish edges,
   including operations accepted or completed on a vertical-blank edge. Document assumed memory
@@ -64,7 +64,7 @@ and a filled rotating vector object.
   Report a rejected list as a unit. Lock active banks for their specified lifetime.
 - [x] Feed scene rows to the existing background and sprite priority logic and charge Copper
   work to `RENDER_EDGES`. Preserve the existing affine rounding rules and sprite budget.
-- [x] Apply display moves by raster row in `cons32_video_compose`. Resolve palette selection,
+- [x] Apply display moves by raster row in `aevum_video_compose`. Resolve palette selection,
   split presentation and both 1× and 2× mapping there. Preserve legacy text palette behavior.
 - [x] Verify hand-computed RGB fixtures for scene and display effects, malformed lists, disabled
   lists, edits after each latch, offset and scale, and the edge charge for scene work.

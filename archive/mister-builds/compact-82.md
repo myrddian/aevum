@@ -15,7 +15,7 @@ clear the bus address in the 15.626 ns between opposite edges. Ten
 address registers including replicas and two I-cache bypass registers
 missed setup. All twelve paths started at the dispatch RAM.
 
-The [dispatch port](../../fpga/processor/compact/cons32_dispatch.sv) splits the
+The [dispatch port](../../fpga/processor/compact/aevum_dispatch.sv) splits the
 work by when the CPU needs the answer. The native decoder checks the
 opcode against a 256-bit copy of the missing flags, written through
 the same checked programming port. This lets native admission start
@@ -28,7 +28,7 @@ from the rising-edge fetch state. The target lookup runs alongside it.
 
 Indexed DISPATCH costs one extra clock compared with 81. An invalid
 index faults before a missing entry, including on wrap to slot zero.
-Only reset and new requests update the split [bus](../../fpga/processor/compact/cons32_cpu_bus.sv)
+Only reset and new requests update the split [bus](../../fpga/processor/compact/aevum_cpu_bus.sv)
 address. Command and lanes go idle on cancellation. The full 32 address
 bits remain available. The [internal contract](../../fpga/processor/split/integration.md#dispatch-and-refill-timing)
 adds 49 input bits and 26 output bits inside the CPU. The board and
@@ -93,7 +93,7 @@ PLL shift. The CPU and CSC still run at 32 MHz, graphics and audio at
 64 MHz and the memory controller at 96 MHz. The inverted pin clock rises
 6.510 ns after the controller. The [pin audit](../../fpga/mister/report-sdram.tcl) checks
 the previous beat at +3.906 ns and the new one at +14.323 ns. The
-[SDC](../../fpga/mister/cons32.sdc) retains the 2.50–7.50 ns input delay window and the
+[SDC](../../fpga/mister/aevum.sdc) retains the 2.50–7.50 ns input delay window and the
 existing capture edges. Only its timing comment changed for this run.
 
 All 128 read edge relationships passed. DQ[2] read hold moved from

@@ -9,16 +9,16 @@
 
 #include <string.h>
 
-static const char *message(Cons32DeviceStatus status)
+static const char *message(AevumDeviceStatus status)
 {
     switch (status) {
-    case CONS32_DEVICE_NO_SPACE: return "device-error: no space";
-    case CONS32_DEVICE_INVALID: return "device-error: invalid argument or retired resource";
-    case CONS32_DEVICE_IO: return "device-error: I/O failure";
-    case CONS32_DEVICE_BUSY: return "device-error: device or logical lease is busy";
-    case CONS32_DEVICE_CONFLICT: return "device-error: device state changed";
-    case CONS32_DEVICE_REFUSED: return "device-error: device refused the access";
-    case CONS32_DEVICE_FAULT_UNAVAILABLE: return "device-error: exact refusal is unavailable";
+    case AEVUM_DEVICE_NO_SPACE: return "device-error: no space";
+    case AEVUM_DEVICE_INVALID: return "device-error: invalid argument or retired resource";
+    case AEVUM_DEVICE_IO: return "device-error: I/O failure";
+    case AEVUM_DEVICE_BUSY: return "device-error: device or logical lease is busy";
+    case AEVUM_DEVICE_CONFLICT: return "device-error: device state changed";
+    case AEVUM_DEVICE_REFUSED: return "device-error: device refused the access";
+    case AEVUM_DEVICE_FAULT_UNAVAILABLE: return "device-error: exact refusal is unavailable";
     case SND_MOD_SOURCE_CHANGED: return "device-error: MOD file changed";
     case SND_MOD_CORRUPT: return "device-error: invalid MOD file";
     }
@@ -26,7 +26,7 @@ static const char *message(Cons32DeviceStatus status)
 }
 
 void lisp_device_status(LispWorld *world, LispProcess *process, LispFrame *frame,
-                        Cons32DeviceStatus status)
+                        AevumDeviceStatus status)
 {
     (void)process;
     const char *report = message(status);

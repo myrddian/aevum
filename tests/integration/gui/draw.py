@@ -282,9 +282,9 @@ def main():
         for source, shell, window, moves in (MAIN, DESKTOP):
             image = str(Path(directory) / "gui.img")
             shutil.copyfile(source, image)
-            subprocess.run(["build/cons32-disk", image, "put", "build/draw-probe", "/WORK/DRAW"], check=True)
+            subprocess.run(["build/aevum-disk", image, "put", "build/draw-probe", "/WORK/DRAW"], check=True)
             for kernel in ("build/kernel.c32n", "build/kernel-supervisor.c32n"):
-                with Machine("build/cons32-mcp", kernel, image, "--graphics", "v2", "--disk-volatile") as m:
+                with Machine("build/aevum-mcp", kernel, image, "--graphics", "v2", "--disk-volatile") as m:
                     run(m, shell, window, moves)
         print("LIBGUI draw lists on V2 passed, in MAIN and on DESKTOP")
 

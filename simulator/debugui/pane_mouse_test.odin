@@ -8,8 +8,8 @@ package debugui
 
 import "core:fmt"
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The panes' mouse and keys: breakpoints, run to here and the menu on a disassembly line,
 // following the PC, memory edits (Review Focus 4) and opening a word in Memory.

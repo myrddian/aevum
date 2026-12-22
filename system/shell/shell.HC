@@ -22,8 +22,8 @@
 static U0 CmdHelp(I32 argc, U8 **argv);
 static U0 CmdVersion(I32 argc, U8 **argv)
 {
-    "CONS-32 kernel %s\n", KernelRelease();
-    "CONS-32 shell %s+%s\n", SHELL_RELEASE, CONS32_BUILD_NUMBER;
+    "AEVUM kernel %s\n", KernelRelease();
+    "AEVUM shell %s+%s\n", SHELL_RELEASE, AEVUM_BUILD_NUMBER;
 }
 
 class Command commands[] = {
@@ -209,7 +209,7 @@ static U0 Shell()
 {
     U8 line[LINE_MAX + 1];
 
-    "CONS-32 shell. Type help for the commands.\n";
+    "AEVUM shell. Type help for the commands.\n";
     for (;;) {
         ReadLine(line);
         Dispatch(line);

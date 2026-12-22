@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 #include "list_internal.h"
 #include "../../kernel/seq_copy.h"
 
@@ -21,13 +21,13 @@ static unsigned edges;
 
 static uint32_t physical(uint32_t address)
 {
-    return address >= CONS32_BLIT_SCRATCH_BASE ? address - CONS32_BLIT_SCRATCH_BASE : address;
+    return address >= AEVUM_BLIT_SCRATCH_BASE ? address - AEVUM_BLIT_SCRATCH_BASE : address;
 }
 
 static void initial_word(uint32_t address, uint32_t word)
 {
     assert(physical(address) <= sizeof(ram) - 4);
-    cons32_memory_cycle(ram, NULL, sizeof(ram), CONS32_BUS_WRITE, physical(address), word, 15, 1);
+    aevum_memory_cycle(ram, NULL, sizeof(ram), AEVUM_BUS_WRITE, physical(address), word, 15, 1);
     printf("%x %x\n", physical(address), word);
 }
 
@@ -47,7 +47,7 @@ static bool descriptor(enum scenario scenario, uint32_t index, uint32_t *words)
  * both sides of every 4 KiB boundary, including adjacent banks and scratch. */
 static void check_apertures(void)
 {
-    uint32_t base = CONS32_BLIT_SCRATCH_BASE + 0x1000;
+    uint32_t base = AEVUM_BLIT_SCRATCH_BASE + 0x1000;
     SeqConfig config = {.authority = SEQ_AUTH_GRAPHICS, .data_bytes = 1048576,
                         .scratch_base = base, .scratch_bytes = 4096};
     ListConfig model = {.authority = LIST_GRAPHICS, .data_bytes = config.data_bytes,
@@ -61,7 +61,7 @@ static void check_apertures(void)
         }
     }
     /* V2 accepts a well-formed private descriptor and rejects the retired framebuffer at fetch. */
-    uint32_t retired[4] = {0, CONS32_MMIO_BASE, 1, 0};
+    uint32_t retired[4] = {0, AEVUM_MMIO_BASE, 1, 0};
     assert(seq_copy_admitted(&config, retired, true));
     assert(!list_copy_valid(&model, retired, true));
     retired[0] = config.data_bytes;
@@ -114,10 +114,10 @@ static void image(enum scenario scenario)
 
 static void control(uint32_t command)
 {
-    uint64_t reply = list_control_access(&engine, NULL, &view, CONS32_BUS_WRITE,
-                                         LIST_CONTROL_BASE + 0x124, command, 15, CONS32_BUS_PROFILE_V5_1);
-    assert(reply & CONS32_BUS_READY);
-    assert(!(reply & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)));
+    uint64_t reply = list_control_access(&engine, NULL, &view, AEVUM_BUS_WRITE,
+                                         LIST_CONTROL_BASE + 0x124, command, 15, AEVUM_BUS_PROFILE_V5_1);
+    assert(reply & AEVUM_BUS_READY);
+    assert(!(reply & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)));
 }
 
 static void launch(enum scenario scenario)
@@ -126,7 +126,7 @@ static void launch(enum scenario scenario)
     channel->config = (ListConfig){
         .list_base = LIST, .list_count = scenario == FALLTHROUGH ? 1 : 3,
         .desc_base = DESC, .desc_count = 2, .data_base = DATA, .data_bytes = 4 * (WORDS + 1),
-        .authority = LIST_GRAPHICS, .graphics_base = CONS32_BLIT_SCRATCH_BASE + PEER, .graphics_bytes = 4 * WORDS,
+        .authority = LIST_GRAPHICS, .graphics_base = AEVUM_BLIT_SCRATCH_BASE + PEER, .graphics_bytes = 4 * WORDS,
     };
     control(1);
     if (scenario == ORDINARY_RAM) {
@@ -169,11 +169,11 @@ static void trace(enum scenario scenario)
         } else if (ctl == 2) {
             control(2);
         } else if (valid && (ctl == 4 || ctl == 8)) {
-            reply = ctl == 4 ? CONS32_BUS_READY | CONS32_BUS_ERROR :
-                    cons32_memory_cycle(ram, NULL, sizeof(ram), r.command, physical(r.address), r.data, 15, waited);
+            reply = ctl == 4 ? AEVUM_BUS_READY | AEVUM_BUS_ERROR :
+                    aevum_memory_cycle(ram, NULL, sizeof(ram), r.command, physical(r.address), r.data, 15, waited);
             list_complete(&engine, &r, reply);
         }
-        waited = valid && ctl == 8 && !(reply & CONS32_BUS_READY);
+        waited = valid && ctl == 8 && !(reply & AEVUM_BUS_READY);
         if (ctl != 16) {
             list_step(&engine);
         }
@@ -194,14 +194,14 @@ int main(void)
 {
     check_apertures();
     unsigned accepted = 0;
-    peer = CONS32_BLIT_SCRATCH_BASE + PEER;
+    peer = AEVUM_BLIT_SCRATCH_BASE + PEER;
     for (enum scenario scenario = NORMAL; scenario < SCENARIOS; scenario++) {
         accepted += admitted(scenario);
     }
     printf("%x\n", accepted);
     for (enum scenario scenario = NORMAL; scenario < SCENARIOS; scenario++) {
         memset(&engine, 0, sizeof(engine));
-        peer = (scenario == ORDINARY_RAM ? 0 : CONS32_BLIT_SCRATCH_BASE) + PEER;
+        peer = (scenario == ORDINARY_RAM ? 0 : AEVUM_BLIT_SCRATCH_BASE) + PEER;
         if (!admitted(scenario)) {
             continue;
         }
@@ -209,9 +209,9 @@ int main(void)
         image(scenario);
         trace(scenario);
         for (uint32_t i = 0; i <= WORDS; i++) {
-            uint32_t data = (uint32_t)cons32_memory_cycle(ram, NULL, sizeof(ram), CONS32_BUS_READ,
+            uint32_t data = (uint32_t)aevum_memory_cycle(ram, NULL, sizeof(ram), AEVUM_BUS_READ,
                                                          DATA + 4 * i, 0, 15, 1);
-            uint32_t other = (uint32_t)cons32_memory_cycle(ram, NULL, sizeof(ram), CONS32_BUS_READ,
+            uint32_t other = (uint32_t)aevum_memory_cycle(ram, NULL, sizeof(ram), AEVUM_BUS_READ,
                                                           PEER + 4 * i, 0, 15, 1);
             printf("%x %x\n", data, other);
         }

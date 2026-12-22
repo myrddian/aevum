@@ -13,7 +13,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Architecture:** LIBKIT is a C99 guest library linked into applications. Its objects draw into the application's existing LIBGUI window image using theme roles. The desktop (`/BIN/GUI`, HolyC32) gains `gui.v1` messages for theme roles, menus, resizing and the class registry, and draws the global menu bar. CREATE (HolyC32) keeps its project, build and cart code and replaces its UI with LIBKIT objects.
 
-**Tech Stack:** C99 guest code (`cons32cc --isa=7`), HolyC32, `cons32-ld`, Python 3 integration tests over `cons32-mcp` (`tests/integration/lisp_demos.Machine`), Make.
+**Tech Stack:** C99 guest code (`aevumcc --isa=7`), HolyC32, `aevum-ld`, Python 3 integration tests over `aevum-mcp` (`tests/integration/lisp_demos.Machine`), Make.
 
 **Spec:** [archive/designs/2026-12-17-gui-toolkit-and-create-design.md](../designs/2026-12-17-gui-toolkit-and-create-design.md). Visual target: [2026-12-17-create-mockup.html](../designs/2026-12-17-create-mockup.html).
 
@@ -96,7 +96,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   - `bevel_edges`: raised bevel on `{0, 0, 8, 8}` puts `light` on (0, 0) and `dark` on (7, 7), `face` on (3, 3).
   - `decode_words`: `0x02000000 | 10 << 10 | 20` → motion x 20 y 10. `0x03010001` → button 1 pressed. `0x07000041` → char 'A'. `0x0A000123` → menu command 0x123. `0x0B000000 | 600 << 11 | 400` → resize w 400 h 600. `0x0C000000` → theme.
 - [ ] **Step 2: Write `kit.py`**: boot `build/shell.img` with `Machine`, run `/TST/KITPROBE`, fail on any `FAIL` line or a missing `PASS` for each expected name. Run `make test-libkit`. Expected: FAIL (no library).
-- [ ] **Step 3: Implement** `object.c`, `canvas.c`, `event.c` and the `make/kit.mk` rules: `build/libkit-%.o` from `system/libkit/%.c` with `cons32cc --isa=7 -I kernel/include -I system/libgui`, and `build/libkit.o` with `cons32-ld --library` exporting the public names. Event kinds 0x0A (menu, command in bits 23:0), 0x0B (resize, width bits 10:0, height bits 20:11) and 0x0C (theme changed) are new. Add `CONS32_EVENT_MENU 10`, `CONS32_EVENT_SURFACE 11` and `CONS32_EVENT_THEME 12` to `compiler/runtime/include/cons32.h`.
+- [ ] **Step 3: Implement** `object.c`, `canvas.c`, `event.c` and the `make/kit.mk` rules: `build/libkit-%.o` from `system/libkit/%.c` with `aevumcc --isa=7 -I kernel/include -I system/libgui`, and `build/libkit.o` with `aevum-ld --library` exporting the public names. Event kinds 0x0A (menu, command in bits 23:0), 0x0B (resize, width bits 10:0, height bits 20:11) and 0x0C (theme changed) are new. Add `AEVUM_EVENT_MENU 10`, `AEVUM_EVENT_SURFACE 11` and `AEVUM_EVENT_THEME 12` to `compiler/runtime/include/aevum.h`.
 - [ ] **Step 4: Run `make test-libkit`.** Expected: every probe prints PASS.
 - [ ] **Step 5: Commit** `Add the LIBKIT object core, canvas and event decoding`.
 
@@ -241,7 +241,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - Test: `tests/integration/gui/menus.py`, `tests/integration/gui/objects.py`, `tests/integration/gui/logo.py`
 
 **Interfaces:**
-- The gear (`KIT_ICON_GEAR`) is drawn at the right end of row 0. Its drop-down lists every theme in `/SYS/THEMES` (checked = current) and `About CONS-32`, which opens a small text pane with the version line. Choosing a theme runs `ThemeSwitch`.
+- The gear (`KIT_ICON_GEAR`) is drawn at the right end of row 0. Its drop-down lists every theme in `/SYS/THEMES` (checked = current) and `About AEVUM`, which opens a small text pane with the version line. Choosing a theme runs `ThemeSwitch`.
 - `GUI_CLASSES 16` replies with up to 32 entries of `{char name[16]; uint32_t version; uint32_t where;}`, where `GUI_CLASS_IN_APP = 1`. It lists the built-in LIBKIT class names from Tasks 3 to 7.
 - [ ] **Step 1: Write failing tests:** `gear_menu` (row 0's right end has the gear, clicking it lists FRIENDLY and WORK, choosing WORK switches theme), `no_logo_button` (no `Logo` text on row 0), `logo_object` (the desktop shows a Logo object and opening it starts Logo in a window, in `objects.py`), `classes_query` (the probe receives `Stack`, `Split`, `Tabs`, `IconBar`, `Tree`, `List`, `TextField`, `Dialog` and `FileDialog`).
 - [ ] **Step 2: Run** `make test-gui test-logo`. Expected: FAIL.

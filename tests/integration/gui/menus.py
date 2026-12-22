@@ -198,7 +198,7 @@ def corner_choose(m, label):
 
 def about_open(m):
     """Opens the About pane from the System corner: a text pane, which has no menus of its own."""
-    corner_choose(m, "About CONS-32")
+    corner_choose(m, "About AEVUM")
     settle(m, 2)
 
 
@@ -553,7 +553,7 @@ def frame_list(m):
     for _ in range(6):
         settle(m, 1)
         created = consoles(m) - before
-        if created and any("CONS-32 shell" in line for line in
+        if created and any("AEVUM shell" in line for line in
                            m.tool("console_cells", id=max(created))["lines"]):
             break
     assert len(created) == 1, (created, m.console()[-6:])
@@ -677,12 +677,12 @@ def work_corner(m):
 
 def about_pane(m):
     before = {c["id"] for c in m.tool("console_list")["consoles"]}
-    corner_choose(m, "About CONS-32")
+    corner_choose(m, "About AEVUM")
     settle(m, 2)
     new = [c["id"] for c in m.tool("console_list")["consoles"] if c["id"] not in before]
     assert len(new) == 1, new
     about = [line for line in m.tool("console_cells", id=new[0])["lines"] if line]
-    assert len(about) == 1 and about[0].startswith("CONS-32 kernel 0."), about
+    assert len(about) == 1 and about[0].startswith("AEVUM kernel 0."), about
     command(m, "close")
 
 
@@ -690,7 +690,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "menus.img"
         shutil.copyfile(IMAGE, disk)
-        subprocess.run([BUILD / "cons32-disk", disk, "put", BUILD / "menu-probe", "/BIN/TST/MENUPROBE"], check=True)
+        subprocess.run([BUILD / "aevum-disk", disk, "put", BUILD / "menu-probe", "/BIN/TST/MENUPROBE"], check=True)
         with guest(BUILD, disk) as m:
             settle(m, 8)
             m.tool("console_send", id=SHELL, text="/BIN/TST/MENUPROBE\n")

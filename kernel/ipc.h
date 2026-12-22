@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_IPC_H
-#define CONS32_IPC_H
+#ifndef AEVUM_IPC_H
+#define AEVUM_IPC_H
 
 #include "kernel.h"
 

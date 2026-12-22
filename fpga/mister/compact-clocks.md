@@ -45,7 +45,7 @@ three CP changes below. The resource delta covers the whole batch.
 
 ## Same-route reanalysis
 
-Applying the [reply limit](cons32.sdc) to the fitted database changes
+Applying the [reply limit](aevum.sdc) to the fitted database changes
 only the 42 RAM reply endpoints, including replicas. All 168 failing
 corner measurements for those endpoints clear. The other 52 failing
 corner measurements retain their exact original slack. Counts below

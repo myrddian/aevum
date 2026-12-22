@@ -5,7 +5,7 @@
  */
 
 #include "arena_address.h"
-#include "cons32.h"
+#include "aevum.h"
 
 #include <kernel.h>
 #include <stdarg.h>
@@ -92,12 +92,12 @@ int32_t FileRead(const char *path, uint8_t *buffer, uint32_t size)
     return ok ? (int32_t)count : KERR_NOT_FOUND;
 }
 
-void cons32_putc(int32_t ch)
+void aevum_putc(int32_t ch)
 {
     fputc(ch, stderr);
 }
 
-void cons32_puts(const char *text)
+void aevum_puts(const char *text)
 {
     fputs(text, stderr);
 }

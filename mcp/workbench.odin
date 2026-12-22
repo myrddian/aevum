@@ -11,7 +11,7 @@ import "core:fmt"
 import "core:strconv"
 import "core:strings"
 import "core:unicode/utf8"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 WORKBENCH_TOOL_COUNT :: 2
 WORKBENCH_SEARCH :: "fs.search"
@@ -40,7 +40,7 @@ workbench_tools :: proc() -> [WORKBENCH_TOOL_COUNT]Tool {
 	elf.properties["ifVersion"] = {type = "integer", minimum = 0}
 	return {
 		{WORKBENCH_SEARCH, "Search guest source in /WORK and return versioned matches in pages.", search},
-		{WORKBENCH_ELF, "Read sections, symbols or relocations from a CONS-32 ELF object in /WORK.", elf},
+		{WORKBENCH_ELF, "Read sections, symbols or relocations from a AEVUM ELF object in /WORK.", elf},
 	}
 }
 

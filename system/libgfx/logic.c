@@ -13,11 +13,11 @@
 uint32_t gfx_logic(uint32_t old, uint32_t incoming)
 {
     switch (gfx_state.logic) {
-    case CONS32_GFX_XOR:
+    case AEVUM_GFX_XOR:
         return old ^ incoming;
-    case CONS32_GFX_AND:
+    case AEVUM_GFX_AND:
         return old & incoming;
-    case CONS32_GFX_OR:
+    case AEVUM_GFX_OR:
         return old | incoming;
     }
     return incoming;
@@ -27,7 +27,7 @@ uint32_t gfx_logic(uint32_t old, uint32_t incoming)
 void gfx_plot(uint32_t address, uint32_t value)
 {
     volatile uint8_t *pixel = (volatile uint8_t *)address;
-    if (gfx_state.logic == CONS32_GFX_REPLACE) {
+    if (gfx_state.logic == AEVUM_GFX_REPLACE) {
         *pixel = (uint8_t)value;
         return;
     }
@@ -41,7 +41,7 @@ void gfx_plot(uint32_t address, uint32_t value)
 static void words_logic(volatile uint32_t *pixels, uint32_t count, uint32_t word)
 {
     volatile uint32_t *end = pixels + count;
-    if (gfx_state.logic == CONS32_GFX_XOR) {
+    if (gfx_state.logic == AEVUM_GFX_XOR) {
         for (; end - pixels >= 4; pixels += 4) {
             pixels[0] ^= word;
             pixels[1] ^= word;
@@ -53,7 +53,7 @@ static void words_logic(volatile uint32_t *pixels, uint32_t count, uint32_t word
         }
         return;
     }
-    bool masking = gfx_state.logic == CONS32_GFX_AND;
+    bool masking = gfx_state.logic == AEVUM_GFX_AND;
     for (; pixels != end; ++pixels) {
         *pixels = masking ? *pixels & word : *pixels | word;
     }

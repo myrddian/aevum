@@ -200,9 +200,9 @@ static I32 ClientPatch(class Pane *p, GuiPatch *patch)
     } else if (w == stride) {
         __builtin_moveb(p->surface + at, src + at, w * h);
     } else {
-        Cons32Rect part;
-        cons32_rect_set(&part, p->surface + at, src + at, stride, stride, w, h);
-        if (cons32_copy_rect(&part)) {
+        AevumRect part;
+        aevum_rect_set(&part, p->surface + at, src + at, stride, stride, w, h);
+        if (aevum_copy_rect(&part)) {
             return KERR_IO;
         }
     }

@@ -47,46 +47,46 @@ static void take_voice(uint32_t index, uint32_t role, uint32_t priority, uint32_
     *out = snd_handle(SND_HANDLE_VOICE, index, snd_session.voices[index].generation);
 }
 
-Cons32DeviceStatus snd_voice_reserve(uint32_t index, uint32_t *out)
+AevumDeviceStatus snd_voice_reserve(uint32_t index, uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (index >= SND_CHANNELS || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (snd_session.dsp) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     reap_voices();
     if (snd_session.voices[index].role != SND_LANE_FREE ||
         snd_session.voices[index].generation == SND_GEN_MAX) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     take_voice(index, SND_LANE_RESERVED, 0, out);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_start(const SndVoiceSpec *spec, uint32_t priority, uint32_t *out)
+AevumDeviceStatus snd_voice_start(const SndVoiceSpec *spec, uint32_t priority, uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     int32_t index;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_valid_voice(spec) || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (snd_session.dsp) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     reap_voices();
     index = snd_lane_choose(snd_session.voices, priority);
     if (index < 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     snd_clip_voice_reassign((uint32_t)index);
     snd_effect_voice_reassign((uint32_t)index);
@@ -95,103 +95,103 @@ Cons32DeviceStatus snd_voice_start(const SndVoiceSpec *spec, uint32_t priority, 
     snd_backend_voice_gate((uint32_t)index, 1);
     snd_lane_claim(snd_session.voices, (uint32_t)index, SND_LANE_EFFECT, priority);
     *out = snd_handle(SND_HANDLE_VOICE, (uint32_t)index, snd_session.voices[index].generation);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_configure(uint32_t handle, const SndVoiceSpec *spec)
+AevumDeviceStatus snd_voice_configure(uint32_t handle, const SndVoiceSpec *spec)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     int32_t index;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_valid_voice(spec)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     index = find_voice(handle);
     if (index < 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_voice_configure((uint32_t)index, spec);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_trigger(uint32_t handle, const SndVoiceSpec *spec)
+AevumDeviceStatus snd_voice_trigger(uint32_t handle, const SndVoiceSpec *spec)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     if (status) {
         return status;
     }
     int32_t index = find_voice(handle);
     if (index < 0 || !snd_valid_voice(spec)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-#ifdef __CONS32__
+#ifdef __AEVUM__
     if (!snd_session.compact && program_limit() == 0xF0000000u) {
         int32_t code = DriverRequest(DRIVER_SOUND, SOUND_REQUEST_NOTE, index, (uint32_t)spec, 0);
-        return code ? CONS32_DEVICE_REFUSED : CONS32_DEVICE_OK;
+        return code ? AEVUM_DEVICE_REFUSED : AEVUM_DEVICE_OK;
     }
 #endif
     snd_backend_voice_gate(index, 0);
     snd_backend_voice_configure(index, spec);
     snd_backend_voice_gate(index, 1);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_gate(uint32_t handle, uint32_t enabled)
+AevumDeviceStatus snd_voice_gate(uint32_t handle, uint32_t enabled)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     int32_t index;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (enabled > 1) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     index = find_voice(handle);
     if (index < 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_voice_gate((uint32_t)index, enabled);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_stop(uint32_t handle)
+AevumDeviceStatus snd_voice_stop(uint32_t handle)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     int32_t index;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     index = find_voice(handle);
     if (index < 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_voice_stop((uint32_t)index);
     snd_lane_retire(snd_session.voices, (uint32_t)index);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_inspect(uint32_t handle, SndVoiceState *out)
+AevumDeviceStatus snd_voice_inspect(uint32_t handle, SndVoiceState *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     int32_t index;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     index = find_voice(handle);
     if (index < 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_voice_inspect((uint32_t)index, out);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

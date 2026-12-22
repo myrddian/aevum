@@ -6,7 +6,7 @@
 
 #include "seq_internal.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool seq_graphics_draining(void)
 {
     seq_reap();

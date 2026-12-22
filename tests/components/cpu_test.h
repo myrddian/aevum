@@ -4,11 +4,11 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_TEST_H
-#define CONS32_CPU_TEST_H
+#ifndef AEVUM_CPU_TEST_H
+#define AEVUM_CPU_TEST_H
 
 #include "components.h"
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 /* Component checks must run in release builds too. */
 #undef NDEBUG
@@ -70,8 +70,8 @@ void test_bus_idle(void);
 
 /* A microprogram under construction. emit() appends at next and returns the word's address. */
 typedef struct {
-    uint64_t control[CONS32_CONTROL_WORDS];
-    uint16_t dispatch[CONS32_DISPATCH_WORDS];
+    uint64_t control[AEVUM_CONTROL_WORDS];
+    uint16_t dispatch[AEVUM_DISPATCH_WORDS];
     uint32_t next;
 } Program;
 
@@ -100,11 +100,11 @@ void bench_init(Bench *bench, const Program *program);
 void bench_init_profile(Bench *bench, const Program *program, uint32_t profile);
 void bench_free(Bench *bench);
 /*
- * Runs up to n edges: request, then cons32_memory_cycle or cons32_devices_bus, then
- * cons32_cpu_tick_bus, then cons32_devices_tick. Stops early on an idle tick. Returns the edges run.
+ * Runs up to n edges: request, then aevum_memory_cycle or aevum_devices_bus, then
+ * aevum_cpu_tick_bus, then aevum_devices_tick. Stops early on an idle tick. Returns the edges run.
  */
 uint32_t run_edges(Bench *bench, uint32_t n);
-uint64_t bench_observe(const Bench *bench, enum cons32_signal signal);
+uint64_t bench_observe(const Bench *bench, enum aevum_signal signal);
 uint32_t bench_a(const Bench *bench, uint32_t index);
 /* cpu_snapshot_v8_test.c: the bench's saved block holds value in word index and restores under
  * contract 8, and is refused with word 6,016 changed to 9 (snapshot format v19, CPU block v8). */

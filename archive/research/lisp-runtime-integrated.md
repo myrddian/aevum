@@ -261,7 +261,7 @@ The combined column can be reproduced from the repository root with the packaged
 
 ```sh
 make build/bench-emacs.img build/kernel.c32n build/native-stack-v6.c32u
-odin build archive/research/lisp-live-pair/compile -collection:cons32=. -o:speed -out:build/compiler-workspace-bench
+odin build archive/research/lisp-live-pair/compile -collection:aevum=. -o:speed -out:build/compiler-workspace-bench
 build/compiler-workspace-bench build/bench-emacs.img build/native-stack-v6.c32u workspace
 ```
 

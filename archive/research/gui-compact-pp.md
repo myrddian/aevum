@@ -104,8 +104,8 @@ unmeasured.
 ## Reproduction
 
 Run these commands from the revised tree on macOS. The optional baseline
-path points at a stock build directory containing `cons32-mcp`,
-`cons32-disk`, `kernel.c32n` and `default.img`.
+path points at a stock build directory containing `aevum-mcp`,
+`aevum-disk`, `kernel.c32n` and `default.img`.
 
 ```sh
 export PATH="/usr/bin:$PATH"

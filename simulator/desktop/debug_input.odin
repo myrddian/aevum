@@ -6,7 +6,7 @@
 
 package desktop
 
-import "cons32:simulator/debugui"
+import "aevum:simulator/debugui"
 import sdl "vendor:sdl2"
 
 // The debug window's input, gathered from SDL events between frames. held is what is down now.

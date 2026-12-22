@@ -103,7 +103,7 @@ static void post(Task *lender, uint32_t event, const Task *task)
 static void start_borrower(void)
 {
     graphics_reset_regions();
-    *CONS32_GLYPH_CONTROL = 0;
+    *AEVUM_GLYPH_CONTROL = 0;
     gfx_device_start();
 }
 
@@ -211,7 +211,7 @@ static void lend_return_v2(Task *task, uint32_t event, Task *to)
     }
     vcon_seq_cancel();
     gfx_device_release();
-    *CONS32_GLYPH_CONTROL = 0;
+    *AEVUM_GLYPH_CONTROL = 0;
     graphics_reset_regions();
     graphics_owner_clear();
     return_pending = true;

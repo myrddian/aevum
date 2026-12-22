@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v2
+# ÆVUM peripherals v2
 
 Peripherals v2 is [v1](mmio-v1.md) plus text mode, an interrupt controller, character input events, and an 8 MiB block medium. Everything not listed here keeps its v1 behavior. This includes the 2-edge access rule, the byte lanes of buffer windows, the full-word rule and ERROR for reserved addresses and wrong directions, the order "evaluate the request, advance the CPU, tick the devices", the video framebuffer and palette, audio, timers, mailbox registers and reset rules. Addresses lie in `F0000000–F005FFFF` of [bus memory v2](../bus/memory-v2.md). It formalizes [ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md).
 
@@ -64,7 +64,7 @@ Registers are 5 bits wide. Source bits:
 - **ENABLE** (`F005A004`, read/write) selects the sources that drive the CPU line. Bits 4:0 are stored. Bits 31:5 are ignored on write and read zero. Reset value 0.
 - **ACK** (`F005A008`, write) clears each PENDING bit whose written bit is 1. Bits 31:5 are ignored. A read returns bus ERROR.
 - **Same-edge ordering.** A register write is visible to that edge's tick. An ACK write that clears a bit on edge e, together with an event for the same source on edge e, leaves the bit set. For the level sources this means ACK while the FIFO is still non-empty, or the inbound mailbox still full, does not stick: the bit sets again in the same edge's tick. A handler pops the FIFO or reads the mailbox until empty and then acknowledges.
-- **The CPU line.** The level is `(PENDING & ENABLE) != 0`. Odin computes it after each edge's device tick and delivers it to the CPU before the next edge with `cons32_cpu_set_irq`. A source raised on edge e is visible to the CPU on edge e + 1. A guest read on edge e of PENDING returns the state before that edge's updates. Clearing ENABLE or acknowledging on edge e lowers the level seen on edge e + 1, so the CPU may still take an interrupt on edge e that was raised earlier.
+- **The CPU line.** The level is `(PENDING & ENABLE) != 0`. Odin computes it after each edge's device tick and delivers it to the CPU before the next edge with `aevum_cpu_set_irq`. A source raised on edge e is visible to the CPU on edge e + 1. A guest read on edge e of PENDING returns the state before that edge's updates. Clearing ENABLE or acknowledging on edge e lowers the level seen on edge e + 1, so the CPU may still take an interrupt on edge e that was raised earlier.
 - PENDING and the timers' own sticky expiry bits are independent. A timer configuration write or an acknowledge of the timer's own bit does not touch PENDING, and ACK does not touch a timer's own bit. Reset clears PENDING and ENABLE.
 
 ## Character input events

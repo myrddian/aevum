@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_REFRESH_TEST_H
-#define CONS32_CPU_REFRESH_TEST_H
+#ifndef AEVUM_CPU_REFRESH_TEST_H
+#define AEVUM_CPU_REFRESH_TEST_H
 
 #include "native_program.h"
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "cpu_state.h"
 #include "refresh.h"
 
@@ -26,24 +26,24 @@ static inline uint32_t refresh_age(const Bench *bench)
 }
 
 /*
- * One edge. machine selects cons32_machine_step (the machine loop's CPU edge); otherwise the
- * host loop of cons32_cpu_tick_bus over RAM and ROM. Returns the reply of the transaction
+ * One edge. machine selects aevum_machine_step (the machine loop's CPU edge); otherwise the
+ * host loop of aevum_cpu_tick_bus over RAM and ROM. Returns the reply of the transaction
  * presented on the edge, or zero when none was.
  */
 static inline uint64_t refresh_edge(Bench *bench, bool machine)
 {
     if (machine) {
         uint32_t words[8];
-        assert(cons32_machine_step(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
-                                   bench->devices, words) != CONS32_TRAPPED);
-        return words[0] == CONS32_BUS_IDLE ? 0 : (uint64_t)words[7] << 32 | words[6];
+        assert(aevum_machine_step(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
+                                   bench->devices, words) != AEVUM_TRAPPED);
+        return words[0] == AEVUM_BUS_IDLE ? 0 : (uint64_t)words[7] << 32 | words[6];
     }
     uint32_t address, data, lanes, waited;
-    uint32_t command = cons32_cpu_bus_request(bench->cpu, &address, &data, &lanes, &waited);
-    uint64_t reply = command == CONS32_BUS_IDLE ? 0 :
-                     cons32_memory_cycle(bench->ram, bench->rom, CONS32_RAM_BYTES, command,
+    uint32_t command = aevum_cpu_bus_request(bench->cpu, &address, &data, &lanes, &waited);
+    uint64_t reply = command == AEVUM_BUS_IDLE ? 0 :
+                     aevum_memory_cycle(bench->ram, bench->rom, AEVUM_RAM_BYTES, command,
                                          address, data, lanes, waited);
-    assert(cons32_cpu_tick_bus(bench->cpu, reply) != CONS32_TRAPPED);
+    assert(aevum_cpu_tick_bus(bench->cpu, reply) != AEVUM_TRAPPED);
     return reply;
 }
 
@@ -89,7 +89,7 @@ static inline void refresh_native_code(Bench *bench)
 static inline void refresh_bench(Bench *bench, const Program *program, uint32_t contract)
 {
     bench_init(bench, program);
-    assert(cons32_cpu_configure(bench->cpu, contract) == 1);
+    assert(aevum_cpu_configure(bench->cpu, contract) == 1);
 }
 
 static inline void park_program(Program *program)

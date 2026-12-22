@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
@@ -15,7 +15,7 @@
  * calls display_g2.c makes through LIBG2. The raster is filled with colour 0, as LIBG2's bind
  * frame leaves it. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 
 static int32_t show(uint32_t n)
 {
@@ -26,9 +26,9 @@ static int32_t show(uint32_t n)
 
 static int32_t palette_and_glyphs(void)
 {
-    Cons32GfxGlyphs config = {1u, CONS32_GFX_GLYPH_8X16, 0, TWIN_ORIGIN_X, TWIN_ORIGIN_Y};
+    AevumGfxGlyphs config = {1u, AEVUM_GFX_GLYPH_8X16, 0, TWIN_ORIGIN_X, TWIN_ORIGIN_Y};
 
-    OK(gfx_open(CONS32_GFX_DIRECT_1024, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_1024, 0));
     OK(gfx_fill(0, 0, 1024u, 768u, 0));
     for (uint32_t i = 0; i < TWIN_ENTRIES; i++) {
         OK(gfx_palette_set(i, twin_palette[i]));
@@ -41,9 +41,9 @@ static int32_t palette_and_glyphs(void)
 
 static int32_t region_and_window(void)
 {
-    Cons32GfxRegion top = {0, 0, 1024u, 600u, 0, 0, 0, 0};
-    Cons32GfxRegion band = {0, 600u, 1024u, 100u, 0, 0, 3u, 0};
-    Cons32GfxComposition window = {1u, 100, 100, {100, 100, 200u, 100u}, TWIN_KEY};
+    AevumGfxRegion top = {0, 0, 1024u, 600u, 0, 0, 0, 0};
+    AevumGfxRegion band = {0, 600u, 1024u, 100u, 0, 0, 3u, 0};
+    AevumGfxComposition window = {1u, 100, 100, {100, 100, 200u, 100u}, TWIN_KEY};
 
     OK(gfx_region_set(0, &top));
     OK(gfx_region_set(1u, &band));
@@ -54,7 +54,7 @@ static int32_t region_and_window(void)
 
 static int32_t copper(void)
 {
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY));
     for (uint32_t i = 0; i < TWIN_MOVES; i++) {
         uint32_t word = twin_moves[2u * i];
         OK(gfx_copper_move(word & 0x3FFu, (word >> 10) & 0x3FFu, twin_moves[2u * i + 1u]));

@@ -9,7 +9,7 @@ package mcp
 import "core:encoding/json"
 import "core:strings"
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // Task 4 of the frame timeline: the two MCP tools, their page limits and their V1 refusal.
 

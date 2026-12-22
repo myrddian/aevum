@@ -29,11 +29,11 @@ arm64 with 18 cores, macOS 26.6.2 (25G83), Apple Clang 21.0.0
 
 ```sh
 # In the archived baseline.
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/libsnd.o build/kernel.c32n build/system.img
 
 # In the feature worktree.
-make build/libcons32.a build/kernel.c32n build/kernel-seq-bench.c32n \
+make build/libaevum.a build/kernel.c32n build/kernel-seq-bench.c32n \
     build/libsnd.o build/libsnd-seq-bench.o
 sh tests/benchmarks/sequencer.sh "$baseline" build/seqbench trace > file-trace.tsv
 sh tests/benchmarks/sequencer.sh "$baseline" build/seqbench av > av.tsv
@@ -45,7 +45,7 @@ make bench-console bench-blocks test-emulator-performance
 build/seqbench/pre duel "$baseline/build/kernel.c32n" "$baseline/build/bench-soccer.img"
 build/seqbench/post duel build/kernel.c32n build/bench-soccer.img
 # With matching guests and distinct baseline/post emulator executables.
-build/cons32-emulatorbench "$baseline/build/kernel.c32n" \
+build/aevum-emulatorbench "$baseline/build/kernel.c32n" \
     "$baseline/build/bench-soccer.img" "$baseline/build/bench-panel.img"
 ```
 

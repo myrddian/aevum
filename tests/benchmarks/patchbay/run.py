@@ -6,7 +6,7 @@ from lisp_demos import Machine
 
 
 def launch(disk):
-    return Machine("build/cons32-mcp", "build/kernel.c32n", "build/" + disk, "--disk-volatile")
+    return Machine("build/aevum-mcp", "build/kernel.c32n", "build/" + disk, "--disk-volatile")
 
 
 def area(m, x, y, w=48, h=16):

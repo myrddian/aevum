@@ -13,7 +13,7 @@
 // stack, an ordinary C function whose ENTER builds its frame there. It checks the frame and
 // halts through exit with 0x7A900000 | REASON, so reason 9 (divide by zero) gives 0x7A900009.
 // The halt is on the trap stack, hence stacks: any.
-#include <cons32.h>
+#include <aevum.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -33,7 +33,7 @@ void on_trap(void)
         exit(0xBAD2); /* IE at the trap */
     }
     /* FP, main's frame, lies on main's return stack, the top 1 MiB of RAM (spec/isa/native-v4.md) */
-    if (trap_frame[6] < *CONS32_RAM_SIZE - 0x00100000u || trap_frame[6] >= *CONS32_RAM_SIZE) {
+    if (trap_frame[6] < *AEVUM_RAM_SIZE - 0x00100000u || trap_frame[6] >= *AEVUM_RAM_SIZE) {
         exit(0xBAD3);
     }
     exit((int)(0x7A900000u | trap_frame[1]));

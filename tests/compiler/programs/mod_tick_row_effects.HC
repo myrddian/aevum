@@ -33,20 +33,20 @@ I32 main()
     ModLoadSamples(&Song, Data);
     ModStart(&Song);
     for (U32 tick = 0; tick < 6; tick++) {
-        if (ModTick(&Song) != 320000 || *CONS32_CHANNEL_RATE(0) != 12315 ||
-            *CONS32_CHANNEL_VOLUME(0) != volume[tick] || *CONS32_CHANNEL_CONTROL(0) != 1) {
+        if (ModTick(&Song) != 320000 || *AEVUM_CHANNEL_RATE(0) != 12315 ||
+            *AEVUM_CHANNEL_VOLUME(0) != volume[tick] || *AEVUM_CHANNEL_CONTROL(0) != 1) {
             return 10 + tick;
         }
     }
     for (U32 tick = 0; tick < 6; tick++) {
         ModTick(&Song);
-        if (*CONS32_CHANNEL_RATE(0) != 5270959u / pitch[tick] ||
-            *CONS32_CHANNEL_VOLUME(0) != 167 || *CONS32_CHANNEL_CONTROL(0) != 1) {
+        if (*AEVUM_CHANNEL_RATE(0) != 5270959u / pitch[tick] ||
+            *AEVUM_CHANNEL_VOLUME(0) != 167 || *AEVUM_CHANNEL_CONTROL(0) != 1) {
             return 20 + tick;
         }
     }
     ModStop(&Song);
-    return *CONS32_CHANNEL_CONTROL(0) == 0 ? 0x600D : 2;
+    return *AEVUM_CHANNEL_CONTROL(0) == 0 ? 0x600D : 2;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

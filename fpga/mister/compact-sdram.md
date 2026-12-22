@@ -164,7 +164,7 @@ reads. It does not shorten a miss.
 ## Reproduction
 
 Follow the [compact instructions](README.md#compact-v2). For the uncached
-case set the compact `cons32_sdram` parameter `CACHE` to 0 before staging.
+case set the compact `aevum_sdram` parameter `CACHE` to 0 before staging.
 Use commit `a6925e20` for the earlier 128 MHz pin schedule.
 39a was synthesized before the cache logic was added. The regression
 uses the disabled parameter to repeat its transaction checks.

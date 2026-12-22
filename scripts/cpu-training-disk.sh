@@ -10,12 +10,12 @@ program=$1
 image=$2
 session=/DEMO/${program##*/}
 trap 'rm -f "$image.tmp" "$image.cfg"' EXIT
-build/cons32-disk "$image.tmp" format
-build/cons32-disk "$image.tmp" mkdir /SYS
-build/cons32-disk "$image.tmp" mkdir /DEMO
-build/cons32-disk "$image.tmp" put "$program" "$session"
+build/aevum-disk "$image.tmp" format
+build/aevum-disk "$image.tmp" mkdir /SYS
+build/aevum-disk "$image.tmp" mkdir /DEMO
+build/aevum-disk "$image.tmp" put "$program" "$session"
 printf 'SESSION=%s\n' "$session" > "$image.cfg"
-build/cons32-disk "$image.tmp" put "$image.cfg" /SYS/BOOT.CFG
+build/aevum-disk "$image.tmp" put "$image.cfg" /SYS/BOOT.CFG
 mv "$image.tmp" "$image"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

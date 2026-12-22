@@ -118,7 +118,7 @@ def check(m):
 
 
 if __name__ == "__main__":
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/liquid.img",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", "build/liquid.img",
                  "--disk-volatile", *sys.argv[2:]) as machine:
         machine.await_prompt("/>")
         (bench if sys.argv[1] == "bench-liquid" else check)(machine)

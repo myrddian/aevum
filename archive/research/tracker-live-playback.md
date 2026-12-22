@@ -66,7 +66,7 @@ sh tests/benchmarks/tracker-bench.sh build/harbour-lights/list build/harbour-lig
 ## Reproduce
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/libsnd.o build/libsnd-mod-cpu.o build/kernel.c32n build/system.img build/test.mod
 sh tests/benchmarks/tracker-live.sh build/tracker-live
 ```

@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 <svg xmlns="http://www.w3.org/2000/svg" width="1520" height="990" viewBox="0 0 1520 990" role="img" aria-labelledby="title desc">
   <title id="title">The path of one ÆVUM system call, FileRead</title>
   <desc id="desc">The top band shows one call at run time. In user mode the program pushes path, buf and max and CALLs slot 14 at 00002070, which jumps to stub 14 at 000030E0; the stub pushes the service number 14 and executes SYSCALL. In supervisor mode the user exit saves the program's operands in its frame and restarts the task on its kernel stack slot; the FileRead service copies the path in and stages the buffer, the kernel's FileRead takes the file-system lock and reads blocks through the I/O adapter, sleeping until IRQ 3; the service copies the data out, and RESUME returns one result word to the instruction after the SYSCALL. A fast service such as TaskId is answered in the exit vector itself.
-    The bottom band shows how the CALL was bound once when the program loaded: cons32cc leaves FileRead as an undefined symbol, ld keeps it as an import, and the TaskRun loader gives it the slot of export 14 in the new process. A side note gives the v7 calling convention.</desc>
+    The bottom band shows how the CALL was bound once when the program loaded: aevumcc leaves FileRead as an undefined symbol, ld keeps it as an import, and the TaskRun loader gives it the slot of export 14 in the new process. A side note gives the v7 calling convention.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -147,10 +147,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="386" y="888" class="sub">undefined import</text>
 
   <rect x="660" y="754" width="230" height="150" rx="12" class="io"/>
-  <text x="676" y="784" class="med">cons32cc / CC</text>
+  <text x="676" y="784" class="med">aevumcc / CC</text>
   <text x="676" y="812" class="sub">Emits CALL FileRead</text>
   <text x="676" y="836" class="sub">as an undefined symbol</text>
-  <text x="676" y="860" class="sub">with an R_CONS32_32</text>
+  <text x="676" y="860" class="sub">with an R_AEVUM_32</text>
   <text x="676" y="884" class="sub">relocation</text>
 
   <rect x="950" y="754" width="230" height="150" rx="12" class="mem"/>

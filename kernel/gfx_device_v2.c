@@ -8,30 +8,30 @@
 
 #include "block.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The Graphics V2 device's half of the layer (peripherals v14, spec/abi/kernel-v9.md). It names
  * no retired address: only GRAPHICS_RELEASE, GFX_STATUS, UPLOAD_STATUS and the working banks. */
 
-#define DESCRIPTOR_WORDS (CONS32_GFX2_SLOTS * CONS32_GFX2_SLOT_WORDS)
+#define DESCRIPTOR_WORDS (AEVUM_GFX2_SLOTS * AEVUM_GFX2_SLOT_WORDS)
 
 /* GRAPHICS_RELEASE alone (§Stopping): STOP set, ONCE clear, an unstarted commit discarded and an
  * open upload aborted. A frame in flight completes and is published. */
 void gfx_v2_release(void)
 {
-    *CONS32_GRAPHICS_RELEASE = 1;
+    *AEVUM_GRAPHICS_RELEASE = 1;
 }
 
 /* Quiet (kernel v9 §BlitWait): no frame running or complete, no commit validating or pending,
  * and no upload open or draining. */
 bool gfx_v2_quiet(void)
 {
-    uint32_t status = *CONS32_GFX2_STATUS;
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
+    uint32_t status = *AEVUM_GFX2_STATUS;
+    uint32_t commit = AEVUM_GFX2_COMMIT_STATE(status);
 
-    return CONS32_GFX2_FRAME_STATE(status) == CONS32_GFX2_FRAME_IDLE &&
-           (commit == CONS32_GFX2_COMMIT_NONE || commit == CONS32_GFX2_COMMIT_REFUSED) &&
-           CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) == CONS32_GFX2_UPLOAD_IDLE;
+    return AEVUM_GFX2_FRAME_STATE(status) == AEVUM_GFX2_FRAME_IDLE &&
+           (commit == AEVUM_GFX2_COMMIT_NONE || commit == AEVUM_GFX2_COMMIT_REFUSED) &&
+           AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) == AEVUM_GFX2_UPLOAD_IDLE;
 }
 
 /* Ruling K5: a vertical blank at a time. After GFX_SETTLE_FRAMES blanks a device that is still
@@ -77,8 +77,8 @@ static void zero_bank(volatile uint32_t *bank, uint32_t words)
 void gfx_v2_zero_set(void)
 {
     kernel_lock();
-    zero_bank(CONS32_GFX2_SLOT(0), DESCRIPTOR_WORDS);
-    zero_bank(CONS32_GFX2_LIST, CONS32_GFX2_LIST_WORDS);
+    zero_bank(AEVUM_GFX2_SLOT(0), DESCRIPTOR_WORDS);
+    zero_bank(AEVUM_GFX2_LIST, AEVUM_GFX2_LIST_WORDS);
     kernel_unlock();
 }
 

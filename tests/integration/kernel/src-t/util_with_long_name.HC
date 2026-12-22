@@ -10,7 +10,7 @@
 
 U0 Greet(U8 *name)
 {
-    "Hello from %s, linked on CONS-32\n", name;
+    "Hello from %s, linked on AEVUM\n", name;
 }
 
 I32 Twice(I32 x)

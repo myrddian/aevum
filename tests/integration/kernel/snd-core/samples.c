@@ -6,17 +6,17 @@
 
 #include "fixture.h"
 
-#define OK CONS32_DEVICE_OK
-#define BAD CONS32_DEVICE_INVALID
-#define BUSY CONS32_DEVICE_BUSY
-#define FULL CONS32_DEVICE_NO_SPACE
+#define OK AEVUM_DEVICE_OK
+#define BAD AEVUM_DEVICE_INVALID
+#define BUSY AEVUM_DEVICE_BUSY
+#define FULL AEVUM_DEVICE_NO_SPACE
 
 static uint8_t upload_data[SND_UPLOAD_LIMIT + 5u];
 
 static uint32_t sample_word(uint32_t offset)
 {
-    *CONS32_SOUND_SRAM_ADDR = offset;
-    return *CONS32_SOUND_SRAM_DATA;
+    *AEVUM_SOUND_SRAM_ADDR = offset;
+    return *AEVUM_SOUND_SRAM_DATA;
 }
 
 static bool check_arena(void)
@@ -33,7 +33,7 @@ static bool check_arena(void)
     CHECK(snd_sample_commit(tail) == BAD);
     CHECK(snd_sample_write(tail, 0, data + 1, 4) == OK);
     CHECK(sample_word(SND_SAMPLE_BYTES - 4u) == 0x78563412u);
-    CHECK(*CONS32_SOUND_SRAM_ADDR == 0);
+    CHECK(*AEVUM_SOUND_SRAM_ADDR == 0);
     CHECK(snd_sample_commit(tail) == OK);
     CHECK(snd_sample_free(tail) == OK && snd_sample_free(head) == OK);
     CHECK(snd_sample_begin(SND_SAMPLE_BYTES, SND_SAMPLE_S8, &head) == OK);
@@ -95,7 +95,7 @@ static bool check_sample_steal(uint32_t sample)
     CHECK(snd_music_reserve(4) == BUSY);
     play.volume = 192;
     CHECK(snd_sample_play(&play, 3, &winner) == OK);
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 130 && *CONS32_CHANNEL_VOLUME(1) == 192);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 130 && *AEVUM_CHANNEL_VOLUME(1) == 192);
     CHECK(snd_sample_position(voices[1], &position) == BAD && position == 79);
     CHECK(snd_sample_position(winner, &position) == OK && position < 8);
     CHECK(snd_sample_free(sample) == BUSY);
@@ -120,9 +120,9 @@ static bool check_music(uint32_t first, uint32_t second, uint32_t future)
     play.sample = first;
     CHECK(snd_music_start(0, &play) == OK);
     CHECK(snd_music_tune(0, 0, 97, 32) == OK);
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 97);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 97);
     CHECK(snd_music_tune(0, 0x80001u, 31, 32) == BAD);
-    CHECK(*CONS32_CHANNEL_RATE(0) == 0 && *CONS32_CHANNEL_VOLUME(0) == 97);
+    CHECK(*AEVUM_CHANNEL_RATE(0) == 0 && *AEVUM_CHANNEL_VOLUME(0) == 97);
     play.sample = second;
     play.length = 8;
     play.loop_start = 0;
@@ -136,9 +136,9 @@ static bool check_music(uint32_t first, uint32_t second, uint32_t future)
         CHECK(snd_sample_play(&play, 1, &effects[index]) == OK);
     }
     CHECK(snd_sample_play(&play, 1, &marker) == BUSY && marker == 91);
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 97);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 97);
     CHECK(snd_music_stop(0) == OK && snd_music_release() == OK);
-    CHECK(*CONS32_CHANNEL_CONTROL(0) == 0 && *CONS32_CHANNEL_CONTROL(4) == 1);
+    CHECK(*AEVUM_CHANNEL_CONTROL(0) == 0 && *AEVUM_CHANNEL_CONTROL(4) == 1);
     for (uint32_t index = 0; index < 4; index++) {
         CHECK(snd_sample_stop(effects[index]) == OK);
     }
@@ -153,15 +153,15 @@ static bool check_one_shot(void)
 
     CHECK(snd_sample_upload(data, sizeof data, SND_SAMPLE_S16, &play.sample) == OK);
     play.loop_length = 7;
-    CHECK(snd_sample_play(&play, 0, &handle) == BAD && *CONS32_CHANNEL_CONTROL(0) == 0);
+    CHECK(snd_sample_play(&play, 0, &handle) == BAD && *AEVUM_CHANNEL_CONTROL(0) == 0);
     play.loop_length = 0;
     CHECK(snd_sample_play(&play, 0, &handle) == OK);
     TaskSleep(10);
-    CHECK(*CONS32_CHANNEL_POSITION(0) == 5);
-    CHECK((*CONS32_SOUND_STATUS & 1u) != 0);
+    CHECK(*AEVUM_CHANNEL_POSITION(0) == 5);
+    CHECK((*AEVUM_SOUND_STATUS & 1u) != 0);
     CHECK(snd_sample_free(play.sample) == OK);
     CHECK(snd_sample_stop(handle) == BAD);
-    CHECK((*CONS32_SOUND_STATUS & 1u) != 0);
+    CHECK((*AEVUM_SOUND_STATUS & 1u) != 0);
     return true;
 }
 

@@ -299,7 +299,7 @@ cksum < "$dir/formatted.img" > "$dir/formatted.sum"
 # The medium is not written back.
 cksum < "$dir/formatted.img" | cmp - "$dir/formatted.sum"
 
-# expect_exit STATUS MESSAGE ARGUMENT...: cons32-mcp exits with STATUS and its standard error has MESSAGE.
+# expect_exit STATUS MESSAGE ARGUMENT...: aevum-mcp exits with STATUS and its standard error has MESSAGE.
 expect_exit() {
     want=$1
     text=$2

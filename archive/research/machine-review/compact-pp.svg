@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1800" height="1410" viewBox="0 0 1800 1410" role="img" aria-labelledby="title description">
-  <title id="title">CONS-32 compact pixel processor · one instruction stream, four SIMD lanes</title>
+  <title id="title">AEVUM compact pixel processor · one instruction stream, four SIMD lanes</title>
   <desc id="description">The CP issues groups through vr_pp. A shared program counter reads
     FETCH and ALU together. Four sets of coordinates form one vector request. Each returned
     sample can feed its own lane's ALU in the same instruction. Four predicates and coverage
@@ -81,7 +81,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
     </g>
   </defs>
   <rect width="1800" height="1410" fill="#fff"/>
-  <text x="48" y="54" class="title">CONS-32  /  Pixel processor</text>
+  <text x="48" y="54" class="title">AEVUM  /  Pixel processor</text>
   <text x="50" y="86" class="small">MiSTer Compact V2   ·   64 MHz   ·   Build 51   ·   33b5caff</text>
   <path d="M792 47h42" class="control"/><text x="849" y="53">Issue / address</text>
   <path d="M1022 47h42" class="sample"/><text x="1079" y="53">Sample data</text>
@@ -137,7 +137,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <g id="simd">
     <path d="M665 392V432" class="control"/>
     <path d="M1132 392V432" class="control"/>
-    <text x="48" y="422" class="tag blue">cons32_pp   /   ONE SIMD ARRAY</text>
+    <text x="48" y="422" class="tag blue">aevum_pp   /   ONE SIMD ARRAY</text>
     <text x="1751" y="422" class="small end">Each lane sees its own FETCH before the paired ALU.</text>
     <rect x="48" y="435" width="1704" height="39" rx="4" fill="#153d60"/>
     <text x="67" y="460" class="tag white">PIXEL</text>

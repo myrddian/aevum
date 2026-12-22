@@ -16,15 +16,15 @@
 
 static Gfx2Transfer fill_transfer(const GfxBox *box, uint32_t color)
 {
-    Gfx2Transfer fill = {GFX2_OP_FILL, 0, GFX2_SLOT_RASTER, 0, CONS32_PACK_XY(box->left, box->top),
-                         CONS32_PACK_XY(box->right - box->left, box->bottom - box->top), color,
+    Gfx2Transfer fill = {GFX2_OP_FILL, 0, GFX2_SLOT_RASTER, 0, AEVUM_PACK_XY(box->left, box->top),
+                         AEVUM_PACK_XY(box->right - box->left, box->bottom - box->top), color,
                          gfx_state.logic, 0};
     return fill;
 }
 
 /* Records the boxes together or not at all, so that a batch that fills up between them cannot
  * leave part of a call in one frame and draw it again, under XOR, in the next. */
-static Cons32DeviceStatus fill_boxes(const GfxBox *boxes, uint32_t count, uint32_t color,
+static AevumDeviceStatus fill_boxes(const GfxBox *boxes, uint32_t count, uint32_t color,
                                      bool sleeps)
 {
     Gfx2Transfer fills[OUTLINE_BOXES];
@@ -36,8 +36,8 @@ static Cons32DeviceStatus fill_boxes(const GfxBox *boxes, uint32_t count, uint32
         charges[i] = gfx2_charge(&fills[i]);
         cost += charges[i];
     }
-    Cons32DeviceStatus status = gfx2_reserve(count, cost, sleeps);
-    for (uint32_t i = 0; status == CONS32_DEVICE_OK && i < count; i++) {
+    AevumDeviceStatus status = gfx2_reserve(count, cost, sleeps);
+    for (uint32_t i = 0; status == AEVUM_DEVICE_OK && i < count; i++) {
         gfx2_append(&fills[i], charges[i]);
     }
     return status;
@@ -67,7 +67,7 @@ static uint32_t outline(const GfxBox *o, const GfxBox *clip, GfxBox *kept)
     return count;
 }
 
-static Cons32DeviceStatus draw(uint32_t kind, const GfxBox *original, const GfxBox *clipped,
+static AevumDeviceStatus draw(uint32_t kind, const GfxBox *original, const GfxBox *clipped,
                                uint32_t color, bool sleeps)
 {
     GfxBox boxes[OUTLINE_BOXES];
@@ -77,17 +77,17 @@ static Cons32DeviceStatus draw(uint32_t kind, const GfxBox *original, const GfxB
     if (kind == GFX_RECT) {
         count = outline(original, clipped, boxes);
     }
-    return count == 0 ? CONS32_DEVICE_OK : fill_boxes(boxes, count, color, sleeps);
+    return count == 0 ? AEVUM_DEVICE_OK : fill_boxes(boxes, count, color, sleeps);
 }
 
-Cons32DeviceStatus gfx2_fill(const GfxBox *clipped, uint32_t color)
+AevumDeviceStatus gfx2_fill(const GfxBox *clipped, uint32_t color)
 {
     return fill_boxes(clipped, 1, color, true);
 }
 
 /* gfx_fill_begin and gfx_rect_begin never sleep. The call is recorded at once when the batch has
  * room. Otherwise it is an operation whose steps try again (v2_step.c). */
-Cons32DeviceStatus gfx2_rectangle_begin(uint32_t kind, const GfxBox *original,
+AevumDeviceStatus gfx2_rectangle_begin(uint32_t kind, const GfxBox *original,
                                         const GfxBox *clipped, uint32_t color)
 {
     gfx_job_begin(GFX_DRAW2);
@@ -98,7 +98,7 @@ Cons32DeviceStatus gfx2_rectangle_begin(uint32_t kind, const GfxBox *original,
     return gfx2_draw_start();
 }
 
-Cons32DeviceStatus gfx2_raster_step(void)
+AevumDeviceStatus gfx2_raster_step(void)
 {
     const GfxJob *job = &gfx_state.job;
 
@@ -112,7 +112,7 @@ typedef struct {
     uint32_t count, cost;
 } BandWalk;
 
-static Cons32DeviceStatus span_draw(const GfxBox *span, uint32_t color, BandWalk *walk)
+static AevumDeviceStatus span_draw(const GfxBox *span, uint32_t color, BandWalk *walk)
 {
     Gfx2Transfer fill = fill_transfer(span, color);
 
@@ -125,19 +125,19 @@ static Cons32DeviceStatus span_draw(const GfxBox *span, uint32_t color, BandWalk
     }
     walk->count++;
     walk->cost += charge;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* One band's row spans, by V1's arithmetic (spans.c): edges in 24.8 fixed point, rounded at the
  * half, and each span kept inside the session clip. */
-static Cons32DeviceStatus band_spans(const Cons32GfxBand *band, BandWalk *walk)
+static AevumDeviceStatus band_spans(const AevumGfxBand *band, BandWalk *walk)
 {
     const GfxBox *clip = &gfx_state.clip;
     int32_t y = band->y > clip->top ? band->y : clip->top;
     int32_t end = band->y + (int32_t)band->height;
     end = end > clip->bottom ? clip->bottom : end;
     if (y >= end) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
 
     int32_t left = band->left + (y - band->y) * band->left_step + 127;
@@ -147,22 +147,22 @@ static Cons32DeviceStatus band_spans(const Cons32GfxBand *band, BandWalk *walk)
         span.left = span.left < clip->left ? clip->left : span.left;
         span.right = span.right > clip->right ? clip->right : span.right;
         if (span.left < span.right) {
-            Cons32DeviceStatus status = span_draw(&span, band->color, walk);
-            if (status != CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = span_draw(&span, band->color, walk);
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         }
         left += band->left_step;
         right += band->right_step;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus bands_walk(const Cons32GfxBand *bands, uint32_t count, BandWalk *walk)
+static AevumDeviceStatus bands_walk(const AevumGfxBand *bands, uint32_t count, BandWalk *walk)
 {
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
-    for (uint32_t i = 0; i < count && status == CONS32_DEVICE_OK; i++) {
+    for (uint32_t i = 0; i < count && status == AEVUM_DEVICE_OK; i++) {
         status = band_spans(bands + i, walk);
     }
     return status;
@@ -171,7 +171,7 @@ static Cons32DeviceStatus bands_walk(const Cons32GfxBand *bands, uint32_t count,
 /* A caller that can sleep records span by span, and a full batch becomes a frame on the way.
  * With interrupts off the call cannot wait, so all its spans are reserved first: it records
  * every span or, busy, none of them (ruling G13). */
-Cons32DeviceStatus gfx2_bands(const Cons32GfxBand *bands, uint32_t count)
+AevumDeviceStatus gfx2_bands(const AevumGfxBand *bands, uint32_t count)
 {
     BandWalk walk = {false, 0, 0};
 
@@ -180,10 +180,10 @@ Cons32DeviceStatus gfx2_bands(const Cons32GfxBand *bands, uint32_t count)
     }
     (void)bands_walk(bands, count, &walk);
     if (walk.count == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32DeviceStatus status = gfx2_reserve(walk.count, walk.cost, false);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx2_reserve(walk.count, walk.cost, false);
+    if (status == AEVUM_DEVICE_OK) {
         walk.append = true;
         status = bands_walk(bands, count, &walk);
     }

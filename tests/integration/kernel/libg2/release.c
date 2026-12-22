@@ -20,14 +20,14 @@
 #define CODE_DESCRIPTOR 5u
 #define COMMANDS 6u
 
-static Cons32G2Cmd cmds[COMMANDS];
-static Cons32G2List list;
+static AevumG2Cmd cmds[COMMANDS];
+static AevumG2List list;
 
 static void fills(void)
 {
     for (uint32_t i = 0; i < COMMANDS; i++) {
         memset(&cmds[i], 0, sizeof(cmds[i]));
-        cmds[i].op = CONS32_G2_OP_FILL;
+        cmds[i].op = AEVUM_G2_OP_FILL;
         cmds[i].x = (int16_t)(20u * i);
         cmds[i].y = 100;
         cmds[i].w = 16;
@@ -42,13 +42,13 @@ static void fills(void)
  * same list mended draws and writes every word. */
 static int32_t refused(uint32_t index, uint32_t codes)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t fence = 0;
 
     OK(g2_frame_status(&frame));
-    OK(g2_frame_wait(frame.issued, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(frame.issued, AEVUM_G2_PUBLISHED, FOREVER));
     uint32_t front = FRONT_INDEX();
-    CHECK(g2_submit(&list, CONS32_G2_FLIP, &fence) == CONS32_DEVICE_REFUSED && fence == 0);
+    CHECK(g2_submit(&list, AEVUM_G2_FLIP, &fence) == AEVUM_DEVICE_REFUSED && fence == 0);
     OK(g2_frame_status(&frame));
     uint32_t code = frame.refusal & 0xFFu;
     if ((frame.refusal >> 16) != index || code > 31u || (codes & (1u << code)) == 0) {
@@ -57,10 +57,10 @@ static int32_t refused(uint32_t index, uint32_t codes)
     }
     CHECK(frame.passes == 0 && FRONT_INDEX() == front);
     fills();
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     OK(g2_frame_status(&frame));
     CHECK(frame.refusal == 0 && frame.bank_words == COMMANDS * 16u + COMMANDS + 1u);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     CHECK(FRONT_INDEX() != front);
     return 0;
 }
@@ -72,24 +72,24 @@ static int32_t release_refusal(void)
     uint32_t fence;
 
     fills();
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     cmds[3].color = 256u;
     CHECK(refused(3u, 1u << CODE_ENCODING | 1u << CODE_DESCRIPTOR) == 0);
     cmds[2].op = 9u;
     CHECK(refused(2u, 1u << CODE_ENCODING) == 0);
-    cmds[4].op = CONS32_G2_OP_COPY;
+    cmds[4].op = AEVUM_G2_OP_COPY;
     cmds[4].source = 12345u;
     CHECK(refused(4u, 1u << CODE_DESCRIPTOR) == 0);
-    cmds[0].mode = CONS32_G2_HIDE;
+    cmds[0].mode = AEVUM_G2_HIDE;
     cmds[0].color = 999u;
-    cmds[1].op = CONS32_G2_OP_CLIP;
+    cmds[1].op = AEVUM_G2_OP_CLIP;
     cmds[1].w = 1024;
     cmds[1].h = 768;
     cmds[5].color = 300u;
     CHECK(refused(5u, 1u << CODE_ENCODING | 1u << CODE_DESCRIPTOR) == 0);
     cmds[2].reserved = 7u;
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -102,9 +102,9 @@ static int32_t release_cycle(void)
     fills();
     cmds[COMMANDS - 1u].next = &cmds[0];
     uint32_t sequence = *COMMIT_SEQ;
-    uint32_t blank = *CONS32_VIDEO_FRAME;
-    CHECK(g2_submit(&list, CONS32_G2_FLIP, &fence) == CONS32_DEVICE_INVALID);
-    CHECK(*COMMIT_SEQ == sequence && fence == 0 && *CONS32_VIDEO_FRAME - blank < 60u);
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
+    CHECK(g2_submit(&list, AEVUM_G2_FLIP, &fence) == AEVUM_DEVICE_INVALID);
+    CHECK(*COMMIT_SEQ == sequence && fence == 0 && *AEVUM_VIDEO_FRAME - blank < 60u);
     return 0;
 }
 
@@ -112,7 +112,7 @@ int32_t main(void)
 {
     int32_t result = -1;
 
-    if (g2_open(CONS32_G2_1024, 0) == CONS32_DEVICE_OK && g2_list_init(&list) == CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_1024, 0) == AEVUM_DEVICE_OK && g2_list_init(&list) == AEVUM_DEVICE_OK) {
         result = release_refusal();
     }
     if (result == 0) {

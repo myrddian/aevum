@@ -12,20 +12,20 @@ the ABI and container changes for [native v6](../isa/native-v6.md).
 
 ## Host ABI and control images
 
-ABI v14 required `cons32_cpu_abi_version() == 14` before CPU allocation. See [ABI v15](c-odin-v15.md)
+ABI v14 required `aevum_cpu_abi_version() == 14` before CPU allocation. See [ABI v15](c-odin-v15.md)
 for the batched machine interface. CPU storage remains
 opaque. The 32 MiB FAT medium, RAM and device APIs from [ABI v13](c-odin-v13.md) carry forward.
-CPU initialization, reset and `cons32_cpu_load_program()` select the sole v6 native decoder and
-the existing v5.1 device response behavior. `cons32_cpu_load_program_profile()` and
-`CONS32_BUS_PROFILE_V5_1` remain callable with selector 1. The former rejects every other CPU
+CPU initialization, reset and `aevum_cpu_load_program()` select the sole v6 native decoder and
+the existing v5.1 device response behavior. `aevum_cpu_load_program_profile()` and
+`AEVUM_BUS_PROFILE_V5_1` remain callable with selector 1. The former rejects every other CPU
 selector without replacing the machine. The separate device APIs retain their independently
-versioned profile arguments. `CONS32_BUS_PROFILE` always observes 1 on a v6 CPU.
+versioned profile arguments. `AEVUM_BUS_PROFILE` always observes 1 on a v6 CPU.
 
-Append four read-only signals after `CONS32_CLOCK_HIGH_LATCH`, in order
-`CONS32_NATIVE_LENGTH`, `CONS32_NATIVE_OPERAND`, `CONS32_NATIVE_OPERAND_VALID` and
-`CONS32_FAULT_PC`. Native length is zero before a first admission, then 2 or 6. The
+Append four read-only signals after `AEVUM_CLOCK_HIGH_LATCH`, in order
+`AEVUM_NATIVE_LENGTH`, `AEVUM_NATIVE_OPERAND`, `AEVUM_NATIVE_OPERAND_VALID` and
+`AEVUM_FAULT_PC`. Native length is zero before a first admission, then 2 or 6. The
 operand value is zero while invalid. The existing dispatch counter and IR observations
-work at both halves of the fetch word. `cons32_cpu_snoop_ram_write(state, address, length)`
+work at both halves of the fetch word. `aevum_cpu_snoop_ram_write(state, address, length)`
 is a no-edge notification after the host commits validated RAM bytes. Its nonempty byte range
 must be entirely within guest RAM and may not wrap. A zero length has no effect. The CPU
 checks overlap with its queued or outstanding word ranges. Monitor, desktop and MCP use it
@@ -38,7 +38,7 @@ C32U v3 uses header bytes `43 33 32 55 03 00 00 00`. Its extent stays 34,824 byt
 `NEXT_WORD` semantics and M source 31. The assembler and disassembler use the v3 control
 word rules. Control image readers reject the v2 header, even for images that only execute
 microwords. Native compiler and assembly output targets v6. C and HolyC32 expose
-`__CONS32_ISA__ == 6` and `__CONS32_PROFILE__ == 1`. Test feature eligibility explicitly for
+`__AEVUM_ISA__ == 6` and `__AEVUM_PROFILE__ == 1`. Test feature eligibility explicitly for
 v6 when a path used to compare with the encoded v5.1 selector. Lisp, GFX, SND, block operations,
 refusals and the clock builtins have the same availability on v6.
 
@@ -105,8 +105,8 @@ kernel loader and host kernel-object inspector.
 
 | Relocation | Section and field | Calculation |
 | --- | --- | --- |
-| `R_CONS32_32 = 1` | `.rel.data` offset of aligned data word | `S + A` modulo 2³² |
-| `R_CONS32_N32 = 2` | `.rel.text` offset `P + 2` of a long native operand | `S + A` modulo 2³² |
+| `R_AEVUM_32 = 1` | `.rel.data` offset of aligned data word | `S + A` modulo 2³² |
+| `R_AEVUM_N32 = 2` | `.rel.text` offset `P + 2` of a long native operand | `S + A` modulo 2³² |
 
 `S` is the resolved symbol address and `A` is the little-endian addend in place. `REL` entries
 stay eight bytes. The type-2 field offset may have bit 1 set. Use explicit byte operations for

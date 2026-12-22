@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import "cons32:native"
+import "aevum:native"
 
 @(test)
 lisp_pair_bitmap :: proc(t: ^testing.T) {

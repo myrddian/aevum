@@ -37,7 +37,7 @@ static int32_t next_event(SndEdge *out)
     return index;
 }
 
-static Cons32DeviceStatus service_event(int32_t event)
+static AevumDeviceStatus service_event(int32_t event)
 {
     if (event == EVENT_MOD) {
         return snd_mod_service();
@@ -48,38 +48,38 @@ static Cons32DeviceStatus service_event(int32_t event)
     return event == EVENT_CLIP ? snd_clip_service() : snd_effect_service(event);
 }
 
-Cons32DeviceStatus snd_next_deadline(SndEdge *out)
+AevumDeviceStatus snd_next_deadline(SndEdge *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     SndEdge deadline;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (next_event(&deadline) == EVENT_NONE) {
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     *out = deadline;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_update(void)
+AevumDeviceStatus snd_update(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     SndEdge now;
     SndEdge deadline;
     int32_t event;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = snd_clip_refresh(false);
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
-    Cons32DeviceStatus sample_status = snd_sample_clip_refresh(false);
-    if (status == CONS32_DEVICE_OK) {
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
+    AevumDeviceStatus sample_status = snd_sample_clip_refresh(false);
+    if (status == AEVUM_DEVICE_OK) {
         status = sample_status;
     }
 #endif
@@ -91,13 +91,13 @@ Cons32DeviceStatus snd_update(void)
     for (uint32_t count = 0;
          count < UPDATE_EVENTS && event != EVENT_NONE && snd_edge_compare(&deadline, &now) <= 0;
          count++) {
-        Cons32DeviceStatus result = service_event(event);
+        AevumDeviceStatus result = service_event(event);
 
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = result;
         }
         // Age breaks ties. Another step on the same edge still wins the same comparison.
-        if (result == CONS32_DEVICE_OK && event >= 0 && snd_effect_slots[event].role != SND_LANE_FREE) {
+        if (result == AEVUM_DEVICE_OK && event >= 0 && snd_effect_slots[event].role != SND_LANE_FREE) {
             const SndEffect *effect = &snd_effects[event];
             uint32_t step = effect->cursor;
             if (effect->kind == EFFECT_SYNTH && step && step < effect->count &&
@@ -107,9 +107,9 @@ Cons32DeviceStatus snd_update(void)
         }
         event = next_event(&deadline);
     }
-    if (status == CONS32_DEVICE_OK && event != EVENT_NONE &&
+    if (status == AEVUM_DEVICE_OK && event != EVENT_NONE &&
         snd_edge_compare(&deadline, &now) <= 0) {
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     return status;
 }

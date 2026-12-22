@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ÆVUM, formerly CONS-32, is a 32-bit workstation built as a C17 model, a simulator and an FPGA core. Start with [README.md](README.md).
 
-Identifiers, file names and tools keep the `cons32` / `CONS32` / `Cons32` names until the scripted sweep (`scripts/rename-aevum.sh`) lands. Do not rename them by hand. Write ÆVUM in new prose.
+Identifiers, file names and tools keep the `aevum` / `AEVUM` / `Aevum` names until the scripted sweep (`scripts/rename-aevum.sh`) lands. Do not rename them by hand. Write ÆVUM in new prose.
 
 ## Read before changing anything
 

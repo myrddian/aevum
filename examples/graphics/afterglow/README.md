@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # AFTERGLOW
 
-A three-minute production for the native CONS-32 V2 graphics and sound devices.
+A three-minute production for the native ÆVUM V2 graphics and sound devices.
 Run it from the repository root with the desktop simulator and sound enabled.
 
 ```sh

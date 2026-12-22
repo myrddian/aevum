@@ -17,7 +17,7 @@
 
 static uint8_t *set_bytes(uint8_t *state, uint32_t role)
 {
-    return state + CONS32_V2_BANK_SETS_OFFSET + CONS32_V2_SET_BYTES * role;
+    return state + AEVUM_V2_BANK_SETS_OFFSET + AEVUM_V2_SET_BYTES * role;
 }
 
 static uint32_t word(uint8_t *state, uint32_t index)
@@ -25,12 +25,12 @@ static uint32_t word(uint8_t *state, uint32_t index)
     return gfx2_le(gfx2_gfx_word(state, index));
 }
 
-/* cons32_devices_valid with one 32-bit field changed, then the field put back. */
+/* aevum_devices_valid with one 32-bit field changed, then the field put back. */
 static bool valid_with_field(uint8_t *state, uint8_t *field, uint32_t value)
 {
     uint32_t saved = gfx2_le(field);
     gfx2_le_put(field, value);
-    bool valid = cons32_devices_valid(state) == 1;
+    bool valid = aevum_devices_valid(state) == 1;
     gfx2_le_put(field, saved);
     return valid;
 }
@@ -43,13 +43,13 @@ static bool valid_with(uint8_t *state, uint32_t index, uint32_t value)
 /* The state a snapshot can hold: valid, and between two edges. */
 static bool restorable(const uint8_t *state)
 {
-    return cons32_devices_valid(state) == 1 && devices_between_edges_valid(state);
+    return aevum_devices_valid(state) == 1 && devices_between_edges_valid(state);
 }
 
 static uint8_t *window_machine(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, 100);
     assert(gfx2_commit_state(state) == 1 && word(state, 16) == GFX2_COPY_EDGES - 99);
     return state;
@@ -129,7 +129,7 @@ static void valid_frame(void)
     state = gfx2_machine();
     assert(!valid_with(state, 13, 1));
     gfx2_le_put(gfx2_gfx_word(state, 10), 1);
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     free(state);
 }
 
@@ -142,7 +142,7 @@ static void valid_sets(void)
     assert(valid_with(state, 12, ZERO_COST));
 
     /* The working set is free: a set that would not validate is refused only when committed. */
-    memset(set_bytes(state, 0), 0xff, CONS32_V2_SET_BYTES);
+    memset(set_bytes(state, 0), 0xff, AEVUM_V2_SET_BYTES);
     assert(restorable(state));
     free(state);
 
@@ -156,7 +156,7 @@ static void valid_commit(void)
     /* Distance 0 exists only inside a COMMIT's edge, so only a restore refuses it. */
     uint8_t *state = window_machine();
     gfx2_le_put(gfx2_gfx_word(state, 16), 0);
-    assert(cons32_devices_valid(state) == 1 && !restorable(state));
+    assert(aevum_devices_valid(state) == 1 && !restorable(state));
     assert(!valid_with(state, 16, GFX2_COPY_EDGES + 1));
     free(state);
 
@@ -178,7 +178,7 @@ static void valid_commit(void)
     assert(!valid_with(state, 17, 1));
     assert(!valid_with(state, 7, 0));
     assert(!valid_with(state, 7, 10));
-    assert(!valid_with_field(state, set_bytes(state, 1) + CONS32_V2_SET_BYTES - 4, 0x100));
+    assert(!valid_with_field(state, set_bytes(state, 1) + AEVUM_V2_SET_BYTES - 4, 0x100));
     free(state);
 }
 
@@ -186,7 +186,7 @@ static bool valid_with_register(uint8_t *state, uint32_t index, uint32_t value)
 {
     uint32_t saved = reg_read(state, index);
     reg_write(state, index, value);
-    bool valid = cons32_devices_valid(state) == 1;
+    bool valid = aevum_devices_valid(state) == 1;
     reg_write(state, index, saved);
     return valid;
 }
@@ -206,7 +206,7 @@ static void valid_retired_zero(void)
     assert(!valid_with_field(state, state + 4 * 512, 513)); /* beyond configured input */
     assert(!valid_with_field(state, state, 1 + GFX2_MIN_VRAM / 128));
     state[307199] = 1;
-    assert(cons32_devices_valid(state) == 0);
+    assert(aevum_devices_valid(state) == 0);
     state[307199] = 0;
     const uint32_t video[] = {1, 24, 27, 41};
     for (uint32_t i = 0; i < 4; i++) {
@@ -216,7 +216,7 @@ static void valid_retired_zero(void)
     for (uint32_t i = 0; i < 3; i++) {
         assert(!valid_with_field(state, gfx2_extension_word(state, extension[i]), 1));
     }
-    assert(!valid_with_field(state, state + CONS32_V2_SEQ_DEVICE_OFFSET + 4 * 264, 1));
+    assert(!valid_with_field(state, state + AEVUM_V2_SEQ_DEVICE_OFFSET + 4 * 264, 1));
     const uint32_t reserved[] = {19, 25, 42, 73};
     for (uint32_t i = 0; i < 4; i++) {
         assert(!valid_with(state, reserved[i], 1));
@@ -231,10 +231,10 @@ static void valid_retired_zero(void)
     free(state);
 
     /* A V1 machine never holds bit 10 in ENABLE or in PENDING. */
-    uint8_t *v1 = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *v1 = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(v1 != NULL);
-    cons32_devices_reset(v1, CONS32_RAM_BYTES);
-    assert(cons32_devices_valid(v1) == 1);
+    aevum_devices_reset(v1, AEVUM_RAM_BYTES);
+    assert(aevum_devices_valid(v1) == 1);
     assert(!valid_with_register(v1, IRQ_PENDING, UINT32_C(1) << 10));
     assert(!valid_with_register(v1, IRQ_ENABLE, UINT32_C(1) << 10));
     free(v1);
@@ -248,7 +248,7 @@ static void valid_kept_values(void)
     assert(!valid_with_field(state, gfx2_video_word(state, 13), 4));
     assert(!valid_with_field(state, gfx2_video_word(state, 35), 8));
     assert(!valid_with_field(state, gfx2_extension_word(state, 1), 4));
-    assert(valid_with_field(state, state + CONS32_V2_REGION_OFFSET + 4 * 5, 0xffffffff));
+    assert(valid_with_field(state, state + AEVUM_V2_REGION_OFFSET + 4 * 5, 0xffffffff));
     free(state);
 }
 

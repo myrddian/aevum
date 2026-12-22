@@ -27,7 +27,7 @@ to allow the fitter to optimize the complete board.
 ## Board synchronizer contract
 
 The compact emu wrapper owns one internal eight-bit interface to
-cons32_board_sync. All signals are one bit. This adds five internal
+aevum_board_sync. All signals are one bit. This adds five internal
 inputs and three internal outputs. The machine bus and package pins
 are unchanged. No standalone virtual pins are used.
 

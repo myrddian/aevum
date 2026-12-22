@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TESTS_ELF_TEXT_CHECK_H
-#define CONS32_TESTS_ELF_TEXT_CHECK_H
+#ifndef AEVUM_TESTS_ELF_TEXT_CHECK_H
+#define AEVUM_TESTS_ELF_TEXT_CHECK_H
 
 #include "reference.h"
 

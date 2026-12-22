@@ -48,7 +48,7 @@ static I32 SmoothOpen(Bool boot)
     I32 status;
 
     for (I32 j = 0; boot && j < TILE_WORDS; j++) {
-        const U8 *row = cons32_smooth_font + 4 * j;
+        const U8 *row = aevum_smooth_font + 4 * j;
         U32 solid = 0;
         U32 keyed = 0;
         for (I32 x = 0; x < 8; x++) {

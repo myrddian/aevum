@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_STACK_PROGRAM_H
-#define CONS32_TEST_STACK_PROGRAM_H
+#ifndef AEVUM_TEST_STACK_PROGRAM_H
+#define AEVUM_TEST_STACK_PROGRAM_H
 
 #include "cpu_test.h"
 #include "microword.h"

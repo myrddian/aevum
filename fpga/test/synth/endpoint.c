@@ -23,11 +23,11 @@ static void start_pcm(uint8_t *s)
 
 int main(void)
 {
-    uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
+    uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
     uint8_t *s = calloc(bytes, 1);
-    assert(s && cons32_devices_configure(s, bytes, CONS32_GRAPHICS_COMPACT,
+    assert(s && aevum_devices_configure(s, bytes, AEVUM_GRAPHICS_COMPACT,
                                           65536, 16384, 32768, 16777216) == bytes);
-    cons32_devices_reset(s, CONS32_RAM_BYTES);
+    aevum_devices_reset(s, AEVUM_RAM_BYTES);
     uint32_t header[8];
     assert(fread(header, sizeof(uint32_t), 8, stdin) == 8);
     uint32_t words = header[5];

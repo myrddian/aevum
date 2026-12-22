@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "cpu_state.h"
 #include "cpu_test.h"
 #include "list_internal.h"
@@ -52,9 +52,9 @@ static void background_program(Program *program, bool rom)
 
 static uint32_t step(Bench *bench, uint32_t words[8])
 {
-    uint32_t event = cons32_machine_step(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    uint32_t event = aevum_machine_step(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                                        bench->devices, words);
-    assert(event != CONS32_IDLE && event != CONS32_TRAPPED);
+    assert(event != AEVUM_IDLE && event != AEVUM_TRAPPED);
     return event;
 }
 
@@ -64,17 +64,17 @@ static void prepare_cpu(Trial *trial, bool rom, bool warm)
     background_program(&program, false);
     Bench *bench = &trial->bench;
     bench_init(bench, &program);
-    cons32_machine_seq_reset(bench->cpu, bench->devices);
+    aevum_machine_seq_reset(bench->cpu, bench->devices);
     for (uint32_t i = 0; warm && i < WARM_EDGES; i++) {
         step(bench, NULL);
     }
     int16_t old_audio[8];
-    assert(cons32_audio_read(bench->devices, old_audio, 4) == (warm ? 2u : 0u));
+    assert(aevum_audio_read(bench->devices, old_audio, 4) == (warm ? 2u : 0u));
     background_program(&program, rom);
-    assert(cons32_cpu_load_program_profile(bench->cpu, program.control, program.dispatch,
-                                           CONS32_BUS_PROFILE_V5_1));
-    cons32_machine_seq_reset(bench->cpu, bench->devices);
-    ((Cpu *)bench->cpu)->exec.a[1] = CONS32_ROM_BASE;
+    assert(aevum_cpu_load_program_profile(bench->cpu, program.control, program.dispatch,
+                                           AEVUM_BUS_PROFILE_V5_1));
+    aevum_machine_seq_reset(bench->cpu, bench->devices);
+    ((Cpu *)bench->cpu)->exec.a[1] = AEVUM_ROM_BASE;
     trial->sample_origin = sound_pcm_sample(bench->devices);
     trial->accumulator = sound_read(bench->devices, SOUND_ACCUMULATOR);
     assert(trial->sample_origin == (warm ? 2u : 0u));
@@ -94,17 +94,17 @@ static void voice(uint8_t *devices, uint32_t number, uint32_t pitch, uint32_t vo
 static uint32_t mix_edge(uint32_t samples, uint32_t accumulator)
 {
     uint64_t clocks = (uint64_t)samples * SOUND_CLOCK_RATE - accumulator;
-    return (uint32_t)((clocks + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE);
+    return (uint32_t)((clocks + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE);
 }
 
 static void start_list(Bench *bench, uint32_t channel, ListConfig config)
 {
     Cpu *cpu = bench->cpu;
     cpu->list.channels[channel].config = config;
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
-    assert(list_control_access(&cpu->list, bench->devices, &view, CONS32_BUS_WRITE,
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
+    assert(list_control_access(&cpu->list, bench->devices, &view, AEVUM_BUS_WRITE,
                                LIST_CONTROL_BASE + 0x124 + 128 * channel, 1, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
 }
 
 static void build_list(Trial *trial, WaitVariant mode)
@@ -139,11 +139,11 @@ static void record_bus(Trial *trial, const uint32_t words[8], uint32_t clock)
     if (words[7] != 1) {
         return;
     }
-    if (words[0] == CONS32_BUS_READ && words[1] == CONS32_ROM_BASE && words[5] == 1) {
+    if (words[0] == AEVUM_BUS_READ && words[1] == AEVUM_ROM_BASE && words[5] == 1) {
         trial->rom_reads++;
     }
-    assert(words[0] != CONS32_BUS_WRITE || words[1] != VOLUME_REGISTER + 0x40);
-    if (words[0] == CONS32_BUS_WRITE && words[1] == VOLUME_REGISTER) {
+    assert(words[0] != AEVUM_BUS_WRITE || words[1] != VOLUME_REGISTER + 0x40);
+    if (words[0] == AEVUM_BUS_WRITE && words[1] == VOLUME_REGISTER) {
         assert(words[5] == 2 && trial->writes < TRANSITIONS);
         Change *change = &trial->changes[trial->writes++];
         assert(words[2] == change->value);
@@ -189,11 +189,11 @@ static void run_trace(Trial *trial)
         uint32_t words[8];
         bool mixing = sound_pcm_due(bench->devices);
         uint32_t event = step(bench, words);
-        trial->retired += event == CONS32_RETIRED;
+        trial->retired += event == AEVUM_RETIRED;
         record_bus(trial, words, clock);
         if (mixing) {
             int16_t pcm[2];
-            assert(cons32_audio_read(bench->devices, pcm, 1) == 1);
+            assert(aevum_audio_read(bench->devices, pcm, 1) == 1);
             record_audio(trial, pcm, clock, sound_pcm_sample(bench->devices));
         }
     }

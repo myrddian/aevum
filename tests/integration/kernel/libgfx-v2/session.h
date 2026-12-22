@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_V2_SESSION_H
-#define CONS32_TEST_LIBGFX_V2_SESSION_H
+#ifndef AEVUM_TEST_LIBGFX_V2_SESSION_H
+#define AEVUM_TEST_LIBGFX_V2_SESSION_H
 
 /* The session probe shares the core probe's view of the device and of LIBGFX's internals. */
 #include "core.h"

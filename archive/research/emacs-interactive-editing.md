@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Interactive editing in packaged CONS-32 EMACS
+# Interactive editing in packaged ÆVUM EMACS
 
 On a 7,840-byte file, the average time from a paced insert to completed redisplay fell from 609 ms to 334 ms with the undo history full. Moving down one visible row fell from 1,644 ms to 283 ms. Both measurements use the 16 MHz guest clock. The baseline is main at `5529400`.
 

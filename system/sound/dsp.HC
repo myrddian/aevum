@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <cons32_snd.h>
-#include <cons32_dsp.h>
+#include <aevum_snd.h>
+#include <aevum_dsp.h>
 #include <kernel.h>
 #include <stdlib.h>
 
@@ -21,13 +21,13 @@ static Bool Match(const U8 *arg, const U8 *name)
 
 static I32 Error(I32 status)
 {
-    if (status == CONS32_DEVICE_FAULT_UNAVAILABLE) {
+    if (status == AEVUM_DEVICE_FAULT_UNAVAILABLE) {
         "DSP unavailable on this machine or kernel.\n";
-    } else if (status == CONS32_DEVICE_BUSY) {
+    } else if (status == AEVUM_DEVICE_BUSY) {
         "Sound device busy.\n";
-    } else if (status == CONS32_DEVICE_INVALID) {
+    } else if (status == AEVUM_DEVICE_INVALID) {
         "Invalid DSP image.\n";
-    } else if (status == CONS32_DEVICE_LOST) {
+    } else if (status == AEVUM_DEVICE_LOST) {
         "The installed patch changed.\n";
     } else {
         "DSP operation failed (%d).\n", status;
@@ -79,7 +79,7 @@ static I32 File(const U8 *path, Bool load)
         return 1;
     }
     if (bytes != SND_DSP_V1_BYTES && bytes != SND_DSP_V2_BYTES) {
-        return Error(CONS32_DEVICE_INVALID);
+        return Error(AEVUM_DEVICE_INVALID);
     }
     file = malloc(bytes);
     if (!file || FileRead(path, (U8 *)file, bytes) != bytes) {
@@ -136,9 +136,9 @@ static I32 PlayOrDrop(Bool play)
                         break;
                     }
                 }
-                if ((*CONS32_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
-                    "DSP stopped. Fault %08x.\n", *CONS32_DSP_FAULT;
-                    status = CONS32_DEVICE_IO;
+                if ((*AEVUM_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
+                    "DSP stopped. Fault %08x.\n", *AEVUM_DSP_FAULT;
+                    status = AEVUM_DEVICE_IO;
                     break;
                 }
                 TaskSleep(10);

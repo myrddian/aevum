@@ -16,7 +16,7 @@ function showSheet(){
     if(i===j) {
       link.setAttribute('aria-current','page')
       if (nav.scrollWidth>nav.clientWidth) nav.scrollLeft=Math.max(0,link.offsetLeft-nav.offsetLeft-40)
-      document.title='CONS-32 · '+tab
+      document.title='AEVUM · '+tab
     } else link.removeAttribute('aria-current')
   }
   document.getElementById('position').textContent=(i+1)+' / '+listings.length

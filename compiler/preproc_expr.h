@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_PREPROC_EXPR_H
-#define CONS32_COMPILER_PREPROC_EXPR_H
+#ifndef AEVUM_COMPILER_PREPROC_EXPR_H
+#define AEVUM_COMPILER_PREPROC_EXPR_H
 
 /* Shared by the #if parser (preproc_expr.c) and its arithmetic (preproc_eval.c). */
 

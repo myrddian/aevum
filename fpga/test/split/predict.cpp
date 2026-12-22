@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "Vcons32_predict.h"
+#include "Vaevum_predict.h"
 
 #include <array>
 #include <cstdint>
@@ -21,7 +21,7 @@ struct Row {
 };
 
 class Predictor {
-    Vcons32_predict rtl;
+    Vaevum_predict rtl;
     std::array<unsigned,256> counts{};
     std::deque<uint32_t> stack;
     unsigned edges = 0;

@@ -9,7 +9,7 @@ package mcp
 import "core:fmt"
 import "core:io"
 import "core:os"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 run_stdio :: proc(system: ^machine.Machine, attach: string) -> bool {
 	server := Server{system = system, attach = attach, sink = {data = system, write = write_stdio}}

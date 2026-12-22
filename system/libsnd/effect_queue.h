@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_EFFECT_QUEUE_H
-#define CONS32_SND_EFFECT_QUEUE_H
+#ifndef AEVUM_SND_EFFECT_QUEUE_H
+#define AEVUM_SND_EFFECT_QUEUE_H
 
 #include "schedule.h"
 
@@ -30,7 +30,7 @@ extern SndLane snd_effect_slots[EFFECT_SLOTS];
 extern SndEffect snd_effects[EFFECT_SLOTS];
 
 void snd_effect_retire(uint32_t index);
-Cons32DeviceStatus snd_effect_stop_playback(SndEffect *effect);
+AevumDeviceStatus snd_effect_stop_playback(SndEffect *effect);
 void snd_timed_voice_next(SndEffect *effect, uint32_t index);
 bool snd_timed_voice_complete(SndEffect *effect);
 #if SND_SEQ_RESIDENT_TRIAL

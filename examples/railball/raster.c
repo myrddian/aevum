@@ -8,9 +8,9 @@
 #include "scoreboard.h"
 #include "tiles.h"
 
-#include <cons32_draw.h>
-#include <cons32_pp.h>
-#include <cons32_text.h>
+#include <aevum_draw.h>
+#include <aevum_pp.h>
+#include <aevum_text.h>
 #include <string.h>
 
 enum { SLOTS = 128, LABELS = 7, HALF = 32768 };
@@ -26,7 +26,7 @@ static CoreFrame frame;
 static CoreView screen, rink;
 static CoreBinding floor_layer, sprites, puck;
 static TextRun labels[LABELS];
-static Cons32GfxSprite objects[SLOTS];
+static AevumGfxSprite objects[SLOTS];
 static uint32_t used, label_count;
 
 bool raster_open(void)
@@ -52,22 +52,22 @@ bool raster_open(void)
 
 bool raster_close(void)
 {
-    return core_close(ctx) == CONS32_DEVICE_OK;
+    return core_close(ctx) == AEVUM_DEVICE_OK;
 }
 
 bool raster_begin(void)
 {
     label_count = 0;
     used = 0;
-    return core_begin(ctx, &frame) == CONS32_DEVICE_OK;
+    return core_begin(ctx, &frame) == AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus raster_color(uint32_t index, uint32_t rgb)
+AevumDeviceStatus raster_color(uint32_t index, uint32_t rgb)
 {
     return arena_raster ? core_palette(ctx, 0, index, &rgb, 1) : gfx_palette_set(index, rgb);
 }
 
-Cons32DeviceStatus raster_fill(int x, int y, int w, int h, uint32_t color)
+AevumDeviceStatus raster_fill(int x, int y, int w, int h, uint32_t color)
 {
     CoreRect rect = {x, y, w, h};
     return arena_raster ? draw_fill(&frame, screen, rect, color, 0) : gfx_fill(x, y, w, h, color);
@@ -116,7 +116,7 @@ bool raster_tiles(const uint8_t *tiles, const uint8_t *poses, uint32_t bytes, co
     uint32_t start = SKATER * 32;
     CoreSurface sheet = {0, 64, (start + bytes) / 32, 32, 4, CORE_INPUT, CORE_MANAGED, 0};
     CoreSurface floor = {0, MAP_STRIDE, MAP_ROWS, MAP_STRIDE, 8, CORE_MAP, CORE_MANAGED, 0};
-    uint32_t layer = CONS32_BG_CTRL(1, 0, 1, 0, 0, 1, 0);
+    uint32_t layer = AEVUM_BG_CTRL(1, 0, 1, 0, 0, 1, 0);
     return !core_alloc(ctx, CORE_VRAM, start + bytes, 0, &art) &&
            !core_upload(ctx, art, 0, tiles, start, NULL) &&
            !core_upload(ctx, art, start, poses, bytes, NULL) && !core_view(ctx, art, &sheet, &atlas) &&
@@ -135,10 +135,10 @@ bool raster_scroll(int x, int y)
            !core_bind_uniform(ctx, floor_layer, U_REF_Y, y * 65536) && !core_draw(&frame, floor_layer, area);
 }
 
-bool arena_sprite(uint32_t slot, const Cons32GfxSprite *sprite)
+bool arena_sprite(uint32_t slot, const AevumGfxSprite *sprite)
 {
     if (!arena_raster) {
-        return gfx_scene_sprite(slot, sprite) == CONS32_DEVICE_OK;
+        return gfx_scene_sprite(slot, sprite) == AEVUM_DEVICE_OK;
     }
     if (slot >= SLOTS) {
         return false;
@@ -153,7 +153,7 @@ bool arena_sprite(uint32_t slot, const Cons32GfxSprite *sprite)
 bool arena_disable(uint32_t slot, uint32_t count)
 {
     if (!arena_raster) {
-        return gfx_sprites_disable(slot, count) == CONS32_DEVICE_OK;
+        return gfx_sprites_disable(slot, count) == AEVUM_DEVICE_OK;
     }
     if (slot > SLOTS || count > SLOTS - slot) {
         return false;
@@ -164,11 +164,11 @@ bool arena_disable(uint32_t slot, uint32_t count)
     return true;
 }
 
-static bool draw(const Cons32GfxSprite *s)
+static bool draw(const AevumGfxSprite *s)
 {
     int x = s->x * 2, y = s->y * 2;
     CoreRect area = {x - s->pivot_x * 2, y - s->pivot_y * 2, s->width * 16, s->height * 16};
-    bool spin = s->flags & CONS32_GFX_SPRITE_AFFINE;
+    bool spin = s->flags & AEVUM_GFX_SPRITE_AFFINE;
     if (spin) {
         area.x = x + s->box.x * 2;
         area.y = y + s->box.y * 2;
@@ -185,10 +185,10 @@ static bool draw(const Cons32GfxSprite *s)
         return false;
     }
     CoreBinding binding = spin ? puck : sprites;
-    uint32_t shape = CONS32_SPRITE_SIZE(s->tile, s->width, s->height);
+    uint32_t shape = AEVUM_SPRITE_SIZE(s->tile, s->width, s->height);
     uint32_t flags = s->flags | ((s->bank ? s->bank + 4 : 0) << 8);
-    return !core_bind_uniform(ctx, binding, U_POSITION, CONS32_PACK_XY(x, y)) &&
-           !core_bind_uniform(ctx, binding, U_PIVOT, CONS32_PACK_XY(s->pivot_x, s->pivot_y)) &&
+    return !core_bind_uniform(ctx, binding, U_POSITION, AEVUM_PACK_XY(x, y)) &&
+           !core_bind_uniform(ctx, binding, U_PIVOT, AEVUM_PACK_XY(s->pivot_x, s->pivot_y)) &&
            !core_bind_uniform(ctx, binding, U_SIZE, shape) &&
            !core_bind_uniform(ctx, binding, U_FLAGS, flags) && !core_draw(&frame, binding, area);
 }

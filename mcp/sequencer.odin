@@ -7,7 +7,7 @@
 package mcp
 
 import "core:encoding/json"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 @(private)
 sequencer_state :: proc(system: ^machine.Machine, call: Reply, arguments: json.Object) -> bool {

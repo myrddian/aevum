@@ -40,7 +40,7 @@ is a call of the V2-native interface, under [New calls](#new-calls). What this p
 v1 or v2 call under the V2 driver is compatibility for an existing call, [the queue](#the-queue)
 included.
 
-The header `<cons32_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
+The header `<aevum_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
 [guest device ABI](guest-device-v1.md) are unchanged apart from the additions under
 [New calls](#new-calls).
 
@@ -48,7 +48,7 @@ The header `<cons32_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
 
 - **Detection.** Before any claim, `gfx_open` and `gfx_open_begin` in the SDK require
   IRQ enable bit 8, SYSTEM_FEATURES equal to 24 and the inline CP status bit.
-  They return `CONS32_DEVICE_FAULT_UNAVAILABLE` on other machines. In the compatibility
+  They return `AEVUM_DEVICE_FAULT_UNAVAILABLE` on other machines. In the compatibility
   build the historical rule G1 still selects the driver from SYSTEM_FEATURES bit 3.
   When the CPU aperture is absent the probe skips SYSTEM_FEATURES entirely.
 - **The V1 driver** is LIBGFX v2 as it stands: the registers of
@@ -68,7 +68,7 @@ The header `<cons32_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
 
 The same sequence of LIBGFX calls must produce the same composed frame on both drivers, byte for
 byte, at every point where the program has presented and the frame has been published. The
-composed frame is what `cons32_video_compose` returns
+composed frame is what `aevum_video_compose` returns
 ([ABI v22](c-odin-v22.md#composition)). The V1 device is the oracle.
 
 **The exception is frame timing.** The vertical blank on which a result becomes visible, the
@@ -88,7 +88,7 @@ therefore works in *batches* (*ruling G2*).
   and lets the list run exactly once, with ONCE set. Nothing free-runs: between frames the device
   is stopped, so no list ever runs twice and an XOR drawn once is applied once.
 - **Flushes happen** at `gfx_present`, `gfx_flush`, `gfx_scene_submit`, `gfx_queue_submit` with
-  0 (not with `CONS32_GFX_AT_VBLANK`), `gfx_wait_frame` in a direct session, `gfx_close`, when a batch is full, and before a call that
+  0 (not with `AEVUM_GFX_AT_VBLANK`), `gfx_wait_frame` in a direct session, `gfx_close`, when a batch is full, and before a call that
   needs the batch's result or its memory: `gfx_bitmap_free` of a bitmap the batch names, or an
   upload to one, which must not overtake the blits recorded before it.
 - **One frame at a time.** A flush closes the batch. The next drawing call waits until that frame
@@ -102,17 +102,17 @@ done, not what it does.
 
 **The step forms** (*ruling G13*). A `_begin` call never sleeps. `gfx_fill_begin`,
 `gfx_rect_begin`, `gfx_line_begin` and `gfx_blit_begin` record their transfers and return
-`CONS32_DEVICE_OK` at once, as they do in a pane session. When the batch cannot take them yet,
+`AEVUM_DEVICE_OK` at once, as they do in a pane session. When the batch cannot take them yet,
 because the earlier flush has not started or the batch is full, they return
-`CONS32_DEVICE_PENDING` and `gfx_step` tries again. `gfx_open_begin`, `gfx_close_begin`,
+`AEVUM_DEVICE_PENDING` and `gfx_step` tries again. `gfx_open_begin`, `gfx_close_begin`,
 `gfx_present_begin` and `gfx_wait_frame_begin` are operations that `gfx_step` advances, with
-`CONS32_GFX_WAIT_FRAME` as their wait. A synchronous drawing call sleeps instead, and with
-interrupts off returns `CONS32_DEVICE_BUSY`, changing nothing.
+`AEVUM_GFX_WAIT_FRAME` as their wait. A synchronous drawing call sleeps instead, and with
+interrupts off returns `AEVUM_DEVICE_BUSY`, changing nothing.
 
 **The exception** (owner, 2026-12-11, *ruling G14*) is `gfx_line_begin` of a line that the driver
 steps, called with interrupts off. When its runs cannot all be recorded in one batch it returns
-`CONS32_DEVICE_BUSY`, with none recorded and no operation admitted, and not
-`CONS32_DEVICE_PENDING`. The V2 hardware does not guarantee when a frame finishes. So with
+`AEVUM_DEVICE_BUSY`, with none recorded and no operation admitted, and not
+`AEVUM_DEVICE_PENDING`. The V2 hardware does not guarantee when a frame finishes. So with
 interrupts off, a call that cannot be recorded whole returns busy instead of promising to
 complete later.
 
@@ -124,7 +124,7 @@ complete later.
   may take more transfers than a batch has left. Its operation then keeps what it has recorded
   and goes on from there after the next frame starts, so no pixel is drawn twice. With
   interrupts off the call cannot wait for that frame, and it never polls: the driver counts the
-  line's runs first and records them all in one batch, or returns `CONS32_DEVICE_BUSY` with none
+  line's runs first and records them all in one batch, or returns `AEVUM_DEVICE_BUSY` with none
   recorded, as `gfx_buffered_bands` does (*ruling G14*). `gfx_line_begin` with interrupts off
   does the same. A line with more runs than a frame has transfer slots is then always busy.
   The count walks the line only as far as the clip's far side, and the record only the pixels
@@ -168,7 +168,7 @@ those of v1 and v2 unless [What callers observe](#what-callers-observe) says oth
 | `gfx_copper_commit`, `gfx_copper_disable`, and their `_begin` forms | Display domain: shared code over the kept banks and DISPLAY_COPPER. Scene domain: the list is kept in RAM and compiled into row tables at the next `gfx_scene_submit` |
 | `gfx_region_set`, `gfx_glyphs`, `gfx_glyph_cell`, `gfx_glyph_cells`, `gfx_glyph_rows`, `gfx_glyph_move`, `gfx_glyph_load` | Shared code |
 | `gfx_display_capture`, `gfx_display_prepare`, `gfx_prepared_*` | As v1: the display stage is kept in v14 |
-| `gfx_tile_upload_prepare` | `CONS32_DEVICE_FAULT_UNAVAILABLE`: the sequencer has no tile endpoint in v14 |
+| `gfx_tile_upload_prepare` | `AEVUM_DEVICE_FAULT_UNAVAILABLE`: the sequencer has no tile endpoint in v14 |
 | `gfx_sin`, `gfx_cos`, `gfx_fixed_mul`, `gfx_matrix_mul`, `gfx_sprite_box` | Unchanged |
 
 ## What callers observe
@@ -196,39 +196,39 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
    the CPU, reading the destination. The bytes are the same. `gfx_raster_copy` and uploads still
    store their bytes as they are.
 6. **`gfx_raster_copy` is an upload.** Its checks are v2's. The copy is whole or absent: a
-   changed route gives `CONS32_DEVICE_CONFLICT` at the call with nothing written, never a
+   changed route gives `AEVUM_DEVICE_CONFLICT` at the call with nothing written, never a
    partial copy. It costs the upload, about 2.6 edges a byte, plus one frame.
 7. **Uploads go through the window.** `gfx_tile_upload`, `gfx_map_upload`, `gfx_bitmap_upload`
    and `gfx_raster_copy` push words into the upload window. While a frame is in flight the
    synchronous calls wait for it. With interrupts off, or from a `_begin` form's step, they return
-   `CONS32_DEVICE_BUSY` instead and write nothing. A device refusal part-way returns
-   `CONS32_DEVICE_REFUSED` with the earlier chunks written, as the profiled transfers of v1 do.
+   `AEVUM_DEVICE_BUSY` instead and write nothing. A device refusal part-way returns
+   `AEVUM_DEVICE_REFUSED` with the earlier chunks written, as the profiled transfers of v1 do.
 8. **Tiles and maps are not CPU memory.** `MOVER` and `MOVEK` to tile RAM through
-   `cons32_block.h`, which [v2 scene sessions](libgfx-v2.md#scene-sessions) allow, fail on a V2
+   `aevum_block.h`, which [v2 scene sessions](libgfx-v2.md#scene-sessions) allow, fail on a V2
    machine, whose map has no tile RAM. The address is unmapped
    ([bus memory v9, ruling R1](../bus/memory-v9.md#rulings)), so the access is a bus error, trap
    reason 12, which ends the program. It is not a flagged device refusal that the program could
    test for (*ruling G18*). Programs use `gfx_tile_upload`.
-   **Migration.** A v2 program that fills tile RAM or a map with `cons32_copy_rect`,
-   `cons32_fill_rect` or `cons32_copy_rect_key`, as a scene session's lessee may, must call
+   **Migration.** A v2 program that fills tile RAM or a map with `aevum_copy_rect`,
+   `aevum_fill_rect` or `aevum_copy_rect_key`, as a scene session's lessee may, must call
    `gfx_tile_upload` or `gfx_map_upload` instead before it runs on a V2 machine. No status warns
    it: the first such access ends the task.
-9. **Scene admission.** `gfx_scene_submit` returns `CONS32_DEVICE_BUSY` while a frame is in
+9. **Scene admission.** `gfx_scene_submit` returns `AEVUM_DEVICE_BUSY` while a frame is in
    flight or a commit is not yet latched, where V1 tests the renderer and the Blitter. It returns
-   `CONS32_DEVICE_NO_SPACE`, drawing nothing, for a scene that can be neither resident nor
+   `AEVUM_DEVICE_NO_SPACE`, drawing nothing, for a scene that can be neither resident nor
    streamed ([residency and capacity](#residency-and-capacity)).
    - **A submit may take more than one frame.** A scene that must load more than 26 extents at
      once, as one with thirty sprite sheets that were never shown, first runs frames that only
      load. `gfx_scene_submit` waits for each such publication. With
      interrupts off it cannot wait: it commits the first such frame and returns
-     `CONS32_DEVICE_BUSY`, and a submit after that frame's publication goes on, so a caller
+     `AEVUM_DEVICE_BUSY`, and a submit after that frame's publication goes on, so a caller
      that retries always gets its scene (*ruling G22*).
    - **A busy call may have committed a frame.** The frames that only load or place, which a
      `gfx_scene_submit` or a `gfx_map_upload` with interrupts off commits before it returns
-     `CONS32_DEVICE_BUSY`, carry what the batch has drawn, as a scene's frame does, and in a
+     `AEVUM_DEVICE_BUSY`, carry what the batch has drawn, as a scene's frame does, and in a
      direct session the raster flip. That drawing may so be shown a frame or two before the
      scene (*ruling G22*).
-   - **The caps of a part** are `CONS32_DEVICE_NO_SPACE` too, for a scene that V1 draws. A scene
+   - **The caps of a part** are `AEVUM_DEVICE_NO_SPACE` too, for a scene that V1 draws. A scene
      part may decode 2,048 commands, hold 510 list words and cost 8,000,000 edges
      ([the frame builder](libgfx-v3-frames.md#the-plan)). The decoded commands are the ones that
      bind: the band body is decoded once for every band, ten times for a 640 × 480 scene on
@@ -238,29 +238,29 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
      fit with room to spare. The owner accepted this case on 2026-12-11.
    - **A batch in the scene's slots.** A scene joins the batch's frame while the batch has at most
      63 transfers. With more, the batch's transfers lie in the slots that the scene's sprites
-     take, so the submit commits the batch, without a flip, and returns `CONS32_DEVICE_BUSY`
+     take, so the submit commits the batch, without a flip, and returns `AEVUM_DEVICE_BUSY`
      until that frame is published (*ruling G19*).
    - **The scene calls are not busy for a frame in flight.** `gfx_scene_size`,
      `gfx_scene_background`, `gfx_scene_sprite` and `gfx_sprites_disable` store into the scene
-     record in RAM, which the submit reads. They return `CONS32_DEVICE_OK` while a scene's frame
-     is in flight, where the V1 driver returns `CONS32_DEVICE_BUSY` until the renderer is idle
+     record in RAM, which the submit reads. They return `AEVUM_DEVICE_OK` while a scene's frame
+     is in flight, where the V1 driver returns `AEVUM_DEVICE_BUSY` until the renderer is idle
      (*ruling G19*). While a stepped operation of the session is admitted they return
-     `CONS32_DEVICE_BUSY`, as under V1.
+     `AEVUM_DEVICE_BUSY`, as under V1.
    - **The scene record** is about 7 KiB of the program's heap, taken by the session's first
-     scene call, which returns `CONS32_DEVICE_NO_SPACE` when the heap has no room. It starts as
+     scene call, which returns `AEVUM_DEVICE_NO_SPACE` when the heap has no room. It starts as
      the V1 registers are at reset: 640 × 480, backdrop 0, both layers and every sprite disabled.
      The V1 registers keep what an earlier session wrote. A program must set what it uses
      (*ruling G20*).
    - **Scene Copper** keeps a committed copy separate from the draft. The first nonempty
      commit needs about 9 KiB of heap for the list and upload buffer. If allocation fails,
-     it returns `CONS32_DEVICE_NO_SPACE` and leaves the draft open. An empty commit or disable
+     it returns `AEVUM_DEVICE_NO_SPACE` and leaves the draft open. An empty commit or disable
      frees this storage. The scene-domain step forms finish immediately. A submit expands
      the committed moves against that scene's register values.
    - **A map entry at an odd place.** A `gfx_map_upload` that starts or ends on an odd entry
      keeps that entry for the next scene's frame, sixteen of them at most. With no place left,
      the call commits a frame that only places them and waits for its publication, so it may
      take two vertical blanks (*ruling G21*). With interrupts off it commits that frame and
-     returns `CONS32_DEVICE_BUSY`, and the same call succeeds once the frame is published
+     returns `AEVUM_DEVICE_BUSY`, and the same call succeeds once the frame is published
      (*ruling G22*). The call makes sure of a place for each of its odd entries before it keeps
      either, so that frame places none of the call's own, and a call that fails keeps no entry
      of its own waiting: after a busy call at most whole words of its range are written, as
@@ -274,10 +274,10 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
     submit. V1 shows both on one blank only when the scene is ready by then, so neither device
     promises it.
 11. **Blitter state is gone.** There is no BLIT_STATUS, BLIT_EDGES or interrupt source 7.
-    Progress hints are `CONS32_GFX_WAIT_NONE` and `CONS32_GFX_WAIT_FRAME` only. The V1 band rule
+    Progress hints are `AEVUM_GFX_WAIT_NONE` and `AEVUM_GFX_WAIT_FRAME` only. The V1 band rule
     does not apply, and one transfer may cover a whole page.
 12. **`gfx_bitmap_free`** flushes and waits when the batch or the frame in flight names the
-    bitmap. It returns `CONS32_DEVICE_BUSY` only where it cannot wait.
+    bitmap. It returns `AEVUM_DEVICE_BUSY` only where it cannot wait.
 13. **Raster contents across sessions.** The driver keeps one page pair for each raster size,
     shared by its direct and buffered modes. V1 keeps direct and buffered storage apart. A program
     must not rely on raster contents from an earlier session (*ruling G4*).
@@ -289,24 +289,24 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
     V2 device has no path from VRAM to RAM until the download window is specified, so none can be
     added before then.
 17. **The step forms of drawing end at once** (*ruling G13*). `gfx_fill_begin`, `gfx_rect_begin`,
-    `gfx_line_begin` and `gfx_blit_begin` return `CONS32_DEVICE_OK` when the call is recorded,
-    where the V1 driver returns `CONS32_DEVICE_PENDING` and draws in steps. No operation is then
-    admitted, so a `gfx_step` or `gfx_progress` that follows returns `CONS32_DEVICE_INVALID`, as
+    `gfx_line_begin` and `gfx_blit_begin` return `AEVUM_DEVICE_OK` when the call is recorded,
+    where the V1 driver returns `AEVUM_DEVICE_PENDING` and draws in steps. No operation is then
+    admitted, so a `gfx_step` or `gfx_progress` that follows returns `AEVUM_DEVICE_INVALID`, as
     after any finished operation. A caller steps only while the last result was
-    `CONS32_DEVICE_PENDING`, which is correct under both drivers. The wait hint of a pending
-    drawing operation is `CONS32_GFX_WAIT_FRAME`, or `CONS32_GFX_WAIT_NONE` inside a commit's copy
+    `AEVUM_DEVICE_PENDING`, which is correct under both drivers. The wait hint of a pending
+    drawing operation is `AEVUM_GFX_WAIT_FRAME`, or `AEVUM_GFX_WAIT_NONE` inside a commit's copy
     window, never the Blitter's.
 18. **A stepped upload can end busy.** A step of `gfx_bitmap_upload_begin` that cannot send its
     chunk, because the window is busy or a frame in flight locks the bitmap, ends the operation
-    with `CONS32_DEVICE_BUSY`, as item 7 states. The chunks sent before it stay, and the caller
+    with `AEVUM_DEVICE_BUSY`, as item 7 states. The chunks sent before it stay, and the caller
     begins the upload again.
 19. **Stepped text is drawn with its last glyph** (*ruling G16*). A step of `gfx_text_begin`
     takes one glyph, as in v1, and packs it. The string is recorded by the step that takes the
     last glyph. When the batch or the upload window is busy then, that step returns
-    `CONS32_DEVICE_PENDING` and the steps after it take no glyph, as the V1 step that waits for
-    the last expand does. A `gfx_cancel` before the string is recorded returns `CONS32_DEVICE_OK`
-    at once and nothing is drawn, where the V1 driver returns `CONS32_DEVICE_PENDING` and keeps
-    the glyphs it drew. With interrupts off, `gfx_text` returns `CONS32_DEVICE_BUSY` and records
+    `AEVUM_DEVICE_PENDING` and the steps after it take no glyph, as the V1 step that waits for
+    the last expand does. A `gfx_cancel` before the string is recorded returns `AEVUM_DEVICE_OK`
+    at once and nothing is drawn, where the V1 driver returns `AEVUM_DEVICE_PENDING` and keeps
+    the glyphs it drew. With interrupts off, `gfx_text` returns `AEVUM_DEVICE_BUSY` and records
     nothing when it would have to wait.
     The owner accepted this difference on 2026-12-11. On V2 a string is one command operation,
     so it cannot be partly drawn: nothing reaches the hardware until COMMIT, and a committed
@@ -314,29 +314,29 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
 
 20. **The queue** (*ruling G17*). An entry is one transfer and is never split into bands, so a
     queue holds 256 entries of any size, where a V1 queue of large entries returns
-    `CONS32_DEVICE_NO_SPACE` sooner. `gfx_queue_begin` returns `CONS32_DEVICE_NO_SPACE` when the
+    `AEVUM_DEVICE_NO_SPACE` sooner. `gfx_queue_begin` returns `AEVUM_DEVICE_NO_SPACE` when the
     program's heap, not scratch, has no room for the entries. A submit with interrupts off
-    returns `CONS32_DEVICE_BUSY` where the V1 driver polls the Blitter. A queue's entries are
+    returns `AEVUM_DEVICE_BUSY` where the V1 driver polls the Blitter. A queue's entries are
     drawn at a flush point, as all drawing is (item 1): a queue for the vertical blank by the
     batch's next flush, and the tail of a queue of more than a frame by the program's next
     flush, frame call or drawing call. A program that submits and then calls none of them never
     gets those entries, where V1 draws the queue at the next vertical blank. `gfx_bitmap_free`
-    waits for a queue, as item 12 states, where V1 returns `CONS32_DEVICE_BUSY` while one runs.
+    waits for a queue, as item 12 states, where V1 returns `AEVUM_DEVICE_BUSY` while one runs.
     On a V2 machine `BlitWait` is [kernel v9](kernel-v9.md#blitwait)'s wait for a quiet
     device, which tells nothing about a queue; programs wait with `gfx_frame_wait`.
 
 ### The queue
 
 `gfx_queue_add` validates and clips as v1 and records a transfer. It never splits an entry into
-bands, so each entry takes one descriptor of `CONS32_GFX_QUEUE_LIMIT`. An entry is held in RAM,
+bands, so each entry takes one descriptor of `AEVUM_GFX_QUEUE_LIMIT`. An entry is held in RAM,
 apart from the batch, until the submit, and keeps the clip, the logic mode and the surfaces of
 its add. The session's first `gfx_queue_begin` takes the store for the entries, about 13 KiB,
-from the program's heap, and returns `CONS32_DEVICE_NO_SPACE` when it has none. The store is
+from the program's heap, and returns `AEVUM_DEVICE_NO_SPACE` when it has none. The store is
 kept until the session closes.
 
 - **`gfx_queue_submit(0)`** appends the entries to the batch and flushes. It returns when the
   COMMIT is written, without waiting, as v1 returns at admission.
-- **`gfx_queue_submit(CONS32_GFX_AT_VBLANK)`** appends the entries to the batch and does not
+- **`gfx_queue_submit(AEVUM_GFX_AT_VBLANK)`** appends the entries to the batch and does not
   flush (*ruling G17*). They are drawn by the batch's next flush, after what was drawn before
   the submit and before what is drawn after it. This is what a caller of the V1 driver sees:
   its `gfx_present` waits for the Blitter, and so for a queue that waits for the vertical blank,
@@ -345,7 +345,7 @@ kept until the session closes.
   queue that fits the batch waits for the program's next flush: the driver does not commit it.
 - **The batch.** A submit needs the owner part. While the earlier flush has not started it
   sleeps, for at most a frame, as the V1 submit waits for the Blitter. With interrupts off it
-  returns `CONS32_DEVICE_BUSY` instead, and the queue stays open for another submit.
+  returns `AEVUM_DEVICE_BUSY` instead, and the queue stays open for another submit.
 - **A queue of more than a frame** (*ruling G17*). A batch holds 223 transfers, and 63 while a
   scene lessee shares the set. A submit returns with the first batch committed, without a flip,
   and does not wait for a second. A commit that finds a copy window open is tried again until
@@ -356,7 +356,7 @@ kept until the session closes.
   - **A flush.** `gfx_flush`, `gfx_present`, `gfx_wait_frame` in a direct session and
     `gfx_close` first wait until the entries that are left are in a batch, for one frame or
     more, and then commit it. The fence of that flush is the queue's last frame. With interrupts
-    off `gfx_flush` returns `CONS32_DEVICE_BUSY` while entries are left.
+    off `gfx_flush` returns `AEVUM_DEVICE_BUSY` while entries are left.
   - **A frame call.** `gfx_frame_wait` and `gfx_wait_frame` commit the batch that took the last
     entry, without a flip, when the program has not flushed it.
   - **A drawing call** takes the next batch, which takes the entries first.
@@ -364,7 +364,7 @@ kept until the session closes.
   A program that calls none of these after the submit leaves the entries undrawn.
 - **The entries are one store.** `gfx_queue_begin`, `gfx_bitmap_free` and an upload to a bitmap
   first wait until every entry of the submitted queue is in a batch. Where they cannot wait they
-  return `CONS32_DEVICE_BUSY`.
+  return `AEVUM_DEVICE_BUSY`.
 - **Waiting.** `gfx_frame_wait` waits for a queue, on the fence that `gfx_flush` gives after the
   submit. On a V2 machine the kernel's `BlitWait` is
   [kernel v9](kernel-v9.md#blitwait)'s bounded wait for a quiet device, not a wait for a queue.
@@ -413,7 +413,7 @@ reports. Programs do not ask for it.
   three rows of each other. Groups that each fill input TRAM with other tiles cost about
   1,400,000 edges each. `gfx_frame_status` reports such a scene as streamed.
 - **When one group cannot fit by itself**, for example a 128 × 128 map on a machine with 16 KiB of
-  map RAM, `gfx_scene_submit` returns `CONS32_DEVICE_NO_SPACE` and draws nothing (*ruling G5*).
+  map RAM, `gfx_scene_submit` returns `AEVUM_DEVICE_NO_SPACE` and draws nothing (*ruling G5*).
   So does a streamed scene whose groups have more than 26 extents between them.
   The owner accepted this limit on 2026-12-11.
 - **A machine with 512 KiB of input TRAM and 64 KiB of map RAM** fits every V1 scene without
@@ -424,19 +424,19 @@ reports. Programs do not ask for it.
 
 ## New calls
 
-All return a `Cons32DeviceStatus`. Records are aligned and caller-owned. Each call works on both
+All return a `AevumDeviceStatus`. Records are aligned and caller-owned. Each call works on both
 drivers unless it says otherwise, so a program may use them without testing the driver.
 
 | Call | Result |
 | --- | --- |
-| `gfx_caps(Cons32GfxCaps *out)` | Reports the bound driver and the memory sizes. Needs an open hardware session |
-| `gfx_flush(uint32_t flags, uint32_t *fence)` | Starts a frame for the batch and returns its fence without waiting for publication. `CONS32_GFX_FLIP` (1) presents the raster |
-| `gfx_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms)` | Waits for `CONS32_GFX_FRAME_STARTED` (1) or `CONS32_GFX_FRAME_PUBLISHED` (2) of a fence |
-| `gfx_frame_status(Cons32GfxFrame *out)` | Reports the frame and the last scene |
+| `gfx_caps(AevumGfxCaps *out)` | Reports the bound driver and the memory sizes. Needs an open hardware session |
+| `gfx_flush(uint32_t flags, uint32_t *fence)` | Starts a frame for the batch and returns its fence without waiting for publication. `AEVUM_GFX_FLIP` (1) presents the raster |
+| `gfx_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms)` | Waits for `AEVUM_GFX_FRAME_STARTED` (1) or `AEVUM_GFX_FRAME_PUBLISHED` (2) of a fence |
+| `gfx_frame_status(AevumGfxFrame *out)` | Reports the frame and the last scene |
 | `gfx_scene_submit_next(uint32_t flags, uint32_t *fence)` | Queues a scene after the previous commit starts. V2 buffered owner only |
 
 **`gfx_scene_submit_next`** ([ADR 0039](../../archive/adr/0039-v2-scene-submission.md)).
-Use 0 for the scene alone or `CONS32_GFX_FLIP` to flip the buffered raster at
+Use 0 for the scene alone or `AEVUM_GFX_FLIP` to flip the buffered raster at
 the same publication, even with no new raster drawing. Other flags and a null
 or invalid fence pointer return INVALID. V1, direct, pane and leased scene
 sessions return REFUSED. The usual ownership and session checks apply.
@@ -450,8 +450,8 @@ Use `gfx_frame_wait` for earlier frame fences, STARTED to reuse the working
 set and PUBLISHED before relying on a visible result. A failed submit leaves
 the fence output untouched.
 
-**`Cons32GfxCaps`** is eight words: the driver (`CONS32_GFX_DRIVER_V1` = 1 or
-`CONS32_GFX_DRIVER_V2` = 2), TRAM_INPUT_SIZE, TRAM_MAP_SIZE, TRAM_OUTPUT_SIZE, VRAM_SIZE, the
+**`AevumGfxCaps`** is eight words: the driver (`AEVUM_GFX_DRIVER_V1` = 1 or
+`AEVUM_GFX_DRIVER_V2` = 2), TRAM_INPUT_SIZE, TRAM_MAP_SIZE, TRAM_OUTPUT_SIZE, VRAM_SIZE, the
 bytes free in the asset heap, and two reserved words. LIBGFX allocates nothing from the heap
 ([advanced access](#advanced-access-withdrawn)), so under the V2 driver that word is the heap's
 whole size, VRAM_SIZE − 8 MiB. This is the TRAM size query. The V1 driver
@@ -460,24 +460,24 @@ reports 262,144, 65,536, 0, 0 and 0: its tile RAM and maps, and no output buffer
 **`gfx_flush`.**
 
 - Under the V2 driver it closes the batch, writes the set and COMMIT, and returns
-  `CONS32_DEVICE_OK` with the frame's fence. An empty batch without the flip flag starts nothing
+  `AEVUM_DEVICE_OK` with the frame's fence. An empty batch without the flip flag starts nothing
   and returns the fence of the last frame, unless entries of a queue are left.
 - **With entries of a queue left** ([the queue](#the-queue), *ruling G17*) it first waits until
   they are all in a batch, which takes a frame for each batch they fill, and then commits the
   last batch and returns its fence: the queue's last frame. An empty batch therefore starts
-  frames here. Where the caller cannot wait it returns `CONS32_DEVICE_BUSY` and the caller
+  frames here. Where the caller cannot wait it returns `AEVUM_DEVICE_BUSY` and the caller
   tries again: with interrupts off, or from a step, whose operation stays pending.
-- It returns `CONS32_DEVICE_BUSY` when an earlier flush has not started and the caller cannot
+- It returns `AEVUM_DEVICE_BUSY` when an earlier flush has not started and the caller cannot
   wait: with interrupts off, or while a step operation is admitted. The batch is then as it
   was. With entries of a queue left, busy can follow entries that were already put into a
   batch, or a full batch of them that was committed: they are not taken back, and the next
   call goes on from there.
 - A list the device refuses at validation is a library fault. The call that observes it returns
-  `CONS32_DEVICE_IO`, and the batch is discarded.
+  `AEVUM_DEVICE_IO`, and the batch is discarded.
 - Under the V1 driver the drawing is already done. Without the flag the call returns OK and the
   current FRAME count. With the flag it requests the flip as `gfx_present_begin` does.
-- `gfx_present(&n)` is `gfx_flush(CONS32_GFX_FLIP, &f)` followed by
-  `gfx_frame_wait(f, CONS32_GFX_FRAME_PUBLISHED, 0xffffffff)`.
+- `gfx_present(&n)` is `gfx_flush(AEVUM_GFX_FLIP, &f)` followed by
+  `gfx_frame_wait(f, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffff)`.
 
 **`gfx_frame_wait`.**
 
@@ -490,13 +490,13 @@ reports 262,144, 65,536, 0, 0 and 0: its tile RAM and maps, and no output buffer
   PUBLISHED_COMMIT. A pass without a flip also publishes and leaves the picture unchanged.
 - The timeout is that of `gfx_prepared_wait`: 0 polls, 1 to `0x7fffffff` milliseconds, or
   `0xffffffff` for no limit. The call returns OK when the event has happened,
-  `CONS32_DEVICE_PENDING` on a timeout or an unsatisfied poll, `CONS32_DEVICE_CONFLICT` when a
-  GRAPHICS_RELEASE or a lost claim discarded the frame, and `CONS32_DEVICE_INVALID` for a fence
+  `AEVUM_DEVICE_PENDING` on a timeout or an unsatisfied poll, `AEVUM_DEVICE_CONFLICT` when a
+  GRAPHICS_RELEASE or a lost claim discarded the frame, and `AEVUM_DEVICE_INVALID` for a fence
   the session did not issue.
 - Under the V1 driver, started is true at once and published waits for the flip or the next
   vertical blank.
 
-**`Cons32GfxFrame`** is twelve words: the frame state (0 idle, 1 running, 2 complete), the last
+**`AevumGfxFrame`** is twelve words: the frame state (0 idle, 1 running, 2 complete), the last
 fence issued, the last fence started, the last fence published, the cost in edges of the frame in
 flight or last started, the edges remaining, a deferred flag, the last scene's sprites drawn,
 sprites dropped and accepted samples, whether that scene was streamed, and one reserved word. The
@@ -512,15 +512,15 @@ The upload calls above share these rules. LIBG2's asset upload follows them too.
   the chunk. A chunk is at most 1,024 bytes (*ruling G6*, provisional until measured). Another
   task's uploads may fall between chunks.
 - **Busy is a wait.** While another upload is open or a commit is validating, a synchronous call
-  sleeps and tries again. Where it cannot sleep it returns `CONS32_DEVICE_BUSY`. Nothing of the
+  sleeps and tries again. Where it cannot sleep it returns `AEVUM_DEVICE_BUSY`. Nothing of the
   chunk was written, and the caller repeats the call.
 - **Locked is a refusal.** A destination that a pending or running list references is refused by
   the device at once. Under the driver's own frames this cannot last: the driver tries again
   after each vertical blank, and the lock is gone at the latest when the frame in flight is
   published and the device stops. A lock with neither STOP nor ONCE set, that of a list that runs
-  freely, never clears, and the call returns `CONS32_GFX_REFUSED`. LIBGFX commits no such list
+  freely, never clears, and the call returns `AEVUM_GFX_REFUSED`. LIBGFX commits no such list
   (*ruling G2*); LIBG2's [raw list mode](libg2-v1.md#raw-list-mode) does. A session that has lost its display gets
-  `CONS32_DEVICE_CONFLICT`. The driver never waits on a lock that cannot clear.
+  `AEVUM_DEVICE_CONFLICT`. The driver never waits on a lock that cannot clear.
 - **Partial effect.** Chunks sent before a failure stay in VRAM. The range is idempotent, so the
   caller repeats the whole call or the rest.
 - **Visibility.** Uploaded bytes are seen by frames flushed after the call returns. The device
@@ -540,7 +540,7 @@ never runs a list freely (*ruling G2*) and allocates nothing from the asset heap
   pane session draws on the CPU into its console's surface in RAM, takes no graphics claim and
   touches no graphics register or memory, so it binds no driver and never reads SYSTEM_FEATURES
   for one. Its drawing, text, presenting and refused calls are v2's. `gfx_caps` and the frame
-  calls return `CONS32_GFX_REFUSED` in a pane session, and `gfx_flush` marks damage as
+  calls return `AEVUM_GFX_REFUSED` in a pane session, and `gfx_flush` marks damage as
   `gfx_present` does.
 - **The owner's pane composition.** The GUI shows a pane with `gfx_raster_copy`, which under the
   V2 driver is an upload of the damaged rectangle and one `COPY`.
@@ -551,7 +551,7 @@ never runs a list freely (*ruling G2*) and allocates nothing from the asset heap
   and not yet started. A V2 scene session uses `gfx_tile_upload` for tiles. The V1 tile RAM
   address is unavailable on V2.
 - **Lending the screen and task end.** GRAPHICS_RELEASE stops the device and discards a
-  commit that has not started. The owner receives `CONS32_DEVICE_CONFLICT` while another task
+  commit that has not started. The owner receives `AEVUM_DEVICE_CONFLICT` while another task
   owns the display. A handover on V2 follows the recovery rules below.
 
 ## Holds on V2
@@ -563,8 +563,8 @@ interrupts enabled rebuilds the working set and restores the picture before cont
 stepped program can call `gfx_wait_frame` once to do this. Recovery can take several frames.
 
 - While recovery is pending, a drawing or presentation `_begin`, `gfx_frame_status` or a
-  call with interrupts masked returns `CONS32_DEVICE_BUSY`. Waiting on a pre-handover frame
-  fence during recovery returns `CONS32_DEVICE_CONFLICT`. After rebind, use the new session
+  call with interrupts masked returns `AEVUM_DEVICE_BUSY`. Waiting on a pre-handover frame
+  fence during recovery returns `AEVUM_DEVICE_CONFLICT`. After rebind, use the new session
   fences. A step interrupted by a handover can report conflict.
 - The driver replays the owner's raster transfers in order, including direct page syncs,
   copies from staging, bitmap uploads and flips. It rewrites an open batch without flushing it.
@@ -578,7 +578,7 @@ stepped program can call `gfx_wait_frame` once to do this. Recovery can take sev
   since the last scene submit. A submitted scene and its Copper list use five pool pages.
 - If a run cannot be acquired, including when growth would need interrupts enabled, drawing
   can continue in the same epoch. A later handover with incomplete history, or failed replay,
-  gives `CONS32_DEVICE_LOST` until close. Close with interrupts enabled to discard the history
+  gives `AEVUM_DEVICE_LOST` until close. Close with interrupts enabled to discard the history
   without replay. Reopen and rebuild the picture.
 - The log covers the owner's LIBGFX calls. It excludes inherited contents, raw MMIO writes,
   display Copper, glyph and region state, and the private drawing of another task's scene
@@ -612,8 +612,8 @@ and upload rates. See the [measurements](../../archive/research/perf-log.md#stag
 | G2 | The V2 driver batches drawing and runs each batch as one frame with ONCE. It never free-runs a list of its own |
 | G3 | A direct session is one logical raster kept on two pages. Its drawing is visible at flush points |
 | G4 | One raster pair per size, shared by direct and buffered sessions. Raster contents do not carry between sessions |
-| G5 | Residency is automatic. A scene streams when it does not fit and returns `CONS32_DEVICE_NO_SPACE` when one group cannot fit. Backgrounds are resident by whole tile block and whole map |
-| G6 | Uploads go in chunks of at most 1,024 bytes with interrupts off. Busy is waited on. A lock that cannot clear is `CONS32_GFX_REFUSED` |
+| G5 | Residency is automatic. A scene streams when it does not fit and returns `AEVUM_DEVICE_NO_SPACE` when one group cannot fit. Backgrounds are resident by whole tile block and whole map |
+| G6 | Uploads go in chunks of at most 1,024 bytes with interrupts off. Busy is waited on. A lock that cannot clear is `AEVUM_GFX_REFUSED` |
 | G7 | `gfx_present` returns at publication, as under V1. `gfx_flush` and `gfx_frame_wait` are the non-blocking pair: neither waits for a publication it was not asked for. `gfx_flush` does wait for the frame before it to start when it has a flip to commit, and, with entries of a spread queue left, until they are in a batch (ruling G17). The second was accepted by the owner 2026-12-11, with G17 and plan ruling L6 |
 | G8 | Text is one uploaded 1-bit image and one `EXPAND` per call, with a RAM font cache that keeps v2's reload rule |
 | G9 | The new portable calls are `gfx_caps`, `gfx_flush`, `gfx_frame_wait` and `gfx_frame_status`. The assets and raw lists this ruling once gave LIBGFX are withdrawn (owner, 2026-12-12): they are LIBG2's ([LIBG2 v1](libg2-v1.md)) |
@@ -621,15 +621,15 @@ and upload rates. See the [measurements](../../archive/research/perf-log.md#stag
 | G11 | Pane sessions bind no driver. Scene sessions share the working set with the owner under the V2 driver |
 | G12 | On V2, yield for a writable slot or possible start. A start blocked by a full presentation latch can wait on source 10. Wait for a blank when publication is required. No kernel service for source 9 is needed |
 | G13 | Under the V2 driver a `_begin` form never sleeps: a drawing call is recorded at once or becomes an operation that `gfx_step` retries, and open, close, present and wait_frame are stepped operations. `gfx_line_begin` of a stepped line with interrupts off is the exception of ruling G14 |
-| G14 | A drawing call records all its transfers in one batch or none. With interrupts off `gfx_buffered_bands` reserves every span first and is busy, recording nothing, when they do not fit, and so does a line that the driver steps, through `gfx_line` and through `gfx_line_begin` alike: it counts its runs first and never polls, and `gfx_line_begin` then returns `CONS32_DEVICE_BUSY` where ruling G13 would have it pending (owner, 2026-12-11). The V2 hardware does not guarantee when a frame finishes, so with interrupts off a call that cannot be recorded whole is busy and does not promise to complete later. With interrupts on, a stepped line resumes where a full batch stopped it, and the bands are recorded span by span |
+| G14 | A drawing call records all its transfers in one batch or none. With interrupts off `gfx_buffered_bands` reserves every span first and is busy, recording nothing, when they do not fit, and so does a line that the driver steps, through `gfx_line` and through `gfx_line_begin` alike: it counts its runs first and never polls, and `gfx_line_begin` then returns `AEVUM_DEVICE_BUSY` where ruling G13 would have it pending (owner, 2026-12-11). The V2 hardware does not guarantee when a frame finishes, so with interrupts off a call that cannot be recorded whole is busy and does not promise to complete later. With interrupts on, a stepped line resumes where a full batch stopped it, and the bands are recorded span by span |
 | G15 | An upload to a locked destination is tried again after each vertical blank, not only once the frame in flight is published: a lock held by the set before the pending one ends when the pending frame starts |
 | G16 | Text is whole or absent. The step form packs a glyph a step and records the string with the last one, so a cancelled text operation draws nothing, and a step that cannot record stays pending instead of ending busy. The owner accepted this on 2026-12-11: on V2 a string, or a glyph raster, is one command operation, so it cannot be partly drawn. Nothing reaches the hardware until COMMIT, and a committed frame cannot be stopped. A `gfx_cancel` before the COMMIT therefore discards the uncommitted work and draws nothing |
-| G17 | A queue submitted with `CONS32_GFX_AT_VBLANK` joins the batch and is drawn by its next flush, not by a frame of its own after it. The identity rule decides this: under LIBGFX the V1 present waits for a waiting queue before it flips, so the entries show with that present. One that fits the batch waits for the program's flush. A queue that a batch cannot hold, with either flag, is spread over frames: the driver has no interrupt (G12), so the later ones are committed from the program's later calls, by a flush, or by `gfx_frame_wait` or `gfx_wait_frame` for the last batch. Accepted by the owner 2026-12-11 |
+| G17 | A queue submitted with `AEVUM_GFX_AT_VBLANK` joins the batch and is drawn by its next flush, not by a frame of its own after it. The identity rule decides this: under LIBGFX the V1 present waits for a waiting queue before it flips, so the entries show with that present. One that fits the batch waits for the program's flush. A queue that a batch cannot hold, with either flag, is spread over frames: the driver has no interrupt (G12), so the later ones are committed from the program's later calls, by a flush, or by `gfx_frame_wait` or `gfx_wait_frame` for the last batch. Accepted by the owner 2026-12-11 |
 | G18 | A CPU write to V1's tile RAM or maps on a V2 machine is a bus error that ends the program, as bus memory v9 rules for every retired range. The Stage 7 plan called it a device refusal that a program survives, which the bus specification does not provide. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G19 | `gfx_scene_submit` commits a batch of more than 63 transfers first and is busy until its frame is published. The scene calls that set the record are not busy for a frame in flight; they are still busy while a stepped operation is admitted. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G20 | The scene record is taken from the program's heap by the first scene call of a session and starts at V1's reset values. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G21 | At most sixteen odd map entries wait for the next scene. One more commits a frame that only places them, and so do a submit whose loads have no transfers left beside them and `gfx_close`. Task 8 ruling, accepted by the owner 2026-12-11 |
-| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `CONS32_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, accepted by the owner 2026-12-11 |
+| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `AEVUM_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, accepted by the owner 2026-12-11 |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

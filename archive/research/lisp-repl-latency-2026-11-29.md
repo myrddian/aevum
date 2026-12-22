@@ -19,7 +19,7 @@ The bus-idle bench types `(let ((a nil)) (dotimes (i 300 (length a)) (setq a (co
 
 ## Which path the image uses
 
-The image boots cold, because there is no band in `/SYS/LISP`. PRELUDE.LSP is loaded from source. The native compiler comes from the cached `/LISP/COMP.B2` (187,568 bytes), not a seed bootstrap, and PRE.B2 and COND.B2 load from cache too. The banner reads "CONS-32 Lisp native REPL". No file named LISP.SYS exists in the tree.
+The image boots cold, because there is no band in `/SYS/LISP`. PRELUDE.LSP is loaded from source. The native compiler comes from the cached `/LISP/COMP.B2` (187,568 bytes), not a seed bootstrap, and PRE.B2 and COND.B2 load from cache too. The banner reads "ÆVUM Lisp native REPL". No file named LISP.SYS exists in the tree.
 
 In this REPL, `lisp_eval` interprets ordinary calls, LET, IF and SETQ. A form that holds DOTIMES, DOLIST, LAMBDA, DEFUN, FLET, LABELS, BLOCK, LOOP and the rest of the native-only syntax is handed to the native compiler instead (`eval_frame` and `eval_list` in `system/lisp/eval.c`). Each such form is wrapped as an anonymous `%LAMBDA-DEF` and run through `%CC-COMPILE` (`compile_definition`, `system/lisp/native_define.c:16`). The result is encoded and installed as a module, then called once. The bench's LET stays interpreted, and the DOTIMES inside it is compiled.
 

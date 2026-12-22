@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TIMER_TEST_H
-#define CONS32_TIMER_TEST_H
+#ifndef AEVUM_TIMER_TEST_H
+#define AEVUM_TIMER_TEST_H
 
 #include "../../../kernel/kernel.h"
 

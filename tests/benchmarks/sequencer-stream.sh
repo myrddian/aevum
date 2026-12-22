@@ -9,10 +9,10 @@ set -eu
 
 results=${1:-build/seqstreambench}
 mkdir -p "$results"
-odin build tools/seqbench -collection:cons32=. -o:speed \
+odin build tools/seqbench -collection:aevum=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/streambench"
-build/cons32cc --isa=7 -I kernel/include -o "$results/stream.o" tests/benchmarks/sequencer-stream.c
-build/cons32-ld --libc build/libc.o -o "$results/SEQSTRM" "$results/stream.o"
+build/aevumcc --isa=7 -I kernel/include -o "$results/stream.o" tests/benchmarks/sequencer-stream.c
+build/aevum-ld --libc build/libc.o -o "$results/SEQSTRM" "$results/stream.o"
 python3 - "$results/STREAM.BIN" <<'PY'
 import struct
 import sys
@@ -23,8 +23,8 @@ with open(sys.argv[1], 'wb') as data:
         data.write(struct.pack('<I', value & 0xffffffff))
 PY
 cp build/shell.img "$results/stream.img"
-build/cons32-disk "$results/stream.img" put "$results/SEQSTRM" /BIN/SEQSTRM
-build/cons32-disk "$results/stream.img" put "$results/STREAM.BIN" /STREAM.BIN
+build/aevum-disk "$results/stream.img" put "$results/SEQSTRM" /BIN/SEQSTRM
+build/aevum-disk "$results/stream.img" put "$results/STREAM.BIN" /STREAM.BIN
 
 record() {
     kernel=kernel

@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 called full V2) are obsolete simulator profiles, and "compact" here means V2. See
 [ADR 0059](../adr/0059-hardware-canonical-v2.md).)
 
-The target is CONS-32 build 51, local source revision `792bd08b`, 15 December 2026.
+The target is ÆVUM build 51, local source revision `792bd08b`, 15 December 2026.
 [ADR 0059](../adr/0059-hardware-canonical-v2.md) makes V2 the default for the C17 emulator's Odin hosts. Select `--graphics
 emulator_2` for the second historical emulator. The [V2 specification](../../spec/devices/mister-compact-v2.md)
 and the RTL at that revision define the target. The [port inventory](../../fpga/mister/compact-ports.md)
@@ -61,7 +61,7 @@ V2 semantics. It cannot identify the compact machine by size alone.
 
 Follow the kernel probe order. Check that IRQ enable bit 8 sticks, restore
 the prior enables and then read SYSTEM_FEATURES. Bit 3 identifies V2.
-Use [CONS32_COMPACT_PROFILE](../../compiler/runtime/include/cons32_compact.h)
+Use [AEVUM_COMPACT_PROFILE](../../compiler/runtime/include/aevum_compact.h)
 with the full feature value and inline bit. Setting only the inline bit in
 a reference machine is useful for a targeted experiment but leaves other
 software on the full sound and list ABI.
@@ -69,7 +69,7 @@ software on the full sound and list ABI.
 ## CPU, memory and time
 
 * Use the [native v6](../../spec/isa/native-v6.md) guest and its downloaded
-  microcode. The [ALU](../../fpga/processor/compact/cons32_alu.sv) has
+  microcode. The [ALU](../../fpga/processor/compact/aevum_alu.sv) has
   variable shifts and returns the low 32 bits of multiply.
 * One 16 MHz CPU period spans four 64 MHz graphics clocks and eight 128 MHz
   memory-controller clocks. The physical x16 SDRAM interface runs at
@@ -80,14 +80,14 @@ software on the full sound and list ABI.
   `FFFE0000–FFFFFFFF`. VRAM is a separate 16 MiB DDR allocation with
   local 24-bit byte offsets. Guest CPU loads and stores cannot directly
   address that allocation or the scaler buffers.
-* Model the [SDRAM endpoint](../../fpga/memory/compact/cons32_sdram.sv)
+* Model the [SDRAM endpoint](../../fpga/memory/compact/aevum_sdram.sv)
   with a single ordered reply. The two BL1 column operations supply low
   and high halfwords in order, with byte masks on writes. A cancelled
   write has no effect. The 8 KiB write-through main RAM cache can hit
   with one wait. Refresh, a miss and PCM service can delay READY. Test
   `11223344`, masked writes, distinct consecutive words and a DMA write
   followed by a CPU fetch. See [ADR 0057](../adr/0057-sdram-columns.md).
-* The [machine wrapper](../../fpga/mister/compact/cons32_machine.sv)
+* The [machine wrapper](../../fpga/mister/compact/aevum_machine.sv)
   waits once after machine reset for synchronized graphics initialization.
   Later graphics stalls only withhold completion of the selected request.
   Keep the audio clock and other device work advancing. A graphics error
@@ -131,20 +131,20 @@ payload. Commit side effects once, on acceptance.
 | `F005E018` | Read-only feature word, 8. |
 | `F005E100/180` | CPU-local list register bank bases, described below. |
 
-[System I/O](../../fpga/io/compact/cons32_system_io.sv),
-[disk](../../fpga/io/cons32_disk.sv) and [IRQ](../../fpga/io/compact/cons32_irq.sv)
+[System I/O](../../fpga/io/compact/aevum_system_io.sv),
+[disk](../../fpga/io/aevum_disk.sv) and [IRQ](../../fpga/io/compact/aevum_irq.sv)
 define the individual decoders. IRQ bits 0 and 1 are timers, 2 input,
 3 disk, 5 sound, 6 blank, 8 lists, 9 start and 10 publication. Bits 4
-and 7 have no event source. Simulate the [input FIFO](../../fpga/io/cons32_input_fifo.sv)
+and 7 have no event source. Simulate the [input FIFO](../../fpga/io/aevum_input_fifo.sv)
 and event words. Keyboard has priority over mouse, then gamepad. The
-[mouse](../../fpga/io/cons32_mouse.sv) accumulates relative motion from
+[mouse](../../fpga/io/aevum_mouse.sv) accumulates relative motion from
 (0,0) and clamps to x=0–639 and y=0–479 even in wide mode. Preserve this
 limitation in compatibility tests. Button events use the last position.
 
 ### Graphics endpoint
 
 Use [vr_control](../../fpga/graphic/compact/vr_control.sv) for selection
-and [cons32_video_port](../../fpga/graphic/compact/cons32_video_port.sv)
+and [aevum_video_port](../../fpga/graphic/compact/aevum_video_port.sv)
 for the returned data and fault. Decode through this profile **before**
 generic font, scene, list staging or graphics-window handling.
 
@@ -195,7 +195,7 @@ two graphics MMIO waits. Check both boundaries independently.
 
 ### Submission, ownership and errors
 
-The [compact CP](../../fpga/graphic/compact/cons32_cp.sv) has **one walker**.
+The [compact CP](../../fpga/graphic/compact/aevum_cp.sv) has **one walker**.
 The [full C path](../../hardware/devices/gfx2_commit.c) preflights a list
 after a 5,120-edge window. Substituting that path changes which writes
 survive a bad command, when software can edit a bank, and which IRQ fires.
@@ -313,7 +313,7 @@ survive a bad command, when software can edit a bank, and which IRQ fires.
 
 ## Sequencer and sound
 
-[Two CPU-local list banks](../../fpga/processor/compact/cons32_dual_cpu_port.sv)
+[Two CPU-local list banks](../../fpga/processor/compact/aevum_dual_cpu_port.sv)
 share a bus. CPU demand wins before grant. Latch one complete word
 transaction, retain ownership while stalled and alternate ready lists after
 completion. Both masters use the same register endpoints. The CPU-local
@@ -326,7 +326,7 @@ endpoint failure, even where the CPU would receive a refusal.
   and descriptor count. `24` starts (1) or stops (2). `28/30/34/38/3C/40`
   expose status, events, write-one ACK, PC, progress and fault address.
   Both banks signal IRQ 8. Keep per-bank events until cleared or restarted.
-* Implement the [six pair instructions](../../fpga/io/compact/cons32_compact_seq.sv)
+* Implement the [six pair instructions](../../fpga/io/compact/aevum_compact_seq.sv)
   END=0, MOVE=1, COPY=3, SIGNAL=5, LOOP=6 and JUMP=7. MOVE writes its operand
   to `F0000000 | argument`. COPY uses a four-word descriptor with two byte
   addresses, word count and direction. Honour software admission limits
@@ -334,7 +334,7 @@ endpoint failure, even where the CPU would receive a refusal.
   truncation and failure behavior for invalid raw submissions. Do not add
   four-channel list guards, private PCM ingress, timed WAIT or a global
   pending register.
-* The [audio endpoint](../../fpga/sound/compact/cons32_audio_endpoint.sv)
+* The [audio endpoint](../../fpga/sound/compact/aevum_audio_endpoint.sv)
   serves the [compact register ABI](../../spec/devices/mister-compact-v2.md#sound).
   Use a private 256 KiB sample store. `F005B000/004` set the aligned byte
   cursor and transfer a word with one auto-increment on completion.
@@ -435,7 +435,7 @@ a library return and a bus refusal are three different observations.
 
 The [scene](../../system/libgfx/scene_session.c),
 [glyph](../../system/libgfx/glyphs.c) and [G2 palette](../../system/libg2/palette.c)
-guards predict [UNAVAILABLE, −34](../../compiler/runtime/include/cons32_device.h)
+guards predict [UNAVAILABLE, −34](../../compiler/runtime/include/aevum_device.h)
 for these unsupported operations in a valid compact session. The console
 reported application exits. Instrument the guest call to verify the precise
 return for each image. Restoring font bytes alone cannot implement a scene

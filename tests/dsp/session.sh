@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
-mcp=build/cons32-mcp
+mcp=build/aevum-mcp
 kernel=build/kernel.c32n
-disk=build/cons32-disk
+disk=build/aevum-disk
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 system_img=$scratch/sound.img

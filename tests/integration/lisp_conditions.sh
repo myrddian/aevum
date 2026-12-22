@@ -58,7 +58,7 @@ cmd '*restored*'
 cmd ':quit'
 finish
 
-expect_lines 1 '/> run lisp --seed' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+expect_lines 1 '/> run lisp --seed' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
 expect_lines 2 'LISP> (car 5)' 'DEBUG>' 'Error: type-error: expected a cons or NIL' \
     'Logical frames:' '  #0 SIGNAL' '  #1 APPLY CAR' 'Restarts: ABORT USE-VALUE'
 expect_lines 3 'DEBUG> USE-VALUE (42)' 'LISP>' '42'

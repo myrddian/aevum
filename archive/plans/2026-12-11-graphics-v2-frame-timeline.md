@@ -36,8 +36,8 @@ draft is unmerged on this branch). Master plan:
 [Graphics V2 implementation](2026-12-10-graphics-v2-impl.md). It builds on Stages
 [4](2026-12-10-graphics-v2-stage4-pixel.md), [5](2026-12-10-graphics-v2-stage5-snapshot-abi.md)
 and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
-`gfx2_draw_sprite`, `gfx2_draw_cost`, `gfx2_transfer_resolve`, `cons32_gfx_read`,
-`cons32_gfx_frame`, `machine.inspect_gfx2`, `debugui.gfx2_lines`.
+`gfx2_draw_sprite`, `gfx2_draw_cost`, `gfx2_transfer_resolve`, `aevum_gfx_read`,
+`aevum_gfx_frame`, `machine.inspect_gfx2`, `debugui.gfx2_lines`.
 
 ## Rulings
 
@@ -45,7 +45,7 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 | --- | --- | --- |
 | F1 | **Computed on demand, never recorded.** Each call re-walks the named set with `cp->memory == NULL`. No trace is kept during `gfx2_execute`, and no observer hook is added to `Gfx2Cp` or to any handler | A re-walk is at most 4,096 steps per call; a recorder would add host state that a restore could not rebuild |
 | F2 | **The timeline observes the walker by stepping it.** `walk_command` becomes `gfx2_walk_step` (same body, external linkage). The timeline calls it in its own loop and reads the change in `cp->cost`, `cp->bytes` and `cp->decoded` across each step. The cost of an event is therefore the walker's own charge, not a second formula | Level 1 can never disagree with COMMIT_COST; only level 2 restates formulas, and Task 2 pins it to level 1 |
-| F3 | **Which set.** The `set` argument is the list-bank space code of `cons32_gfx_read`: 8 working, 10 pending, 12 active. The pending set exists only while a commit is VALIDATING or PENDING. A V1 array, another code or an absent pending set returns 0 and writes eight zero summary words | A host can cost a working set before COMMIT, which the registers cannot do |
+| F3 | **Which set.** The `set` argument is the list-bank space code of `aevum_gfx_read`: 8 working, 10 pending, 12 active. The pending set exists only while a commit is VALIDATING or PENDING. A V1 array, another code or an absent pending set returns 0 and writes eight zero summary words | A host can cost a working set before COMMIT, which the registers cannot do |
 | F4 | **A set that does not validate has no timeline.** The call returns 0 events and the summary carries the validation code (word 0) and the index it reports (word 1), exactly as `gfx2_validate` gives them. No partial event list | A debugger shows where a working set fails but not how far its time got |
 | F5 | **Span order inside the frame.** `FRAME_BASE` (64 edges) at offset 0, then the commands back to back in decode order, then the memory term as two spans at the tail: `MEM_LATENCY` (`L_FRAME`, 4,096) and `MEM_TRANSFER` (`ceil(bytes / R_MIN)`). The last span ends at C exactly | The order is a presentation of an additive bound, not a claim about hardware overlap (ruling C6 gives no credit for overlap either) |
 | F6 | **The memory term is never spread over commands.** Each event carries the bytes its command added (word 6) as an annotation with no duration. Only the tail spans carry memory time | A reader cannot see which transfer "waited"; the rate-latency form does not say, so the timeline does not invent it |
@@ -57,18 +57,18 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 | F12 | **Detail of a band store (`ENDB`).** `SETUP` (`BAND_STORE_BASE`, 32) then one `ROW` span of 8 edges per stored row: `1 + rows` spans | None |
 | F13 | **Detail of a transfer is by term, not by row.** A rectangle is `DECODE` (1), `SETUP` (32), `ROWS` (`8 × H`), `MOVE` (`2 × T`). A line is `DECODE`, `SETUP`, `STEPS` (undrawn steps), `MOVE` (`2 × ` its transfers). An empty transfer is `DECODE` only. V1's T has an odd-row term that is not uniform per row, so rows are not split | A per-row transfer view needs a later version |
 | F14 | **Other commands have no detail.** Flow, state, `FENCE`, `BANDS` and skipped events report 0 spans | None |
-| F15 | **Capacity contract.** Both calls take `first` and `capacity` (in events or spans) and write `min(total − first, capacity)` records; they return the total, so one call with capacity 0 sizes a buffer. `CONS32_GFX_TIMELINE_EVENTS_MAX` is 4,099 (4,096 + 3). `CONS32_GFX_TIMELINE_SPANS_MAX` is 263,170 (`2 + 1,024 × 257`). A detail window is computed from its indices, so its cost does not depend on `first` | A caller never needs more than 131,168 bytes for level 1 |
-| F16 | **No structures cross the ABI.** An event is 8 `uint32_t` words and a span is 4, as `cons32_gfx_frame` writes words | None |
-| F17 | **The cursor is derived, not stored.** While the frame state is RUNNING and the timeline's C equals FRAME_COST, "now" is edge `FRAME_COST − FRAME_REMAINING` (`cons32_gfx_frame` words 9 and 10). Hosts compute it; the C calls do not report it. When the active set's C differs from FRAME_COST there is no cursor | The cursor shows where the charged time has reached, while the pixels are already final (ruling S9); every host labels it "modelled" |
-| F18 | **Zero guest-visible effect.** Both calls take `const uint8_t *state`, write only caller buffers, and are not called from any tick, bus or snapshot path. Snapshot format v19 and `CONS32_ABI_VERSION` 22 are unchanged | None |
-| F19 | **MCP pages; the monitor exports.** MCP `gfx_timeline` returns at most 256 events and `gfx_timeline_detail` at most 512 spans per reply (the 64 KiB reply cap). The whole level-1 list leaves through `cons32-monitor --gfx-timeline FILE` as CSV; `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes one event's spans. The MCP server writes no host file | A client wanting a full list from MCP makes up to 17 calls |
+| F15 | **Capacity contract.** Both calls take `first` and `capacity` (in events or spans) and write `min(total − first, capacity)` records; they return the total, so one call with capacity 0 sizes a buffer. `AEVUM_GFX_TIMELINE_EVENTS_MAX` is 4,099 (4,096 + 3). `AEVUM_GFX_TIMELINE_SPANS_MAX` is 263,170 (`2 + 1,024 × 257`). A detail window is computed from its indices, so its cost does not depend on `first` | A caller never needs more than 131,168 bytes for level 1 |
+| F16 | **No structures cross the ABI.** An event is 8 `uint32_t` words and a span is 4, as `aevum_gfx_frame` writes words | None |
+| F17 | **The cursor is derived, not stored.** While the frame state is RUNNING and the timeline's C equals FRAME_COST, "now" is edge `FRAME_COST − FRAME_REMAINING` (`aevum_gfx_frame` words 9 and 10). Hosts compute it; the C calls do not report it. When the active set's C differs from FRAME_COST there is no cursor | The cursor shows where the charged time has reached, while the pixels are already final (ruling S9); every host labels it "modelled" |
+| F18 | **Zero guest-visible effect.** Both calls take `const uint8_t *state`, write only caller buffers, and are not called from any tick, bus or snapshot path. Snapshot format v19 and `AEVUM_ABI_VERSION` 22 are unchanged | None |
+| F19 | **MCP pages; the monitor exports.** MCP `gfx_timeline` returns at most 256 events and `gfx_timeline_detail` at most 512 spans per reply (the 64 KiB reply cap). The whole level-1 list leaves through `aevum-monitor --gfx-timeline FILE` as CSV; `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes one event's spans. The MCP server writes no host file | A client wanting a full list from MCP makes up to 17 calls |
 | F20 | **The debugger shows text.** The I/O pane gains timeline lines on a V2 machine: the split of C, the cursor with its event, and the three costliest events. A drawn Gantt view is a later change to `simulator/debugui` | The owner may want bars; the data path is the same |
 | F21 | **The timeline is not in `IO_State` or `Video_State`.** It is read by its own procedures, so no existing JSON reply changes | A client must ask for it |
 
 ## Global Constraints
 
 - V1 behaviour is unchanged: every existing suite passes untouched, and every new call returns 0 on a V1 array.
-- No architectural change: `gfx2_execute`, `gfx2_validate`, every handler, snapshot format v19 and `CONS32_ABI_VERSION` 22 keep their behaviour and values. The only edit to existing C is `walk_command` → `gfx2_walk_step`.
+- No architectural change: `gfx2_execute`, `gfx2_validate`, every handler, snapshot format v19 and `AEVUM_ABI_VERSION` 22 keep their behaviour and values. The only edit to existing C is `walk_command` → `gfx2_walk_step`.
 - Cost constants: `FRAME_BASE` 64, `DRAW_BASE` 4, `ROW_EDGES` 2, `PP_CYCLES_PER_EDGE` 4, `BAND_STORE_BASE` 32, band-store row 8, `L_FRAME` 4,096, `R_MIN` 8, `COMMAND_CAP` 4,096, `FRAME_COST_MAX` 16,000,000. Transfer `c = 1 + 32 + 8 × H + 2 × T`.
 - Summary words: 0 validation code, 1 reported index, 2 C, 3 Σc, 4 bytes, 5 memory edges (`4,096 + ceil(bytes / 8)`), 6 decoded commands, 7 event count.
 - Event words: 0 start edge, 1 duration in edges, 2 kind, 3 list index, 4 header, 5 band or `FFFFFFFF`, 6 bytes added, 7 detail span count. Kinds: 0 `FRAME_BASE`, 1 `COMMAND`, 2 `SKIPPED`, 3 `MEM_LATENCY`, 4 `MEM_TRANSFER`.
@@ -94,7 +94,7 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 **Files:**
 - Modify: `hardware/devices/gfx2_walk.c` (rename `walk_command` to `gfx2_walk_step`, drop `static`), `hardware/devices/gfx2_cp.h` (declare it)
 - Create: `hardware/devices/gfx2_timeline.h` (internal: kinds, word positions, the cursor shared with Task 2), `hardware/devices/gfx2_timeline.c` (level 1)
-- Modify: `hardware/include/cons32_devices.h` (the constants and `cons32_gfx_timeline`)
+- Modify: `hardware/include/aevum_devices.h` (the constants and `aevum_gfx_timeline`)
 - Modify: `spec/abi/c-odin-v22.md` §Inspection (the call, the summary and event tables, the set codes, the capacity contract, rulings F1, F5 to F9, F15, F16 and F18 as ABI rulings A8 to A10), §Version check (the Odin binding list)
 - Modify: `spec/graphics/command-list-v1.md` §Frame cost (one paragraph: the timeline is an observable reading of C with the order of F5, and is not architectural)
 - Test: `tests/components/gfx2_timeline_test.c` (new; registered in `gfx2_main.c`), using `gfx2_list_test.h`
@@ -105,23 +105,23 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 - Produces (internal, `gfx2_timeline.h`): `typedef struct { Gfx2Cp before; uint32_t ordinal, start, duration, kind, index, header; uint64_t bytes; } Gfx2TimelineEvent;` `const uint8_t *gfx2_timeline_set(const uint8_t *state, uint32_t set);` (NULL when absent, ruling F3) and `bool gfx2_timeline_seek(const uint8_t *state, const uint8_t *set, uint32_t ordinal, Gfx2TimelineEvent *event);` (the event with that ordinal and the CP state before it ran; false past the last command event or on an invalid set).
 - Produces (public):
   ```c
-  #define CONS32_GFX_TIMELINE_SUMMARY_WORDS UINT32_C(8)
-  #define CONS32_GFX_TIMELINE_EVENT_WORDS UINT32_C(8)
-  #define CONS32_GFX_TIMELINE_EVENTS_MAX UINT32_C(4099)
-  uint32_t cons32_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first,
+  #define AEVUM_GFX_TIMELINE_SUMMARY_WORDS UINT32_C(8)
+  #define AEVUM_GFX_TIMELINE_EVENT_WORDS UINT32_C(8)
+  #define AEVUM_GFX_TIMELINE_EVENTS_MAX UINT32_C(4099)
+  uint32_t aevum_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first,
                                uint32_t *words, uint32_t capacity, uint32_t *summary);
   ```
   It returns the event count, writes `min(count − first, capacity)` events of 8 words to `words` (which may be NULL when `capacity` is 0) and always writes the 8 summary words.
 
 - [ ] Test `timeline_zero_set`: on a reset minimum V2 array, set 12 returns 4; summary is `{0, 0, 4161, 1, 0, 4096, 1, 4}`; events are `FRAME_BASE` start 0 duration 64, `COMMAND` index 0 header 0 start 64 duration 1 band `FFFFFFFF`, `MEM_LATENCY` start 65 duration 4,096, `MEM_TRANSFER` start 4,161 duration 0.
 - [ ] Test `timeline_spec_example`: write list E to the working banks. Set 8 returns 26; summary is `{0, 4, 86132, 43572, 307200, 42496, 23, 26}` (word 1 is the `END` index of this layout; assert it equals what `gfx2_validate` reports). `PROG` starts at 64; `BANDS` at 65 with duration 10 and band `FFFFFFFF`; the `DRAW` of band k starts at `75 + 4356 × k` with duration 3,940, band k, bytes 0; the `ENDB` of band k starts at `4015 + 4356 × k` with duration 416, bytes 30,720; `END` starts at 43,635; `MEM_LATENCY` at 43,636; `MEM_TRANSFER` at 47,732 with duration 38,400 and bytes 307,200, ending at 86,132.
-- [ ] Test `timeline_sums_to_cost`: for five lists (the zero set, list E, list E with a row table enabled, a `FILL` + `COPY` + `LINE` list from `gfx2_transfer_test.h`, and a `LOOP` 3 around a `CALL`ed routine) each event starts where the previous one ends, event 0 starts at 0, and the last ends at summary word 2. After `gfx2_commit` that word equals COMMIT_COST (`0x318`); after the frame starts it equals `cons32_gfx_frame` word 9, read with set 12.
+- [ ] Test `timeline_sums_to_cost`: for five lists (the zero set, list E, list E with a row table enabled, a `FILL` + `COPY` + `LINE` list from `gfx2_transfer_test.h`, and a `LOOP` 3 around a `CALL`ed routine) each event starts where the previous one ends, event 0 starts at 0, and the last ends at summary word 2. After `gfx2_commit` that word equals COMMIT_COST (`0x318`); after the frame starts it equals `aevum_gfx_frame` word 9, read with set 12.
 - [ ] Test `timeline_loop_and_skip`: `LOOP` 3 around one `UNI` gives three `UNI` events with one list index and three `ENDL` events; a `SKIPZ` whose bit is clear gives a duration-2 event followed by a `SKIPPED` event with the next index, its header, duration 0 and 0 spans; with the bit set the next command is a `COMMAND` event. In each case summary word 6 + 3 equals the return value.
 - [ ] Test `timeline_refused_sets`: a backward `JUMP` in the working set returns 0 with summary `{TARGET, its index, 0, 0, 0, 0, 0, 0}`; set 10 with no commit pending, set 9, set 14 and any set on a V1 array return 0 with eight zero words and write no event.
 - [ ] Test `timeline_window`: with list E, `first` 3 and `capacity` 2 write exactly events 3 and 4 and leave a guard word after them untouched; `first` 26 writes nothing and returns 26; `capacity` 0 with `words` NULL returns 26.
 - [ ] Test `timeline_changes_nothing`: copy the whole device array, call every case above while a frame is RUNNING, and `memcmp` the array to the copy.
 - [ ] Test `timeline_batched_equals_stepwise`: run two arrays through the same commit, one with a single `gfx2_ticks(state, n)` and one with n calls of one edge, for n before, inside and after the frame; the summaries and event words are identical at each point.
-- [ ] Implement `gfx2_walk_step`, `gfx2_timeline_set`, the stepping loop (one routine that yields events to a sink, so `cons32_gfx_timeline` and `gfx2_timeline_seek` share it) and the public call. The loop validates first with `gfx2_validate` and stops there on a refusal (ruling F4).
+- [ ] Implement `gfx2_walk_step`, `gfx2_timeline_set`, the stepping loop (one routine that yields events to a sink, so `aevum_gfx_timeline` and `gfx2_timeline_seek` share it) and the public call. The loop validates first with `gfx2_validate` and stops there on a refusal (ruling F4).
 - [ ] Amend the two specifications.
 - [ ] `PATH="/usr/bin:$PATH" make test`; commit.
 
@@ -129,7 +129,7 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 
 **Files:**
 - Create: `hardware/devices/gfx2_timeline_detail.c`
-- Modify: `hardware/devices/gfx2_timeline.c` (event word 7 from `gfx2_timeline_span_count`), `hardware/include/cons32_devices.h`, `spec/abi/c-odin-v22.md` §Inspection (the call, the span table, rulings F10 to F14)
+- Modify: `hardware/devices/gfx2_timeline.c` (event word 7 from `gfx2_timeline_span_count`), `hardware/include/aevum_devices.h`, `spec/abi/c-odin-v22.md` §Inspection (the call, the span table, rulings F10 to F14)
 - Test: `tests/components/gfx2_timeline_detail_test.c` (new)
 
 **Interfaces:**
@@ -137,12 +137,12 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 - Produces (internal): `uint32_t gfx2_timeline_span_count(const Gfx2TimelineEvent *event);`
 - Produces (public):
   ```c
-  #define CONS32_GFX_TIMELINE_SPAN_WORDS UINT32_C(4)
-  #define CONS32_GFX_TIMELINE_SPANS_MAX UINT32_C(263170)
-  uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
+  #define AEVUM_GFX_TIMELINE_SPAN_WORDS UINT32_C(4)
+  #define AEVUM_GFX_TIMELINE_SPANS_MAX UINT32_C(263170)
+  uint32_t aevum_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
                                       uint32_t first, uint32_t *words, uint32_t capacity);
   ```
-  It returns the span count of that event (0 for an event without detail, an ordinal out of range or a call `cons32_gfx_timeline` would refuse) and writes `min(count − first, capacity)` spans of 4 words.
+  It returns the span count of that event (0 for an event without detail, an ordinal out of range or a call `aevum_gfx_timeline` would refuse) and writes `min(count − first, capacity)` spans of 4 words.
 
 - [ ] Test `detail_spec_draw`: event 3 of list E (the `DRAW` of band 0, start 75) has 7,730 spans. Span 0 is `SETUP` start 300 duration 16; span 1 `ROW` row 0 start 316 duration 8; span 2 `GROUP` (0, 0) start 324 duration 2; span 161 `GROUP` (0, 159) start 642 duration 2; span 162 `ROW` row 1 start 644; span 7,729 `PAD` start 16,060 duration 0. Row 1 of band 1 (event 5) reports target row 49 in word 3.
 - [ ] Test `detail_pad`: a three-word r = 1 program over a 4 × 1 rectangle costs `4 + 2 + ceil(3 / 4) = 7` edges; its spans are `SETUP` 16, `ROW` 8, `GROUP` 3, `PAD` 1, and they end at `4 × (start + 7)`.
@@ -163,8 +163,8 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 - Test: `simulator/machine/gfx_timeline_test.odin` (new, using `v2_helpers_test.odin`)
 
 **Interfaces:**
-- Consumes: `cons32_gfx_timeline`, `cons32_gfx_timeline_detail`, `machine.inspect_gfx2`.
-- Produces (bindings): `GFX_TIMELINE_SUMMARY_WORDS :: 8`, `GFX_TIMELINE_EVENT_WORDS :: 8`, `GFX_TIMELINE_EVENTS_MAX :: 4099`, `GFX_TIMELINE_SPAN_WORDS :: 4`, `GFX_TIMELINE_SPANS_MAX :: 263170`; `cons32_gfx_timeline :: proc "c" (state: ^u8, set, first: u32, words: [^]u32, capacity: u32, summary: ^[GFX_TIMELINE_SUMMARY_WORDS]u32) -> u32`; `cons32_gfx_timeline_detail :: proc "c" (state: ^u8, set, event, first: u32, words: [^]u32, capacity: u32) -> u32`.
+- Consumes: `aevum_gfx_timeline`, `aevum_gfx_timeline_detail`, `machine.inspect_gfx2`.
+- Produces (bindings): `GFX_TIMELINE_SUMMARY_WORDS :: 8`, `GFX_TIMELINE_EVENT_WORDS :: 8`, `GFX_TIMELINE_EVENTS_MAX :: 4099`, `GFX_TIMELINE_SPAN_WORDS :: 4`, `GFX_TIMELINE_SPANS_MAX :: 263170`; `aevum_gfx_timeline :: proc "c" (state: ^u8, set, first: u32, words: [^]u32, capacity: u32, summary: ^[GFX_TIMELINE_SUMMARY_WORDS]u32) -> u32`; `aevum_gfx_timeline_detail :: proc "c" (state: ^u8, set, event, first: u32, words: [^]u32, capacity: u32) -> u32`.
 - Produces (machine):
   ```odin
   Gfx_Set :: enum u32 { Working = 8, Pending = 10, Active = 12 }
@@ -208,7 +208,7 @@ and [6](2026-12-10-graphics-v2-stage6-hosts.md): `gfx2_walk`, `gfx2_draw_rect`,
 - [ ] Odin test `timeline_reply_fits`: a reply of 256 events with the widest values and a reply of 512 spans each serialise under `MAX_RESPONSE_BYTES` (65,536); `count` 257 and `count` 513 are refused with a message naming the limit.
 - [ ] Odin test `timeline_tool_v1`: both tools on a V1 machine return the error and no result.
 - [ ] Script `mcp_v2_timeline`: after the `v2_fill` fixture publishes, `gfx_timeline` replies `summary.cost == 4262`, `summary.events == 5`, `events[1].opcode == "FILL"`, `events[1].duration == 97`, `events[1].bytes == 32`, `events[4].kind == "MEM_TRANSFER"` with duration 4; `gfx_timeline_detail` of event 1 replies `total == 4` with kinds `DECODE`, `SETUP`, `ROWS`, `MOVE` and durations 4, 128, 128, 128; of event 2 (`END`) `total == 0`. A `video_inspect` before and after the two calls returns identical JSON.
-- [ ] Script `monitor_v2_timeline`: `cons32-monitor --graphics v2 --native FIXTURE --vblanks 4 --gfx-timeline t.csv --gfx-timeline-event 1 --gfx-timeline-detail d.csv` writes a 6-line `t.csv` whose durations sum to 4,262 (awk) and a 5-line `d.csv`; the same run with and without the three options writes byte-identical `--save` snapshots and `--frame` exports; `--gfx-timeline` without `--graphics v2` exits nonzero and names the option.
+- [ ] Script `monitor_v2_timeline`: `aevum-monitor --graphics v2 --native FIXTURE --vblanks 4 --gfx-timeline t.csv --gfx-timeline-event 1 --gfx-timeline-detail d.csv` writes a 6-line `t.csv` whose durations sum to 4,262 (awk) and a 5-line `d.csv`; the same run with and without the three options writes byte-identical `--save` snapshots and `--frame` exports; `--gfx-timeline` without `--graphics v2` exits nonzero and names the option.
 - [ ] Implement.
 - [ ] `PATH="/usr/bin:$PATH" make test`; commit.
 

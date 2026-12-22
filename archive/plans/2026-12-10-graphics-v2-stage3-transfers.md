@@ -57,7 +57,7 @@ Master plan: [Graphics V2 implementation](2026-12-10-graphics-v2-impl.md). It bu
 - V1 behaviour is unchanged at every stage: every existing suite passes untouched.
 - Hosts create V1 machines unless asked for V2 (ABI v22 ruling A3).
 - A zero selection word means V1 (ABI v22 ruling A2).
-- `CONS32_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
+- `AEVUM_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
 - Minimum sizes: input TRAM 65,536, map RAM 16,384, each band buffer 32,768, VRAM 16,777,216.
 - Maximum sizes: 1 MiB, 256 KiB, 256 KiB, 256 MiB. Each is a power of two.
 - Files and routines stay within `docs/coding-standard.md` limits; `make check` must pass without cramming.
@@ -266,7 +266,7 @@ Tests use a 1 bpp source in slot 3 (64 × 64, STRIDE 8) and the 8 bpp slot 2 of 
 ### Task 7: Retiring the sequencer's V1 graphics endpoints
 
 **Files:**
-- Modify: `hardware/cpu/list_ranges.c` and `list_internal.h` (the three validators take the selection), their callers in `list_engine.c`, `list_request.c`, `list_timing.c`, `list_control.c`, `list_video_bus.c`, `snapshot_list_check.c`, `snapshot_list_timing.c`; `hardware/cpu/list_engine.h` (`bool graphics_v2` in `ListEngine`); `hardware/cpu/cpu.c` (`cons32_cpu_configure` and reset derive it from the bus contract); `hardware/memory/machine_list.c` (`blitter_idle` is true on V2)
+- Modify: `hardware/cpu/list_ranges.c` and `list_internal.h` (the three validators take the selection), their callers in `list_engine.c`, `list_request.c`, `list_timing.c`, `list_control.c`, `list_video_bus.c`, `snapshot_list_check.c`, `snapshot_list_timing.c`; `hardware/cpu/list_engine.h` (`bool graphics_v2` in `ListEngine`); `hardware/cpu/cpu.c` (`aevum_cpu_configure` and reset derive it from the bus contract); `hardware/memory/machine_list.c` (`blitter_idle` is true on V2)
 - Test: `tests/components/cpu_list_v2_test.c` (new; register in `cpu_main.c`)
 
 **Interfaces:**

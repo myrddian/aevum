@@ -12,7 +12,7 @@ cd $output
 project_new soc
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_single_soc
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_single_soc
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
 set_global_assignment -name SEED 1
 set_parameter -name WITH_COPY $copy
@@ -23,7 +23,7 @@ set_parameter -name WITH_WAIT $wait_enabled
 foreach source [glob -directory [file join $fpga processor] *.sv] {
     set_global_assignment -name SYSTEMVERILOG_FILE $source
 }
-foreach source {io/cons32_single_dma.sv io/cons32_single_sequencer.sv mister/cons32_download.sv} {
+foreach source {io/aevum_single_dma.sv io/aevum_single_sequencer.sv mister/aevum_download.sv} {
     set_global_assignment -name SYSTEMVERILOG_FILE [file join $fpga $source]
 }
 set_location_assignment PIN_V11 -to clk

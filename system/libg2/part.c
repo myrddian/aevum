@@ -35,7 +35,7 @@ void g2_part_open(void)
     g2_part.copies.used = 0;
     g2_part.copies.fill = 0;
     g2_part.generation = g2_shadow_generation();
-    g2_part.status = part_refused() ? CONS32_DEVICE_BUSY : CONS32_DEVICE_OK;
+    g2_part.status = part_refused() ? AEVUM_DEVICE_BUSY : AEVUM_DEVICE_OK;
 }
 
 /* As fits in system/libgfx/v2_batch.c, with the surface slots counted too. */
@@ -62,7 +62,7 @@ void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node)
 {
     uint32_t slot = g2_part_slot(n);
     if (g2_state.single_raster &&
-        gfx2_copy_program(&part->copies, part->head.keys, g2_state.mode == CONS32_G2_640 ? 640 : 1024,
+        gfx2_copy_program(&part->copies, part->head.keys, g2_state.mode == AEVUM_G2_640 ? 640 : 1024,
                           t, slot, part->slot[n], &part->list[part->words])) {
         part->same[n] = 0;
         for (uint32_t i = 0; i < GFX2_COPY_WORDS; i++) {
@@ -99,8 +99,8 @@ void g2_part_append(const Gfx2Transfer *t, uint32_t charge)
     G2PassHead *head = &g2_part.head;
 
     if (head->count == G2_PASS_TRANSFERS) {
-        if (g2_part.status == CONS32_DEVICE_OK) {
-            g2_part.status = CONS32_DEVICE_INVALID;
+        if (g2_part.status == AEVUM_DEVICE_OK) {
+            g2_part.status = AEVUM_DEVICE_INVALID;
         }
         return;
     }
@@ -149,13 +149,13 @@ static void committed(uint32_t stamp, uint32_t words)
     g2_state.submit.bank_words += words;
 }
 
-/* COMMIT_RESULT of a refused part as Cons32G2Frame's refusal: a list word of a transfer names
+/* COMMIT_RESULT of a refused part as AevumG2Frame's refusal: a list word of a transfer names
  * the command it came from, anything else (a descriptor, JUMP 512) no command. */
 static uint32_t refusal(void)
 {
     uint32_t enabled = gfx_irq_save(); /* the result and the sequence of one commit */
-    uint32_t result = *CONS32_GFX2_COMMIT_RESULT;
-    bool same = *CONS32_GFX2_COMMIT_SEQ == gfx2_state.commit_seq;
+    uint32_t result = *AEVUM_GFX2_COMMIT_RESULT;
+    bool same = *AEVUM_GFX2_COMMIT_SEQ == gfx2_state.commit_seq;
     gfx_irq_restore(enabled);
     uint32_t word = (result >> 16) & 0x3FFu;
     uint32_t node = 0xFFFFu;
@@ -171,29 +171,29 @@ static uint32_t refusal(void)
 
 /* As gfx2_batch_commit in system/libgfx/v2_batch.c, in guarded spans. A part that fails once it
  * has written a bank word leaves the shadow invalid (design ruling V13). */
-Cons32DeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence)
+AevumDeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence)
 {
-    Cons32DeviceStatus status = g2_part.status;
+    AevumDeviceStatus status = g2_part.status;
     uint32_t words = 0;
 
-    if (status == CONS32_DEVICE_OK && part_refused()) {
-        status = CONS32_DEVICE_BUSY;
+    if (status == AEVUM_DEVICE_OK && part_refused()) {
+        status = AEVUM_DEVICE_BUSY;
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_shadow_write(&g2_part, &words);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_commit(GFX2_PART_OWNER, flip, fence);
     }
-    if (status == CONS32_DEVICE_IO) {
-        status = CONS32_DEVICE_REFUSED; /* the device refused the program's commands */
+    if (status == AEVUM_DEVICE_IO) {
+        status = AEVUM_DEVICE_REFUSED; /* the device refused the program's commands */
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         committed(*fence, words);
     } else if (words != 0) {
         g2_shadow_invalidate();
     }
-    if (status == CONS32_DEVICE_REFUSED) {
+    if (status == AEVUM_DEVICE_REFUSED) {
         g2_state.submit.refusal = refusal();
     }
     return status;

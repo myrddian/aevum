@@ -23,7 +23,7 @@ the existing [PP workloads](../research/perf-log.md#graphics-v2-pixel-processor-
 ### Task 1 · Recover the addresses
 
 - [x] Add an opt-in bounded trace to `hardware/devices/gfx2_profile.c` through
-  `hardware/include/cons32_machine.h`. Record LOAD source and destination rows,
+  `hardware/include/aevum_machine.h`. Record LOAD source and destination rows,
   PP and ROWTAB reads, uploads, CP writes and band stores. Fail closed on scratch
   operations outside the experiment.
 - [x] Export through `simulator/machine/tram_trace.odin` and the two Phase 1 hosts.

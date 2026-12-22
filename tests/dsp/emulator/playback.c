@@ -27,10 +27,10 @@
 
 static void refused(uint8_t *s, uint32_t addr, uint32_t data, uint32_t reason)
 {
-    uint64_t result = cons32_devices_bus_profile(s, CONS32_BUS_WRITE, addr, data, 15,
-                                                 CONS32_BUS_PROFILE_V5_1);
-    assert(result == (CONS32_BUS_READY | CONS32_BUS_REFUSED |
-                      (uint64_t)reason << CONS32_BUS_REFUSAL_SHIFT));
+    uint64_t result = aevum_devices_bus_profile(s, AEVUM_BUS_WRITE, addr, data, 15,
+                                                 AEVUM_BUS_PROFILE_V5_1);
+    assert(result == (AEVUM_BUS_READY | AEVUM_BUS_REFUSED |
+                      (uint64_t)reason << AEVUM_BUS_REFUSAL_SHIFT));
 }
 
 static void discovery(uint8_t *s)
@@ -38,7 +38,7 @@ static void discovery(uint8_t *s)
     uint32_t value;
     set_word(s, RAMP_STATUS, 0x44535000);
     set_word(s, RAMP_STATUS, 0xba5e1000);
-    assert(cons32_sound_peek(s, 0x1c, &value) && !value);
+    assert(aevum_sound_peek(s, 0x1c, &value) && !value);
     expect_word(s, RAMP_STATUS, 0x44531000);
     expect_word(s, RAMP_STATUS, 0);
     expect_word(s, ID, 0x44535002);
@@ -46,29 +46,29 @@ static void discovery(uint8_t *s)
     expect_word(s, MASTER_VOLUME, 65535);
     set_word(s, RAMP_STATUS, 0xba5e1000);
     expect_word(s, RAMP_STATUS, 0);
-    assert(!cons32_sound_peek(s, 0x604, &value));
+    assert(!aevum_sound_peek(s, 0x604, &value));
     assert(read_word(s, SOUND_BASE + 0x630) == FAILURE);
-    refused(s, ID, 0, CONS32_REFUSAL_DIRECTION);
-    refused(s, CMD, 0, CONS32_REFUSAL_VALUE);
-    refused(s, CMD, 4, CONS32_REFUSAL_BUSY);
+    refused(s, ID, 0, AEVUM_REFUSAL_DIRECTION);
+    refused(s, CMD, 0, AEVUM_REFUSAL_VALUE);
+    refused(s, CMD, 4, AEVUM_REFUSAL_BUSY);
     expect_word(s, STATUS, 0);
 }
 
 static void upload(uint8_t *s, uint32_t layout, const uint32_t *code, uint32_t n)
 {
-    cons32_devices_reset(s, CONS32_RAM_BYTES);
+    aevum_devices_reset(s, AEVUM_RAM_BYTES);
     set_word(s, MASTER_VOLUME, 0x8080);
     set_word(s, CMD, 1);
-    refused(s, VOICE(0), 0, CONS32_REFUSAL_BUSY);
+    refused(s, VOICE(0), 0, AEVUM_REFUSAL_BUSY);
     expect_frame(s, 0, 0);
     expect_word(s, STATUS, 0x10001);
     set_word(s, CMD, 2);
-    refused(s, SHAPE, 0x1f28, CONS32_REFUSAL_VALUE);
-    refused(s, SHAPE, 0x81011f27, CONS32_REFUSAL_VALUE);
-    refused(s, PATCH, 1, CONS32_REFUSAL_BUSY);
+    refused(s, SHAPE, 0x1f28, AEVUM_REFUSAL_VALUE);
+    refused(s, SHAPE, 0x81011f27, AEVUM_REFUSAL_VALUE);
+    refused(s, PATCH, 1, AEVUM_REFUSAL_BUSY);
     set_word(s, SHAPE, layout);
     set_word(s, PATCH, 0x20261215);
-    refused(s, CMD, 3, CONS32_REFUSAL_VALUE);
+    refused(s, CMD, 3, AEVUM_REFUSAL_VALUE);
     uint32_t words = layout >> 31 ? 8960 : 1024;
     for (uint32_t i = 0; i < words; i++) {
         uint32_t value = i < n ? code[i] : 0;
@@ -86,7 +86,7 @@ static void upload(uint8_t *s, uint32_t layout, const uint32_t *code, uint32_t n
         set_word(s, IMAGE, value);
     }
     expect_word(s, COUNTS, words);
-    refused(s, IMAGE, 0, CONS32_REFUSAL_VALUE);
+    refused(s, IMAGE, 0, AEVUM_REFUSAL_VALUE);
     set_word(s, CMD, 3);
     expect_frame(s, 0, 0);
     expect_word(s, STATUS, 0x30009);
@@ -99,7 +99,7 @@ static void upload(uint8_t *s, uint32_t layout, const uint32_t *code, uint32_t n
         expect_frame(s, 0, 0);
     }
     expect_word(s, STATUS, 0x4000c);
-    assert(cons32_devices_valid(s));
+    assert(aevum_devices_valid(s));
 }
 
 static void arithmetic(uint8_t *s)
@@ -134,14 +134,14 @@ static void batches(uint8_t *s)
     for (uint32_t i = 1; i <= 32; i++) {
         set_word(s, PARAM, i);
     }
-    refused(s, PARAM, 4, CONS32_REFUSAL_FULL);
+    refused(s, PARAM, 4, AEVUM_REFUSAL_FULL);
     /* This APPLY coincides with a tick. The edit belongs to the next tick. */
     device_advance_quiet(s, device_quiet_edges(s));
     assert(device_quiet_edges(s) == 0);
     set_word(s, CMD, 5);
     expect_frame(s, 0, 0);
     expect_word(s, STATUS, 0x4003c);
-    refused(s, PARAM, 3, CONS32_REFUSAL_BUSY);
+    refused(s, PARAM, 3, AEVUM_REFUSAL_BUSY);
     expect_frame(s, 0, 0);
     expect_word(s, STATUS, 0x5000c);
     expect_frame(s, 0, 0);
@@ -188,7 +188,7 @@ static void effects(uint8_t *s)
     expect_frame(s, 0, 0);
     expect_frame(s, 0, 9380);
     expect_word(s, COST, 1264u * 65537);
-    sound_write(s, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - CONS32_SAMPLE_RATE);
+    sound_write(s, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - AEVUM_SAMPLE_RATE);
     expect_frame(s, 0, 9380);
     expect_frame(s, 0, 0);
     expect_word(s, FAULT, 3);
@@ -212,21 +212,21 @@ static void isolation(uint8_t *s)
     expect_word(s, STATUS, 0x5000d);
     expect_word(s, FAULT, 0x201);
     expect_frame(s, 4080, 0);
-    cons32_devices_reset(s, CONS32_RAM_BYTES);
+    aevum_devices_reset(s, AEVUM_RAM_BYTES);
     expect_word(s, FRAME, 0);
     expect_word(s, GENERATION, 0);
     expect_word(s, STATUS, 0);
     expect_word(s, FAULT, 0);
-    assert(cons32_devices_valid(s));
+    assert(aevum_devices_valid(s));
 }
 
 int main(void)
 {
-    uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
+    uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
     uint8_t *s = calloc(bytes, 1);
-    assert(s && cons32_devices_configure(s, bytes, CONS32_GRAPHICS_COMPACT,
+    assert(s && aevum_devices_configure(s, bytes, AEVUM_GRAPHICS_COMPACT,
                                           65536, 16384, 32768, 16777216) == bytes);
-    cons32_devices_reset(s, CONS32_RAM_BYTES);
+    aevum_devices_reset(s, AEVUM_RAM_BYTES);
     discovery(s);
     arithmetic(s);
     batches(s);

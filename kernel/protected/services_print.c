@@ -63,7 +63,7 @@ static int32_t output(uint32_t format, uint32_t args)
         if (begin != p) {
             next = *p;
             *p = 0;
-            cons32_puts(begin);
+            aevum_puts(begin);
             *p = next;
             total += p - begin;
         }
@@ -82,7 +82,7 @@ static int32_t output(uint32_t format, uint32_t args)
         }
         conv = *p;
         if (!conv || !strchr("duxcs%", conv)) {
-            cons32_putc('%');
+            aevum_putc('%');
             total++;
             continue;
         }

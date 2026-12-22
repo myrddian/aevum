@@ -8,7 +8,7 @@
 #define ROBO_MAZE_BASS_SCORE_H
 
 #include "bass.h"
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <stdbool.h>
 
 typedef struct BassHit {

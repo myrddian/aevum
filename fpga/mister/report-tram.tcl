@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Check whether surface selection reaches an input TRAM write register in the fitted design.
 package require ::quartus::project
-if {$argc != 1} {error "supply the fitted compact CONS32 directory"}
+if {$argc != 1} {error "supply the fitted compact AEVUM directory"}
 cd [lindex $argv 0]
-project_open CONS32
+project_open AEVUM
 create_timing_netlist
 read_sdc
 update_timing_netlist

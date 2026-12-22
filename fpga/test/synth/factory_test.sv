@@ -10,7 +10,7 @@ module factory_test;
 	wire [31:0] q;
 	wire [2:0] refusal;
 	wire signed [21:0] left, right, send;
-	cons32_synth dut(.*);
+	aevum_synth dut(.*);
 	always #5 clk = !clk;
 
 	logic deferred;
@@ -20,7 +20,7 @@ module factory_test;
 	wire [7:0] levels [8], gains [8], pans [8];
 	wire [31:0] refs [8];
 	for (genvar v=0;v<8;v++) begin : original
-		cons32_voice osc(.clk,.reset,.frame(tick),.data,
+		aevum_voice osc(.clk,.reset,.frame(tick),.data,
 			.wr((deferred || (accept && writing && !tick)) && offset[8:6]==v),
 			.regno(offset[5:2]),.prev_rise(rises[(v+7)%8]),.prev_sign(signs[(v+7)%8]),
 			.rise(rises[v]),.phase_sign(signs[v]),.valid(),.readback(refs[v]),

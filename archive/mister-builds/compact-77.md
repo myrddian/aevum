@@ -44,7 +44,7 @@ LRU, partial fills, straddling reads and tag-checked invalidation.
 
 ## Timing and isolation
 
-Worst slack from CONS32.sta.summary across all four operating conditions.
+Worst slack from AEVUM.sta.summary across all four operating conditions.
 
 | Capture domain | Setup (ns) | Hold violation (ns) |
 |---|---:|---:|
@@ -60,8 +60,8 @@ be masked by these two sources.
 
 The worst setup path starts at dirty_rows[4] and ends at CSC copy_data[73].
 TimeQuest reports 40 logic levels and 47.769 ns of data delay. The
-[CSC](../../fpga/processor/compact/cons32_csc.sv) derives supervisor takeover
-from the dirty indication. The [machine](../../fpga/mister/compact/cons32_machine.sv) uses
+[CSC](../../fpga/processor/compact/aevum_csc.sv) derives supervisor takeover
+from the dirty indication. The [machine](../../fpga/mister/compact/aevum_machine.sv) uses
 the reply directly in guest reset. This fans into CPU execution, address
 translation, data selection, ALU, fetch cancellation and bus selection.
 A separate path from the I-cache tag RAM to the same CSC endpoint has

@@ -26,14 +26,14 @@ int32_t probe_raw_begin_withdraws(void)
     ProbeTransfer t = {OP_FILL, 0, 0, 0, 0, 4u | 4u << 16, 7u, 0, 0};
     uint32_t first = 0, second = 0, fence = 0, done = 0;
 
-    OK(g2_asset_alloc(4096, CONS32_G2_ASSET_PAGE, &first));
+    OK(g2_asset_alloc(4096, AEVUM_G2_ASSET_PAGE, &first));
     OK(g2_slot_wait(true));
     g2_part_open();
     t.destination = g2_part_surface(probe_vram_of(first), 64, 64, 64, SURFACE_8BPP);
     CHECK(t.destination == SLOT_RASTER);
     g2_part_add(&t);
     OK(g2_part_commit(0, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     CHECK(SLOT(SLOT_RASTER)[3] == SURFACE_8BPP);
 
     OK(g2_raw_begin());
@@ -42,22 +42,22 @@ int32_t probe_raw_begin_withdraws(void)
     }
     uint32_t vram = probe_vram_of(first);
     OK(g2_asset_free(first));
-    OK(g2_asset_alloc(4096, CONS32_G2_ASSET_PAGE, &second));
+    OK(g2_asset_alloc(4096, AEVUM_G2_ASSET_PAGE, &second));
     CHECK(probe_vram_of(second) == vram);
     OK(probe_raw_surface(4u, 0, 1024u, 768u, RASTER_BACK));
     OK(probe_raw_fill(45u, 4u, 4u, 4u, 0));
     OK(probe_raw_list(list, 1u));
-    OK(g2_raw_commit(CONS32_G2_RAW_REPEAT, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_raw_commit(AEVUM_G2_RAW_REPEAT, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     OK(g2_asset_upload(second, 0, bytes, 64, &done));
-    CHECK(g2_raw_managed(32, second, 0, 64, 64, 64, CONS32_G2_INPUT8) == CONS32_DEVICE_INVALID);
-    CHECK(g2_raw_managed(5, second, 1, 64, 64, 64, CONS32_G2_INPUT8) == CONS32_DEVICE_INVALID);
-    OK(g2_raw_managed(5, second, 0, 64, 64, 64, CONS32_G2_INPUT8));
+    CHECK(g2_raw_managed(32, second, 0, 64, 64, 64, AEVUM_G2_INPUT8) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_raw_managed(5, second, 1, 64, 64, 64, AEVUM_G2_INPUT8) == AEVUM_DEVICE_INVALID);
+    OK(g2_raw_managed(5, second, 0, 64, 64, 64, AEVUM_G2_INPUT8));
     CHECK(SLOT(5)[0] == vram && SLOT(5)[3] == 0x80000213u);
-    OK(g2_raw_commit(CONS32_G2_RAW_REPEAT, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
-    CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
-    CHECK(g2_asset_upload(second, 0, bytes, 64, &done) == CONS32_DEVICE_REFUSED);
+    OK(g2_raw_commit(AEVUM_G2_RAW_REPEAT, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
+    CHECK(g2_asset_free(second) == AEVUM_DEVICE_BUSY);
+    CHECK(g2_asset_upload(second, 0, bytes, 64, &done) == AEVUM_DEVICE_REFUSED);
     OK(g2_raw_end());
     OK(g2_asset_free(second));
     return 0;
@@ -84,30 +84,30 @@ static int32_t replaced(uint32_t flags)
 {
     uint32_t first = 0, second = 0, fence = 0;
 
-    OK(g2_asset_alloc(4096, CONS32_G2_ASSET_PAGE, &first));
-    OK(g2_asset_alloc(4096, CONS32_G2_ASSET_PAGE, &second));
+    OK(g2_asset_alloc(4096, AEVUM_G2_ASSET_PAGE, &first));
+    OK(g2_asset_alloc(4096, AEVUM_G2_ASSET_PAGE, &second));
     CHECK(long_list(first) == 0);
     OK(g2_raw_commit(flags, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     /* Reuse the first snapshot across commits. Descriptor-only edits do not
      * change the protected asset. A later surface change must preserve it. */
     for (uint32_t i = 0; i < 3; i++) {
-        Cons32G2Patch color = {41, 7, i};
+        AevumG2Patch color = {41, 7, i};
         OK(g2_raw_patch(&color, 1));
         OK(g2_raw_commit(flags, &fence));
-        OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
-        CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);
+        OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
+        CHECK(g2_asset_free(first) == AEVUM_DEVICE_BUSY);
     }
     uint32_t prior = fence;
     CHECK(long_list(second) == 0);
     OK(g2_raw_commit(0, &fence));
-    CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);
-    CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
-    OK(g2_frame_wait(prior, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_asset_free(first) == AEVUM_DEVICE_BUSY);
+    CHECK(g2_asset_free(second) == AEVUM_DEVICE_BUSY);
+    OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(prior, AEVUM_G2_PUBLISHED, FOREVER));
     OK(g2_asset_free(first));
-    CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_asset_free(second) == AEVUM_DEVICE_BUSY);
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     OK(g2_asset_free(second));
     return 0;
 }
@@ -116,7 +116,7 @@ static int32_t replaced(uint32_t flags)
  * ONCE. */
 int32_t probe_raw_prior(void)
 {
-    CHECK(replaced(CONS32_G2_RAW_REPEAT) == 0);
+    CHECK(replaced(AEVUM_G2_RAW_REPEAT) == 0);
     CHECK(replaced(0) == 0);
     return 0;
 }

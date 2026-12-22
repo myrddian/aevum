@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <stddef.h>
 
 #define CHECK(x)                                                                                   \
@@ -14,8 +14,8 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(x) CHECK((x) == CONS32_DEVICE_OK)
-#define INVALID(x) CHECK((x) == CONS32_DEVICE_INVALID)
+#define OK(x) CHECK((x) == AEVUM_DEVICE_OK)
+#define INVALID(x) CHECK((x) == AEVUM_DEVICE_INVALID)
 
 static int programs(CoreContext ctx, CoreProgram *code)
 {
@@ -28,7 +28,7 @@ static int programs(CoreContext ctx, CoreProgram *code)
     }
     *code = 123;
     INVALID(core_program(ctx, 2, words, 1, code));
-    CHECK(core_program(ctx, CORE_PP_V1, words, 17, code) == CONS32_DEVICE_FAULT_UNAVAILABLE);
+    CHECK(core_program(ctx, CORE_PP_V1, words, 17, code) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
     INVALID(core_program(ctx, CORE_PP_V1, words, 0, code));
     words[0] = 1;
     INVALID(core_program(ctx, CORE_PP_V1, words, 1, code));
@@ -51,11 +51,11 @@ static int capacity(CoreContext ctx, CoreView dst, CoreBinding effect)
     OK(core_begin(ctx, &frame));
     OK(core_begin_bands(&frame, dst, 0));
     uint32_t i = 0;
-    while (i < 256 && core_draw(&frame, effect, pixel) == CONS32_DEVICE_OK) {
+    while (i < 256 && core_draw(&frame, effect, pixel) == AEVUM_DEVICE_OK) {
         i++;
     }
     CHECK(i && i < 256);
-    CHECK(core_draw(&frame, effect, pixel) == CONS32_DEVICE_NO_SPACE);
+    CHECK(core_draw(&frame, effect, pixel) == AEVUM_DEVICE_NO_SPACE);
     OK(core_status(ctx, &status));
     CHECK(status.budget && status.required > status.available);
     OK(core_end_bands(&frame));
@@ -78,7 +78,7 @@ static int lists(CoreContext ctx, CoreView dst, CoreBinding effect)
         OK(core_end_bands(&frame));
         OK(core_compile(&frame, &list[i]));
         if (i == 3) {
-            CHECK(core_compile(&frame, &spare) == CONS32_DEVICE_NO_SPACE);
+            CHECK(core_compile(&frame, &spare) == AEVUM_DEVICE_NO_SPACE);
             CHECK(spare == 98);
         }
         OK(core_discard(&frame));
@@ -102,8 +102,8 @@ static int lists(CoreContext ctx, CoreView dst, CoreBinding effect)
 
 int test_core(CoreContext ctx)
 {
-    uint32_t moves[] = {CONS32_COPPER_MOVE(1, CONS32_COPPER_RASTER_RGB(1)), 0x234567,
-                        CONS32_COPPER_MOVE(0, CONS32_COPPER_RASTER_RGB(1)), 0xabcdef};
+    uint32_t moves[] = {AEVUM_COPPER_MOVE(1, AEVUM_COPPER_RASTER_RGB(1)), 0x234567,
+                        AEVUM_COPPER_MOVE(0, AEVUM_COPPER_RASTER_RGB(1)), 0xabcdef};
     INVALID(core_copper_commit(0, moves, 1));
     INVALID(core_copper_disable(0));
     INVALID(core_copper_commit(ctx, moves, 2));
@@ -124,12 +124,12 @@ int test_core(CoreContext ctx)
     OK(core_alloc(ctx, CORE_VRAM, 128, 0, &bytes));
     OK(core_view(ctx, bytes, &s, &dst));
     OK(core_bind(ctx, code, &effect));
-    CHECK(core_drop_program(ctx, code) == CONS32_DEVICE_BUSY);
+    CHECK(core_drop_program(ctx, code) == AEVUM_DEVICE_BUSY);
     INVALID(core_bind_uniform(ctx, effect, 28, 0));
     INVALID(core_bind_rows(ctx, effect, dst, 0, 1));
     INVALID(core_bind_remap(ctx, effect, 4, NULL));
     OK(core_begin(ctx, &frame));
-    CHECK(core_begin(ctx, &other) == CONS32_DEVICE_BUSY);
+    CHECK(core_begin(ctx, &other) == AEVUM_DEVICE_BUSY);
     INVALID(core_draw(&frame, effect, area));
     INVALID(core_end_bands(&frame));
     OK(core_begin_bands(&frame, dst, 3));
@@ -137,7 +137,7 @@ int test_core(CoreContext ctx)
     INVALID(core_submit(&frame, &fence));
     CHECK(fence == 123);
     OK(core_draw(&frame, effect, area));
-    CHECK(core_release(ctx, bytes) == CONS32_DEVICE_BUSY);
+    CHECK(core_release(ctx, bytes) == AEVUM_DEVICE_BUSY);
     OK(core_discard(&frame));
     INVALID(core_discard(&frame));
     failed = capacity(ctx, dst, effect);

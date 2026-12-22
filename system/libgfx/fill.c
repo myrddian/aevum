@@ -21,7 +21,7 @@ static uint32_t span_batch(uint32_t address, uint32_t length)
 /* The synchronous scalar path keeps validation and progress bookkeeping outside
  * the inner loop. The VxD can fill a whole aligned row in a single bounded
  * operation. Scalar and logic batches still touch at most 32 words. */
-static Cons32DeviceStatus fill_scalar(const GfxBox *bounds, uint32_t color)
+static AevumDeviceStatus fill_scalar(const GfxBox *bounds, uint32_t color)
 {
     for (int32_t y = bounds->top; y < bounds->bottom; y++) {
         uint32_t address = gfx_pixel_address(bounds->left, y);
@@ -29,78 +29,78 @@ static Cons32DeviceStatus fill_scalar(const GfxBox *bounds, uint32_t color)
         while (remaining != 0) {
             uint32_t count = span_batch(address, remaining);
             uint32_t enabled = gfx_irq_save();
-            Cons32DeviceStatus status = gfx_guard(false);
-            if (status == CONS32_DEVICE_OK && enabled == 2u && !(address & 3u) && remaining >= 4u &&
-                gfx_state.logic == CONS32_GFX_REPLACE) {
+            AevumDeviceStatus status = gfx_guard(false);
+            if (status == AEVUM_DEVICE_OK && enabled == 2u && !(address & 3u) && remaining >= 4u &&
+                gfx_state.logic == AEVUM_GFX_REPLACE) {
                 count = remaining & ~3u;
                 if (__builtin_fillw((volatile uint32_t *)address, color * 0x01010101u, count / 4u)) {
-                    status = CONS32_DEVICE_REFUSED;
+                    status = AEVUM_DEVICE_REFUSED;
                 }
-            } else if (status == CONS32_DEVICE_OK) {
+            } else if (status == AEVUM_DEVICE_OK) {
                 gfx_span(address, count, color);
             }
             gfx_irq_restore(enabled);
-            if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+            if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
                 gfx_wait(gfx_state.job.wait);
             }
             if (status < 0) {
                 return status;
             }
-            if (status == CONS32_DEVICE_OK) {
+            if (status == AEVUM_DEVICE_OK) {
                 address += count;
                 remaining -= count;
             }
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Starts one fill band, waiting while the Blitter or renderer is busy. */
-static Cons32DeviceStatus start_band(int32_t left, int32_t top, uint32_t width, uint32_t rows,
+static AevumDeviceStatus start_band(int32_t left, int32_t top, uint32_t width, uint32_t rows,
                                      uint32_t color)
 {
     GfxSurface surface = gfx_raster_surface();
     GfxOperand destination = gfx_operand(&surface, left, top);
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         uint32_t enabled = gfx_irq_save();
-        status = gfx_start_blit(CONS32_BLIT_FILL, NULL, &destination, CONS32_PACK_XY(width, rows),
+        status = gfx_start_blit(AEVUM_BLIT_FILL, NULL, &destination, AEVUM_PACK_XY(width, rows),
                                 color);
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
 /* Bands of at most GFX_BAND_EDGES, each started once the previous one retires. */
-static Cons32DeviceStatus fill_buffered(const GfxBox *bounds, uint32_t color)
+static AevumDeviceStatus fill_buffered(const GfxBox *bounds, uint32_t color)
 {
     uint32_t width = (uint32_t)(bounds->right - bounds->left);
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
-    for (int32_t top = bounds->top; top < bounds->bottom && status == CONS32_DEVICE_OK;) {
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
+    for (int32_t top = bounds->top; top < bounds->bottom && status == AEVUM_DEVICE_OK;) {
         uint32_t rows = gfx_band_rows(width, (uint32_t)(bounds->bottom - top), 1u);
         status = start_band(bounds->left, top, width, rows, color);
         top += (int32_t)rows;
     }
 
-    return status == CONS32_DEVICE_OK ? gfx_drain() : status;
+    return status == AEVUM_DEVICE_OK ? gfx_drain() : status;
 }
 
-Cons32DeviceStatus gfx_fill(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
+AevumDeviceStatus gfx_fill(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
 {
     if (!gfx_area_valid(x, y, width, height) || color > 255u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GfxBox original = gfx_box(x, y, width, height);
     GfxBox clipped = gfx_intersect(&original, &gfx_state.clip);
     if (gfx_empty(&clipped)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (gfx_state.detached) {
         return gfx_state.pane ? gfx_pane_fill(&clipped, color) : gfx2_fill(&clipped, color);

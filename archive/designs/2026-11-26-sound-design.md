@@ -5,17 +5,17 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 sound system design
+# ÆVUM sound system design
 
 **Date:** 2026-11-26 · **Status:** approach chosen by the owner; plans [S1](../plans/2026-11-26-sound-hardware.md) and [S2](../plans/2026-11-26-sound-software.md) · **ADR:** [0012](../adr/0012-sound-system.md)
 
 ## Intent
 
-Games on CONS-32, written in Lisp (later) and HolyC32 (now), need real sound: music and effects. The user wants a mix of two classic ideas. One is an Amiga-style sample system, expanded to 16 bits and 44.1 kHz with 8 tracks, with enough hardware to play a MOD file but not every Amiga quirk. The other is a SID-style 80s synth chip. Both are mixed into one stereo output.
+Games on ÆVUM, written in Lisp (later) and HolyC32 (now), need real sound: music and effects. The user wants a mix of two classic ideas. One is an Amiga-style sample system, expanded to 16 bits and 44.1 kHz with 8 tracks, with enough hardware to play a MOD file but not every Amiga quirk. The other is a SID-style 80s synth chip. Both are mixed into one stereo output.
 
 Today's audio (Phase 4, [mmio v1 "Audio"](../../spec/devices/mmio-v1.md), ADR 0008) is eight square-wave voices, mono, 32 kHz. This design replaces it.
 
-**Success (the user's bar):** a MOD player written for CONS-32 (HolyC32, compiled by `cons32cc`) plays a 4- or 8-channel `.mod` from the disk image on the desktop, and a short demo tune plays on the synth voices. Both are exercised by `make test` and `make test-desktop`.
+**Success (the user's bar):** a MOD player written for ÆVUM (HolyC32, compiled by `aevumcc`) plays a 4- or 8-channel `.mod` from the disk image on the desktop, and a short demo tune plays on the synth voices. Both are exercised by `make test` and `make test-desktop`.
 
 ## Goals
 
@@ -136,10 +136,10 @@ ABI v7, snapshot v5 and native ISA v3 belong to Phase 5c, which changes the CPU;
 
 ### C ABI v8
 
-- `CONS32_DEVICE_BYTES` grows by the sample RAM (2 MiB) and the sound register state; the v1 voice state and mono PCM ring are removed.
-- `cons32_audio_read(state, int16_t *frames, capacity)` now returns stereo frames: `frames` holds 2 × capacity interleaved i16, the return value counts frames. `CONS32_SAMPLE_RATE` becomes 44,100 and `CONS32_SAMPLE_CAPACITY` 4,096 frames.
+- `AEVUM_DEVICE_BYTES` grows by the sample RAM (2 MiB) and the sound register state; the v1 voice state and mono PCM ring are removed.
+- `aevum_audio_read(state, int16_t *frames, capacity)` now returns stereo frames: `frames` holds 2 × capacity interleaved i16, the return value counts frames. `AEVUM_SAMPLE_RATE` becomes 44,100 and `AEVUM_SAMPLE_CAPACITY` 4,096 frames.
 - A read-only inspection entry point lets hosts read channel and voice state for MCP without bus accesses (exact shape is the builder's; it must not change state).
-- A host-side `cons32_sample_ram_write(state, address, bytes, length)` lets the monitor preload sample RAM is **not** added: loading is the guest's job, so the same path is tested on every host.
+- A host-side `aevum_sample_ram_write(state, address, bytes, length)` lets the monitor preload sample RAM is **not** added: loading is the guest's job, so the same path is tested on every host.
 
 ### Snapshot v6
 
@@ -154,7 +154,7 @@ ABI v7, snapshot v5 and native ISA v3 belong to Phase 5c, which changes the CPU;
 
 ### Guest software
 
-- `compiler/runtime/include/cons32.h` gains the sound register addresses and bit names, usable from C and HolyC32.
+- `compiler/runtime/include/aevum.h` gains the sound register addresses and bit names, usable from C and HolyC32.
 - Guest programs in `system/sound/`:
   - **MOD player** in HolyC32: reads a MOD from the disk image via the block controller (layout under "Getting a MOD onto the disk"), parses the 31-instrument ProTracker format (4 or 8 channels by the `M.K.`/`8CHN` tag), uploads samples to sample RAM, sets channel pan to the classic L-R-R-L layout, and runs tracker ticks from deadlines on the kernel’s 10 ms scheduler (50 Hz at the default tempo). Effects: the common ProTracker set (arpeggio, portamento up/down/to note, vibrato, volume slide, sample offset, position jump, pattern break, set volume, set speed/tempo, the most used `E` sub-effects). The exact supported list is in the player's README; unsupported effects are ignored.
   - **Copper Steps** is a standalone `/BIN/COPPER` demo that plays the generated MOD using the same player.
@@ -163,7 +163,7 @@ ABI v7, snapshot v5 and native ISA v3 belong to Phase 5c, which changes the CPU;
 
 ### Getting a MOD onto the disk
 
-**Decided by the user: through the kernel.** The MOD player is a program for the Phase 5c kernel. It opens the `.mod` as a file on the FAT-simple disk ([ADR 0011](../adr/0011-phase5c-kernel.md), `spec/disk/fat-v1.md`) through the kernel's core file interface, and `cons32-disk` packs the generated test MOD (and any `.mod` the user owns) into a disk image. A raw sector layout was considered and rejected: it would be throwaway once the file system exists.
+**Decided by the user: through the kernel.** The MOD player is a program for the Phase 5c kernel. It opens the `.mod` as a file on the FAT-simple disk ([ADR 0011](../adr/0011-phase5c-kernel.md), `spec/disk/fat-v1.md`) through the kernel's core file interface, and `aevum-disk` packs the generated test MOD (and any `.mod` the user owns) into a disk image. A raw sector layout was considered and rejected: it would be throwaway once the file system exists.
 
 Consequence for ordering: the work splits in two plans. **Plan S1** (hardware, ABI, snapshot, hosts, MCP, register header, a kernel-free synth and sample test program) has no dependency on 5c and can start now, rebasing over 5c as described. **Plan S2** (MOD player, MOD generator, synth demo as kernel programs, and cooperative sound device ownership through the kernel) starts after 5c merges to main.
 

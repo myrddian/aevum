@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_LEXER_INTERNAL_H
-#define CONS32_COMPILER_LEXER_INTERNAL_H
+#ifndef AEVUM_COMPILER_LEXER_INTERNAL_H
+#define AEVUM_COMPILER_LEXER_INTERNAL_H
 
 /* Shared by lexer.c and lexer_reader.c. */
 

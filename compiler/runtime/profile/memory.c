@@ -4,12 +4,12 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
-void *cons32_scalar_copy(void *dst, const void *src, size_t length);
-void *cons32_scalar_move(void *dst, const void *src, size_t length);
-void *cons32_scalar_fill(void *dst, int value, size_t length);
+void *aevum_scalar_copy(void *dst, const void *src, size_t length);
+void *aevum_scalar_move(void *dst, const void *src, size_t length);
+void *aevum_scalar_fill(void *dst, int value, size_t length);
 
 /* Aligned crossover points, the shortest lengths from which the block path costs fewer guest
  * edges than the scalar one, as make bench-libc-profile prints them (ADR 0029). */
@@ -40,7 +40,7 @@ static int ordinary_range(uint32_t address, size_t length, uint32_t ram,
 
 static int can_copy(const void *dst, const void *src, size_t length)
 {
-    uint32_t ram = user_high ? 0xF0000000u : *CONS32_RAM_SIZE;
+    uint32_t ram = user_high ? 0xF0000000u : *AEVUM_RAM_SIZE;
     uint32_t limit = user_high ? user_low : __builtin_rdctx(2);
     uint32_t base = user_high ? user_high : __builtin_rdctx(3);
 
@@ -87,7 +87,7 @@ static void backward(unsigned char *dst, const unsigned char *src, size_t length
 void *memcpy(void *dst, const void *src, size_t length)
 {
     if (length < COPY_MIN || !can_copy(dst, src, length)) {
-        return cons32_scalar_copy(dst, src, length);
+        return aevum_scalar_copy(dst, src, length);
     }
     forward(dst, src, length);
     return dst;
@@ -103,7 +103,7 @@ void *memmove(void *dst, const void *src, size_t length)
     }
     int reverse = d > s && d - s < length;
     if (length < (reverse ? OVERLAP_MIN : COPY_MIN) || !can_copy(dst, src, length)) {
-        return cons32_scalar_move(dst, src, length);
+        return aevum_scalar_move(dst, src, length);
     }
     if (d == s) {
         return dst;
@@ -122,7 +122,7 @@ void *memset(void *dst, int value, size_t length)
     unsigned char byte = (unsigned char)value;
 
     if (length < FILL_MIN || !can_copy(dst, dst, length)) {
-        return cons32_scalar_fill(dst, value, length);
+        return aevum_scalar_fill(dst, value, length);
     }
     while (((uint32_t)d & 3u) != 0) {
         *d++ = byte;

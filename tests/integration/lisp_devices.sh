@@ -87,7 +87,7 @@ LISP
     form ':quit'
     finish "$scratch/seed.img"
 
-    expect_lines 2 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.' 'LISP>'
+    expect_lines 2 'AEVUM Lisp bootstrap REPL. Type :quit to leave.' 'LISP>'
     expect_value 3 'LISP> (device-call :gfx-open 0 0)' 'T'
     expect_value 5 'LISP> (device-call :gfx-fill 0 0 24 24 4)' 'T'
     expect_value 6 'LISP> (device-call :gfx-present)' '1'
@@ -134,7 +134,7 @@ test_native() {
     for tick in 1 2 3 4 5 6 7 8 9 10 11 12; do clocks 50000000; done
     form '(av-native 2)' 10000000
     finish "$scratch/native.img"
-    expect_lines 2 'CONS-32 Lisp native REPL. Type :quit to leave.' 'LISP>'
+    expect_lines 2 'AEVUM Lisp native REPL. Type :quit to leave.' 'LISP>'
     expect_value 4 'LISP> (av-native 2)' '167394'
 }
 
@@ -169,7 +169,7 @@ test_band() {
     form '(band-answer)'
     finish "$scratch/band.img" "$scratch/saved.img"
     expect_lines 2 'Lisp band restored: /SYS/LISP/WORLD.B generation 2' 'LISP>' \
-        'CONS-32 Lisp warm REPL. Type :quit to leave.'
+        'AEVUM Lisp warm REPL. Type :quit to leave.'
     expect_value 3 'LISP> (band-answer)' '73'
     expect_value 7 'LISP> (setq effect (device-call :snd-effect-synth voice steps 0))' '#<DEVICE-HANDLE>'
     expect_value 8 'LISP> (device-call :snd-update)' 'T'
@@ -180,7 +180,7 @@ test_band() {
         'Error: storage-condition: world reaches an unsaveable device handle'
     expect_value 19 'LISP> :save BAND-ENTRY' 'Lisp band saved: /SYS/LISP/WORLD.A generation 3'
     expect_lines 22 'Lisp band restored: /SYS/LISP/WORLD.A generation 3' 'LISP>' \
-        'CONS-32 Lisp warm REPL. Type :quit to leave.'
+        'AEVUM Lisp warm REPL. Type :quit to leave.'
     expect_value 23 'LISP> (band-answer)' '73'
 }
 

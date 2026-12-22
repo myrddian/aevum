@@ -9,9 +9,9 @@ package loop_cache_test
 import "core:bytes"
 import "core:fmt"
 import "core:os"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 RUN_CLOCKS :: 100_000
 IRQ_RUN :: 1
@@ -141,11 +141,11 @@ exercise_irq :: proc(image: []byte, points: Loop_Points) {
 	before := run_to(&system, points.backedge)
 	observe_frame(&system, before, LOOP_STEP, true)
 	check(before.native.ie, "timer IRQ enabled by fixture")
-	response := cpu.cons32_devices_bus_profile(&system.devices[0], .Write, TIMER0_PERIOD, 1, 0xf,
+	response := cpu.aevum_devices_bus_profile(&system.devices[0], .Write, TIMER0_PERIOD, 1, 0xf,
 		cpu.BUS_PROFILE_V5_1)
 	check(response == cpu.BUS_READY, "arm timer at the cache-live backedge")
 	after := run_to(&system, points.header)
-	timer := cpu.cons32_devices_bus_profile(&system.devices[0], .Read, TIMER0_PERIOD, 0, 0xf,
+	timer := cpu.aevum_devices_bus_profile(&system.devices[0], .Read, TIMER0_PERIOD, 0, 0xf,
 		cpu.BUS_PROFILE_V5_1)
 	check(timer == cpu.BUS_READY, "timer handler stopped the timer before the header resumed")
 	check(after.native.ie && after.native.rsp == before.native.rsp && after.native.dsp == before.native.dsp &&

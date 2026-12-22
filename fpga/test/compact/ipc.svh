@@ -57,7 +57,7 @@ always @(posedge cpu_clk) if (!machine.reset && !machine.parked) begin
 	fetch_profile();
 `endif
 	if (`CORE.retire) micro_ops++;
-`ifdef CONS32_SPLIT_NATIVE
+`ifdef AEVUM_SPLIT_NATIVE
 	if (`CORE.pipe_issued) begin
 		accelerated++;
 		if (`CORE.integrated.pipe.divide) divisions++;

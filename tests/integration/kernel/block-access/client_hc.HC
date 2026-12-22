@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 
 static U32 words[33];
 static U32 out[33];
@@ -15,7 +15,7 @@ I32 main()
     if (__builtin_fillw(words, 0x4A52544Du, 33) || __builtin_movew(out, words, 33)) {
         return 1;
     }
-    if (out[32] != 0x4A52544Du || __builtin_mmio_read32(CONS32_IRQ_ACK, &value) != 1 ||
+    if (out[32] != 0x4A52544Du || __builtin_mmio_read32(AEVUM_IRQ_ACK, &value) != 1 ||
         value != 0xffffffffu || __builtin_rdctx(7) != 1) {
         return 2;
     }

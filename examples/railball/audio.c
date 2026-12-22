@@ -7,8 +7,8 @@
 #include "railball.h"
 #include "arena-sound.h"
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 
 enum { IMPACT_LENGTH = 768, EDGES_PER_MS = 16000 };
 static uint32_t impact;
@@ -19,17 +19,17 @@ static int crowd_cooldown;
 
 bool audio_open(void)
 {
-    if (snd_init() != CONS32_DEVICE_OK) {
+    if (snd_init() != AEVUM_DEVICE_OK) {
         return false;
     }
-    master_gain = *CONS32_SOUND_MASTER_VOLUME;
+    master_gain = *AEVUM_SOUND_MASTER_VOLUME;
     uint32_t noise = 0xb74248f1u;
     for (int i = 0; i < IMPACT_LENGTH; i++) {
         noise = noise * 1664525u + 1013904223u;
         int value = (int)(noise >> 24) - 128;
         pcm[i] = (uint8_t)(value * (IMPACT_LENGTH - i) / IMPACT_LENGTH);
     }
-    if (snd_sample_upload(pcm, sizeof(pcm), SND_SAMPLE_S8, &impact) != CONS32_DEVICE_OK ||
+    if (snd_sample_upload(pcm, sizeof(pcm), SND_SAMPLE_S8, &impact) != AEVUM_DEVICE_OK ||
         !arena_sound_load()) {
         snd_shutdown();
         return false;

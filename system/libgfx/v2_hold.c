@@ -7,7 +7,7 @@
 #include "v2_hold.h"
 #include "../include/address_limit.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The owner's side of kernel ABI v9. The kernel restores the display registers, binds
@@ -16,7 +16,7 @@
 #define STORE_BYTES 65536u
 #define STORE_RUNS 5u /* four for tiles, one for the two maps */
 #define STORE_PAGES 16u
-#define CHUNK CONS32_GFX2_UPLOAD_CHUNK
+#define CHUNK AEVUM_GFX2_UPLOAD_CHUNK
 #define CHUNKS (STORE_BYTES / CHUNK)
 
 typedef struct {
@@ -227,25 +227,25 @@ bool gfx2_session_current(void)
 
 /* An open batch with enough room can reserve without a second
  * protected transition to read the commit slot. */
-Cons32DeviceStatus gfx2_session_slot(void)
+AevumDeviceStatus gfx2_session_slot(void)
 {
     uint32_t flags = 3u | GFX_SESSION_SLOT | (gfx_state.raster << 2) | (gfx_state.mode << 8);
     if (saved.lost) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     int32_t status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, flags);
-    return !status || status == CONS32_DEVICE_BUSY ? status : CONS32_DEVICE_CONFLICT;
+    return !status || status == AEVUM_DEVICE_BUSY ? status : AEVUM_DEVICE_CONFLICT;
 }
 
 /* A live owner polling a settled frame can check its binding and the
  * fence from one snapshot. Never reuse that answer across a wait. */
-Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
+AevumDeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
 {
     if (saved.lost || gfx_state.owner != program_task_id()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     uint32_t flags = GFX_POLL_ROUTE | (gfx_state.raster << 2) | (gfx_state.mode << 8);
-    if (event == CONS32_GFX_FRAME_PUBLISHED) {
+    if (event == AEVUM_GFX_FRAME_PUBLISHED) {
         flags |= GFX_POLL_PUBLISHED;
     }
     return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, saved.epoch, flags);
@@ -261,7 +261,7 @@ bool gfx2_epoch_current(void)
     return GraphicsOwned() && GraphicsEpoch() == saved.epoch && !saved.lost;
 }
 
-static Cons32DeviceStatus restore_stores(bool edits)
+static AevumDeviceStatus restore_stores(bool edits)
 {
     for (uint32_t i = 0; i < STORE_RUNS; i++) {
         Store *store = &saved.stores[i];
@@ -273,17 +273,17 @@ static Cons32DeviceStatus restore_stores(bool edits)
             if (store->used[j] && (!edits || changed)) {
                 uint32_t address = GFX2_TILE_STORE + i * STORE_BYTES + j * CHUNK;
                 uint8_t *data = changed && !edits ? store->prior : store->data;
-                Cons32DeviceStatus status = gfx2_upload(address, data + j * CHUNK, CHUNK, NULL);
+                AevumDeviceStatus status = gfx2_upload(address, data + j * CHUNK, CHUNK, NULL);
                 if (edits) {
                     gfx2_residency_touch(address, CHUNK);
                 }
-                if (status != CONS32_DEVICE_OK) {
+                if (status != AEVUM_DEVICE_OK) {
                     return status;
                 }
             }
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static void restore_palette(void)
@@ -294,10 +294,10 @@ static void restore_palette(void)
             uint32_t enabled = gfx_irq_save();
             if (gfx2_epoch_current()) {
                 if (raster) {
-                    CONS32_PALETTE[i] = raster & 0xffffffu;
+                    AEVUM_PALETTE[i] = raster & 0xffffffu;
                 }
                 if (scene) {
-                    CONS32_SCENE_PALETTE[i] = scene & 0xffffffu;
+                    AEVUM_SCENE_PALETTE[i] = scene & 0xffffffu;
                 }
             }
             gfx_irq_restore(enabled);
@@ -307,41 +307,41 @@ static void restore_palette(void)
 
 /* Interruption by a second handover leaves the history intact for a fresh attempt. An
  * incomplete log, or a failure with the same epoch, needs a close and a new session. */
-Cons32DeviceStatus gfx2_recover(bool sleeps)
+AevumDeviceStatus gfx2_recover(bool sleeps)
 {
     /* A stable protected session needs one snapshot of task, claim and
      * epoch. The slow path still rechecks everything before a replay. */
     if (program_limit() == 0xF0000000u &&
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, 1) == 0) {
-        return saved.lost ? CONS32_DEVICE_LOST : CONS32_DEVICE_OK;
+        return saved.lost ? AEVUM_DEVICE_LOST : AEVUM_DEVICE_OK;
     }
     uint32_t enabled = gfx_irq_save();
     uint32_t epoch = GraphicsEpoch();
     if (!GraphicsOwned()) {
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (saved.lost || epoch == saved.epoch) {
         gfx_irq_restore(enabled);
-        return saved.lost ? CONS32_DEVICE_LOST : CONS32_DEVICE_OK;
+        return saved.lost ? AEVUM_DEVICE_LOST : AEVUM_DEVICE_OK;
     }
     if (!enabled || gfx_state.job.kind != GFX_NONE) {
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (saved.full || gfx2_history_full() || SceneLessee() != 0) {
         saved.lost = true;
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
     if (!sleeps) {
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
-    if ((*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0 ||
-        *CONS32_VIDEO_RASTER != gfx_state.raster || *CONS32_MODE != gfx_state.mode) {
+    if ((*AEVUM_GFX2_CONTROL & AEVUM_GFX2_ONCE) == 0 ||
+        *AEVUM_VIDEO_RASTER != gfx_state.raster || *AEVUM_MODE != gfx_state.mode) {
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     saved.epoch = epoch;
     gfx_state.retain = NULL;
@@ -349,29 +349,29 @@ Cons32DeviceStatus gfx2_recover(bool sleeps)
     gfx_irq_restore(enabled);
 
     restore_palette();
-    Cons32DeviceStatus status = restore_stores(false);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = restore_stores(false);
+    if (status == AEVUM_DEVICE_OK) {
         status = gfx2_history_replay();
     }
-    if (status == CONS32_DEVICE_OK && saved.front) {
+    if (status == AEVUM_DEVICE_OK && saved.front) {
         SceneCopper *copper = &saved.front->copper;
         SceneCopper *draft = gfx2_exchange_copper(copper->count ? copper : NULL);
         status = gfx2_replay_scene(&saved.front->scene);
         (void)gfx2_exchange_copper(draft);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = restore_stores(true);
         }
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         gfx2_batch_rewrite();
     }
     gfx_state.retain = retain;
     if (!gfx2_epoch_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    saved.lost = status != CONS32_DEVICE_OK;
-    gfx_state.front = CONS32_GFX2_RASTER_FRONT(*CONS32_GFX2_STATUS);
-    return saved.lost ? CONS32_DEVICE_LOST : CONS32_DEVICE_OK;
+    saved.lost = status != AEVUM_DEVICE_OK;
+    gfx_state.front = AEVUM_GFX2_RASTER_FRONT(*AEVUM_GFX2_STATUS);
+    return saved.lost ? AEVUM_DEVICE_LOST : AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

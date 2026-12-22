@@ -34,14 +34,14 @@ void snd_mod_clear(void)
     snd_mod_state = 0;
 }
 
-static Cons32DeviceStatus own_song(void)
+static AevumDeviceStatus own_song(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    return snd_loaded_mod == NULL ? CONS32_DEVICE_INVALID : CONS32_DEVICE_OK;
+    return snd_loaded_mod == NULL ? AEVUM_DEVICE_INVALID : AEVUM_DEVICE_OK;
 }
 
 #if SND_SEQ_MOD
@@ -53,22 +53,22 @@ void snd_mod_quiesce(void)
 }
 #endif
 
-Cons32DeviceStatus snd_mod_play(void)
+AevumDeviceStatus snd_mod_play(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_loading() || snd_mod_state == SND_MOD_PLAYING || snd_mod_state == SND_MOD_PAUSED ||
         snd_session.music_count != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (snd_loaded_mod == NULL) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = snd_music_reserve(snd_loaded_mod->channels);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 #if SND_SEQ_MOD
@@ -78,18 +78,18 @@ Cons32DeviceStatus snd_mod_play(void)
     snd_clock_sample(&next_tick);
     snd_tracker_start(&tracker, &next_tick);
     snd_mod_state = SND_MOD_PLAYING;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_mod_pause(void)
+AevumDeviceStatus snd_mod_pause(void)
 {
-    Cons32DeviceStatus status = own_song();
+    AevumDeviceStatus status = own_song();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_state != SND_MOD_PLAYING) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
 #if SND_SEQ_MOD
@@ -104,17 +104,17 @@ Cons32DeviceStatus snd_mod_pause(void)
     return snd_loaded_mod->status;
 }
 
-Cons32DeviceStatus snd_mod_resume(void)
+AevumDeviceStatus snd_mod_resume(void)
 {
-    Cons32DeviceStatus status = own_song();
+    AevumDeviceStatus status = own_song();
     SndEdge now;
     SndEdge shift;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_state != SND_MOD_PAUSED) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_clock_sample(&now);
     snd_edge_subtract(&now, &paused_at, &shift);
@@ -128,16 +128,16 @@ Cons32DeviceStatus snd_mod_resume(void)
     return snd_loaded_mod->status;
 }
 
-Cons32DeviceStatus snd_mod_stop(void)
+AevumDeviceStatus snd_mod_stop(void)
 {
-    Cons32DeviceStatus status = own_song();
+    AevumDeviceStatus status = own_song();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_state != SND_MOD_STOPPED) {
         status = snd_music_release();
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             snd_mod_state = SND_MOD_STOPPED;
 #if SND_SEQ_MOD
             snd_mod_seq_reset();
@@ -147,31 +147,31 @@ Cons32DeviceStatus snd_mod_stop(void)
     return status;
 }
 
-Cons32DeviceStatus snd_mod_unload(void)
+AevumDeviceStatus snd_mod_unload(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_loading() || snd_mod_state == SND_MOD_PLAYING || snd_mod_state == SND_MOD_PAUSED) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     snd_mod_clear();
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_mod_jump(uint32_t order)
+AevumDeviceStatus snd_mod_jump(uint32_t order)
 {
-    Cons32DeviceStatus status = own_song();
+    AevumDeviceStatus status = own_song();
     uint32_t speed;
     uint32_t tempo;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (order >= snd_loaded_mod->order_count || snd_mod_state == SND_MOD_STOPPED) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
 #if SND_SEQ_MOD
@@ -179,7 +179,7 @@ Cons32DeviceStatus snd_mod_jump(uint32_t order)
 #endif
     for (uint32_t channel = 0; channel < snd_loaded_mod->channels; channel++) {
         status = snd_music_stop(channel);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
@@ -191,18 +191,18 @@ Cons32DeviceStatus snd_mod_jump(uint32_t order)
 #if SND_SEQ_MOD
     snd_mod_seq_rearm();
 #endif
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_mod_position(SndModPosition *out)
+AevumDeviceStatus snd_mod_position(SndModPosition *out)
 {
-    Cons32DeviceStatus status = own_song();
+    AevumDeviceStatus status = own_song();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     out->order = snd_loaded_mod->order;
     out->row = snd_loaded_mod->row;
@@ -215,7 +215,7 @@ Cons32DeviceStatus snd_mod_position(SndModPosition *out)
 #if SND_SEQ_MOD
     snd_mod_seq_position(out);
 #endif
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 bool snd_mod_due(SndEdge *out)
@@ -242,30 +242,30 @@ static bool peer_service_due(void)
 }
 #endif
 
-Cons32DeviceStatus snd_mod_service(void)
+AevumDeviceStatus snd_mod_service(void)
 {
 #if SND_SEQ_MOD
     SndEdge active;
     if (snd_mod_seq_due(&active)) {
         bool complete = snd_mod_seq_reconcile(snd_loaded_mod, &tracker, &next_tick);
-        Cons32DeviceStatus status = snd_loaded_mod->status;
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = snd_loaded_mod->status;
+        if (status != AEVUM_DEVICE_OK) {
             snd_mod_stop();
             return status;
         }
         if (complete) {
             snd_mod_seq_queue(snd_loaded_mod, &tracker, &next_tick);
         }
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     bool prepare = !peer_service_due();
 #endif
     uint32_t duration = mod_tick(snd_loaded_mod);
-    Cons32DeviceStatus status = snd_loaded_mod->status;
+    AevumDeviceStatus status = snd_loaded_mod->status;
 
-    if (status != CONS32_DEVICE_OK || duration == 0) {
-        Cons32DeviceStatus stop = snd_mod_stop();
-        return status == CONS32_DEVICE_OK ? stop : status;
+    if (status != AEVUM_DEVICE_OK || duration == 0) {
+        AevumDeviceStatus stop = snd_mod_stop();
+        return status == AEVUM_DEVICE_OK ? stop : status;
     }
     snd_tracker_advance(&tracker, snd_loaded_mod->tempo);
     snd_tracker_deadline(&tracker, &next_tick);
@@ -274,7 +274,7 @@ Cons32DeviceStatus snd_mod_service(void)
         snd_mod_seq_queue(snd_loaded_mod, &tracker, &next_tick);
     }
 #endif
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

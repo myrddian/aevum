@@ -78,7 +78,7 @@ static void report(void)
           sim.job / 16, sim.download / 16, sim.integrate / 16, sim.frame / 16);
 }
 
-static Cons32DeviceStatus play(bool bench)
+static AevumDeviceStatus play(bool bench)
 {
     TRY(gravity_init());
     TRY(sky_init());
@@ -101,7 +101,7 @@ static Cons32DeviceStatus play(bool bench)
         }
         Print("GRAVITAS %u force vectors and states matched\n", N * SCENES * 3);
         Print("GRAVITAS %u resident states matched\n", N * SCENES);
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     uint32_t start = TimeEdges();
     while (!quit()) {
@@ -112,7 +112,7 @@ static Cons32DeviceStatus play(bool bench)
         start = finish;
     }
     Print("GRAVITAS %u step %u frame %u us\n", sim.scene + 1, sim.tick, sim.frame / 16);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 int main(int argc, char **argv)
@@ -121,14 +121,14 @@ int main(int argc, char **argv)
         Print("Missing GRAV.DAT\n");
         return 1;
     }
-    Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
+    AevumDeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
         ConPointer(1, 1);
         numeric_tex = argc > 1 && !strcmp(argv[1], "wide");
         status = play(numeric_tex || (argc > 1 && !strcmp(argv[1], "bench")));
         music_stop();
         ConPointer(1, 0);
-        Cons32DeviceStatus closed = core_close(ctx);
+        AevumDeviceStatus closed = core_close(ctx);
         if (!status) {
             status = closed;
         }

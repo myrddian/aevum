@@ -13,10 +13,10 @@ static uint8_t *compact_machine(void)
 {
     uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(aevum_devices_configure(state, GFX2_COMPACT_BYTES, AEVUM_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     assert(gfx2_reg(state, 0x308) == 0x400);
     return state;
 }
@@ -24,7 +24,7 @@ static uint8_t *compact_machine(void)
 static void compact_metadata(void)
 {
     uint8_t *state = compact_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(!gfx2_reg(state, 0x320)); /* No replay before the first good list. */
     put_frame_flags(state, 3);
@@ -68,7 +68,7 @@ static void inline_failure(void)
     assert(gfx2_reg(state, 0x320) == 1 && !gfx2_vram(state)[TARGET_BASE]);
     assert(gfx2_reg(state, 0x304) == 3); /* ONCE parks the next launch. */
     gfx2_put_list(state, 1, 0);          /* Younger submission cannot alter the run. */
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, 1);
     assert(gfx2_le(gfx2_vram(state) + TARGET_BASE) == 0xa5a5a5a5);
     assert(gfx2_commit_state(state) == GFX2_COMMIT_VALIDATING);
@@ -79,7 +79,7 @@ static void inline_failure(void)
     assert(gfx2_reg(state, 0x330) == 1 && gfx2_reg(state, 0x304) == 1);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(!gfx2_reg(state, 0x324) && !gfx2_reg(state, 0x33c));
-    assert(gfx2_write(state, GFX2_PAGE + 0xb0, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0xb0, 1) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, 0x308) == 0x400);
 
     /* The recovered walker decodes a skipped STORE but does not execute it. */
@@ -114,7 +114,7 @@ static void page_wait(void)
     assert(gfx2_frame_state(state) == GFX2_FRAME_COMPLETE);
     assert(gfx2_vram(state)[GFX2_RASTER_PAGE_BYTES] == 0x5a);
     gfx2_put_slot(state, 32, 7, 0x6b);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     /* Skip quiet spans during inheritance and metadata, checking against
      * the ordinary guest ticks on an independent machine. */
     uint8_t *copy = malloc(GFX2_COMPACT_BYTES);
@@ -171,7 +171,7 @@ static void compact_directory(void)
 {
     uint8_t *state = compact_machine();
     Gfx2Cp cp = {.memory = state, .fill_limit = 256};
-    assert(cons32_gfx_cache_ways(state) == 2 && !cons32_gfx_set_cache_ways(state, 1));
+    assert(aevum_gfx_cache_ways(state) == 2 && !aevum_gfx_set_cache_ways(state, 1));
     gfx2_cache_read(&cp, GFX2_SPACE_INPUT, 127, 2);
     gfx2_cache_read(&cp, GFX2_SPACE_MAP, 128, 2);
     assert(gfx2_word(state, GFX2_CACHE_FILLS) == 2);
@@ -188,7 +188,7 @@ static void compact_directory(void)
     gfx2_cache_read(&cp, GFX2_SPACE_MAP, 128, 1);
     gfx2_cache_read(&cp, GFX2_SPACE_INPUT, 128, 1);
     assert(gfx2_word(state, GFX2_CACHE_FILLS) == 7 && gfx2_cache_valid(state));
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     gfx2_cache_read(&cp, GFX2_SPACE_MAP, 128, 1);
     gfx2_cache_read(&cp, GFX2_SPACE_INPUT, 128, 1);
     assert(gfx2_word(state, GFX2_CACHE_FILLS) == 1);
@@ -202,7 +202,7 @@ static void copper_prefix(void)
     gfx2_bank_put(state, bank, 0x80040001); /* Palette 0, line 1. */
     gfx2_bank_put(state, bank + 4, 0x112233);
     gfx2_bank_put(state, bank + 8, 0x80000002); /* Retired scene move. */
-    assert(gfx2_write(state, GFX2_PAGE + 0x09c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x09c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, 0x0a0) == 0x10100);
     gfx2_bank_put(state, bank + 4, 0x445566); /* Already unlocked, prefix retained. */
@@ -210,14 +210,14 @@ static void copper_prefix(void)
     uint8_t *rgb = malloc(capacity);
     assert(rgb != NULL);
     uint32_t width, height;
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(width == 640 && height == 480);
     assert(rgb[0] == 0 && rgb[3 * width] == 0x11 && rgb[3 * width + 2] == 0x33);
     gfx2_bank_put(state, bank + 8, 0);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, 0x0a0) == 1);
     assert(gfx2_write(state, bank, 0) == gfx2_refusal(6));
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(rgb[3 * width] == 0x44 && rgb[3 * width + 2] == 0x66);
     free(rgb);
     free(state);

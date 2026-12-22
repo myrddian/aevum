@@ -7,8 +7,8 @@
 package debugui
 
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The Tasks pane's crash rows on a kernel built by hand in RAM, laid out as spec/abi/kernel-v1.md
 // gives it (and as simulator/machine/kernel_view_test.odin builds it): BADPTR, task 3, crashed in

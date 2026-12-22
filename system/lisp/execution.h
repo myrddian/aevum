@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_EXECUTION_H
-#define CONS32_LISP_EXECUTION_H
+#ifndef AEVUM_LISP_EXECUTION_H
+#define AEVUM_LISP_EXECUTION_H
 
 #include "lisp.h"
 
@@ -68,7 +68,7 @@ struct LispFrame {
 typedef enum LispProcessState {
     LISP_FREE, LISP_READY, LISP_RUNNING, LISP_WAIT_JOIN, LISP_WAIT_TIME, LISP_WAIT_DEBUG,
     LISP_WAIT_CONSOLE, LISP_DONE, LISP_WAIT_EVENT
-#if __CONS32_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
+#if __AEVUM_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
     , LISP_WAIT_EDGE, LISP_WAIT_SOUND
 #endif
 } LispProcessState;

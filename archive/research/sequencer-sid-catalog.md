@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# SID-style effect catalog timing on CONS-32
+# SID-style effect catalog timing on ÆVUM
 
 The packaged library committed all 396 eligible changes in its seven admitted
 cases one or two guest edges after target. The matched CPU stores took
@@ -29,7 +29,7 @@ vibrato has an approximately 60 Hz update interval. A 200 Hz vibrato runs
 with an immediate five-millisecond interval and again after an added
 20 ms initial hold. Glide, pulse width and tremolo take a 50 Hz step or
 quarter cycle. Tone-to-noise percussion contains a tonal start, a waveform
-change while gated, and a release. These are CONS-32 timings at 16 MHz.
+change while gated, and a release. These are ÆVUM timings at 16 MHz.
 
 Catalog construction and each clip's setup are measured separately from
 per-deadline handling. A scalar trace records every expected full-word
@@ -41,7 +41,7 @@ invalidate the run. Initial service includes all work inside the first
 subsequent calls. The measured capture interval is identical within each
 pair. Native dispatch work, wait calls, device writes, lookup and cleanup
 also contribute to whole-machine retired microwords. Those counts are from
-CONS-32 and use no historical CPU cycle conversion.
+ÆVUM and use no historical CPU cycle conversion.
 
 ## Results
 
@@ -104,7 +104,7 @@ repository root. An optional case name after the output directory runs one
 pair for focused reproduction.
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/libsnd.o build/kernel.c32n build/system.img
 python3 tests/benchmarks/sequencer-sid.py build/sequencer-sid
 cmp build/sequencer-sid/summary.tsv archive/research/sequencer-sid-catalog.tsv

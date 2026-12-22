@@ -464,7 +464,7 @@ def check_carve(machine):
 
 def main():
     mcp, kernel, disk = sys.argv[1:]
-    with tempfile.TemporaryDirectory(prefix="cons32-railball-") as temp:
+    with tempfile.TemporaryDirectory(prefix="aevum-railball-") as temp:
         image = shutil.copyfile(disk, Path(temp) / "work.img")
         with Machine(mcp, kernel, image) as machine:
             launch(machine)

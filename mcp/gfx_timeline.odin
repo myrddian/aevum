@@ -9,8 +9,8 @@ package mcp
 import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // gfx_timeline and gfx_timeline_detail (frame timeline plan, rulings F15 to F21): the modelled
 // Graphics V2 frame as a list of events and, for one event, its spans. Both read device state

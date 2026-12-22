@@ -21,16 +21,16 @@ static void inquiry(uint32_t target, uint8_t allocation)
 /* Holes, widths, directions, values and the readback of an idle adapter. */
 void registers(void)
 {
-    transact(CONS32_BUS_READ, DISK + 0x230, 0, 15);
-    transact(CONS32_BUS_WRITE, DISK + 0x230, 1, 15);
-    transact(CONS32_BUS_READ, DISK + 0xffc, 0, 15);
+    transact(AEVUM_BUS_READ, DISK + 0x230, 0, 15);
+    transact(AEVUM_BUS_WRITE, DISK + 0x230, 1, 15);
+    transact(AEVUM_BUS_READ, DISK + 0xffc, 0, 15);
     for (uint32_t address = TARGET; address <= RESIDUE; address += 4) {
         get(address);
     }
-    transact(CONS32_BUS_READ, TARGET, 0, 3);
-    transact(CONS32_BUS_WRITE, CDB0, 0x12, 1);
-    transact(CONS32_BUS_WRITE, ISSUE, 1, 14);
-    transact(CONS32_BUS_READ, STATE, 0, 12);
+    transact(AEVUM_BUS_READ, TARGET, 0, 3);
+    transact(AEVUM_BUS_WRITE, CDB0, 0x12, 1);
+    transact(AEVUM_BUS_WRITE, ISSUE, 1, 14);
+    transact(AEVUM_BUS_READ, STATE, 0, 12);
     put(STATE, 0);
     put(STATUS, 0);
     put(RESIDUE, 0);
@@ -122,7 +122,7 @@ static void read_blocks(void)
     put(ISSUE, 1);
     put(V9_LBA, 3);
     put(V9_COMMAND, 0);
-    transact(CONS32_BUS_WRITE, DISK + 8, 0xdeadbeef, 6);
+    transact(AEVUM_BUS_WRITE, DISK + 8, 0xdeadbeef, 6);
     get(DISK + 8);
     put(ISSUE, 2);
     get(STATE);

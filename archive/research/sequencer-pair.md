@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Two lists sharing a sequencer under CPU load
 
-13 December 2026 · CONS-32 at `3ead7400` plus the local experiment.
+13 December 2026 · ÆVUM at `3ead7400` plus the local experiment.
 Run `PATH="/usr/bin:$PATH" make bench-seq-pair bench-seq-load` from the repository root.
 [Model](../../tests/benchmarks/seqpair/pair.c) · [CPU and sound replay](../../tests/benchmarks/seqpair/reference.c)
 · [Contention cases](../../tests/benchmarks/seqpair/main.c) · [State search](../../tests/benchmarks/seqpair/search.c)
@@ -284,10 +284,10 @@ A retained transaction continues normally under all three policies.
 
 ### Physical refresh opportunities
 
-The [compact controller](../../fpga/memory/cons32_sdram.sv) alternates
+The [compact controller](../../fpga/memory/aevum_sdram.sv) alternates
 two SDRAM chips. It seeks a free slot at phase 5 or 6 once its own
 six-bit age reaches 54. A first RAM read has precedence. The
-[MiSTer connection](../../fpga/mister/cons32_machine.sv) supplies
+[MiSTer connection](../../fpga/mister/aevum_machine.sv) supplies
 external bus age, so a replacement read can keep presenting age zero.
 The guest v9 counter and this physical scheduler have different deadlines.
 
@@ -322,8 +322,8 @@ stock cancellation**, keeping the list traffic fixed.
 | FLUX affine | −70 | 0 | +7,420 | 0 |
 | FLUX tunnel | −44 | 0 | +5,371 | −21,862 (−1.27%) |
 
-**Resource estimate.** The [bus](../../fpga/processor/cons32_bus.sv)
-already knows ownership, READY and cancellation. The [CPU](../../fpga/processor/cons32_cpu.sv)
+**Resource estimate.** The [bus](../../fpga/processor/aevum_bus.sv)
+already knows ownership, READY and cancellation. The [CPU](../../fpga/processor/aevum_cpu.sv)
 already gates prefetch. Relative to a v9 arbiter with deadline detection,
 guard 1 adds control gating, guard 3 adds a single history bit and a
 qualification of the prefetch enable. The shared P=16 timer needs four

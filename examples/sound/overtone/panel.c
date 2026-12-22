@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "overtone.h"
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 static struct {
     uint32_t palette[256];
@@ -11,12 +11,12 @@ static struct {
 static CoreView back, sheet;
 static CoreFrame frame;
 
-Cons32DeviceStatus panel_init(void)
+AevumDeviceStatus panel_init(void)
 {
     CoreResource asset;
     CoreSurface surface = {0, 640, 720, 640, 8, CORE_VRAM, 0, 0};
     if (FileRead("/DEMO/PANEL.DAT", (uint8_t *)&art, sizeof(art)) != sizeof(art)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     TRY(core_backbuffer(ctx, CORE_RASTER_BACK, &back));
     TRY(core_alloc(ctx, CORE_VRAM, sizeof(art.pixels), 0, &asset));
@@ -25,19 +25,19 @@ Cons32DeviceStatus panel_init(void)
     return core_palette(ctx, 0, 0, art.palette, 256);
 }
 
-static Cons32DeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
+static AevumDeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
 {
     CoreRect rect = {sx, sy, w, h};
     return draw_copy(&frame, back, x, y, sheet, rect, 0);
 }
 
-static Cons32DeviceStatus fill(int x, int y, int w, int h, int c)
+static AevumDeviceStatus fill(int x, int y, int w, int h, int c)
 {
     CoreRect rect = {x, y, w, h};
     return draw_fill(&frame, back, rect, c, 0);
 }
 
-static Cons32DeviceStatus score(void)
+static AevumDeviceStatus score(void)
 {
     int bar = synth.step < 0 ? 0 : synth.step / 16;
     int pos = synth.step & 15;
@@ -62,10 +62,10 @@ static Cons32DeviceStatus score(void)
     if (synth.running) {
         TRY(fill(83+33*pos, 182, 30, 9, pos < 14 ? 6 : 3));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus keyboard(void)
+static AevumDeviceStatus keyboard(void)
 {
     static const int offset[12] = {0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12};
     for (int v = 4; v < 8; v++) {
@@ -77,11 +77,11 @@ static Cons32DeviceStatus keyboard(void)
             TRY(fill(x-16, y, 32, 5, dx & 1 ? 7 : 10));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* The contour is schematic. The sliders use a quadratic time scale. */
-static Cons32DeviceStatus contour(void)
+static AevumDeviceStatus contour(void)
 {
     int peak = 121 + 2*synth.level[ATTACK];
     int hold = peak + 6 + 2*synth.level[DECAY];
@@ -93,7 +93,7 @@ static Cons32DeviceStatus contour(void)
     return draw_line(&frame, back, 214, y, end, 249, 8, 0);
 }
 
-Cons32DeviceStatus present(void)
+AevumDeviceStatus present(void)
 {
     CoreFence fence;
     TRY(core_begin(ctx, &frame));

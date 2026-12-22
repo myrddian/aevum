@@ -9,7 +9,7 @@ package mcp
 import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // glyph_read (ADR 0030 §5): a rectangle of the glyph map as text and raw cells, so tests can read
 // a GUI screen drawn on the glyph plane. It reads device state only and never advances clocks.

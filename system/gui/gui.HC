@@ -12,7 +12,7 @@
 // one log line per event, which MCP console_cells 1 reads, and takes the keyboard and the pointer.
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
-#include "../include/cons32_block.h"
+#include "../include/aevum_block.h"
 static Bool glyph_activity;
 #ifdef GUI_V2
 #include "display_v2.HC"
@@ -334,7 +334,7 @@ I32 main()
 
 #ifdef GUI_V2
     // The desktop sizes its initial console before opening the display.
-    compact_display = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    compact_display = (*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
 #endif
     // The service port comes first: the boot shell's TERM opens its window through it.
     ServiceStart();

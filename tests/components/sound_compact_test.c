@@ -19,15 +19,15 @@ enum compact_bits { INTERPOLATE = 16, PING = 32, LOOP = 64 };
 
 static void refused(uint8_t *state, uint32_t address, uint32_t data, uint32_t lanes, uint64_t why)
 {
-    uint64_t result = cons32_devices_bus_profile(state, CONS32_BUS_WRITE, address, data, lanes,
-                                                  CONS32_BUS_PROFILE_V5_1);
-    assert(result == (CONS32_BUS_READY | CONS32_BUS_REFUSED | (why << CONS32_BUS_REFUSAL_SHIFT)));
+    uint64_t result = aevum_devices_bus_profile(state, AEVUM_BUS_WRITE, address, data, lanes,
+                                                  AEVUM_BUS_PROFILE_V5_1);
+    assert(result == (AEVUM_BUS_READY | AEVUM_BUS_REFUSED | (why << AEVUM_BUS_REFUSAL_SHIFT)));
 }
 
 static void compact_port(uint8_t *state)
 {
     uint32_t value;
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     set_word(state, SRAM_ADDR, 0x3ffffc);
     set_word(state, SRAM_DATA, 0x12342000);
     expect_word(state, SRAM_ADDR, 0);
@@ -37,35 +37,35 @@ static void compact_port(uint8_t *state)
     set_word(state, SRAM_ADDR, 0x3ffffc);
     expect_word(state, SRAM_DATA, 0x12342000);
     expect_word(state, SRAM_ADDR, 0);
-    refused(state, SRAM_ADDR, 0x400000, 15, CONS32_REFUSAL_VALUE);
-    refused(state, SRAM_ADDR, 2, 15, CONS32_REFUSAL_VALUE);
-    refused(state, SRAM_DATA, 42, 3, CONS32_REFUSAL_WIDTH);
+    refused(state, SRAM_ADDR, 0x400000, 15, AEVUM_REFUSAL_VALUE);
+    refused(state, SRAM_ADDR, 2, 15, AEVUM_REFUSAL_VALUE);
+    refused(state, SRAM_DATA, 42, 3, AEVUM_REFUSAL_WIDTH);
     expect_word(state, SRAM_ADDR, 0);
     set_word(state, SRAM_ADDR, 0x3ffffc);
-    assert(cons32_sound_peek(state, 4, &value) && value == 0x12342000);
+    assert(aevum_sound_peek(state, 4, &value) && value == 0x12342000);
     expect_word(state, SRAM_ADDR, 0x3ffffc);
     expect_word(state, SRAM_DATA, 0x12342000);
     expect_word(state, SRAM_ADDR, 0);
     uint32_t ch = CHANNEL(11);
     assert(read_word(state, ch + 12) == FAILURE);
-    assert(!cons32_sound_peek(state, ch + 12 - SOUND_BASE, &value));
-    refused(state, ch + 12, 0, 1, CONS32_REFUSAL_WIDTH);
-    refused(state, ch + PHASE, 0, 15, CONS32_REFUSAL_DIRECTION);
-    refused(state, ch + CH_POSITION, 0, 15, CONS32_REFUSAL_DIRECTION);
-    refused(state, ch + CH_RATE, 0x80001, 15, CONS32_REFUSAL_VALUE);
-    refused(state, ch + CH_CONTROL, LOOP | CH_PLAY, 15, CONS32_REFUSAL_VALUE);
-    refused(state, ch + SWAP, 3, 15, CONS32_REFUSAL_VALUE);
+    assert(!aevum_sound_peek(state, ch + 12 - SOUND_BASE, &value));
+    refused(state, ch + 12, 0, 1, AEVUM_REFUSAL_WIDTH);
+    refused(state, ch + PHASE, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    refused(state, ch + CH_POSITION, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    refused(state, ch + CH_RATE, 0x80001, 15, AEVUM_REFUSAL_VALUE);
+    refused(state, ch + CH_CONTROL, LOOP | CH_PLAY, 15, AEVUM_REFUSAL_VALUE);
+    refused(state, ch + SWAP, 3, 15, AEVUM_REFUSAL_VALUE);
     set_word(state, ch + LAST, 0x200000);
-    refused(state, ch + CH_CONTROL, CH_PCM16 | CH_PLAY, 15, CONS32_REFUSAL_VALUE);
+    refused(state, ch + CH_CONTROL, CH_PCM16 | CH_PLAY, 15, AEVUM_REFUSAL_VALUE);
     set_word(state, VOICE(7) + V_FREQ, 0xffffff);
     expect_word(state, VOICE(7) + V_FREQ, 0xffffff);
-    refused(state, VOICE(7) + V_ENV, 1, 15, CONS32_REFUSAL_DIRECTION);
-    assert(cons32_devices_valid(state));
+    refused(state, VOICE(7) + V_ENV, 1, 15, AEVUM_REFUSAL_DIRECTION);
+    assert(aevum_devices_valid(state));
 }
 
 static void compact_playback(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     uint32_t ch = CHANNEL(11);
     expect_word(state, ch + LAST, 0);
     set_word(state, IRQ_ENABLE_REG, SOUND_IRQ);
@@ -78,31 +78,31 @@ static void compact_playback(uint8_t *state)
     set_word(state, ch + CH_RATE, 0x8000);
     set_word(state, ch + CH_VOLUME, 128);
     set_word(state, ch + CH_CONTROL, CH_PLAY | CH_PCM16 | CH_IRQ | INTERPOLATE);
-    refused(state, ch + CURRENT, 1, 15, CONS32_REFUSAL_VALUE);
+    refused(state, ch + CURRENT, 1, 15, AEVUM_REFUSAL_VALUE);
     expect_frame(state, 0, 0);
     expect_word(state, ch + PHASE, 0x8000);
     expect_frame(state, 4080, 0);
     expect_word(state, ch + CH_POSITION, 0x1fffff);
     expect_word(state, ch + CURRENT, 0x1fffff);
     expect_frame(state, 0, 0);
-    assert(!cons32_devices_irq(state));
+    assert(!aevum_devices_irq(state));
     expect_frame(state, -4080, 0);
     expect_word(state, ch + CH_CONTROL, CH_PCM16 | CH_IRQ | INTERPOLATE);
     expect_word(state, SOUND_STATUS_REG, 0x800);
-    assert(cons32_devices_irq(state));
+    assert(aevum_devices_irq(state));
     set_word(state, IRQ_ACK_REG, SOUND_IRQ);
     expect_frame(state, -4080, 0);
-    assert(!cons32_devices_irq(state));
+    assert(!aevum_devices_irq(state));
     expect_word(state, SOUND_STATUS_REG, 0x800);
     set_word(state, SOUND_STATUS_REG, 0x800);
     expect_word(state, SOUND_STATUS_REG, 0);
     expect_frame(state, 0, 0);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 static void compact_boundaries(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     uint32_t ch = CHANNEL(0);
     set_word(state, ch + LAST, 7);
     set_word(state, ch + CURRENT, 6);
@@ -118,10 +118,10 @@ static void compact_boundaries(uint8_t *state)
     set_word(state, ch + NEXT_FIRST, 20);
     set_word(state, ch + NEXT_LAST, 27);
     set_word(state, ch + NEXT_POS, 21);
-    refused(state, ch + SWAP, 2, 15, CONS32_REFUSAL_VALUE);
+    refused(state, ch + SWAP, 2, 15, AEVUM_REFUSAL_VALUE);
     set_word(state, ch + NEXT_POS, 16);
     set_word(state, ch + SWAP, 2);
-    refused(state, ch + NEXT_LAST, 42, 15, CONS32_REFUSAL_VALUE);
+    refused(state, ch + NEXT_LAST, 42, 15, AEVUM_REFUSAL_VALUE);
     tick_frames(state, 2, 1);
     expect_word(state, ch + CURRENT, 18);
     expect_word(state, ch + FIRST, 20);
@@ -131,14 +131,14 @@ static void compact_boundaries(uint8_t *state)
     tick_frames(state, 3, 2);
     expect_word(state, ch + CURRENT, 27);
     expect_word(state, ch + CH_CONTROL, PING);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 static void compact_ramp(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     uint32_t ch = CHANNEL(8);
-    refused(state, ch + RCTL, 1, 15, CONS32_REFUSAL_VALUE);
+    refused(state, ch + RCTL, 1, 15, AEVUM_REFUSAL_VALUE);
     set_word(state, ch + CH_CONTROL, CH_PLAY);
     set_word(state, ch + RAMP, 0x01050c04);
     set_word(state, ch + RCTL, 29);
@@ -157,12 +157,12 @@ static void compact_ramp(uint8_t *state)
     expect_word(state, ch + CH_VOLUME, 7);
     set_word(state, ch + CH_VOLUME, 100);
     expect_word(state, ch + RCTL, 30);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 static void program_mixer(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     for (uint32_t i = 0; i < 256; i++) {
         set_word(state, SRAM_DATA, UINT32_C(0xac128679) + UINT32_C(0x734398bd) * i);
     }
@@ -208,7 +208,7 @@ static void program_mixer(uint8_t *state)
     }
 }
 
-/* Verilated fpga/sound/compact/cons32_audio_endpoint.sv with aux_word i returning
+/* Verilated fpga/sound/compact/aevum_audio_endpoint.sv with aux_word i returning
  * 0xac128679 + 0x734398bd * i. Capture outputs 300 clocks after each tick, when
  * every row has retired. Hash each signed output as a sign-extended 32-bit word. */
 static void compact_mix_trace(uint8_t *state)
@@ -229,16 +229,16 @@ static void compact_mix_trace(uint8_t *state)
         }
     }
     assert(hash == UINT32_C(0xa7288209));
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
 }
 
 void test_sound_compact(void)
 {
-    uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_COMPACT, 0x10000, 0x4000, 0x8000, 0x1000000);
+    uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_COMPACT, 0x10000, 0x4000, 0x8000, 0x1000000);
     assert(bytes != 0);
     uint8_t *state = calloc(bytes, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, bytes, CONS32_GRAPHICS_COMPACT, 0x10000, 0x4000,
+    assert(aevum_devices_configure(state, bytes, AEVUM_GRAPHICS_COMPACT, 0x10000, 0x4000,
                                     0x8000, 0x1000000) == bytes);
     compact_port(state);
     compact_playback(state);

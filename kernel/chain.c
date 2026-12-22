@@ -78,7 +78,7 @@ static int32_t read_cluster(uint32_t cluster, uint8_t *out, uint32_t count, uint
     if (!fat_is_data(cluster)) {
         return KERR_CORRUPT;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (direct && count == SECTOR_BYTES && ((uint32_t)out & 3u) == 0) {
         return disk_read_file(cluster, out);
     }

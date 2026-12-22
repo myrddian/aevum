@@ -12,7 +12,7 @@
 #include "list_video.h"
 
 #define TEXT_BASE UINT32_C(0xf0057000)
-#define TEXT_BYTES (CONS32_TEXT_COLUMNS * UINT32_C(2))
+#define TEXT_BYTES (AEVUM_TEXT_COLUMNS * UINT32_C(2))
 #define GLYPH_BYTES UINT32_C(512)
 #define TEXT_MODE_ADDRESS UINT32_C(0xf0056000)
 
@@ -35,12 +35,12 @@ static bool row_at(uint32_t target, uint32_t base, uint32_t bytes, uint32_t rows
 
 static bool glyph_target(uint32_t target)
 {
-    return row_at(target, CONS32_GLYPH_MAP_BASE, GLYPH_BYTES, 96);
+    return row_at(target, AEVUM_GLYPH_MAP_BASE, GLYPH_BYTES, 96);
 }
 
 static uint32_t row_bytes(uint32_t target)
 {
-    if (row_at(target, TEXT_BASE, TEXT_BYTES, CONS32_TEXT_ROWS)) {
+    if (row_at(target, TEXT_BASE, TEXT_BYTES, AEVUM_TEXT_ROWS)) {
         return TEXT_BYTES;
     }
     return glyph_target(target) ? GLYPH_BYTES : 0;
@@ -95,7 +95,7 @@ uint64_t list_console_start(ListEngine *engine, const uint8_t *devices, uint32_t
                                 job->config.data_bytes / 4, 0},
         .system_kind = LIST_SYSTEM_CONSOLE,
     };
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 bool list_console_descriptor_valid(const ListChannel *job)
@@ -116,14 +116,14 @@ bool list_console_glyph_claimed(const ListEngine *engine)
 
 static bool configuration_locked(bool glyph, uint32_t address, uint32_t value)
 {
-    if (address == CONS32_VIDEO_BASE + 0x010) {
+    if (address == AEVUM_VIDEO_BASE + 0x010) {
         return value <= 1;
     }
     if (!glyph) {
         return address == TEXT_MODE_ADDRESS && value < TEXT_MODES;
     }
-    return (address >= CONS32_VIDEO_BASE + 0x0f0 && address <= CONS32_VIDEO_BASE + 0x0f8) ||
-           (address == CONS32_VIDEO_BASE + VIDEO_DISPLAY_COPPER_REG && value <= 3 && (value & 1u));
+    return (address >= AEVUM_VIDEO_BASE + 0x0f0 && address <= AEVUM_VIDEO_BASE + 0x0f8) ||
+           (address == AEVUM_VIDEO_BASE + VIDEO_DISPLAY_COPPER_REG && value <= 3 && (value & 1u));
 }
 
 /* A zero reply passes through to the ordinary access on this completion edge. */
@@ -149,7 +149,7 @@ uint64_t list_console_guard(ListEngine *engine, uint32_t address, uint32_t value
                    : BUS_FAILURE;
     }
     bool glyph = glyph_target(job->config.system_target);
-    if (request == 0 && glyph && address == CONS32_VIDEO_BASE + VIDEO_GRAPHICS_RELEASE_REG &&
+    if (request == 0 && glyph && address == AEVUM_VIDEO_BASE + VIDEO_GRAPHICS_RELEASE_REG &&
         value == 1 && lanes == 15) {
         list_terminal(engine, owner - 1, LIST_CANCELLED, 0, 0);
         return 0;

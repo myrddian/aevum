@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -145,9 +145,9 @@ static bool run(bool list, bool memory, uint32_t count)
     }
     TILES[count] = GUARD;
     RESULT[STATE] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    (void)*CONS32_MAILBOX_RECEIVE;
+    (void)*AEVUM_MAILBOX_RECEIVE;
     RESULT[STATE] = RUNNING;
     uint32_t before = TimeEdges();
     uint32_t target = before + LEAD;

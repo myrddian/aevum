@@ -23,7 +23,7 @@ uint64_t gfx2_commit_write(uint8_t *state, uint32_t value)
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_VALIDATING);
     gfx2_word_write(state, GFX2_COPY_WINDOW, 0);
     gfx2_word_write(state, GFX2_RELEASE_IN_WINDOW, 0);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* Inside the window a working-bank access takes two wait edges, COMMIT is refused Busy and

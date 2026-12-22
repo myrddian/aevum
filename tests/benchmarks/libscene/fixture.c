@@ -6,7 +6,7 @@
 
 #include "bench.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 Art art;
 World world;
@@ -49,7 +49,7 @@ static int32_t measure(uint32_t moving, uint32_t frames, bool verify)
     uint32_t fence, edges = 0, cost = 0, peak = 0;
     REQUIRE(!bench_draw(0, &fence));
     OK(bench_wait(fence, false));
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     for (uint32_t i = 0; i < frames; i++) {
         advance(moving);
         uint32_t start = TimeEdges();
@@ -60,9 +60,9 @@ static int32_t measure(uint32_t moving, uint32_t frames, bool verify)
             peak = elapsed;
         }
         OK(bench_wait(fence, false));
-        cost += *CONS32_GFX2_FRAME_COST;
+        cost += *AEVUM_GFX2_FRAME_COST;
     }
-    uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
+    uint32_t blanks = *AEVUM_VIDEO_FRAME - blank;
     OK(bench_wait(fence, true));
     Print("sc row %u %u %u %u %u %u\n", moving, frames, edges / frames, peak, cost / frames,
           blanks);

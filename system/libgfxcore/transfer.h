@@ -28,12 +28,12 @@ typedef struct {
     uint32_t edges, bytes;
 } GcTransfer;
 
-Cons32DeviceStatus gc_record_transfer(uint32_t op, CoreView dst, CoreView src, GcTransfer *t);
+AevumDeviceStatus gc_record_transfer(uint32_t op, CoreView dst, CoreView src, GcTransfer *t);
 uint32_t gc_transfers(uint32_t offset, uint32_t stride, uint32_t width, uint32_t height);
-Cons32DeviceStatus gc_rectangle(CoreFrame *frame, const GcRectangle *r);
-Cons32DeviceStatus gc_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
+AevumDeviceStatus gc_rectangle(CoreFrame *frame, const GcRectangle *r);
+AevumDeviceStatus gc_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
                              CoreRect rect, CoreInk ink);
-Cons32DeviceStatus gc_line(CoreView dst, uint32_t start, uint32_t end, uint32_t color,
+AevumDeviceStatus gc_line(CoreView dst, uint32_t start, uint32_t end, uint32_t color,
                            uint32_t logic, uint32_t steps, uint32_t drawn);
 
 #endif

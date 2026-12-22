@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 
 #include "heap.h"
 
@@ -22,9 +22,9 @@ static bool measure_cycle(void)
     for (uint32_t i = 0; i < 60000u; i++) {
         LispGCPhase phase = world.heap->gc.phase;
         __builtin_di();
-        uint32_t before = *CONS32_TIMER_REMAINING(TIMER);
+        uint32_t before = *AEVUM_TIMER_REMAINING(TIMER);
         bool active = lisp_gc_slice(&world);
-        uint32_t edges = before - *CONS32_TIMER_REMAINING(TIMER);
+        uint32_t edges = before - *AEVUM_TIMER_REMAINING(TIMER);
         __builtin_ei();
         if (edges > max_edges[phase]) {
             max_edges[phase] = edges;
@@ -68,7 +68,7 @@ int main(void)
 
     /* Each full-sized child occupies a different arena and introduces a fresh gray path. */
     align_children(fields, children, 0);
-    *CONS32_TIMER_PERIOD(TIMER) = 0x7fffffffu;
+    *AEVUM_TIMER_PERIOD(TIMER) = 0x7fffffffu;
     if (!lisp_root_push(&world, roots, 4) || !measure_cycle()) {
         return 4;
     }
@@ -82,12 +82,12 @@ int main(void)
             return 6;
         }
     }
-    *CONS32_TIMER_PERIOD(TIMER) = 0;
+    *AEVUM_TIMER_PERIOD(TIMER) = 0;
     Print("Lisp GC dense root %u and mark %u edges.\n", max_edges[GC_ROOTS], max_edges[GC_MARK]);
     if (max_edges[GC_ROOTS] > MAX_SLICE_EDGES || max_edges[GC_MARK] > MAX_SLICE_EDGES) {
         return 7;
     }
-    cons32_puts("Lisp collector bounded fresh header bursts.\n");
+    aevum_puts("Lisp collector bounded fresh header bursts.\n");
     return 0;
 }
 

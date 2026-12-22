@@ -18,7 +18,7 @@
 
 static int32_t call_putc(const uint32_t *a)
 {
-    cons32_putc((int)a[0]);
+    aevum_putc((int)a[0]);
     return 0;
 }
 
@@ -30,18 +30,18 @@ static int32_t call_puts(const uint32_t *a)
     int32_t length;
 
     while ((length = user_string_in(chunk, va, STRING_CHUNK)) == (int32_t)STRING_CHUNK) {
-        cons32_puts(chunk);
+        aevum_puts(chunk);
         va += STRING_CHUNK - 1u;
     }
     if (length > 0) {
-        cons32_puts(chunk);
+        aevum_puts(chunk);
     }
     return 0;
 }
 
 static int32_t call_set_attr(const uint32_t *a)
 {
-    cons32_set_attr((uint8_t)a[0]);
+    aevum_set_attr((uint8_t)a[0]);
     return 0;
 }
 
@@ -214,9 +214,9 @@ static int32_t call_pointer(const uint32_t *a)
 }
 
 static const PService services[] = {
-    { &cons32_putc, 1, true, false, &call_putc },
-    { &cons32_puts, 1, true, false, &call_puts },
-    { &cons32_set_attr, 1, true, false, &call_set_attr },
+    { &aevum_putc, 1, true, false, &call_putc },
+    { &aevum_puts, 1, true, false, &call_puts },
+    { &aevum_set_attr, 1, true, false, &call_set_attr },
     { &TaskExit, 1, true, false, &call_exit },
     { &TaskYield, 0, true, false, &call_yield },
     { &TaskSleep, 1, true, false, &call_sleep },

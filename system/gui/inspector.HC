@@ -34,7 +34,7 @@ static U0 InspectDraw(class Theme *t)
     class DeskObject *p = o->error ? o : &objects[o->resolved];
     U8 *target = o->error ? (U8 *)"" : p->target;
     RowClear(t->icon_back, t->icon);
-    RowText(2, "CONS-32   /   OBJECT INSPECTOR", t->icon_back, t->icon, false);
+    RowText(2, "AEVUM   /   OBJECT INSPECTOR", t->icon_back, t->icon, false);
     RowText(72, "Esc  [Close]", t->icon_back, t->icon, false);
     ScreenCells(INSPECT_X, INSPECT_Y, chrome_row, INSPECT_W);
     InspectLine(t, 1, "", "");

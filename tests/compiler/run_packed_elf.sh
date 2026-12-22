@@ -61,7 +61,7 @@ second=$(read_word "$scratch/probe.o" "$((rel_text + 8))")
 [ "$(($(read_word "$scratch/probe.o" "$((rel_text + 4))") % 256))" -eq 2 ]
 [ "$(($(read_word "$scratch/probe.o" "$((rel_data + 4))") % 256))" -eq 1 ]
 
-"$ld" --nostdlib --export memset --export cons32_heap_init --export cons32_console_init \
+"$ld" --nostdlib --export memset --export aevum_heap_init --export aevum_console_init \
     -o "$scratch/merged.o" "$scratch/probe.o" "$scratch/runtime.o"
 "$elflink" -base 00100000 -o "$scratch/merged.c32n" "$scratch/merged.o"
 "$elflink" -base 00100000 -o "$scratch/linked.c32n" "$scratch/probe.o" "$scratch/runtime.o"

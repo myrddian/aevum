@@ -7,8 +7,8 @@
 package main
 
 import "core:os"
-import "cons32:microcode"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import "aevum:simulator/machine"
 
 install_control_store :: proc(m: ^machine.Machine, path: string) {
 	data, err := os.read_entire_file(path, context.allocator)
