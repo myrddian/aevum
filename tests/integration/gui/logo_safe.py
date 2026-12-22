@@ -41,7 +41,7 @@ def saved(app, file):
         app.m.step(5_000_000)
     else:
         raise AssertionError("the disk stays busy")
-    copy = Path(f"{app.disk}.{file}")
+    copy = Path(f"{app.disk}.{Path(file).name}")
     subprocess.run(["build/aevum-disk", app.disk, "get", "/WORK/LOGO/" + file, copy], check=True)
     return copy.read_bytes()
 

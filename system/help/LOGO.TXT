@@ -5,6 +5,7 @@ You can also click the Logo icon on the desktop, or press F10 and enter
 LOGO. Do it again to return to your drawing. F11 switches panes.
 
 Type FD 100 and press Enter. Try REPEAT 4 [FD 60 RT 90].
+The line above Run tells which keys work now. Tab goes to the buttons.
 Up recalls your last command. CS clears the paper and returns home.
 
 F1 Book    F2 Editor    F3 Inspect    F4 History    F5 Run/Pause
@@ -16,12 +17,13 @@ Ctrl+T Learn           Try six drawings. Hint shows a clue, then code.
 
 Press Step with an empty prompt and editor to try the growing spiral.
 F6 steps through your code. Watch the yellow word and variable change.
-G means global. L means local. Click a name or use arrows for details.
+G means global. L means local. The arrows pick a name and show more of it.
 F3 shows the whole drawing. F5 continues. Stop then Back leaves the spiral.
 
 My work saves your picture and program automatically on the guest disk.
 Yellow means waiting, green means saved, red means the save failed.
-Choose New for fresh paper. Click a picture to continue it.
+Press Ctrl+G, then use the arrows and Enter to continue a picture.
+Tab goes to New there, for fresh paper.
 Practice in Learn has its own paper. Back returns to your drawing.
 
 History lets you keep a command in the editor.

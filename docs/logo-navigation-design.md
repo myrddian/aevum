@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Logo navigation and manual: design
 
-Status: approved by the owner on 23 December 2026, not built. Items marked *Claude's call* were not discussed with the owner.
+Status: approved by the owner on 23 December 2026 and built. [What changed](#what-changed-while-building) lists the differences, and the [Logo workspace specification](../spec/tools/logo-v1.md#buttons-and-keys) describes the result. Items marked *Claude's call* were not discussed with the owner.
 
 ## Intent
 
@@ -95,6 +95,18 @@ Chapters:
 14. For grown-ups: disks, files and limits
 
 A new page, `docs/guide/logo.md`, introduces Logo to readers of the repository and links to the manual instead of repeating it.
+
+## What changed while building
+
+- File, the Book choices and the questions are made of buttons only, so one is always outlined there and Esc leaves the screen.
+- The top bar stays drawn in a muted colour during a run instead of disappearing. Learn has no **Reset**, because **Retry** does the same and more.
+- In the word book, F5 and F6 run the child's own program. On a page with an example they run that example.
+- The Book choices have a fourth button, **Back**, for mouse users.
+- A third question protects a changed example: Esc, **Back** and Ctrl+Q ask **Cancel**, **Keep** or **Discard**. **Keep** then goes where **Back** goes. The desktop's close box cannot ask, so Logo saves the change in a recovery file.
+- Leaving an example of the manual returns to its page. A chapter that is opened again goes on at the page read last.
+- `SAVE` and `LOAD` are plain text in the manual, because they do not work on practice paper.
+- A page of the manual that is too long shows what fits, without its example.
+- `help` printed less than 4 KiB of a page. It now prints all of it, which `help logobook` needs.
 
 ## Not included
 

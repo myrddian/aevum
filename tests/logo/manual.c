@@ -95,10 +95,11 @@ static void drive_forever(void)
     cancel();
 }
 
-static void run_code(int number, const char *code, bool prompt)
+static void run_code(int number, const char *code, bool prompt, int angle)
 {
     fresh(world, world->space);
     reset_sheet();
+    page.t.angle = angle;
     changed = false;
     lines = sounds = labels = time_used = 0;
     key_count = 1;
@@ -121,7 +122,7 @@ static void run_code(int number, const char *code, bool prompt)
 
 static void run_example(int number, const char *code)
 {
-    run_code(number, code, false);
+    run_code(number, code, false, 0);
     assert(changed || sounds || labels || lines);
 }
 
@@ -264,7 +265,8 @@ static void every_offer(void)
             if (offer) {
                 assert(offer[-1] == '.' || offer[-1] == '?' || offer == s + 2);
                 *offer = 0;
-                run_code(i, offer + 5, true);
+                run_code(i, offer + 5, true, 0);
+                run_code(i, offer + 5, true, 90000); /* as an earlier line can leave the turtle */
                 offers++;
             }
             bool code_left = strpbrk(s, "\"") || (strchr(s, '[') && !strstr(s, "[ ]"));

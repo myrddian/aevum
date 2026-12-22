@@ -1214,7 +1214,7 @@ Doing things
 REPEAT: do a list many times. Try REPEAT 4 [FD 50 RT 90]
 REPCOUNT: which time it is, inside REPEAT.
 WHILE: go on while it is true.
-   Try WHILE [YCOR < 90] [FD 9]
+   Try HOME WHILE [YCOR < 90] [FD 9]
 FOREVER: go on until Esc. Try FOREVER [FD 5 RT 7]
 RUN: do what is in a list. Try RUN [FD 50]
 RUNRESULT: do a sum in a list. You get a list back.
@@ -1352,6 +1352,9 @@ NAME.PIC     a picture: 480 x 320 bytes, one a pixel
 DESK         My work, one .LWS file for each picture
 LEARN.DAT    how far your child got in Learn
 RECOVER1...  work that Logo saved after a problem
+
+If you close the window, a changed example goes to
+a RECOVER file too.
 
 A saved program is plain text of up to 32 KB.
 It has no variables and no lines from the prompt.

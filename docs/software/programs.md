@@ -47,7 +47,7 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
 | `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
-| `/SYS/HELP` | One help page per program, plus `INDEX.TXT` and `DEMOS.TXT` ([sources](../../system/help/)). |
+| `/SYS/HELP` | One help page per program, plus `INDEX.TXT`, `DEMOS.TXT` and the Logo manual `LOGOBOOK.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
@@ -174,7 +174,7 @@ With `TERM=ON` in `BOOT.CFG`, the default on the GUI images, the desktop opens i
 
 ### Logo
 
-`/BIN/LOGO` is a Logo interpreter with an animated turtle on a 480 × 320 paper, a book of illustrated examples, six challenges, an editor, a stepping debugger and a project gallery called My work ([logo-v1](../../spec/tools/logo-v1.md), language in [spec/lang/logo-v1.md](../../spec/lang/logo-v1.md)). From the console shell it runs full screen. In the GUI, the **Logo** object, `logo` in a shell or F10 `logo` opens it as a window. Work saves automatically to `/WORK/LOGO`.
+`/BIN/LOGO` is a Logo interpreter with an animated turtle on a 480 × 320 paper, a Book of illustrated examples with a manual and a word list, six challenges, an editor, a stepping debugger and a project gallery called My work ([logo-v1](../../spec/tools/logo-v1.md), language in [spec/lang/logo-v1.md](../../spec/lang/logo-v1.md)). From the console shell it runs full screen. In the GUI, the **Logo** object, `logo` in a shell or F10 `logo` opens it as a window. It works the same in both, and every screen can be used with the keyboard alone and shows its keys. Work saves automatically to `/WORK/LOGO`. Start with the [Logo guide](../guide/logo.md).
 
 ### MUSIC
 

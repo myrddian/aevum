@@ -5,10 +5,13 @@
 
 """Leave an example that was changed in Logo. Nothing may take the change away without asking."""
 
+from pathlib import Path
+import subprocess
+
 from logo import key
 from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, prompt, run_all, shows
 from logo_manual import F1, SAMPLE, open_manual, page
-from logo_safe import asks, saved, ways_out
+from logo_safe import OPEN, SAVE, asks, saved, ways_out
 from logo_tries import own_work
 from logo_walk import DRAFT, ENTER, ESC, F2, F4, F5, RIGHT, TAB, ctrl, press, walk
 
@@ -17,6 +20,7 @@ KEEP = "Keep your changed example?"
 QUESTION = ["Cancel changes nothing.", "Keep saves it in your program.", "Discard drops your changes."]
 KEPT = "Kept in your program. Press F2 to see it."
 CTRL_Q = ctrl(20)
+FULL = b"; full\n" * 4680  # 32,760 of the 32,768 bytes that a program can have
 
 
 def another_example_is_refused(app):
@@ -208,6 +212,41 @@ def works_as_the_manual_says(app):
     page(app, 0, 8)
 
 
+def fill_program(disk):
+    copy = Path(f"{disk}.full")
+    copy.write_bytes(FULL)
+    for args in (("mkdir", "/WORK/LOGO"), ("write", copy, "/WORK/LOGO/FULL.LGO")):
+        subprocess.run(["build/aevum-disk", disk, *args], check=True)
+
+
+def full_program_refuses_keep(app):
+    """Keep has no room for the changed example. It stays open, and the child's program as it was."""
+    press(app, ctrl(18), OPEN)
+    app.send(events=ENTER, clocks=25_000_000)
+    hint(app, EDITOR)
+    app.send(";")  # so that the program differs from its file until it is saved again
+    press(app, F2, EMPTY_PROMPT)
+    changes_example(app)
+    press(app, F2, EMPTY_PROMPT)
+    for answer in (letters("K"), TAB + ENTER):
+        asks(app, ESC, KEEP)
+        press(app, answer, EMPTY_PROMPT)
+        shows(app, 12, 368, "No space to keep this.", 0, 400)
+        shows(app, 244, 0, "Keep", 44, 124)  # still the example, with its change
+        press(app, F2, EDITOR)
+        app.send(events=END)
+        code(app, "FD 600", "BK 20")
+        press(app, F2, EMPTY_PROMPT)
+    asks(app, ESC, KEEP)
+    app.send(events=TAB + TAB)
+    press(app, ENTER, EMPTY_PROMPT)
+    shows(app, 416, 0, "Learn", 12, 64)
+    press(app, ctrl(22), SAVE)
+    app.send(events=ENTER, clocks=30_000_000)
+    hint(app, EMPTY_PROMPT)
+    assert saved(app, "FULL.LGO") == b";" + FULL
+
+
 def closed_window_keeps_the_change(app):
     """The desktop closes Logo's window without asking it, so the change goes to a recovery file."""
     changes_example(app)
@@ -231,7 +270,8 @@ TESTS = (
 )
 
 if __name__ == "__main__":
-    run_all(TESTS, desktop=((closed_window_keeps_the_change,),))
+    run_all(TESTS, ((fill_program, (full_program_refuses_keep,)),),
+            desktop=((closed_window_keeps_the_change,),))
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

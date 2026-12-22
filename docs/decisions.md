@@ -252,6 +252,9 @@ The kernel boots the session named in `BOOT.CFG` and falls back to SHELL, the lo
 ### LIBKIT sends draw commands
 LIBKIT records each drawing step as a list of commands (fill, copy, pixels, keyed pixels, style and text) and sends it to the GUI as gui.v1 request 17, `gui_draw`. The GUI copies the list before checking it and runs it on the GPU into the window's texture: fills and copies as GPU commands, pixels through a staging ring, and text batched into one PP band. Where it has no GPU path, such as a lent display or a lost image, it runs the same list in software into its copy of the window. A GUI that knows request 17 never refuses a list later. When it loses a window's image it posts an expose that cannot be lost, and the client redraws. A step longer than the 16 KiB command allocation is sent as several lists and composited only after the last, with at most 250 ms of hold. Since 19 December 2026 (owner), lists run on the GPU in every shown frame, desktop or tiled. A list-drawing tiled pane gets a texture at the next frame start, lists for hidden frames are dropped, and a frame shown again is exposed. A wheel notch in CREATE's code view fell from 15.0M to 2.83M cycles of latency, and TERM gets smooth text in a tile. Classic text is identical on both paths, but smooth text is thresholded in software. Nothing caps the VRAM that tiled textures take yet. See [libgui-v1](../spec/abi/libgui-v1.md).
 
+### One button list for each Logo screen
+Logo runs full screen without the GUI and in a desktop window, so it draws its own buttons and never needs LIBKIT, the desktop or a mouse (owner). One function, `list_controls`, gives the usable buttons of the current screen, and drawing, mouse clicks and Tab all read it. A new button goes into that list and nowhere else. Before, some buttons could only be used with a mouse. See [logo-v1](../spec/tools/logo-v1.md#buttons-and-keys).
+
 ## Compiler
 
 ### One compiler for C and HolyC32

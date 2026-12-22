@@ -15,6 +15,7 @@ How to use ÆVUM. For how it works, read the [hardware](../hardware/README.md) a
 | [Desktop and shell](desktop.md) | Windows, desktop objects, applications, the shell and file tools |
 | [CONS BASIC](basic.md) | A tour of the BASIC prompt, from a loop to a flying ship |
 | [Lisp](lisp.md) | The REPL, EMACS, graphics and sound modules, and saved worlds |
+| [Logo](logo.md) | Starting turtle graphics, its keys and manual, and saved work |
 | [Games and demos](games-and-demos.md) | What to run, and how to play Railball and Robo Maze |
 | [V2 graphics SDK](graphics-sdk.md) | Which graphics library to link, with tests and benches |
 | [Compiler options](compiler-options.md) | Every `aevumcc` option, the runtime and the console |
