@@ -102,6 +102,16 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
+# ClassParse, the GUI's class file parser, runs on the host, over the system's class files too.
+GUI_CLASS_FILES = $(sort $(wildcard system/classes/*.CLS))
+.PHONY: test-class-file
+test: test-class-file
+test-class-file: tests/integration/gui/class_file_test.c system/gui/class_file.HC \
+                 compiler/runtime/include/aevum_class.h $(GUI_CLASS_FILES)
+	mkdir -p build
+	$(CC) $(C17_FLAGS) -idirafter compiler/runtime/include -o build/class-file-test $<
+	build/class-file-test $(GUI_CLASS_FILES)
+
 # The drawlist library: a command format for drawing and its software executor. The test runs on the host.
 DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_run dl_draw dl_check
 DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
