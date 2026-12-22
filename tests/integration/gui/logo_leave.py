@@ -11,7 +11,7 @@ import subprocess
 from logo import key
 from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, prompt, run_all, shows
 from logo_manual import F1, SAMPLE, open_manual, page
-from logo_safe import OPEN, SAVE, asks, saved, ways_out
+from logo_safe import CANCEL, OPEN, SAVE, asks, ignores_other_keys, saved, ways_out
 from logo_tries import own_work
 from logo_walk import DRAFT, ENTER, ESC, F2, F4, F5, RIGHT, TAB, ctrl, press, walk
 
@@ -179,7 +179,8 @@ def asks_from_every_screen(app):
     asks(app, CTRL_Q, KEEP)  # asked again, it still goes back to the example
     press(app, ENTER, EMPTY_PROMPT)
     asks(app, ESC, KEEP)
-    press(app, F4, EMPTY_PROMPT)  # the key of Keep in an example gives the same answer as K
+    ignores_other_keys(app, CANCEL, KEEP)  # nor F4, which is Keep only outside the question
+    press(app, letters("K"), EMPTY_PROMPT)
     shows(app, 12, 368, KEPT, 0, 400)
 
 

@@ -132,9 +132,6 @@ static bool manual_action(int action)
     case ACT_EDIT_EXAMPLE:
         open_example(sample, LESSONS + page);
         return true;
-    case ACT_CHAPTERS:
-        open_list();
-        return true;
     default:
         return false;
     }

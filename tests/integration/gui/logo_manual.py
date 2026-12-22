@@ -21,7 +21,6 @@ LAST = "Left: turn back   Esc: back   Tab: buttons"
 WORDS = "Left, Right: turn page   Esc: back   Tab: buttons"
 PAGE = ["Prev goes back a page.", "Next turns the page."]
 TRY = "Try it runs this example."
-TOPICS = "Chapters lists every topic."
 CLOSE = "Back closes this page."
 
 
@@ -100,9 +99,9 @@ def walks_examples_and_words(app):
 
 def walks_pages(app):
     open_manual(app, 0)
-    walk_screen(app, TEXT, [PAGE[1], TOPICS, CLOSE] + BARS)
+    walk_screen(app, TEXT, [PAGE[1], CLOSE] + BARS)
     press(app, RIGHT, SAMPLE)
-    walk_screen(app, SAMPLE, PAGE + [TRY, TOPICS, CLOSE] + BARS)
+    walk_screen(app, SAMPLE, PAGE + [TRY, CLOSE] + BARS)
 
 
 def walks_last_page(app):
@@ -114,7 +113,7 @@ def walks_last_page(app):
     for number in range(pages - 1):
         page(app, 13, number)
         press(app, ENTER, LAST if number == pages - 2 else TEXT)
-    walk_screen(app, LAST, [PAGE[0], TOPICS, CLOSE] + BARS)
+    walk_screen(app, LAST, [PAGE[0], CLOSE] + BARS)
     for events in (ENTER, RIGHT, DOWN):  # there is nothing after it
         press(app, events, LAST)
         page(app, 13, pages - 1)
@@ -136,7 +135,7 @@ def goes_back_one_step(app):
             hint(app, line)
         open_manual(app, 0)
         page(app, 0, 0)
-        back(CHAPTERS, 3)
+        back(CHAPTERS, 2)
         chapter_list(app, 0)
         back(SHELF[0] + PRESS, 1)
         press(app, ENTER, SAMPLE)  # the examples, where Enter and the arrows do the same
@@ -220,7 +219,9 @@ def mouse_reads_too(app):
     page(app, 2, 1)
     app.click(40, 328)
     page(app, 2, 0)
-    app.click(290, 328)
+    app.click(290, 328)  # nothing is there
+    page(app, 2, 0)
+    app.click(438, 328)
     chapter_list(app, 2)
     app.click(438, 328)
     hint(app, SHELF[0] + PRESS)

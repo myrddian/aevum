@@ -165,6 +165,8 @@ void screen_now(Screen *out)
     shelf_screen(out);
     out->replacing = pending == REPLACE;
     out->keeping = pending == LEAVE_EXAMPLE;
+    out->answering = vm.waiting != 0;
+    out->one_key = vm.waiting == LETTER;
     out->paper_only = watch_hidden();
     out->last = last_challenge();
 }
@@ -288,7 +290,7 @@ void draw_controls(void)
         if (c->action == focus) {
             outline(c);
             strcpy(hint, c->hint);
-            strcat(hint, "   Enter: press   Esc: back");
+            strcat(hint, now.running ? "   Enter: press   Esc: stop" : "   Enter: press   Esc: back");
         }
     }
     text(12, 400, hint, 6, 1);

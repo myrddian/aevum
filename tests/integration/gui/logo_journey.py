@@ -3,7 +3,8 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Use Logo from its start to its end without a mouse, doing only what the screen and manual say."""
+"""Use Logo from its start to its end without a mouse, doing only what the screen and manual say.
+Of the key tests this one also runs on the V2 hardware's own display."""
 
 from logo import Logo, key
 from logo_keys import EDITOR, EMPTY_PROMPT, FONT, PRESS, hint, letters, pixels, run_all, shows
@@ -228,8 +229,8 @@ def desktop(machine, version):
         machine.tool("console_send", id=1, events=letters("GUI\n"))
     app = Logo(machine, "logo", fresh=False)
     app.window = True
-    app.base, app.x, app.y = (0, 256, 160) if version == "v2" else (240, 512, 32)
-    app.shells(3 if version == "v2" else 2)
+    app.base, app.x, app.y = (0, 256, 160) if version != "v1" else (240, 512, 32)
+    app.shells(3 if version != "v1" else 2)
     for _ in range(3):
         machine.step(50_000_000)
 
@@ -256,6 +257,8 @@ RUNS = (
     ("v2", "build/system-v2.img", shell),
     ("v1", "build/system-v1.img", desktop),
     ("v2", "build/default.img", desktop),
+    ("hardware", "build/system-v2.img", shell),
+    ("hardware", "build/default.img", desktop),
 )
 
 if __name__ == "__main__":

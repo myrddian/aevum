@@ -12,7 +12,11 @@ static void source_view(void)
 {
     Editor *e = &project->editor;
     text(12, 40, e->modified ? "Program *" : "Program", 11, 1);
-    text(228, 40, "F5 Run   Ctrl+S Save   F2 Paper", 7, 1);
+    if (trial) { /* Ctrl+S saves only the child's own program */
+        text(340, 40, "F5 Run   F2 Paper", 7, 1);
+    } else {
+        text(228, 40, "F5 Run   Ctrl+S Save   F2 Paper", 7, 1);
+    }
     int at = line_start(e->top), skip = left_column();
     int a = e->anchor < e->point ? e->anchor : e->point;
     int b = e->anchor + e->point - a;
@@ -43,7 +47,7 @@ static void source_view(void)
         }
         at++;
     }
-    text(12, 328, "Ctrl+A All   C Copy   V Paste   Z Undo   Y Redo", 6, 1);
+    text(12, 328, "Ctrl+A All   C Copy   X Cut   V Paste   Z Undo   Y Redo", 6, 1);
 }
 
 static void reference(void)
@@ -118,7 +122,6 @@ static void history_view(void)
         }
         text(20, 72 + (i - top) * 20, project->history[i], i == choice ? 10 : 7, 1);
     }
-    text(16, 322, "Up / Down    Enter Keep    Esc Back", 6, 1);
 }
 
 static void files_view(void)

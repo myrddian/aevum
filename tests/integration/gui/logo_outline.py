@@ -6,7 +6,7 @@
 """Press Logo's outlined buttons with Enter, letters and the mouse, full screen and in a window."""
 
 from logo import key
-from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, hint, outlined, run_all, shows
+from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, STOPS, hint, outlined, run_all, shows
 from logo_walk import (DRAFT, ENTER, ESC, F2, F5, F8, FILE, LEARN, PAUSE, RESET, RIGHT, RUN,
                        RUNNING, SPEED, STEP, STOP, TAB, ctrl, press, shifted)
 
@@ -40,9 +40,9 @@ def letter_returns_to_typing(app):
     shows(app, 32, 384, "FD 5", 0, 32)
     app.send(events=ESC)
     app.send("PRINT ASK [Name?]\n")
-    press(app, TAB, PAUSE + PRESS)
+    press(app, TAB, PAUSE + STOPS)
     app.send("Ada")
-    hint(app, RUNNING)
+    hint(app, "Type your answer   Enter: done   Esc: stop")
     shows(app, 32, 384, "Ada", 0, 24)
     app.send(events=ENTER)
     hint(app, EMPTY_PROMPT)
@@ -52,16 +52,12 @@ def letter_returns_to_typing(app):
 def outline_survives_a_run(app):
     app.send("FOREVER []")
     press(app, TAB, RUN + PRESS)
-    press(app, ENTER, PAUSE + PRESS)
-    press(app, ENTER, RUN + PRESS)
-    press(app, F5, PAUSE + PRESS)
+    press(app, ENTER, PAUSE + STOPS)
+    press(app, ENTER, RUN + STOPS)
+    press(app, F5, PAUSE + STOPS)
     app.send(events=TAB)
-    press(app, TAB, STOP + PRESS)
+    press(app, TAB, STOP + STOPS)
     outlined(app, 156, 416, 64, 32, "Stop", "Esc")
-    press(app, ESC, RUNNING)
-    app.send(events=TAB)
-    app.send(events=TAB)
-    press(app, TAB, STOP + PRESS)
     press(app, ENTER, DRAFT)  # nothing is left to stop
     press(app, F5, RUNNING)  # and Stop is not outlined again
     press(app, ESC, DRAFT)
@@ -78,7 +74,7 @@ def outline_survives_a_run(app):
     app.send(events=F5)
     app.send(events=TAB)
     app.send(events=TAB)
-    press(app, TAB, STOP + PRESS)
+    press(app, TAB, STOP + STOPS)
     for _ in range(4):
         app.m.step(40_000_000)
     hint(app, EMPTY_PROMPT)
@@ -89,6 +85,27 @@ def outline_survives_a_run(app):
     app.send(events=ENTER, clocks=25_000_000)
     hint(app, RUN + PRESS)
     shows(app, 32, 384, "", 0, 64, rows=(0, 14))  # the line above the cursor is empty
+    press(app, ESC, EMPTY_PROMPT)
+
+
+def escape_stops_with_an_outline(app):
+    """Esc ends the run first, whichever button is outlined, and only then leaves the buttons."""
+    app.send("FOREVER []")
+    for pause in (False, True):
+        for button, after in ((PAUSE, RUN + PRESS), (STEP, STEP + PRESS), (STOP, DRAFT)):
+            press(app, F5, RUNNING)
+            for line in (PAUSE, STEP, STOP):
+                press(app, TAB, line + STOPS)
+                if line == button:
+                    break
+            if pause:
+                press(app, F5, (RUN if button == PAUSE else button) + STOPS)
+            press(app, ESC, after)
+            shows(app, 12, 368, "Stopped. Your drawing is safe.", 0, 400)
+            shows(app, 156, 416, "", 0, 64)  # Stop has gone, so nothing runs
+            if after != DRAFT:
+                press(app, ESC, DRAFT)
+            shows(app, 32, 384, "FOREVER []", 0, 88, rows=(0, 14))
     press(app, ESC, EMPTY_PROMPT)
 
 
@@ -150,7 +167,7 @@ def mouse_uses_the_same_list(app):
 
 TESTS = (
     (mouse_uses_the_same_list, enter_presses_once, letter_returns_to_typing),
-    (editor_tab_does_not_indent, outline_survives_a_run),
+    (editor_tab_does_not_indent, outline_survives_a_run, escape_stops_with_an_outline),
 )
 
 if __name__ == "__main__":

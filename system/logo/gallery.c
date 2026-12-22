@@ -244,6 +244,9 @@ void gallery_open(void)
 void gallery_page(int step)
 {
     int pages = (count + PICTURES_PER_PAGE - 1) / PICTURES_PER_PAGE;
+    if (pages < 2) {
+        return;
+    }
     choice = (choice / PICTURES_PER_PAGE + pages + step) % pages * PICTURES_PER_PAGE;
     covers();
 }

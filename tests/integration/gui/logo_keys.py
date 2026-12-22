@@ -16,6 +16,7 @@ from logo import Logo, boot, key
 
 FONT = Path("build/font8x16.bin").read_bytes()
 PRESS = "   Enter: press   Esc: back"
+STOPS = "   Enter: press   Esc: stop"  # the same while a program runs or waits
 EMPTY_PROMPT = "Enter: draw it   Up: last line   Tab: buttons"
 EDITOR = "Type your program   F5: run   Esc: buttons"
 
@@ -168,6 +169,7 @@ def shows_panels(app):
     hint(app, EMPTY_PROMPT)
     app.send(events=key(61))
     hint(app, "Up, Down: choose   Enter: keep it   Tab: buttons")
+    shows(app, 8, 322, "", 0, 320)  # left of Keep all, nothing repeats the hint
     app.send(events=key(41))
     app.click(24, 12)
     hint(app, "Save your program to the disk." + PRESS)
@@ -193,6 +195,27 @@ def shows_panels(app):
     shows(app, 416, 16, "Ctrl+T", 8, 64)
 
 
+def shows_editor_keys(app):
+    """The editor names only the keys that work there. Ctrl+S needs the child's own program."""
+    own, practice = "F5 Run   Ctrl+S Save   F2 Paper", "F5 Run   F2 Paper"
+
+    def editor(keys):
+        app.send(events=key(59))
+        shows(app, 228, 40, keys, 8 * (len(own) - len(keys)), 252)
+        shows(app, 8, 328, "Ctrl+A All   C Copy   X Cut   V Paste   Z Undo   Y Redo", 4, 464)
+        app.send(events=key(59))
+        hint(app, EMPTY_PROMPT)
+    editor(own)
+    app.send(events=key(224)[:1] + key(23) + key(224)[1:])
+    editor(practice)
+    app.send(events=key(41))
+    app.send(events=key(58))
+    app.send("\n")
+    app.send("\n", clocks=25_000_000)
+    editor(practice)
+    app.send(events=key(41))
+
+
 def shows_example(app):
     app.send(events=key(58))
     hint(app, "Examples are programs to try." + PRESS)
@@ -202,12 +225,12 @@ def shows_example(app):
     hint(app, EMPTY_PROMPT)
     app.send(events=key(43) * 8)
     hint(app, "Keep saves it in your program." + PRESS)
-    outlined(app, 244, 0, 124, 32, "Keep", "")
+    outlined(app, 244, 0, 124, 32, "Keep", "F4")
     app.send(events=key(41))
     hint(app, EMPTY_PROMPT)
     app.send("FOREVER []\n")
     waits(app, 160, 84, "Editor", "F2")  # the pointer still lies over Back
-    waits(app, 244, 124, "Keep", "")
+    waits(app, 244, 124, "Keep", "F4")
     app.send(events=key(41))
     hint(app, "Enter: draw it   Esc: clear line   Tab: buttons")
     app.send(events=key(41))
@@ -284,7 +307,7 @@ def run_all(groups, prepared=(), desktop=(), runs=RUNS):
 
 if __name__ == "__main__":
     run_all(((shows_keys, shows_outline, shows_running, shows_open_screen, shows_panels,
-              shows_example),))
+              shows_editor_keys, shows_example),))
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

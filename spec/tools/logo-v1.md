@@ -42,7 +42,9 @@ The personal full-screen launchers use [kernel session supervision](../abi/kerne
 with `SESSION=/BIN/LOGO`. The normal system and GUI images retain their own sessions.
 The standalone program uses buffered 640 × 480 [LIBGFX](../abi/libgfx-v3.md).
 The [LIBGUI](../abi/libgui-v1.md) window needs 480 × 448 visible pixels.
-Drag `[#]` to resize a floating window. In a tiled frame the desktop adjusts
+Logo's image always has that size. In a floating window, dragging `[#]` changes
+only the window around it: a smaller window cuts Logo off at the right and
+bottom, and a larger one shows empty space there. In a tiled frame the desktop adjusts
 the split to fit Logo's controls when space permits. Enlarge a clipped pane
 by dragging a divider. The desktop owns palette
 entries 0–15. When the theme gives pen or panel and paper the same colour
@@ -64,9 +66,9 @@ stands on its button.
 | State | Bottom bar | Top bar |
 | --- | --- | --- |
 | Own paper | Run F5, Step F6, Reset Ctrl+R, Speed F8 | File, Book F1, Editor F2, History F4, Inspect F3, My work Ctrl+G, Learn Ctrl+T |
-| Example | The same | Back Esc, Book F1, Editor F2, Keep, Inspect F3 |
+| Example | The same | Back Esc, Book F1, Editor F2, Keep F4, Inspect F3 |
 | Learn | The same without Reset | Back Esc, Hint F1, Retry Ctrl+R, Editor F2 (Paper in the editor), and once solved Next or Finish Enter |
-| During a run | Pause F5 in place of Run, and Stop Esc | None can be used, and all stay drawn in one muted colour |
+| During a run | Pause F5 in place of Run, and Stop Esc | No button can be used, and all stay drawn in one muted colour. In Learn, Ctrl+R still works as Retry: it ends the run and gives clean paper |
 | Paused run | Run F5, and Stop Esc | Only Paper F3, or Watch F3 when the panels are hidden |
 
 **Back** and **Next** leave out Esc and Enter while those keys do something else
@@ -82,11 +84,12 @@ first. These screens add their own buttons to the bars. A question has no bars.
 | Book examples | Prev Left, Next Right, Try it Enter, Edit E, Keep K, Back Esc |
 | Word book | Prev Left, Next Right, Back Esc |
 | Manual, chapter list | Back Esc |
-| Manual, page | Prev Left and Next Right where there is such a page, Try it Enter when it has an example, Chapters, Back Esc |
+| Manual, page | Prev Left and Next Right where there is such a page, Try it Enter when it has an example, Back Esc |
 | Question | Cancel Esc and two answers |
 
-The hint line above the bottom bar tells which keys the main area takes. When a
-button is outlined it tells what that button does. F9 to F12 are never
+The hint line above the bottom bar tells which keys the main area takes. While a
+program waits for `ASK`, `READWORD`, `READLIST` or `READCHAR`, it tells how to
+answer. When a button is outlined it tells what that button does. F9 to F12 are never
 hinted, because the desktop uses them.
 
 | Key | In the main area | With a button outlined |
@@ -94,12 +97,12 @@ hinted, because the desktop uses them.
 | Tab, Shift+Tab | Outline the first or last button | Next or previous button, around the end |
 | Arrows | Move the cursor, choice or page | Next or previous button |
 | Enter | Draw, open or try, or start a new line in the editor | Press the button |
-| Esc | Stop, clear the line or go back one step | Remove the outline (in the editor, go to the paper) |
+| Esc | Stop, clear the line or go back one step | Stop a running or paused program. Otherwise remove the outline (in the editor, go to the paper) |
 | A letter, Home, End, Page Up, Page Down, Delete | Act on the text | Remove the outline, then act on the text |
 
 - The outline is a red line with a white one inside it. It disappears when its
   button can no longer be used or another screen opens. A mouse click also
-  removes it.
+  removes it, except in File, the Book shelf and questions.
 - File, the Book shelf and questions are made of buttons only. One is always
   outlined there, and Esc leaves the screen.
 - In the editor Tab indents by two spaces. Esc outlines the first button and Esc
@@ -109,8 +112,7 @@ hinted, because the desktop uses them.
   third of the slider that it hits.
 - F7 also stops a run. Backspace and Delete rub out at the prompt.
 - F1 opens the shelf and closes it again, except in Learn, where it is Hint.
-  In Learn, F3 works only in a paused run and F4 opens the editor. In an example
-  F4 is Keep.
+  In Learn, F3 works only in a paused run and F4 opens the editor.
 - Ctrl+S, Ctrl+O, Ctrl+G and Ctrl+T do nothing in an example or Learn. Ctrl+Q
   goes back there.
 - F5 and F6 on a page of the Book or manual with an example run or step that
@@ -119,9 +121,13 @@ hinted, because the desktop uses them.
 ### Questions
 
 Logo asks before it replaces a file or drops the child's own work or a changed
-example. Leaving Learn drops the practice without a question. **Cancel** is outlined first, so Enter
-alone changes nothing. Cancel, Esc and N return to the screen that asked, with its
-typed name and outlined button as they were.
+example. Leaving Learn drops the practice without a question. Ctrl+R clears
+the drawing without asking, and Ctrl+Z brings it back until something new is drawn.
+
+**Cancel** is outlined first, so Enter alone changes nothing. Cancel, Esc and N
+return to the screen that asked, with its typed name and outlined button as they
+were. The function keys and the Ctrl shortcuts do nothing in a question, except
+Ctrl+Q, which asks again.
 
 | Question | When | Answers |
 | --- | --- | --- |

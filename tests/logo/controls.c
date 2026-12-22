@@ -11,7 +11,7 @@
 
 #define TOP 0
 #define BOTTOM 416
-/* A hint may be followed on screen by "   Enter: press   Esc: back". */
+/* A hint may be followed on screen by "   Enter: press   Esc: back", or stop in place of back. */
 #define BUTTON_HINT 30
 #define SCREEN_HINT 57
 
@@ -38,7 +38,11 @@ static void sound_list(const Screen *s)
     Control list[MAX_CONTROLS];
     int n = list_controls(s, list);
     assert(n > 0 && n <= MAX_CONTROLS);
-    plain(screen_hint(s), SCREEN_HINT);
+    if (s->panel == FILES || s->panel == CONFIRM || s->panel == SHELF) {
+        assert(!*screen_hint(s)); /* one of their buttons is always outlined */
+    } else {
+        plain(screen_hint(s), SCREEN_HINT);
+    }
     for (int i = 0; i < n; i++) {
         const Control *c = &list[i];
         assert(c->x >= 0 && c->x + c->w <= 480 && c->y >= 0 && c->y + c->h <= 448);
@@ -71,6 +75,8 @@ static void every_screen(void)
                     s.learning = mode == 2;
                     s.running = run > 0;
                     s.paused = run == 2;
+                    s.answering = run && (bits & 1);
+                    s.one_key = s.answering && ((bits >> 1) & 1);
                     s.entries = bits & 1;
                     s.files = (bits >> 1) & 1;
                     s.pictures = ((bits >> 2) & 1) * 7;
@@ -160,17 +166,17 @@ static void top_bar(void)
            {"Learn", "Ctrl+T", 416, 64});
     s.trial = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
-           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+           {"Keep", "F4", 244, 124}, {"Inspect", "F3", 368, 112});
     s.draft = true; /* Esc clears the line first */
     PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
-           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+           {"Keep", "F4", 244, 124}, {"Inspect", "F3", 368, 112});
     s.draft = false;
     s.panel = EDIT; /* Esc there does not leave the example */
     PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
-           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+           {"Keep", "F4", 244, 124}, {"Inspect", "F3", 368, 112});
     s.panel = BOOK;
     PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
-           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+           {"Keep", "F4", 244, 124}, {"Inspect", "F3", 368, 112});
 }
 
 static void learn_bar(void)
@@ -238,7 +244,6 @@ static void questions(void)
     s.keeping = s.trial = true; /* leaving an example that was changed */
     PLACED(s, -1, {"Cancel", "Esc", 16, 128}, {"Keep", "K", 176, 128}, {"Discard", "", 336, 128});
     ACTIONS(s, ACT_CANCEL, ACT_KEEP, ACT_CONFIRM);
-    assert(!strcmp(screen_hint(&s), "Tab: choose   Enter: press   Esc: cancel"));
 }
 
 static void pictures_and_history(void)
@@ -297,17 +302,17 @@ static void shelf_and_manual(void)
     s.panel = MANUAL;
     PLACED(s, -1, {"Back", "Esc", 404, 68});
     s.reading = true;
-    PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Next", "Right", 84, 68}, {"Chapters", "", 248, 84},
+    PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Next", "Right", 84, 68},
            {"Back", "Esc", 404, 68});
     s.sample = true;
     PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Next", "Right", 84, 68}, {"Try it", "Enter", 164, 72},
-           {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+           {"Back", "Esc", 404, 68});
     s.first_page = true; /* there is no page before it */
     PLACED(s, -1, {"Next", "Right", 84, 68}, {"Try it", "Enter", 164, 72},
-           {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+           {"Back", "Esc", 404, 68});
     s.first_page = s.sample = false;
     s.last_page = true;
-    PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+    PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Back", "Esc", 404, 68});
 }
 
 static const char *button_hint(Screen s, int action)
@@ -338,6 +343,14 @@ static void hints(void)
     s.sample = false;
     s.last_page = true;
     assert(!strcmp(screen_hint(&s), "Left: turn back   Esc: back   Tab: buttons"));
+
+    Screen run = {0};
+    run.running = run.answering = true;
+    assert(!strcmp(screen_hint(&run), "Type your answer   Enter: done   Esc: stop"));
+    run.one_key = true;
+    assert(!strcmp(screen_hint(&run), "Press one key   Esc: stop"));
+    run.paused = true;
+    assert(!strcmp(screen_hint(&run), "F6: next step   F5: keep going   Esc: stop"));
 
     Screen example = {0};
     example.trial = true;

@@ -6,9 +6,9 @@
 """Check the keys that edit, clear and leave in Logo, full screen and in a window."""
 
 from logo import key
-from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, prompt, run_all, shows
-from logo_walk import (DRAFT, ENTER, ESC, F2, F4, F5, FILE, LEFT, RIGHT, RUN, RUNNING, STOP, TAB, UP,
-                       ctrl, press)
+from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, STOPS, code, hint, letters, prompt, run_all, shows
+from logo_walk import (DRAFT, ENTER, ESC, F2, F4, F5, FILE, LEFT, RIGHT, PAUSED, RUN, RUNNING, STOP, TAB,
+                       UP, ctrl, press)
 
 HOME, PAGE_UP, DELETE, END, PAGE_DOWN = (key(scan) for scan in range(74, 79))
 F1, F3 = key(58), key(60)
@@ -35,8 +35,8 @@ def escape_clears_first(app):
     app.send(events=ENTER, clocks=25_000_000)
     hint(app, EMPTY_PROMPT)
     app.send("FOREVER []\n")
-    press(app, TAB, "Pause waits. F5 goes on." + PRESS)
-    press(app, ESC, RUNNING)
+    press(app, TAB, "Pause waits. F5 goes on." + STOPS)
+    press(app, ESC, RUN + PRESS)
     press(app, ESC, DRAFT)
     prompt(app, "FOREVER []")
     press(app, ESC, EMPTY_PROMPT)
@@ -141,10 +141,10 @@ def button_takes_the_whole_enter(app):
     press(app, F5, RUNNING)
     app.send(events=TAB)
     app.send(events=TAB)
-    press(app, TAB, STOP + PRESS)
+    press(app, TAB, STOP + STOPS)
     down, character, up = ENTER
     app.send(events=[down])
-    hint(app, STOP + PRESS)
+    hint(app, STOP + STOPS)
     for _ in range(4):
         app.m.step(40_000_000)
     hint(app, DRAFT)
@@ -164,10 +164,31 @@ def button_takes_the_whole_enter(app):
     app.expect(240, 192, app.base + 11)
 
 
+def says_how_to_answer(app):
+    """The hint while a program waits for an answer, also after a pause."""
+    line, one_key = "Type your answer   Enter: done   Esc: stop", "Press one key   Esc: stop"
+    for command, answer, shown, asked in (
+            ("PRINT ASK [Name?]", "Ada", "Ada", line), ("PRINT READWORD", "Ada", "Ada", line),
+            ("PRINT READLIST", "FD 5", "FD 5", line), ("PRINT READCHAR", "x", "x", one_key)):
+        press(app, letters(command + "\n"), asked)
+        press(app, F5, PAUSED)
+        press(app, F5, asked)
+        app.send(answer if asked == one_key else answer + "\n")
+        hint(app, EMPTY_PROMPT)
+        shows(app, 12, 368, shown, 0, 64)
+        press(app, letters(command + "\n"), asked)
+        press(app, ESC, DRAFT)
+        press(app, ESC, EMPTY_PROMPT)
+    press(app, letters("FOREVER []\n"), RUNNING)  # and only while it waits
+    app.send(events=ESC)
+    app.send(events=ESC)
+
+
 TESTS = (
     (escape_clears_first, f3_is_not_next),
     (delete_forward, moving_keys_return_to_typing),
     (keep_takes_the_example,),
+    (says_how_to_answer,),
     (button_takes_the_whole_enter,),
 )
 

@@ -18,12 +18,12 @@ static bool typing_name(void)
 
 static void back(void)
 {
-    if (focus && panel != EDIT && !only_buttons()) {
+    if (vm.depth) { /* a run ends first, whichever button is outlined */
+        stop_run();
+    } else if (focus && panel != EDIT && !only_buttons()) {
         focus_clear();
     } else if (panel == EDIT && !focus) {
         focus_move(1);
-    } else if (vm.depth) {
-        stop_run();
     } else if (panel == CONFIRM) {
         perform_action(ACT_CANCEL);
     } else if (panel != DRAW) {
@@ -226,10 +226,12 @@ static void key(int scan)
         return;
     }
     if (ctrl) {
-        shortcut(scan);
+        if (panel != CONFIRM || scan == 20) { /* in a question Ctrl+Q asks again */
+            shortcut(scan);
+        }
         return;
     }
-    if (outline_key(scan)) {
+    if (outline_key(scan) || panel == CONFIRM) { /* a question shows all its other keys */
         return;
     }
     if (scan >= 74 && scan <= 78) { /* Home, Page Up, Delete, End and Page Down act on the text */

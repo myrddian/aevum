@@ -26,7 +26,7 @@ enum {
     ACT_SAVE_PROGRAM, ACT_OPEN_PROGRAM, ACT_SAVE_PICTURE, ACT_NEW, ACT_QUIT, ACT_BACK,
     ACT_CANCEL, ACT_SAVE_AS, ACT_CONFIRM, ACT_NAMED, ACT_KEEP_ALL,
     ACT_PREVIOUS, ACT_NEXT, ACT_TRY, ACT_EDIT_EXAMPLE, ACT_KEEP_EXAMPLE,
-    ACT_NEW_PICTURE, ACT_COPY, ACT_EXAMPLES, ACT_MANUAL, ACT_WORDS, ACT_CHAPTERS
+    ACT_NEW_PICTURE, ACT_COPY, ACT_EXAMPLES, ACT_MANUAL, ACT_WORDS
 };
 
 typedef struct {
@@ -37,6 +37,8 @@ typedef struct {
     bool manual;                /* the example on practice paper came from the manual */
     bool replacing;       /* question: replace a file, rather than discard work */
     bool keeping;         /* question: leave an example that was changed */
+    bool answering;       /* the program waits for a typed answer */
+    bool one_key;         /* and the first key is the answer */
     bool paper_only;      /* debugger: the watch panel is hidden */
     bool last;            /* learn: this is the last challenge */
 } Screen;
@@ -47,7 +49,7 @@ typedef struct {
 } Control;
 
 int list_controls(const Screen *screen, Control *out); /* usable buttons, in Tab order */
-const char *screen_hint(const Screen *screen);         /* hint with no button outlined */
+const char *screen_hint(const Screen *screen);         /* hint with no button outlined, or "" */
 
 #endif
 

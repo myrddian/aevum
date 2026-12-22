@@ -39,7 +39,7 @@ static const Control example_bar[] = {
     {0, 0, 84, 32, ACT_LEAVE, 11, "Back", "Esc", "Back goes to your drawing."},
     {84, 0, 76, 32, ACT_BOOK, 7, "Book", "F1", "Book shows you what to try."},
     {160, 0, 84, 32, ACT_EDITOR, 7, "Editor", "F2", "Editor shows the program."},
-    {244, 0, 124, 32, ACT_KEEP, 7, "Keep", "", "Keep saves it in your program."},
+    {244, 0, 124, 32, ACT_KEEP, 7, "Keep", "F4", "Keep saves it in your program."},
     {368, 0, 112, 32, ACT_INSPECT, 7, "Inspect", "F3", "Inspect shows the turtle."},
 };
 
@@ -73,8 +73,6 @@ static const Control edit_button = {248, 316, 68, 26, ACT_EDIT_EXAMPLE, 12, "Edi
                                     "Edit lets you change it."};
 static const Control keep_button = {328, 316, 68, 26, ACT_KEEP_EXAMPLE, 10, "Keep", "K",
                                     "Keep saves it in your program."};
-static const Control chapters_button = {248, 316, 84, 26, ACT_CHAPTERS, 12, "Chapters", "",
-                                        "Chapters lists every topic."};
 static const Control page_back = {404, 316, 68, 26, ACT_BACK, 7, "Back", "Esc",
                                   "Back closes this page."};
 
@@ -175,9 +173,6 @@ static int manual_buttons(const Screen *s, Control *out)
     }
     if (s->sample) {
         n = add(out, n, &try_button);
-    }
-    if (s->reading) {
-        n = add(out, n, &chapters_button);
     }
     return add(out, n, &page_back);
 }
@@ -308,6 +303,10 @@ static const char *paper_hint(const Screen *s)
     if (s->paused) {
         return "F6: next step   F5: keep going   Esc: stop";
     }
+    if (s->answering) {
+        return s->one_key ? "Press one key   Esc: stop"
+                          : "Type your answer   Enter: done   Esc: stop";
+    }
     if (s->running) {
         return "F5: pause   F6: one step   Esc: stop";
     }
@@ -340,24 +339,22 @@ const char *screen_hint(const Screen *screen)
     case BOOK:
         return screen->reference ? "Left, Right: turn page   Esc: back   Tab: buttons"
                                  : "Enter: try it   Arrows: turn   Esc: back   Tab: buttons";
-    case FILES:
-        return "Up, Down: choose   Enter: pick   Tab: buttons";
     case OPEN:
         return screen->files ? "Up, Down: choose   Enter: open   Esc: cancel"
                              : "Type a name   Enter: open   Esc: cancel";
     case SAVE_AS:
     case PICTURE:
         return "Type a name   Enter: save   Esc: cancel";
-    case CONFIRM:
-        return "Tab: choose   Enter: press   Esc: cancel";
     case HISTORY_VIEW:
         return screen->entries ? "Up, Down: choose   Enter: keep it   Tab: buttons"
                                : "Nothing typed yet.   Esc: back   Tab: buttons";
     case GALLERY:
         return screen->pictures ? "Arrows: choose   Enter: open   Tab: buttons"
                                 : "Enter: new picture   Esc: back   Tab: buttons";
+    case FILES:
+    case CONFIRM:
     case SHELF:
-        return "Tab: choose   Enter: open   Esc: back";
+        return ""; /* only buttons, so the outlined one always gives the hint */
     case MANUAL:
         return manual_hint(screen);
     default:

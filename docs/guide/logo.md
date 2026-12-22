@@ -23,7 +23,7 @@ Ctrl+Q quits. Under `make run-logo-v2` Logo is the whole session, so there Ctrl+
 
 ## Find the keys
 
-Logo needs no mouse and is the same full screen and in a window. Buttons in the two bars show their key, and the line above **Run** tells what to press on the current screen. Tab goes to the buttons, Enter presses the outlined one and Esc goes back. The specification has [every button and key](../../spec/tools/logo-v1.md#buttons-and-keys).
+Logo needs no mouse and is the same full screen and in a window. Most buttons in the two bars show their key, and the line above **Run** tells what to press on the current screen. Tab goes to the buttons, Enter presses the outlined one and Esc goes back. In the editor Tab indents, and Esc goes to the buttons. The specification has [every button and key](../../spec/tools/logo-v1.md#buttons-and-keys).
 
 ## Open the manual
 
@@ -41,7 +41,7 @@ The desktop's close box does not ask about a changed example, as Esc and Ctrl+Q 
 
 ## Tests
 
-`make test-logo`, part of `make test`, runs all of these. The guest tests run on V1 and V2, full screen and in a window. `test-logo-help` and the check of the desktop's close box run on V2 only.
+`make test-logo`, part of `make test`, runs all of these. The guest tests run full screen and in a window on the obsolete `emulator_1` and `emulator_2` display profiles, with the V1 and V2 images. `test-logo-journey` also runs both ways on `--graphics v2`, the V2 hardware that `make run-logo-v2` uses. `test-logo-help` and the check of the desktop's close box run on `emulator_2` only.
 
 | Target | What it checks |
 | --- | --- |

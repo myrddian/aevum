@@ -238,6 +238,28 @@ def enter_never_opens_over_work(app):
     app.expect(240, 162, app.base)
 
 
+def ignores_other_keys(app, button, question):
+    """F1 to F9 and the Ctrl shortcuts belong to other screens. Ctrl+Q asks again, tested apart. The
+    desktop takes F9 for itself."""
+    keys = [key(scan) for scan in range(58, 66 if app.window else 67)]
+    keys += [ctrl(scan) for scan in (4, 6, 10, 18, 21, 22, 23, 25, 27, 28, 29)]
+    for events in keys + [key(225)[:1] + ctrl(22) + key(225)[1:]]:
+        press(app, events, button)
+        shows(app, 36, 112, question, 0, 8 * len(question))
+
+
+def other_keys_do_not_answer(app):
+    two_programs(app)
+    app.send(events=ctrl(22))
+    app.send("\x08")
+    asks(app, ENTER, REPLACE)
+    ignores_other_keys(app, CANCEL, REPLACE)
+    press(app, ESC, SAVE)
+    name(app, "TRIP")
+    app.send(events=ESC)
+    assert saved(app, "TRIP.LGO") == b"FD 5"
+
+
 def second_shortcut_still_asks(app):
     two_programs(app)
     app.send("FD 60\n", clocks=25_000_000)
@@ -325,6 +347,7 @@ def finished_commands_act(app):
 TESTS = (
     (enter_never_replaces,),
     (chosen_answers_work,),
+    (other_keys_do_not_answer,),
     (enter_never_replaces_a_picture,),
     (save_as_keeps_the_kind,),
     (stopped_commands_never_act,),

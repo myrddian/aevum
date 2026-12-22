@@ -16,6 +16,10 @@ import time
 
 from lisp_demos import Machine
 
+# The suites that use the mouse or read glyph cells need one of the first two, which are obsolete.
+# The third is the V2 hardware. It shows the V2 images.
+DISPLAYS = {"v1": "emulator_1", "v2": "emulator_2", "hardware": "v2"}
+
 
 def key(scan):
     return [0x01010000 | scan, 0x01000000 | scan]
@@ -248,8 +252,7 @@ def slot():
 
 @contextmanager
 def boot(disk, gfx, *args):
-    # These historical workspace checks require glyph readback and 1:1 input.
-    gfx = "emulator_2" if gfx == "v2" else "emulator_1"
+    gfx = DISPLAYS[gfx]
     with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx,
                          *args) as machine:
         yield machine

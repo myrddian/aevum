@@ -6,7 +6,7 @@
 """Move the outline over the buttons of every Logo screen, full screen and in a window."""
 
 from logo import key
-from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, hint, outlined, run_all, shows
+from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, STOPS, hint, outlined, run_all, shows
 
 
 def typed(scan, character):
@@ -59,15 +59,15 @@ def press(app, events, line):
     hint(app, line)
 
 
-def walk(app, buttons, enter=TAB):
+def walk(app, buttons, enter=TAB, keys=PRESS):
     """Reach these buttons and no others, in this order, with each of the keys that move."""
     if enter:
         app.send(events=enter)
-    hint(app, buttons[0] + PRESS)
+    hint(app, buttons[0] + keys)
     for line in buttons[1:]:
-        press(app, TAB, line + PRESS)
+        press(app, TAB, line + keys)
     for events, line in ((TAB, 0), (shifted(TAB), -1), (LEFT, -2), (RIGHT, -1), (DOWN, 0), (UP, -1)):
-        press(app, events, buttons[line] + PRESS)
+        press(app, events, buttons[line] + keys)
 
 
 def walk_screen(app, main, buttons):
@@ -147,13 +147,16 @@ def walks_practice(app):
 
 def walks_runs(app):
     app.send("FOREVER []\n")
-    walk_screen(app, RUNNING, [PAUSE, STEP, STOP, RESET, SPEED])
-    app.send(events=F5)
-    paused = [RUN, STEP, STOP, RESET, SPEED]
-    walk_screen(app, PAUSED, paused + ["Paper hides the watch panel."])
-    app.send(events=shifted(TAB))
-    press(app, ENTER, "Watch shows names and values." + PRESS)
-    app.send(events=ESC)
+    hint(app, RUNNING)
+    walk(app, [PAUSE, STEP, STOP, RESET, SPEED], keys=STOPS)
+    press(app, F5, SPEED + STOPS)
+    app.send(events=TAB)
+    walk(app, [RUN, STEP, STOP, RESET, SPEED, "Paper hides the watch panel."], keys=STOPS)
+    press(app, ENTER, "Watch shows names and values." + STOPS)
+    press(app, ESC, DRAFT)  # stopped, and Watch went away with the run
+    app.send(events=ENTER)
+    press(app, F5, PAUSED)
+    press(app, shifted(TAB), "Paper hides the watch panel." + STOPS)
     press(app, ESC, DRAFT)
     press(app, ESC, EMPTY_PROMPT)
 
