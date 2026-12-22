@@ -48,9 +48,32 @@ The named frame `DESKTOP` uses overlapping windows. Other frames use the
 existing split tree. The `desktop` command shows DESKTOP and F9 toggles
 between it and a tiled frame. The GUI starts on MAIN unless booted with
 `DESKTOP=ON` and benchmarking off. The desktop shares the session's
-16 pane slots and allows up to six floating windows, including minimised
-windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
-use and the depth of glyph clipping.
+16 pane slots and allows up to twelve floating windows, including minimised
+windows. A thirteenth open returns `KERR_NO_SPACE`, and the bar shows
+`Close a window first`. The limit leaves tiled frames four slots, a kernel
+port to spare beside the windows' mailboxes, and a readable taskbar button
+for each window.
+
+On V2 each window other than a text pane has a picture in VRAM, one byte a
+pixel of its image. Large windows can need more than there is, which is
+about 3.7 MiB for all of them. A window that needs room then takes the
+pictures of others, first those that are minimised or in a frame not shown,
+then those covered whole:
+
+- An open that still finds no room for its picture, and for a second as
+  large as the largest open one, which a window's first list needs for a
+  frame, returns `KERR_NO_SPACE`, and the bar shows
+  `Close or minimise a window first`.
+- A window already open, such as one restored, next takes the pictures of
+  windows that show below it, the lowest first. A window that shows without a
+  picture has a plain body, and the bar says once
+  `No video memory for every window. Close or minimise one`. Its lists are
+  accepted and not run.
+
+A window whose picture went gets one again by itself, when it shows and a
+window has closed, moved, changed its size or been minimised. One that draws
+with lists is then sent `GUI_EVENT_EXPOSE`. The desktop, its input and the
+other windows go on throughout.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
 taskbar, which is on the screen's last row on V2, or the command line on
@@ -331,6 +354,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
 | `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
+| `gui_ask(service, &msg)` | `MsgSend` of a request made once, tried again for about a second while the GUI's queue is full |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
@@ -466,7 +490,10 @@ panes take that row. It starts with the frame switch: `MAIN` (pixels 0 to
 47), which shows MAIN, and `DESKTOP` (48 to 119), drawn pressed because
 DESKTOP is shown, so a click on it changes nothing. A button for each
 window follows from cell 16, every 18 cells, 136 pixels wide, in pane slot
-order, so buttons stay put when the stacking order changes. A click on a
+order, so buttons stay put when the stacking order changes. With more than
+six windows the 112 cells are shared out evenly, whole cells to a button and
+no gap between them: twelve windows have 9 cells each and six letters of
+their names. A click on a
 window's button focuses and raises it, restoring it when minimised, and
 minimises it when it is already focused. The Desktop menu lists every
 other frame, so each is a click away from DESKTOP, the System Settings
@@ -565,10 +592,11 @@ desktop object whose target is `/BIN/ABOUT`. A shell runs the program itself,
 as any other: its window is a separate one, which the corner does not raise. A tiled
 frame has no System corner, and the window opens on DESKTOP as every
 resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
-With six windows open the message is `Close a window first`. When the
+With twelve windows open the message is `Close a window first`. When the
 program is missing, the corner's message is `could not start: /BIN/ABOUT` and
 the Run box's `not found: about`, as for any command. When it ends without a
-window, both show `could not start: /BIN/ABOUT`.
+window, both show `could not start: /BIN/ABOUT`, unless the bar already says
+why, as when there is no video memory for the window.
 
 While a full-screen program has the screen the GUI sees no input. Each turn
 of a loan it forgets both Alt keys and every key whose press the menu took,
@@ -731,7 +759,8 @@ caller can retry. Allocation and transport errors propagate.
   `KERR_EXISTS` includes a second open by this task. `KERR_NO_SPACE` includes
   exhausted ports, shared RAM or layout slots.
 - `KERR_BUSY` means the call could not be queued or could not sleep.
-  Retry later. For a busy present the same back image stays writable.
+  Retry later. An open first retries by itself for about a second while the
+  GUI's queue is full (`gui_ask`), as LIBKIT does for a theme or a menu. For a busy present the same back image stays writable.
   A busy close leaves local resources intact.
 - `KERR_NOT_FOUND` covers a missing GUI, a stale window and an observed
   close. After any successful open, call gui_close even if the service
@@ -989,6 +1018,13 @@ raise the one window, also when it is minimised and from MAIN's Run box, and OK,
 box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give their message, a desktop
 object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
 figure, and the window must open with no toolbar atlas.
+
+Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
+[window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
+one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
+them show, open it once one is minimised, and see the minimised one drawn again as it was when restored. A window
+that shows and loses its picture must have a plain body, with the pointer and the front window still live, and
+come back as it was once another closes.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

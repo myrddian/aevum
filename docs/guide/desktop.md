@@ -19,7 +19,9 @@ Click a window to raise it. Drag its title to move its last complete image.
 The four buttons on the right resize, minimise, maximise or restore, and
 close the window. Drag the resize grip to preview an outline. Release to
 apply the change or press **Escape** to cancel. The taskbar on
-the bottom row has a button for each window and brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+the bottom row has a button for each window and brings hidden windows back.
+Up to twelve windows can be open. When large ones fill the video memory, the
+top line asks you to close or minimise one. Add `DRAG=LIVE` or `RESIZE=LIVE`
 to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
 discard text when the console shrinks.
 

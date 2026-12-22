@@ -199,6 +199,7 @@ class Pane {
     U32 image_offset;
     CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
     CoreResource text_source; // the texture text_input views
+    Bool starved;             // a DESKTOP window whose picture VRAM has no room for (pictures.HC)
     U32 smooth_pairs;         // the smooth text pool pairs its texture may show (smooth_text.HC)
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
@@ -283,7 +284,7 @@ class GuiState {
 };
 
 #ifdef GUI_V2
-#define DESK_LIMIT 6
+#define DESK_LIMIT 12
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);

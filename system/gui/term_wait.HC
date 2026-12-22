@@ -13,7 +13,7 @@
 // - in a tiled frame (ruling R17), a tile kept for a frame's shell TERM that closes unclaimed (TERM
 //   ended, or the 5 s are up) becomes a text pane SHELL in place, so no frame is left without one.
 
-#define TERM_WAITS 8 // DESKTOP TERMs whose windows may be awaited at once
+#define TERM_WAITS GUI_PANES_MAX // DESKTOP TERMs whose windows may be awaited at once
 
 static I32 term_wait_task[TERM_WAITS];   // a DESKTOP TERM whose window has not come, or 0
 static Bool term_wait_moved[TERM_WAITS]; // the focus moved to another window since it started
@@ -72,6 +72,10 @@ static U0 TermWaitCheck(class GuiState *g)
             continue;
         }
         term_wait_task[i] = 0;
+        if (!term_wait_shell[i] && !g->cmdline_message[0]) {
+            // Unless the desktop refused its window and has said why (DeskOpen).
+            CmdlineMessage(g, "No room for another window. Close one first", "");
+        }
         if (term_wait_shell[i]) {
             "GUI term shell lost\n";
             I32 pane = PaneSplit(g, NULL, GUI_SHELL, NULL);

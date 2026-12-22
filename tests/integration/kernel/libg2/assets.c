@@ -18,7 +18,7 @@
 #define HEAP_BYTES 8388608u
 #define PAGE 65536u
 #define CHUNKED_BYTES 4100u /* four chunks of 1,024 bytes and one of 4 */
-#define HANDLES 32u
+#define HANDLES 64u
 #define OP_FILL 0x35u
 #define RASTER 1u
 #define SURFACE_8BPP 0x80000003u /* VALID, VRAM, 8 bpp */
@@ -63,7 +63,7 @@ static uint32_t vram_of(uint32_t asset)
     return g2_asset_info(asset, &info) == AEVUM_DEVICE_OK ? info.vram : 0u;
 }
 
-/* asset_heap: sizes, first fit, the 32 handles and their generations (ruling L17). */
+/* asset_heap: sizes, first fit, the 64 handles and their generations (ruling L17). */
 static int32_t asset_heap(void)
 {
     uint32_t first = 0, second = 0, small = 0, handles[HANDLES];

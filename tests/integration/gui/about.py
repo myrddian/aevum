@@ -8,7 +8,7 @@ its rows are read back from the raster: the kernel's release as the shell's ver 
 memory, disk, frame rate and uptime that are plausible and follow what the machine does. A second choice
 raises the open window, also when it is minimised or MAIN shows, and never starts a second one. OK,
 Return, Escape and the close box each close it, and it follows a theme change. On disks of their own: no
-/BIN/ABOUT, or one that ends without a window, gives a message in the bar, as six open windows do; with no
+/BIN/ABOUT, or one that ends without a window, gives a message in the bar, as a full desktop does; with no
 toolbar atlas the window opens the same; a shell in another volume still gets the system disk's figure, and
 a full disk reads 0.0 MiB."""
 
@@ -68,8 +68,8 @@ def item(m):
     """Opens the System corner and returns where its About AEVUM is. The card is as wide as its longest
     item."""
     open_menu(m, GEAR_X)
-    rows = [row for row in range(1, 14) if TITLE in text(m, 108, row, 19)]
-    assert rows, [text(m, 108, row, 19) for row in range(1, 14)]
+    rows = [row for row in range(1, 20) if TITLE in text(m, 108, row, 19)]
+    assert rows, [text(m, 108, row, 19) for row in range(1, 20)]
     # The last one: an open About window is in the card's window list too, by the same name.
     return GEAR_X, 16 * rows[-1] + 8
 
@@ -246,10 +246,10 @@ def desktop(m):
         print("PASS", check.__name__)
 
 
-def six_windows(m):
+def full_desktop(m):
     """With DESKTOP full, the corner asks for a window to be closed, and a shell says the same."""
     console = boot_shell(m.tool, lambda: settle(m, 1))
-    for _ in range(5):
+    for _ in range(11):
         command(m, "shell")
         settle(m, 2)
     click(m, *item(m))
@@ -283,7 +283,7 @@ def from_object(m):
     """A desktop object for the program keeps to the one window too, also with DESKTOP full."""
     for full in (False, False, True):
         if full:
-            for _ in range(4):
+            for _ in range(10):
                 command(m, "shell")
                 settle(m, 2)
         click(m, 60, 72)
@@ -352,7 +352,7 @@ def main():
                 ("missing", [("rm", "/BIN/ABOUT")], not_started),
                 ("no_window", [("write", BUILD / "tst" / "args", "/BIN/ABOUT")], not_started),
                 ("no_atlas", [("rm", "/SYS/ICONS/TOOLBAR.ICN")], no_atlas),
-                ("six_windows", [], six_windows),
+                ("full_desktop", [], full_desktop),
                 ("from_shell", [], from_shell),
                 ("from_object", [], from_object),
                 ("full_disk", [], full_disk)):
@@ -370,7 +370,7 @@ def main():
                 check(m)
             print("PASS", name)
     print("V2 About window passed its figures and their updates, one window at a time, every way to close it,"
-          " a theme change, MAIN, a missing program, six windows, a shell in /HOME, a desktop object, a full"
+          " a theme change, MAIN, a missing program, a full desktop, a shell in /HOME, a desktop object, a full"
           " disk and one with no toolbar atlas")
 
 

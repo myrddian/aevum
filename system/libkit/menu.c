@@ -115,7 +115,7 @@ static int32_t post(KitWindow *kw, const KitMenu *m)
     msg.type = GUI_MENU_SET;
     msg.size = sizeof request;
     memcpy(msg.data, &request, sizeof request);
-    result = MsgSend(w->service, &msg, &msg);
+    result = gui_ask(w->service, &msg);
     ShmClose(handle);
     return result < 0 ? result : (int32_t)msg.type;
 }

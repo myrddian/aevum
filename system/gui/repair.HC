@@ -71,6 +71,8 @@ static U0 RepairBody(class Pane *p, class Theme *t, CoreRect clip)
         src.x -= x;
         src.y -= y;
         failure = draw_copy(&draft, back, x + src.x, y + src.y, p->image, src, 0);
+    } else if (!p->image) {
+        PatchFill(clip, x, y, w, h, t->body); // starved (pictures.HC)
     }
     PatchFill(clip, x + w, y, p->w - w, h, t->body);
     PatchFill(clip, x, y + h, p->w, p->h - h - 16, t->body);
@@ -85,9 +87,6 @@ static CoreView rail;
 static U0 RailPrepare()
 {
     CoreSurface s = {0, RAIL_WIDTH, SKY_ROWS, RAIL_WIDTH, 8, CORE_VRAM, 0, 0};
-    if (!failure && !rail_pixels) {
-        failure = core_alloc(display, CORE_VRAM, RAIL_WIDTH * SKY_ROWS, 0, &rail_pixels);
-    }
     if (!failure && (!rail || core_view_info(display, rail, &s))) {
         failure = core_view(display, rail_pixels, &s, &rail);
     }

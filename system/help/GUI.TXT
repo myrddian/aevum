@@ -32,7 +32,9 @@ middle of the screen, which takes the commands below. Return runs the line
 and Escape closes the box. Messages show at the right of the top line for
 a few seconds. The desktop keeps one row at the bottom, its taskbar: MAIN
 and DESKTOP, then a button for each window; click one to bring the window
-back after minimising it. In every theme the System corner (the gear at
+back after minimising it. It holds twelve windows, or fewer large ones: when
+the top line says there is no video memory, close or minimise one. In every
+theme the System corner (the gear at
 the right of the desktop's top line) lists the desktop's windows too,
 and its About AEVUM shows the versions, free memory and disk, frame rate
 and uptime (help about). In MAIN type about in the Run box.

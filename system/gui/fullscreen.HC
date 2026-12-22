@@ -35,6 +35,11 @@ static I32 ScreenOpen(Bool boot)
 {
     I32 status = DisplayOpen(boot);
 
+#ifdef GUI_V2
+    if (boot && !status) {
+        status = ScreenReserve();
+    }
+#endif
     if (status != AEVUM_DEVICE_OK) {
         if (boot) {
             "GUI graphics error %d\n", status;

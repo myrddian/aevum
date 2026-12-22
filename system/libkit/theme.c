@@ -66,7 +66,7 @@ int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
     }
     memset(&msg, 0, sizeof msg);
     msg.type = GUI_THEME_GET;
-    result = MsgSend(service, &msg, &msg);
+    result = gui_ask(service, &msg);
     if (result == 0) {
         result = (int32_t)msg.type;
     }

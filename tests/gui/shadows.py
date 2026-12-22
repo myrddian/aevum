@@ -111,14 +111,15 @@ def stack(m):
     act(m, 178, 150, UP)
     assert pixels(m, 664, 225, 8, 64) == moving
     # Exercise the maximum stack and the clipper with overlapping shadows.
-    for _ in range(4):
+    # Each opens before the next click, which the desktop can otherwise miss while a TERM starts. The
+    # shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
+    for count in range(6, 16):
         act(m, 50, 65, DOWN, UP)
-    # The shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
-    for _ in range(8):
-        if len(m.tool("console_list")["consoles"]) == 9:
-            break
-        settle(m, 1)
-    assert len(m.tool("console_list")["consoles"]) == 9
+        for _ in range(8):
+            if len(m.tool("console_list")["consoles"]) == count:
+                break
+            settle(m, 1)
+        assert len(m.tool("console_list")["consoles"]) == count
 
 
 def disabled(build, directory):
@@ -145,7 +146,7 @@ if __name__ == "__main__":
             check(machine)
     with tempfile.TemporaryDirectory() as tmp:
         disabled(Path("build"), Path(tmp))
-    print("V2 desktop passed pointer badges, task lights, shadows, clipping above the taskbar and six shells")
+    print("V2 desktop passed pointer badges, task lights, shadows, clipping above the taskbar and twelve shells")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

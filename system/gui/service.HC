@@ -61,10 +61,23 @@ static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
     return 0;
 }
 
+// Maps bytes of a client's shared range: its base, or NULL with nothing held. A map that fails for
+// want of memory can keep the hold it took, which would keep the client's range after it ended. The
+// GUI holds none of these ranges before it maps them (SurfaceInUse, ClientValid, DrawBind).
+static U8 *ShareMap(I32 handle, U32 bytes)
+{
+    U8 *base = ShmMap(handle, 0, bytes);
+
+    if (base == NULL) {
+        ShmClose(handle);
+    }
+    return base;
+}
+
 // Maps the images of an open request: their base, or NULL.
 static U8 *ClientMap(GuiOpenRequest *req)
 {
-    return ShmMap(req->handle, 0, GUI_HEADER_BYTES + 2 * req->width * req->height);
+    return ShareMap(req->handle, GUI_HEADER_BYTES + 2 * req->width * req->height);
 }
 
 // Gives shared pane slot the request's images, mapped at base, and focuses it when its frame is

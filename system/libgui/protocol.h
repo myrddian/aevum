@@ -179,6 +179,10 @@ typedef struct GuiSurface {
     int32_t height;
 } GuiSurface;
 
+/* ask.c: MsgSend, trying again for about a second while the desktop's queue is full. */
+#define GUI_ASK_TRIES 100
+int32_t gui_ask(int32_t service, KMessage *msg);
+
 /* A task ID names a mailbox. Its non-reused port handle identifies this incarnation. */
 static void gui_mailbox(char *name, uint32_t id)
 {

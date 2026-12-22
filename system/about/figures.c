@@ -109,7 +109,7 @@ static bool desktop_status(GuiStatus *out)
 
     memset(&msg, 0, sizeof msg);
     msg.type = GUI_STATUS_GET;
-    if (service < 0 || MsgSend(service, &msg, &msg) != 0 || msg.type != 0 || msg.size < sizeof *out) {
+    if (service < 0 || gui_ask(service, &msg) != 0 || msg.type != 0 || msg.size < sizeof *out) {
         return false;
     }
     memcpy(out, msg.data, sizeof *out);

@@ -198,7 +198,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         return KERR_BUSY;
     }
 #endif
-    base = ShmMap(s.new_handle, 0, GUI_HEADER_BYTES + 2 * s.width * s.height);
+    base = ShareMap(s.new_handle, GUI_HEADER_BYTES + 2 * s.width * s.height);
     if (base == NULL) {
         return KERR_INVALID;
     }

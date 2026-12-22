@@ -93,9 +93,6 @@ static U0 SkyPrepare()
     sky_seed = 1986;
     SkyRidge(far_ridge, far);
     SkyRidge(near_ridge, near);
-    if (!sky) {
-        failure = core_alloc(display, CORE_VRAM, GUI_WIDTH * SKY_ROWS, 0, &sky);
-    }
     for (I32 y = 0; !failure && y < SKY_ROWS / 4; y++) {
         SkyLine(y);
         for (I32 i = 1; i < 4; i++) {

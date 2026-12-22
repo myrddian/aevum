@@ -16,7 +16,7 @@
 static U0 TileTexture(class Pane *p)
 {
     Bool made;
-    I32 status = PaneTexture(p, &made);
+    I32 status = PaneTexture(p, &made, PICTURE_COPY);
 
     if (status) {
         if (p->texture) {

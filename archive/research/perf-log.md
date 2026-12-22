@@ -5505,3 +5505,33 @@ The idle desktop of `build/default.img`, by `idle_cpu` of `tests/gui/term_bench.
 polls, its readings and its one frame. Main is slower than the "Desktop taskbar restored" entry logged (drag 43.6,
 numbers 59.6, dense 29.8, ls 167 ms). That came before this branch and was not investigated here.
 No ISA, image or file format changed.
+
+## Twelve windows on DESKTOP
+
+2026-12-23. DESKTOP's limit went from 6 windows to 12, a window's texture can be given up when VRAM is
+short, and the desktop's other VRAM is allocated when it starts. `tests/gui/compact_bench.py` on
+`build/term-off/default.img`, the About branch (a66538c9) against this one, one run each on the
+deterministic guest clock:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 29.2 | 29.2 |
+| numbers | 30.0 | 30.0 |
+| dense | 20.0 | 20.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 267, 117, 50, 117, 117 | 250, 117, 50, 117, 117 |
+
+The bench's new `--windows N` drags the front one of N overlapping 560 x 336 shells across the others, in
+changes a second. On `build/default.img` the shells are TERM windows with a texture each, and on
+`build/term-off/default.img` they are text panes with none:
+
+| Windows | TERM, before | TERM, after | text panes, before | text panes, after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 24.4 | 24.4 | | |
+| 3 | 26.0 | 26.2 | | |
+| 6 | 21.6 | 21.6 | 26.4 | 26.4 |
+| 12 | refused | 13.2 | refused | 21.2 |
+
+VRAM for twelve TERM shells and MAIN's tiled one, with nothing given up: 36 handles of 64 and 7,554,560 of 8,388,608
+bytes. The desktop itself keeps 4,542,976 bytes, which leaves about 3.7 MiB for windows. No ISA, image or
+file format changed.

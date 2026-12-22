@@ -40,7 +40,7 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
             return KERR_BUSY;
         }
     }
-    p->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
+    p->draw_base = ShareMap(handle, GUI_DRAW_BYTES);
     if (p->draw_base == NULL) {
         return KERR_BUSY;
     }
@@ -87,13 +87,14 @@ static U0 DrawShown(class GuiState *g)
 // A window in a hidden frame, or any while the screen is lent, skips its lists, which the GUI's copy
 // would otherwise draw in software, smooth text a pixel at a time, often whole windows after a loan
 // or at boot, and while a full-screen program wants the CPU: its frame's return (DrawShown), or the
-// screen's (DrawLost), has it draw again. Returns 0, or KERR_INVALID for a list that fails its check.
+// screen's (DrawLost), has it draw again. A starved window skips them until its picture is back
+// (pictures.HC). Returns 0, or KERR_INVALID for a list that fails its check.
 static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
 {
     if (dl_check(t, draw_words, req->list.size / 4) != 0) {
         return KERR_INVALID;
     }
-    draw_hidden[p - g->panes] = p->frame != g->frame;
+    draw_hidden[p - g->panes] = p->frame != g->frame || p->starved;
     p->draw_gpu = false;
     p->drawn = true;
     p->close_asked = false;
@@ -133,7 +134,7 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.font = software_font();
     t.smooth = aevum_smooth_font;
 #ifdef GUI_V2
-    if (p->frame != g->frame || g->lent || g->reopen) {
+    if (p->frame != g->frame || g->lent || g->reopen || p->starved) {
         return DrawSkip(g, p, &t, req);
     }
     if (GpuReady(g, p)) {

@@ -243,7 +243,9 @@ static Bool DrawDesk(class GuiState *g)
     return ON_DESK(g);
 }
 
-static I32 PaneTexture(class Pane *p, Bool *made);
+#define PICTURE_COPY -1
+#define PICTURE_OPEN -2
+static I32 PaneTexture(class Pane *p, Bool *made, I32 below); // pictures.HC
 
 // Gives the pane a fresh texture for GpuStart's copy and retires the old one in retired_start,
 // released once no list or frame reads it (TexturesRelease): the frame shown, and one pending,
@@ -262,7 +264,7 @@ static Bool GpuFresh(class Pane *p, I32 slot)
     }
     p->texture = 0;
     p->image = 0;
-    if (PaneTexture(p, &made) == 0) {
+    if (PaneTexture(p, &made, PICTURE_COPY) == 0) {
         retired_start[slot] = old;
         return true;
     }

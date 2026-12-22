@@ -9,12 +9,12 @@
 #include <string.h>
 
 /* The asset heap (spec/abi/libg2-v1.md#assets): first fit over VRAM 800000 to VRAM_SIZE - 1,
- * word-aligned extents, 32 handles with a generation (Stage 7 ruling L17), as LIBGFX's bitmap
+ * word-aligned extents, 64 handles with a generation (Stage 7 ruling L17), as LIBGFX's bitmap
  * heap (system/libgfx/bitmap.c). It is the session's: it is emptied at the open and ends with
  * the session. Nothing here touches the device but the VRAM_SIZE parameter. */
 
-#define HANDLE_SLOT_BITS 5u
-#define HANDLE_GENERATION_MAX 0x7ffffffu
+#define HANDLE_SLOT_BITS 6u
+#define HANDLE_GENERATION_MAX 0x3ffffffu
 #define PAGE_MASK 0xffffu /* the 64 KiB upload pages (spec/devices/mmio-v14-upload.md) */
 
 static G2Asset assets[G2_ASSET_LIMIT];

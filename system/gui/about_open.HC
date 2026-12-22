@@ -79,7 +79,8 @@ static U0 AboutCheck(class GuiState *g)
     }
     if (!AboutLive()) {
         about_task = 0;
-        if (!about_opened) {
+        // Unless the bar already says why, as DeskOpen does for a window it refuses.
+        if (!about_opened && !g->cmdline_message[0]) {
             CmdlineMessage(g, "could not start: ", GUI_ABOUT);
         }
     } else if (!about_opened) {

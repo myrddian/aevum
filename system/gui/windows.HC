@@ -139,8 +139,11 @@ static U0 DeskBelow(class GuiState *g, I32 slot, I32 under)
     WindowDamage(g, &g->panes[slot]);
 }
 
+static Bool PictureOpen(class GuiState *g, I32 w, I32 h, CoreResource *out); // pictures.HC
+
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
+    CoreResource picture = 0;
     I32 slot = PaneSlot(g);
     // Keep 68 x 20 client cells inside the compact desktop frame.
     I32 w = DESK_TEXT_W;
@@ -150,6 +153,10 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
         return -1;
     }
     if (g->opening.kind != PANE_TEXT) {
+        if (!PictureOpen(g, g->opening.w, g->opening.h, &picture)) {
+            CmdlineMessage(g, "Close or minimise a window first", "");
+            return -1;
+        }
         w = DeskClamp((g->opening.w + 7) & ~7, DESK_MIN_W, GUI_WIDTH);
         h = DeskClamp(((g->opening.h + 15) & ~15) + 16, DESK_MIN_H, DESK_BOTTOM - 16);
     }
@@ -158,8 +165,14 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
     I32 low = DeskClamp(GUI_CMDLINE_ROW * GUI_CELL_H - h, 16, DESK_BOTTOM - h);
     I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, low);
     if (PaneOpen(&g->panes[slot], slot, path, args, x, y, w, h, &g->opening) != 0) {
+        // Nothing has used the picture, so it goes back at once.
+        if (picture && core_release(display, picture) == 0) {
+            desk_textures--;
+        }
+        CmdlineMessage(g, "no room for a pane: ", path);
         return -1;
     }
+    g->panes[slot].texture = picture;
     g->panes[slot].frame = g->frame;
     g->panes[slot].node = -1;
     stack_order[stack_size++] = slot;
