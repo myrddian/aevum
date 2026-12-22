@@ -27,8 +27,11 @@ pattern='CONS-32|CONS32|Cons32|cons32|fantasy-os|fantasy-system'
 
 # Markdown gets the display name. Code, guest strings and test expectations get ASCII,
 # because the guest font has no Æ glyph.
-# Sentences that give the old name as history keep it.
-prose='s/(?<!formerly )(?<!called )CONS-32/ÆVUM/g'
+# Sentences that give the old name as history keep it, and code in Markdown gets the ASCII name,
+# since it quotes what the machine prints and what files are called.
+prose='$fence = !$fence if /^\s*```/; if ($fence) { s/CONS-32/AEVUM/g }
+    s/(`[^`]*`)/(my $code = $1) =~ s,CONS-32,AEVUM,g; $code/ge;
+    s/(?<!formerly )(?<!called )CONS-32/ÆVUM/g'
 ascii='s/CONS-32/AEVUM/g'
 # The marker at the end of a protected kernel image is an on-disk constant of 16 bytes. A shorter
 # one would leave the image an odd length.
