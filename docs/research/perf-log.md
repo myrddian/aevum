@@ -5406,3 +5406,81 @@ compare the columns with each other, not with the tables above.
 | GUI2 | 1.32M | 1.37M |
 
 `kit_icon` itself is 0.30M; the `visible` left (0.19M) is the other canvas calls' clipping.
+
+## TERM while the display is lent
+
+2026-12-22. PR #111 dropped Robo Maze below the limits of `make test-gui-demo-rates` (250 flips
+and 75 decisions in 600 refreshes, seed 217, `--graphics emulator_2`). The emulator is
+deterministic, so each count is exact for its tree:
+
+| Tree | Flips | Decisions |
+| --- | ---: | ---: |
+| main before #111, b96986ae: new TERM desktop, no user mode | 269 | 79 |
+| feat/user-mode before it merged main, 17dc73e5: user mode, old desktop | 264 | 77 |
+| that merge, 3069bf83, and main 3e64ceb2: both | 261 | 74 |
+
+The 64-bit timebase is not the cause: `TimeMs` is `ticks * MS_PER_TICK`, and its samples are the
+trap of each call. The cost is the desktop's two TERMs. While the game holds the display, each
+TERM's watcher thread still polls its console every 40 ms (ruling R19) and posts the 250 ms LIBKIT
+timer, whose theme check is a call to the desktop. Under user mode every wake and kernel call
+traps. Changes tried on main, one at a time:
+
+| Change | Flips | Decisions |
+| --- | ---: | ---: |
+| none | 261 | 74 |
+| watcher's back-off ceiling 4,000 ms instead of 40 ms | 269 | 79 |
+| no 250 ms timer post | 265 | 77 |
+| watcher polls `ConChanged` only, no timer post | 265 | 77 |
+| both of the first two | 270 | 80 |
+| GUI's sleep while lent 2,000 ms instead of 125 ms, which delays the TERMs' desktop calls | 268 | 79 |
+
+**Owner ruling, 2026-12-22.** The watcher backs off further only while a full-screen program holds
+the display. The prompt keeps the 10 to 40 ms back-off of rulings R19 and R21.
+
+`system/term/wait.c` counts the display as lent while `GraphicsEpoch` differs from its value at
+the desktop's last word to the window. The watcher checks it every fourth poll, and every poll
+once lent. While lent it sleeps 1,000 ms and skips the timer post. A console change or the
+program's end still wakes TERM, at most a second late. Every desktop word moves the epoch TERM
+holds. The first word after a loan is the expose (libgui-v1), so it comes before any key. A key
+typed before the watcher's next poll notices makes the main task sleep its own 10 to 40 ms turns
+until then. An echo therefore never waits for the watcher's long sleep. Other desktop words, such
+as a focus change, leave the main task waiting as before.
+
+| Measure | main + test fix, 9e7dae07 | Lent back-off |
+| --- | ---: | ---: |
+| Robo Maze, 600 refreshes | 261 flips, 74 decisions | 269 flips, 79 decisions |
+| TERM echo busy, mean (worst), cycles | 1,365,625 (1,600,000) | 1,365,625 (1,600,000) |
+| TERM echo after idle, mean (worst) | 1,446,875 (1,800,000) | 1,446,875 (1,800,000) |
+| TERM echo work, busy / after idle | 0.32M / 0.31M | 0.32M / 0.31M |
+| Idle desktop with TERM, 10 s | 63.6 % busy, kernel 12.30M | 64.3 % busy, kernel 12.80M |
+
+The echo and idle rows are `PYTHONPATH=tests/integration python3 -B tests/gui/term_bench.py echo
+idle` on V2, where the desktop does not lend the display: the prompt's timing is unchanged.
+Checking the epoch on every poll gave the idle desktop 64.9 %. Checking every fourth poll gives
+64.3 %, about 0.5M of kernel cycles in 10 s. Checking every 2nd, 4th or 16th poll all gave Robo
+Maze 269 or 270 flips and 79 decisions. Every 8th gave 265 and 78, a phase effect of when the check
+falls.
+
+**Compact Music bounds.** The change made `make test-compact-gui` fail. `music()` in
+`tests/gui/compact_handoff.py` saw the Play button change after 9 frames (`live`) against a limit
+of 7, and the first step header after 9 (`seen[0]`) against 6. That is timing phase, not this
+policy: an unrelated extra `TimeMs` call every fourth watcher poll also gave 9. The same check
+was started a few clocks later, on main plus the test fix (9e7dae07, TERM unchanged) and with the
+lent back-off. Each value is frames after the click:
+
+| Start shift, clocks | main: heard, live, seen[0] | Lent back-off: heard, live, seen[0] |
+| ---: | ---: | ---: |
+| 0 | 1, 6, 6 | 1, 9, 9 |
+| 100,000 | 2, 7, 7 | 4, 9, 9 |
+| 250,000 | 2, 7, 7 | 3, 9, 9 |
+| 500,000 | 1, 8, 8 | 2, 8, 8 |
+| 1,000,000 | 2, 10, 10 | 2, 7, 7 |
+
+`seen[16]` stayed within 137 to 140 and the largest gap between headers within 18 to 19 in every
+run. Main passes the old bounds only at the test's own phase. By owner ruling (2026-12-22) the bounds
+follow main's measured spread: `live <= 10` and `seen[0] <= 10`. `heard <= 2` is unchanged: the test's
+own phase hears the first sound in frame 1 with or without the change. The lent back-off moves
+first sound to frame 3 or 4 at two of the shifted phases, where main stayed at 1 or 2.
+
+The idle desktop with TERM, about 63 % busy, is far above the 13.3 % logged under "TERM". Neither
+the cause nor the bench changes in between were investigated here.
