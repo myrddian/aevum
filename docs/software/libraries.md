@@ -47,7 +47,7 @@ The first four negative values equal the kernel's error codes, so a library can 
 | Text in a console, files, tasks | Nothing extra | `kernel.h`, `aevum.h` | `Print`, the console and the file calls are kernel exports. See [kernel-api.md](kernel-api.md) |
 | Strings and heap memory | Nothing extra (`LIBC.O` is automatic) | `string.h`, `stdlib.h` | [The C library](#the-c-library) |
 | A window on the desktop with your own pixels | `LIBGUI.O` | `aevum_gui.h` | One 8-bit pixel window per task |
-| A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Draws with draw lists. Host build only today. See [LIBKIT](#libkit) |
+| A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Draws with draw lists. See [LIBKIT](#libkit) |
 | Full-screen 2D drawing: fills, lines, copies, text | `LIBDRAW.O` / `LIBTEXT.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_draw.h`, `aevum_text.h` | The current V2-native path |
 | Tilemaps and sprites | `LIBSCENE2.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_scene2.h` | Mix freely with LIBDRAW and LIBTEXT in one frame |
 | A quick standalone tile-and-sprite game | `LIBSCENE.O` + `LIBG2.O` | `aevum_scene.h` | Owns the whole session. Nothing else can draw |
@@ -217,7 +217,7 @@ Widths are multiples of four up to 1024, heights up to 768. The first 16 colours
 
 ### LIBKIT
 
-The widget toolkit. **Status: current, host build only.** No spec of its own: its protocol parts are in [libgui-v1](../../spec/abi/libgui-v1.md#theme-roles-and-toolbar-icons) and its main client is specified in [create-v1](../../spec/tools/create-v1.md). Sits on LIBGUI and on kernel files and shared memory.
+The widget toolkit. **Status: current.** No spec of its own: its protocol parts are in [libgui-v1](../../spec/abi/libgui-v1.md#theme-roles-and-toolbar-icons) and its main client is specified in [create-v1](../../spec/tools/create-v1.md). Sits on LIBGUI and on kernel files and shared memory.
 
 LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's first field points to its class table, and every call goes through that table, so a container never needs to know what class it holds. Classes register by name (`kit_register`) and are created by name (`kit_create("Button", …)`). The built-in classes are Button, Label, TextField, List, Tree, ScrollBar, Stack, Split, Tabs, IconBar, Tooltip, StatusLine, Dialog and FileDialog.
 
@@ -235,7 +235,14 @@ Colours come from 16 theme roles (ink, face, light, dark, selection and so on), 
 
 **Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS` and `KEYED`. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
 
-CREATE, the studio, and TERM, the terminal, are built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into them on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
+CREATE, the studio, and TERM, the terminal, are built on LIBKIT. The host build links `build/libkit.o` into them. The system disk carries `LIBKIT.O`, `kit.h` and `kit_window.h`, so a program can also be built on the machine:
+
+```text
+CC notes.c
+LD -o NOTES notes.o /SYS/LIB/LIBKIT.O /SYS/LIB/LIBGUI.O
+```
+
+`/SRC/KIT` is that program with its `MAKEFILE` ([source](../../examples/gui/notes/notes.c)): on the desktop, `cd /SRC/KIT`, `make`, then `./NOTES`. It has a text field, a button, a list, a status line, a menu and a root class of its own. LIBKIT needs the running desktop. `LD` copies it into each program, so a program picks up a newer LIBKIT only when it is linked again.
 
 ## LIBSND
 
@@ -269,7 +276,7 @@ What each image installs in `/SYS/LIB`:
 
 | Object | Base image (`build/system-v1.img`) | V2 system, shell and desktop images |
 | --- | --- | --- |
-| `LIBC.O`, `LIBGUI.O`, `LIBSND.O` | Yes | Yes |
+| `LIBC.O`, `LIBGUI.O`, `LIBKIT.O`, `LIBSND.O` | Yes | Yes |
 | `LIBGFX.O` | Compatibility build | V2 build |
 | `LIBG2.O`, `LIBG2D.O`, `LIBG2DRV.O`, `LIBSCENE.O` | No | Yes |
 | `LIBGFXCORE.O`, `LIBDRAW.O`, `LIBTEXT.O`, `LIBSCENE2.O`, `LIBPP.O`, `LIBMATH.O` | No | Yes |
@@ -307,7 +314,7 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | --- | --- | --- | --- | --- | --- |
 | libc | `LIBC.O` | `string.h`, `stdlib.h` | [elf-v1](../../spec/abi/elf-v1.md#the-c-library) | Kernel pages, tasks, program lock | Current |
 | LIBGUI | `LIBGUI.O` | `aevum_gui.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | Kernel ports and shared memory, `/BIN/GUI` | Current |
-| LIBKIT | none | `kit.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI, draw lists | Current, host build only |
+| LIBKIT | `LIBKIT.O` | `kit.h`, `kit_window.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI, draw lists | Current |
 | LIBGFXCORE | `LIBGFXCORE.O` | `aevum_gfxcore.h` | [libgfxcore-v1](../../spec/abi/libgfxcore-v1.md) | LIBG2DRV | Current |
 | LIBDRAW | `LIBDRAW.O` | `aevum_draw.h` | [libdraw-v1](../../spec/abi/libdraw-v1.md) | CORE | Current |
 | LIBTEXT | `LIBTEXT.O` | `aevum_text.h` | [libtext-v1](../../spec/abi/libtext-v1.md) | CORE | Current |
@@ -326,9 +333,9 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | --- | --- |
 | Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/), [system/libsnd/](../../system/libsnd/) |
 | C library source | [compiler/runtime/](../../compiler/runtime/) |
-| Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/aevum_block.h](../../system/include/aevum_block.h) |
+| Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/aevum_block.h](../../system/include/aevum_block.h), [system/libkit/kit.h](../../system/libkit/kit.h), [system/libkit/kit_window.h](../../system/libkit/kit_window.h) |
 | Specs | [spec/abi/](../../spec/abi/) (`lib*-v*.md`, [guest-device-v1](../../spec/abi/guest-device-v1.md), [elf-v1](../../spec/abi/elf-v1.md)) |
 | Linker | [tools/ld/](../../tools/ld/), [system/help/LD.TXT](../../system/help/LD.TXT) |
 | Build rules | [Makefile](../../Makefile), [make/graphics-core.mk](../../make/graphics-core.mk), [make/libmath.mk](../../make/libmath.mk), [make/gui.mk](../../make/gui.mk), [make/kit.mk](../../make/kit.mk), [make/dsp.mk](../../make/dsp.mk) |
-| Tests | [tests/runtime/](../../tests/runtime/) (heap), [tests/graphics/](../../tests/graphics/) (CORE, `make test-gfxcore`), [tests/libmath/](../../tests/libmath/), [tests/integration/kernel/libg2/](../../tests/integration/kernel/libg2/), [tests/integration/kernel/libgfx/](../../tests/integration/kernel/libgfx/), [tests/integration/gui/kit.py](../../tests/integration/gui/kit.py) (`make test-libkit`), [tests/dsp/](../../tests/dsp/), [tests/benchmarks/libscene/](../../tests/benchmarks/libscene/) |
-| Example project on the disk | [tests/integration/kernel/src-t/](../../tests/integration/kernel/src-t/) (`/SRC/T`) |
+| Tests | [tests/runtime/](../../tests/runtime/) (heap), [tests/graphics/](../../tests/graphics/) (CORE, `make test-gfxcore`), [tests/libmath/](../../tests/libmath/), [tests/integration/kernel/libg2/](../../tests/integration/kernel/libg2/), [tests/integration/kernel/libgfx/](../../tests/integration/kernel/libgfx/), [tests/integration/gui/kit.py](../../tests/integration/gui/kit.py) (`make test-libkit`), [tests/integration/gui/kit_build.py](../../tests/integration/gui/kit_build.py) (`make test-libkit-build`), [tests/dsp/](../../tests/dsp/), [tests/benchmarks/libscene/](../../tests/benchmarks/libscene/) |
+| Example projects on the disk | [tests/integration/kernel/src-t/](../../tests/integration/kernel/src-t/) (`/SRC/T`), [examples/gui/notes/](../../examples/gui/notes/) (`/SRC/KIT`, LIBKIT) |

@@ -1551,11 +1551,13 @@ build/aevum-monitor-v1 build/aevum-mcp-v1 build/aevum-desktop-v1: build/%-v1: bu
 # the sources and MAKEFILE of the compile-link-run tests (tests/integration/kernel/cc_ld.sh and
 # make.sh).
 SYS_INCLUDE_FILES = $(wildcard compiler/runtime/include/*.h) kernel/include/kernel.h kernel/include/driver_ops.h \
-                    system/include/aevum_block.h system/create/cart.h
+                    system/include/aevum_block.h system/create/cart.h system/libkit/kit.h system/libkit/kit_window.h
 # /SYS/HELP holds a page for each program in /BIN and the index (ADR 0015).
 SYS_HELP_FILES = $(wildcard system/help/*.TXT)
 SRC_T_FILES = $(wildcard tests/integration/kernel/src-t/*.*) tests/integration/kernel/src-t/MAKEFILE
 SRC_T_INC_FILES = $(wildcard tests/integration/kernel/src-t/INC/*.h)
+# /SRC/KIT holds NOTES, a LIBKIT program to build on the machine (tests/integration/gui/kit_build.py).
+SRC_KIT_FILES = examples/gui/notes/notes.c examples/gui/notes/MAKEFILE
 KERNEL_PROGRAMS = $(wildcard tests/kernel/programs/*.c tests/kernel/programs/*.HC)
 SHELL_SOURCES = $(wildcard system/shell/*.HC)
 # Sources the shell and the tools share, such as error_text.HC, found with -I system/include.
@@ -1991,8 +1993,8 @@ test-railball: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
 
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
-                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
-                  $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
+                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/aevum-disk build/libc.o build/libgui.o build/libkit.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
+                  $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(SRC_KIT_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
                   $(RM_SCORES) build/EMACS.LSP build/EMACS.C32M $(BASIC_EXAMPLES)
@@ -2048,6 +2050,7 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/aevum-disk $@.tmp mkdir /SYS/LIB
 	build/aevum-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O
 	build/aevum-disk $@.tmp put build/libgui.o /SYS/LIB/LIBGUI.O
+	build/aevum-disk $@.tmp put build/libkit.o /SYS/LIB/LIBKIT.O
 	build/aevum-disk $@.tmp put build/compat/libgfx.o /SYS/LIB/LIBGFX.O
 	build/aevum-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/aevum-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY
@@ -2088,6 +2091,10 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	done
 	for f in $(SRC_T_INC_FILES); do \
 		build/aevum-disk $@.tmp put "$$f" "/SRC/T/INC/$$(basename "$$f")" || exit 1; \
+	done
+	build/aevum-disk $@.tmp mkdir /SRC/KIT
+	for f in $(SRC_KIT_FILES); do \
+		build/aevum-disk $@.tmp put "$$f" "/SRC/KIT/$$(basename "$$f")" || exit 1; \
 	done
 	build/aevum-disk $@.tmp mkdir /HOME
 	build/aevum-disk $@.tmp mkdir /WORK

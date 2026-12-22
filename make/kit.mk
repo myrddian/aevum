@@ -62,5 +62,11 @@ build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/lib
 test-libkit: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit.py
 
+# A LIBKIT program that CC, LD and MAKE build on the machine from /SRC/KIT, then used on the desktop.
+.PHONY: test-libkit-build
+test: test-libkit-build
+test-libkit-build: build/aevum-mcp build/kernel.c32n build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_build.py
+
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

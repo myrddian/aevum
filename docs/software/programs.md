@@ -45,14 +45,15 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/MUSIC` | MOD files for `modplay` (`TEST.MOD`) and RAILBALL's sound bank. |
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
 | `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
-| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
-| `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
+| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, `LIBKIT.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
+| `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h`, LIBKIT's `kit.h` and `kit_window.h`, and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT` and `DEMOS.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
 | `/SYS/PIXELS.TXT` | Programs that the GUI always runs in a pixel pane, one `PATH W H` line each. |
 | `/SRC/T` | A small C project to try the on-machine toolchain: `cd /SRC/T`, `make`, then `./HELLO`. |
+| `/SRC/KIT` | A small LIBKIT desktop program to build on the machine: `cd /SRC/KIT`, `make`, then `./NOTES`. |
 | `/HOME` | Personal files. The GUI creates `/HOME/<user>/` with `BIN/`, `DESKTOP/`, `COMMANDS.TXT` and `HISTORY.TXT`. With the split images this is the user disk. |
 | `/BOOT` | With the split images, the boot disk that holds `/KERNEL`. |
 | `/WORK` | The project directory that the host shares through MCP. CREATE, MUSIC, PIXEL and Logo save their work here. |
@@ -227,7 +228,7 @@ A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palett
 
 ### Writing a GUI program
 
-Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE and TERM use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
+Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link `/SYS/LIB/LIBKIT.O` before it for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. CREATE and TERM use it, and `/SRC/KIT` is a small LIBKIT program to copy. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
 
 ## Demos and examples
 

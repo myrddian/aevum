@@ -930,6 +930,7 @@ Run `make test-pixel` to exercise [custom formats](../../tests/integration/gui/c
 invalid offers, replacement and release, then [drive PIXEL](../../tests/integration/gui/pixel.py)
 on both devices. The test checks the actual raster and shell contents across task exits.
 
+`make test-libkit-build` builds and uses a LIBKIT program on the machine.
 Run `make test-libkit` for the [LIBKIT probe](../../tests/integration/gui/kit_probe.c), which loads
 Friendly's roles and the toolbar icons as a desktop client and must receive the theme-changed
 event when `theme WORK` is given. The [theme test](../../tests/integration/gui/themes.sh) in
