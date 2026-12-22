@@ -37,6 +37,9 @@ build/logo-book: tools/logo-book.c $(LOGO_LANGUAGE) $(LOGO_HEADERS) | build
 build/logo-language: tests/logo/language.c $(LOGO_LANGUAGE) $(LOGO_HEADERS) | build
 	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< $(LOGO_LANGUAGE) -o $@
 
+build/logo-controls: tests/logo/controls.c system/logo/controls.c system/logo/controls.h | build
+	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< system/logo/controls.c -o $@
+
 .PHONY: test-logo-workspace
 test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_workspace.py
@@ -45,7 +48,8 @@ test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build
 test-logo-debug: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/gui-v1.img build/gui-v2.img build/default.img build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
 
-test-logo: test-logo-workspace test-logo-debug build/logo-language
+test-logo: test-logo-workspace test-logo-debug build/logo-language build/logo-controls
+	build/logo-controls
 	build/logo-language
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo.py
 

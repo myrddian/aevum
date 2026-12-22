@@ -7,6 +7,7 @@
 #ifndef LOGO_STUDIO_H
 #define LOGO_STUDIO_H
 
+#include "controls.h"
 #include "lessons.h"
 #include "logo.h"
 #include <aevum.h>
@@ -17,7 +18,6 @@
 #define COLUMNS 56
 #define VISIBLE 16
 #define PATH "/WORK/LOGO/"
-enum { DRAW, EDIT, BOOK, FILES, SAVE_AS, OPEN, PICTURE, CONFIRM, HISTORY_VIEW, GALLERY };
 enum { OPEN_NEW, LEAVE, CLEAR_ALL, REPLACE };
 
 typedef struct {
