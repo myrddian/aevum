@@ -29,6 +29,7 @@ This section explains the software that runs on the ÆVUM 32: the kernel, its AP
 | `/DEMO` | Demos |
 | `/SYS` | `BOOT.CFG`, libraries in `LIB`, headers in `INCLUDE`, help pages in `HELP`, themes |
 | `/SRC/T` | A small project to build on the machine: `cd /SRC/T`, `make`, `./HELLO` |
+| `/SRC/KIT` | A small LIBKIT desktop program to build on the machine: `cd /SRC/KIT`, `make`, `./NOTES` |
 | `/HOME` | Personal files; on a machine with a user disk in target 2, that volume |
 | `/BOOT` | With the split images, the boot volume that holds `/KERNEL` |
 | `/WORK` | Files shared with the host through the MCP server |

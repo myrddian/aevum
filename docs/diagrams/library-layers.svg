@@ -61,7 +61,6 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect x="30" y="240" width="240" height="90" rx="12" class="cpu"/>
   <text x="150" y="275" class="med mid">LIBKIT.O</text>
   <text x="150" y="300" class="sub mid">widget objects</text>
-  <text x="150" y="321" class="sub mid">(host build only)</text>
   <rect x="30" y="370" width="240" height="90" rx="12" class="cpu"/>
   <text x="150" y="405" class="med mid">LIBGUI.O</text>
   <text x="150" y="432" class="sub mid">windows, clipboard</text>
