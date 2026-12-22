@@ -87,6 +87,9 @@ void kit_dialog_accept(KitObject *dialog)
 {
     KitDialog *d = (KitDialog *)dialog;
 
+    if (!dialog || dialog->table != &kit_dialog_class) {
+        return;
+    }
     if (ok_enabled(d)) {
         d->pending = KIT_ACTIVATED;
     }
@@ -281,7 +284,10 @@ KitRect kit_dialog_panel(KitObject *dialog)
 {
     KitRect none = {0, 0, 0, 0};
 
-    return dialog ? ((KitDialog *)dialog)->panel : none;
+    if (!dialog || dialog->table != &kit_dialog_class) {
+        return none;
+    }
+    return ((KitDialog *)dialog)->panel;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

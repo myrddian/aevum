@@ -177,7 +177,7 @@ void kit_tree_expand(KitObject *tree, int32_t node, bool open)
 {
     KitTree *t = (KitTree *)tree;
 
-    if (node < 0 || node >= t->count || !has_children(t, node)) {
+    if (!tree || tree->table != &kit_tree_class || node < 0 || node >= t->count || !has_children(t, node)) {
         return;
     }
     t->nodes[node].open = open;
@@ -190,11 +190,12 @@ void kit_tree_expand(KitObject *tree, int32_t node, bool open)
 int32_t kit_tree_add(KitObject *tree, int32_t parent, const char *label, uint32_t icon, int32_t command)
 {
     KitTree *t = (KitTree *)tree;
-    Node *n = &t->nodes[t->count];
+    Node *n;
 
-    if (t->count >= TREE_MAX || parent < -1 || parent >= t->count) {
+    if (!tree || tree->table != &kit_tree_class || t->count >= TREE_MAX || parent < -1 || parent >= t->count) {
         return -1;
     }
+    n = &t->nodes[t->count];
     strncpy(n->label, label ? label : "", LABEL_MAX - 1);
     n->label[LABEL_MAX - 1] = '\0';
     n->parent = parent;

@@ -31,6 +31,42 @@ static void probe_measure(KitObject *self, KitSize *wanted)
 static const KitClassTable query_class = {
     KIT_OBJECT_V2, "QueryProbe", sizeof(KitObject), 0, 0, probe_measure, 0, 0, 0, 0, 0, probe_query};
 
+static const KitClassTable none_class = {KIT_OBJECT_V2, "QueryNone", sizeof(KitObject), 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+/* A class with no query entry and none of the entries that make it a view or a property holder
+ * answers null for both interfaces. */
+static void check_query_none(void)
+{
+    KitObject *n = kit_register(&none_class) ? kit_create("QueryNone", 0, 0, 0) : 0;
+    bool ok = n && kit_query(n, KIT_IFACE_VIEW) == 0 && kit_query(n, KIT_IFACE_PROPS) == 0;
+
+    report("query_none", ok, "no view or props without the entries");
+    kit_destroy(n);
+}
+
+/* The helpers that take a class's object check its class first. A Button, or a null object, passed
+ * to them must come back unchanged. */
+static void check_helper_class(void)
+{
+    KitObject *b = kit_create("Button", 0, 0, 0);
+    unsigned char before[128];
+    bool sized = b && b->table->size <= sizeof before;
+    bool ok;
+
+    if (sized) {
+        memcpy(before, b, b->table->size);
+    }
+    ok = kit_list_add(b, "x", 0) == -1 && kit_tree_add(b, -1, "x", 0, 0) == -1 && kit_dialog_panel(b).w == 0;
+    kit_list_clear(b);
+    kit_tree_expand(b, 0, true);
+    ok = ok && kit_list_add(0, "x", 0) == -1 && kit_tree_add(0, -1, "x", 0, 0) == -1 && kit_dialog_panel(0).w == 0;
+    kit_list_clear(0);
+    kit_tree_expand(0, 0, true);
+    ok = ok && sized && memcmp(before, b, b->table->size) == 0;
+    report("helper_wrong_class", ok, "a Button changed by a list, tree or dialog helper");
+    kit_destroy(b);
+}
+
 void check_query(void)
 {
     KitObject *b = kit_create("Button", 0, 0, 0);
@@ -48,6 +84,8 @@ void check_query(void)
     kit_destroy(q);
     kit_destroy(s);
     kit_destroy(b);
+    check_query_none();
+    check_helper_class();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

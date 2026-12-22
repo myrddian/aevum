@@ -286,6 +286,9 @@ void kit_list_clear(KitObject *list)
 {
     KitList *l = (KitList *)list;
 
+    if (!list || list->table != &kit_list_class) {
+        return;
+    }
     l->count = 0;
     l->selected = -1;
     l->top = 0;
@@ -297,7 +300,7 @@ int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon)
 {
     KitList *l = (KitList *)list;
 
-    if (l->count >= LIST_MAX) {
+    if (!list || list->table != &kit_list_class || l->count >= LIST_MAX) {
         return -1;
     }
     strncpy(l->items[l->count].text, text ? text : "", TEXT_MAX - 1);
