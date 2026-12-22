@@ -261,7 +261,7 @@ ran in one session.
 
 | Tested file | SHA-256 |
 | --- | --- |
-| AEVUM_PP64.rbf | d76de445e6520b943c25fd6b1d344801b5b337b888da0d970312204534850df9 |
+| CONS32_PP64.rbf | d76de445e6520b943c25fd6b1d344801b5b337b888da0d970312204534850df9 |
 | Shell.img before boot | 9c5fea4982848ea7085d27021f5995c13f91ecb917bb94efa28c6cbef3ddc234 |
 | Kernel.c3n | 44e18dd10f84fad36c29bbe396ee4e41e699d11a45a131eceecf32aab1af5e53 |
 | Native.uco | ea3838ccef52f8ee296ba9fc97d721bdb351e054e78748d6b00598d1d93be1a6 |

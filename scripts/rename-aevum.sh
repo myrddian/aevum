@@ -35,8 +35,9 @@ prose='$fence = !$fence if /^\s*```/; if ($fence) { s/CONS-32/AEVUM/g }
 ascii='s/CONS-32/AEVUM/g'
 # The marker at the end of a protected kernel image is an on-disk constant of 16 bytes. A shorter
 # one would leave the image an odd length.
-marker='CONS32:MMU:USER1'
-idents='s/CONS32(?!:MMU:USER1)/AEVUM/g; s/Cons32/Aevum/g; s/cons32/aevum/g'
+# MiSTer cores and launchers built before the rename also keep the names they have on the card.
+upper='CONS32(?!:MMU:USER1|[-_](User9367|Mem3204|Auto3204|PP64|64|Overtone|Patchbay|GravitasVR)\b)'
+idents="s/$upper/AEVUM/g; s/Cons32/Aevum/g; s/cons32/aevum/g"
 repo='s{myrddian/fantasy-os}{myrddian/aevum}g; s/fantasy-os/aevum/g; s/fantasy-system/aevum/g'
 
 rename_contents()
@@ -91,7 +92,8 @@ rename_paths()
 rename_contents || exit 1
 rename_paths || exit 1
 
-left=$(git grep -I -E 'CONS32|Cons32|cons32' -- . $keep 2>/dev/null | grep -v -F "$marker" | wc -l | tr -d ' ')
+left=$(git grep -I -E 'CONS32|Cons32|cons32' -- . $keep 2>/dev/null |
+    perl -ne "print if /$upper|Cons32|cons32/" | wc -l | tr -d ' ')
 if [ "$dry" -eq 0 ] && [ "$left" -ne 0 ]; then
     echo "rename-aevum: $left lines still name cons32" >&2
     exit 1

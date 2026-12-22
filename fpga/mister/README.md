@@ -55,7 +55,7 @@ to its own system and user images. The complete launcher was
 ```xml
 <mistergamedescription>
   <setname>CS32U9367</setname>
-  <rbf>_Computer/AEVUM_User9367</rbf>
+  <rbf>_Computer/CONS32_User9367</rbf>
 </mistergamedescription>
 ```
 
@@ -79,8 +79,8 @@ capture the relative timing of the host transfers.
 ### 32 MiB RAM and 4 MiB PCM board check
 
 The split-native build with eight PP groups and placement seed 8 booted the
-protected desktop on the DE10-Nano. The launcher `AEVUM-Auto3204.mgl`
-selects `AEVUM_Mem3204.rbf` and the separate `CS32M3204` disk set.
+protected desktop on the DE10-Nano. The launcher `CONS32-Auto3204.mgl`
+selects `CONS32_Mem3204.rbf` and the separate `CS32M3204` disk set.
 The RBF SHA-256 is
 `21c491ddf2e5aa2d5b5baf33bafa884a25eb615b2d8adf2815b23c8414b6b439`.
 

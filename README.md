@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 The system on it is its own: C and HolyC32 compiled on the machine, a live compiled Lisp, BASIC, Logo, editors, a sprite and music studio, a game studio and demos. People and agents share one running machine, because the simulator also speaks MCP.
 
-The project was called CONS-32 until December 2026. The old name survives only in the on-disk marker of a protected kernel image.
+The project was called CONS-32 until December 2026. The old name survives only in the on-disk marker of a protected kernel image and in the names of MiSTer files built before then.
 
 ![The ÆVUM 32: CPU, bus controller, memory, graphics, I/O adapter, sound and system devices](docs/diagrams/machine.svg)
 
