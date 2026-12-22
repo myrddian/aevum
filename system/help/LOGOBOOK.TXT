@@ -1,0 +1,1376 @@
+= 1 Finding your way around
+Hello! In Logo you tell a turtle what to do.
+The turtle walks and draws a line.
+
+This book shows you how. Each page has one idea.
+
+Press Right to turn the page.
+On the next page, press Left to turn back.
+
+Press Esc to see all the chapters.
+Press Esc again to go back one more step.
+-
+Try a program
+
+The box on this page holds a small program.
+Press Enter to try it.
+
+The turtle draws on practice paper.
+Your own drawing stays safe.
+Then press Esc to come back to this page.
+
+    FD 100
+-
+Type it yourself
+
+Press Esc until you see your own paper.
+Look for the ? under the paper. Type this after it:
+FD 100
+Then press Enter. The turtle walks 100 steps.
+
+Press Up to get your last line back.
+Press Backspace to rub out a letter.
+Press Esc to clear the line.
+
+To read more, press F1. Then choose Manual.
+-
+The line that helps you
+
+Look at the line above the Run button.
+It tells you which keys to press now.
+It is there on every screen.
+
+Are you lost? Read that line first.
+-
+Press a button with the keys
+
+Press Tab to go to the buttons.
+A red line shows which button you are on.
+Press Tab or an arrow to go to the next one.
+Hold Shift and press Tab to go back.
+
+Press Enter to press the button.
+Press Esc to leave the buttons.
+
+You can use a mouse too.
+-
+The buttons at the top
+
+File      save and open your work
+Book      F1      programs to try, and this manual
+Editor    F2      write a long program
+History   F4      see the lines you typed
+Inspect   F3      see where the turtle is
+My work   Ctrl+G  see all your pictures
+Learn     Ctrl+T  play six drawing games
+
+Ctrl+G means: hold Ctrl and press G.
+File has no key. Press Tab until File has the red
+line. Then press Enter.
+-
+The buttons at the bottom
+
+Run       F5      draw your program
+Step      F6      do one thing, then wait
+Stop      Esc     end your program
+Reset     Ctrl+R  get clean paper
+Speed     F8      make the turtle slow or fast
+
+You see Stop only while a program runs.
+Then Run turns into Pause.
+
+Did you press Reset too soon?
+Press Ctrl+Z before you draw. Your drawing comes back.
+-
+The Book has three parts
+
+Press F1 to open the Book.
+
+Examples   ten programs you can try and change
+Manual     what you are reading now
+Word book  every word that Logo knows
+
+Press an arrow to choose. Press Enter to open.
+-
+Change a program
+
+First try the program in the box.
+Then press F2 to see it in the Editor.
+Change 90 to 120. Press F5 to draw it again.
+
+Do you like it? Press Tab until Keep has the red line.
+Press Enter. Now it is in your own program.
+Or press Esc until you are back on this page.
+
+    REPEAT 4 [FD 60 RT 90]
+-
+Play the drawing games
+
+Go to your own paper. Press Ctrl+T to open Learn.
+Draw over the dots with the turtle.
+
+F1        Hint. Press it twice to see the code.
+Ctrl+R    Try again on clean paper.
+Enter     Go on when your line is right.
+Esc       Go back to your own drawing.
+-
+When Logo asks you something
+
+Logo asks before it writes over a file.
+Logo also asks before it throws your work away.
+
+Cancel always has the red line first.
+So Enter changes nothing.
+Press Tab to choose another answer.
+-
+Stop for today
+
+Press Ctrl+Q on your own paper.
+Logo saves your picture and closes.
+Next time, your picture is there again.
+
+You can also open File and choose Quit.
+On some computers it says Finish.
+Then Logo shows you My work.
+
+= 2 Moving the turtle
+Go forward
+
+FORWARD makes the turtle walk. FD is the short way.
+FD 100 means 100 steps. A step is very small.
+
+Big or small letters are both fine.
+
+Try 50 in place of 100.
+
+    FD 100
+-
+Go back
+
+BACK makes the turtle walk backwards.
+BK is the short way.
+The turtle still looks the same way.
+
+    FD 80
+    BK 40
+-
+Turn
+
+RIGHT turns the turtle to the right.
+LEFT turns it to the left.
+RT and LT are the short ways.
+
+The turtle turns, but it does not walk.
+90 is a square corner.
+
+    FD 60
+    RT 90
+    FD 60
+    LT 90
+    FD 60
+-
+Big and small turns
+
+A small number is a small turn.
+180 turns the turtle to look behind.
+360 turns it all the way around.
+
+    FD 80
+    RT 150
+    FD 80
+-
+Go home
+
+HOME takes the turtle back to the middle.
+It draws a line on the way.
+Then the turtle looks up again.
+
+    RT 45
+    FD 90
+    RT 90
+    FD 60
+    HOME
+-
+Start with clean paper
+
+CLEARSCREEN wipes the paper.
+It also puts the turtle back in the middle.
+CS is the short way.
+
+Put CS at the top of a program.
+Then each try starts on clean paper.
+
+    CS
+    RT 30
+    FD 100
+-
+Go to a place
+
+Each place on the paper has two numbers.
+The first tells how far across. Left is less than 0.
+The second tells how far up. Down is less than 0.
+The middle is 0 0.
+
+    SETXY 100 50
+    SETXY 100 -50
+    SETXY 0 0
+-
+Go across, or go up
+
+SETX moves the turtle across.
+SETY moves it up or down.
+The other number stays the same.
+
+    SETX 80
+    SETY 80
+    SETX -80
+-
+Look one way
+
+SETHEADING turns the turtle to look one way.
+SETH is the short way.
+
+0 is up. 90 is right. 180 is down. 270 is left.
+
+    SETH 90
+    FD 80
+    SETH 180
+    FD 80
+-
+Where is the turtle?
+
+POS tells you the place.
+HEADING tells you which way the turtle looks.
+Press F3 to see this all the time.
+Press F3 again to hide it.
+
+    RT 90
+    FD 70
+    PRINT POS
+    PRINT HEADING
+-
+Hide the turtle
+
+HIDETURTLE hides the turtle. HT is the short way.
+It can still draw!
+SHOWTURTLE brings it back. ST is the short way.
+
+    HT
+    FD 90
+    WAIT 60
+    ST
+-
+The edge of the paper
+
+The paper is 480 steps wide and 320 steps high.
+
+WRAP    Walk off one side, come in at the other.
+FENCE   Logo tells you when a walk is too long.
+WINDOW  The turtle can walk off and out of sight.
+Logo starts with WRAP.
+
+Try FD 400 on your own paper.
+Then type FENCE and try FD 400 again.
+
+= 3 Pens, colours and paper
+Lift the pen
+
+PENUP lifts the pen. The turtle walks and does not draw.
+PENDOWN puts the pen down to draw again.
+PU and PD are the short ways.
+
+    FD 40
+    PU
+    FD 20
+    PD
+    FD 40
+-
+Pick a colour
+
+SETPENCOLOR picks the colour of the pen.
+SETPC is the short way.
+The next page has all the numbers.
+
+    SETPC 8
+    FD 80
+    RT 120
+    SETPC 12
+    FD 80
+-
+The colour numbers
+
+ 0 black         8 red
+ 1 dark blue     9 orange
+ 2 dark purple  10 yellow
+ 3 dark green   11 green
+ 4 brown        12 blue
+ 5 dark grey    13 grey purple
+ 6 light grey   14 pink
+ 7 white        15 peach
+
+Logo starts with a black pen on white paper.
+-
+See the colours
+
+This draws a line in each colour from 0 to 15.
+One line is white, so you cannot see it.
+
+    SETPENSIZE 10
+    PU SETXY -150 0 PD
+    REPEAT 16 [
+      SETPC REPCOUNT - 1
+      FD 30 PU BK 30
+      SETX XCOR + 20 PD
+    ]
+-
+Make a fat line
+
+SETPENSIZE makes the line thin or fat.
+Pick a number from 1 to 16.
+
+    SETPENSIZE 2
+    FD 60
+    SETPENSIZE 12
+    FD 60
+-
+Rub out a line
+
+PENERASE turns the pen into a rubber.
+PE is the short way.
+The turtle rubs out where it walks.
+PENDOWN draws again.
+
+    SETPENSIZE 8
+    FD 100
+    PE
+    BK 50
+-
+Colour the paper
+
+SETBACKGROUND picks the colour of the paper.
+SETBG is the short way.
+Your lines stay as they are.
+
+    SETBG 1
+    SETPC 10
+    REPEAT 5 [FD 90 RT 144]
+-
+Write on the paper
+
+LABEL writes a word next to the turtle.
+Put " in front of one word.
+Put [ ] around more words.
+HT hides the turtle, so you can read it all.
+
+    HT
+    LABEL [I love turtles]
+-
+Two ways to wipe
+
+CLEAN wipes the paper. The turtle stays where it is.
+CS wipes the paper. The turtle goes to the middle.
+
+    FD 60
+    WAIT 60
+    CLEAN
+    RT 90
+    FD 60
+
+= 4 Repeating
+Do it again
+
+REPEAT does the same thing many times.
+First say how many times.
+Then put the words in [ ].
+
+This draws a square. A square has 4 sides.
+
+    REPEAT 4 [FD 60 RT 90]
+-
+More shapes
+
+A shape closes when all its turns make 360.
+3 sides: turn 120. 5 sides: turn 72. 6 sides: turn 60.
+
+Logo can work it out for you. / means divide.
+Change both 5s to 8.
+
+    REPEAT 5 [FD 50 RT 360 / 5]
+-
+Draw a circle
+
+A circle is many small steps and small turns.
+Change FD 6 to FD 3. What happens?
+
+    REPEAT 36 [FD 6 RT 10]
+-
+Repeat a repeat
+
+You can put a REPEAT inside a REPEAT.
+This draws a square, turns, and draws the next one.
+
+    REPEAT 3 [
+      REPEAT 4 [FD 50 RT 90]
+      RT 120
+    ]
+-
+Count as you go
+
+REPCOUNT tells which time it is.
+It is 1 the first time, then 2, then 3.
+Here each side is longer than the last.
+
+    REPEAT 15 [
+      FD REPCOUNT * 6
+      RT 90
+    ]
+-
+Wait a little
+
+WAIT makes Logo stop for a short time.
+WAIT 60 is one second. WAIT 30 is half a second.
+
+    REPEAT 4 [
+      FD 40
+      WAIT 30
+      RT 90
+    ]
+-
+Do it while something is true
+
+WHILE looks at the first [ ].
+If it is true, Logo does the second [ ].
+Then it looks again.
+
+This walks until the turtle is 100 steps up.
+
+    WHILE [YCOR < 100] [
+      FD 20 WAIT 15
+    ]
+-
+Do it forever
+
+FOREVER never ends by itself.
+You must stop it. Press Esc.
+
+Type this on your own paper:
+FOREVER [FD 5 RT 7]
+
+The turtle goes around and around.
+Press Esc to stop it.
+Press Esc again to clear the line.
+
+= 5 Teaching Logo a new word
+Make your own word
+
+TO starts a new word. END ends it.
+Put END on a line of its own.
+Then you can use your word like any other word.
+
+    TO BOX
+      REPEAT 4 [FD 50 RT 90]
+    END
+    BOX
+    RT 45
+    BOX
+-
+Teach a word on your paper
+
+Type TO BOX after the ? and press Enter.
+Logo asks for more. Type the next line.
+Go on until you type END.
+
+Logo says: I know that word now. Give it a try!
+Then type BOX and press Enter.
+
+Logo puts your word in the Editor.
+Press F2 to see it.
+-
+Write it in the Editor
+
+The Editor is best for a long program.
+F2 opens it. F2 again shows the paper.
+F5 runs all of your program.
+
+Arrows    move around
+Enter     start a new line
+Tab       make space at the start of a line
+Ctrl+Z    undo
+Ctrl+Y    do it again
+Esc       go to the buttons
+
+Press Esc twice to go back to the paper.
+-
+Copy in the Editor
+
+Hold Shift and press an arrow to pick some letters.
+
+Ctrl+A    pick everything
+Ctrl+C    copy
+Ctrl+X    cut
+Ctrl+V    put it here
+-
+A word that takes a number
+
+:SIZE is an input. It is a box with a number in it.
+You give the number when you use the word.
+Say :SIZE as "dots size".
+
+    TO BOX :SIZE
+      REPEAT 4 [FD :SIZE RT 90]
+    END
+    BOX 30
+    BOX 60
+    BOX 90
+-
+Two inputs
+
+A word can take more than one input.
+SHAPE takes how many sides, and how long.
+
+    TO SHAPE :SIDES :LONG
+      REPEAT :SIDES [FD :LONG RT 360 / :SIDES]
+    END
+    SHAPE 3 80
+    SHAPE 6 40
+-
+Words that use words
+
+Your new word can use your other words.
+Now it is easy to make a big picture.
+
+    TO BOX
+      REPEAT 4 [FD 30 RT 90]
+    END
+    TO FAN
+      REPEAT 5 [BOX RT 30]
+    END
+    FAN
+-
+A word that uses itself
+
+SPIN calls SPIN again with a longer line.
+It must know when to end.
+STOP ends the word.
+
+    TO SPIN :LONG
+      IF :LONG > 80 [STOP]
+      FD :LONG
+      RT 90
+      SPIN :LONG + 5
+    END
+    SPIN 5
+-
+A word that gives an answer
+
+OUTPUT gives a value back. OP is the short way.
+Then you can use it like a number.
+
+    TO DOUBLE :N
+      OUTPUT :N * 2
+    END
+    PRINT DOUBLE 21
+    FD DOUBLE 40
+-
+A name just for one word
+
+LOCALMAKE makes a name inside your word.
+The name is gone when the word ends.
+
+    TO STEPS
+      LOCALMAKE "UP 20
+      REPEAT 3 [FD :UP RT 90 FD 20 LT 90]
+    END
+    STEPS
+-
+See your words
+
+PROCEDURES gives a list of your words.
+PO shows you one of them. Put " in front of its name.
+
+Page Up and Page Down show more lines
+under the paper.
+
+    TO HOP
+      PU FD 20 PD FD 20
+    END
+    HOP
+    PRINT PROCEDURES
+
+= 6 Numbers and sums
+Do a sum
+
+PRINT shows the answer under the paper.
+
++  add
+-  take away
+*  times
+/  divide
+
+Put a space on each side of - to take away.
+
+    PRINT 7 * 8
+    PRINT 10 - 3
+-
+What comes first?
+
+Logo does * and / first. Then it does + and -.
+Put ( ) around the part you want first.
+
+    PRINT 2 + 3 * 4
+    PRINT (2 + 3) * 4
+-
+Give a number a name
+
+MAKE puts a value in a box with a name.
+Put " in front of the name to fill the box.
+Put : in front of the name to look inside.
+
+    MAKE "SIDE 40
+    FD :SIDE
+    RT 90
+    FD :SIDE * 2
+-
+Change the number
+
+You can use the old value to make a new one.
+Here SIDE grows by 10 each time.
+
+    MAKE "SIDE 10
+    REPEAT 12 [
+      FD :SIDE RT 90
+      MAKE "SIDE :SIDE + 10
+    ]
+-
+Roll a dice
+
+RANDOM 6 picks a number from 0 to 5.
+Add 1 to get a number from 1 to 6.
+
+    PRINT 1 + RANDOM 6
+-
+A surprise picture
+
+Each time, the turtle turns a new way.
+Change the numbers and see what you get.
+
+    REPEAT 20 [
+      SETPC RANDOM 6
+      FD 30
+      BK 30
+      RT RANDOM 90
+    ]
+-
+Share things out
+
+You have 17 sweets for 5 friends.
+INT gives how many each friend gets.
+REMAINDER gives how many are left over.
+
+    PRINT INT 17 / 5
+    PRINT REMAINDER 17 5
+-
+More things to do with numbers
+
+ROUND 2.7    3, the nearest whole number
+INT 2.7      2, without the part after the dot
+ABS -5       5, without the minus
+SQRT 49      7, because 7 times 7 is 49
+POWER 2 5    32, which is 2 * 2 * 2 * 2 * 2
+MODULO 8 6   2, counting around like a clock
+
+Logo keeps three numbers after the dot.
+
+    PRINT SQRT 49
+    PRINT 10 / 3
+
+= 7 Words and lists
+A word
+
+Put " in front of a word to use the word itself.
+Without the " Logo thinks it is something to do.
+
+    PRINT "HELLO
+-
+A list
+
+A list keeps many things in a row.
+Put [ ] around it. Put a space between the things.
+
+    MAKE "PETS [CAT DOG FISH]
+    PRINT :PETS
+    PRINT COUNT :PETS
+-
+Take a list apart
+
+FIRST gives the first thing. LAST gives the last.
+BUTFIRST gives all but the first. BF is the short way.
+BUTLAST gives all but the last. BL is the short way.
+
+    MAKE "PETS [CAT DOG FISH]
+    PRINT FIRST :PETS
+    PRINT BUTFIRST :PETS
+-
+Pick one
+
+ITEM picks by number.
+RANDOM can pick for you!
+
+    MAKE "FOOD [PIZZA SOUP CAKE RICE]
+    PRINT ITEM 3 :FOOD
+    PRINT ITEM 1 + RANDOM 4 :FOOD
+-
+Put a list together
+
+SENTENCE joins words and lists. SE is the short way.
+FPUT puts one more thing at the front.
+LPUT puts one more thing at the end.
+
+    PRINT SE [I LIKE] "TURTLES
+    PRINT LPUT "RED [BLUE GREEN]
+-
+Play with letters
+
+FIRST, LAST, COUNT and ITEM work on a word too.
+WORD joins two words into one.
+REVERSE turns a word around.
+
+    PRINT WORD "SUN "FLOWER
+    PRINT REVERSE "TURTLE
+-
+Do it for each one
+
+FOREACH gives each thing in a list to your word.
+Here CORNER gets 30, then 60, then 90.
+
+    TO CORNER :N
+      FD :N RT 90
+    END
+    FOREACH "CORNER [30 60 90]
+-
+Change each one
+
+MAP gives each thing to a word
+and makes a list of the answers.
+FILTER keeps the things that get the answer TRUE.
+REDUCE joins them all into one answer.
+
+    TO DOUBLE :N
+      OP :N * 2
+    END
+    PRINT MAP "DOUBLE [1 2 3]
+    PRINT REDUCE "SUM [1 2 3]
+-
+A list can be a program
+
+RUN does what is in a list.
+Change what is in WALK. The picture changes too.
+
+    MAKE "WALK [FD 40 RT 60]
+    REPEAT 6 [RUN :WALK]
+
+= 8 Making choices
+If this, then that
+
+IF looks at something first.
+If it is true, Logo does what is in [ ].
+If not, Logo goes on.
+
+    MAKE "AGE 7
+    IF :AGE > 5 [PRINT [You can ride!]]
+-
+One or the other
+
+IFELSE has two lists.
+If it is true, Logo does the first one.
+If not, Logo does the second one.
+
+This throws a coin.
+
+    IFELSE 0 = RANDOM 2 [
+      LABEL "HEADS
+    ] [
+      LABEL "TAILS
+    ]
+    HT
+-
+Is it the same? Is it more?
+
+2 = 2    the same
+2 <> 3   not the same
+2 < 3    less
+3 > 2    more
+2 <= 2   less, or the same
+3 >= 2   more, or the same
+
+Logo says TRUE or FALSE.
+
+    PRINT 3 < 5
+    PRINT 3 = 5
+-
+Two questions at once
+
+AND is true when both are true.
+OR is true when one is true, or both.
+NOT turns TRUE into FALSE.
+Put ( ) around each question.
+
+    MAKE "N 7
+    PRINT AND (:N > 5) (:N < 10)
+    PRINT NOT (:N = 7)
+-
+Choose a colour
+
+Here the turtle asks itself if the number is even.
+Even lines are red. The others are blue.
+
+    REPEAT 12 [
+      IFELSE 0 = REMAINDER REPCOUNT 2 [
+        SETPC 8
+      ] [
+        SETPC 12
+      ]
+      FD 60 BK 60 RT 30
+    ]
+-
+What kind of thing is it?
+
+Some words end in a ? and answer TRUE or FALSE.
+
+NUMBER? 5       Is it a number?
+WORD? "CAT      Is it a word?
+LIST? [A B]     Is it a list?
+EMPTY? []       Is there nothing in it?
+MEMBER? 2 [1 2] Is it in the list?
+
+    PRINT MEMBER? "DOG [CAT DOG]
+
+= 9 Asking questions and using the mouse
+Ask a question
+
+ASK shows a question and waits.
+Type an answer and press Enter.
+Logo keeps the answer in the box called WHO.
+
+    MAKE "WHO ASK [What is your name?]
+    HT
+    LABEL SE "HELLO :WHO
+-
+Ask for a number
+
+An answer can be a number.
+Type a number from 3 to 9 and press Enter.
+
+    MAKE "SIDES ASK [How many sides?]
+    REPEAT :SIDES [FD 40 RT 360 / :SIDES]
+-
+More ways to read
+
+READWORD waits for a line and gives a word.
+READLIST waits for a line and gives a list.
+READCHAR waits for just one key.
+None of them asks a question. So PRINT one first.
+
+    PRINT [Press a letter]
+    PRINT SE [You pressed] READCHAR
+-
+Did somebody press a key?
+
+KEYP? tells if a key is waiting for you.
+It does not stop to wait.
+
+Press a key soon! The turtle stops and turns.
+
+    MAKE "GO "TRUE
+    REPEAT 20 [
+      IF KEYP? [MAKE "GO "FALSE]
+      IF :GO [FD 5 WAIT 10]
+    ]
+    RT 90
+-
+Follow the mouse
+
+MOUSEPOS tells where the mouse is on the paper.
+Move the mouse around. The turtle runs after it.
+This stops after a few seconds.
+
+    REPEAT 30 [
+      SETPOS MOUSEPOS
+      WAIT 6
+    ]
+-
+Draw with the mouse
+
+BUTTON? is TRUE while you hold the mouse button.
+Hold the button on the paper to draw.
+Let go to move without a line.
+
+    REPEAT 40 [
+      IFELSE BUTTON? [PD] [PU]
+      SETPOS MOUSEPOS
+      WAIT 5
+    ]
+    PD LABEL "DONE
+
+= 10 Music
+Play a note
+
+NOTE plays a note. It takes two numbers.
+The first is how high. 60 is in the middle.
+The second is how long. 60 is one second.
+
+    NOTE 60 30
+    NOTE 64 30
+    NOTE 67 60
+-
+Play a tune
+
+PLAY takes a list of notes.
+Each note has its own [ ].
+Use REST when you want no sound.
+
+    PLAY [[60 20] [62 20] [64 20] [REST 20]]
+    PLAY [[64 20] [62 20] [60 40]]
+-
+The note numbers
+
+C 60   D 62   E 64   F 65
+G 67   A 69   B 71   C 72
+
+Each note one step higher is one number more.
+Add 12 for the same note, but higher.
+Take away 12 for the same note, but lower.
+
+    PLAY [[60 15] [62 15] [64 15] [65 15]]
+    PLAY [[67 15] [69 15] [71 15] [72 30]]
+-
+Draw and play
+
+A sound plays while the turtle waits.
+This draws a stair and plays each step.
+
+    REPEAT 6 [
+      FD 15 RT 90
+      NOTE 58 + REPCOUNT * 2 15
+      FD 15 LT 90
+    ]
+-
+Make a strange sound
+
+TONE takes a real sound number, not a note number.
+A small number is low. A big number is high.
+The second number is how long.
+
+    REPEAT 10 [
+      TONE 200 * REPCOUNT 6
+    ]
+
+= 11 Saving, opening and My work
+Your picture saves itself
+
+Logo saves your picture and your program for you.
+Look at the small light next to My work.
+
+Grey    There is nothing to save yet.
+Yellow  Logo will save soon.
+Green   It is saved.
+Red     It did not work. Ask a grown-up.
+
+Wait for green before you turn off the computer.
+-
+See all your pictures
+
+Press Ctrl+G on your own paper to open My work.
+Press the arrows to pick a picture.
+Press Enter to go on with it.
+
+New gives you clean paper for a new picture.
+Copy mine makes a copy of your open picture.
+Then you can change the copy.
+-
+Start a new picture
+
+Press Ctrl+G. Then press Tab until New has the red
+line. Press Enter.
+
+Your old picture stays in My work.
+You can also open File and choose New.
+-
+Put your lines in your program
+
+The Editor holds your program.
+Lines after the ? are not in it yet.
+
+Press F4 to open History.
+Press Up or Down to choose a line.
+Press Enter to put it in your program.
+Or press A to put in all the lines.
+
+A + shows the lines you have put in.
+-
+Save a program with a name
+
+Press Ctrl+S on your own paper.
+Press Backspace to rub out the old name.
+Type a new name and press Enter.
+
+This saves what is in the Editor.
+You can also type a line like this one:
+SAVE "TREE
+-
+Open a program
+
+Press Ctrl+O on your own paper.
+Press Up or Down to choose a name.
+Press Enter to open it. Press F5 to run it.
+
+Your open picture goes to My work first.
+You can also type a line like this one:
+LOAD "TREE
+
+SAVE and LOAD do not work on practice paper.
+-
+Save just the picture
+
+Open File and choose Save picture.
+Type a name and press Enter.
+
+This saves the paper without the turtle.
+It is for other programs.
+To draw more later, use My work.
+
+= 12 When something goes wrong
+It is all right to make mistakes
+
+Everybody makes mistakes. Nothing will break.
+Logo stops and tells you what it needs.
+What you drew stays on the paper.
+
+Did it happen after the ? on your paper?
+Press Left or Right to go to the wrong part.
+Backspace and Delete rub out letters.
+Then press Enter to try again.
+
+Did you run a program? Logo opens the Editor
+and marks the line for you.
+-
+What Logo says about words
+
+I don't know FWD
+   Look at how you spelled the word.
+How far should I go? Try FD 50.
+   FD needs a number.
+I need another input.
+   Some word needs one more thing after it.
+Give a value to SIZE
+   There is nothing in the box called SIZE yet.
+   Use MAKE first.
+-
+What Logo says about [ ] and END
+
+More? Finish with ] or END. Esc cancels.
+   Logo waits for the rest. Type ] or END.
+Finish the list with ].
+   Your program has a [ and no ].
+This ] has no opening [.
+   There is one ] too many.
+Put END on its own line.
+   Press Enter before END, and after it.
+Add END after BOX
+   Your new word BOX has no END.
+-
+What Logo says about numbers
+
+FORWARD needs a number.
+   You gave it a word or a list.
+I cannot divide by zero.
+   Nobody can!
+Too many calls to SPIN
+   SPIN calls itself and never ends. Use STOP.
+What should I do with this result? Try PRINT.
+   Your program has an answer that nobody uses.
+-
+Take one step at a time
+
+Step does one thing and then waits.
+You can see what each word does.
+
+Try this program first. Press Esc to come back here.
+Then press F6 to go through it step by step.
+
+    MAKE "SIDE 20
+    REPEAT 4 [
+      FD :SIDE RT 90
+      MAKE "SIDE :SIDE + 20
+    ]
+-
+What Step shows you
+
+The yellow word is the one Logo just did.
+The other side shows your names and their values.
+A yellow name has just changed.
+
+F6    do the next thing
+F5    keep going to the end
+F3    hide this and show the whole drawing
+Esc   stop
+
+G is a name for the whole program.
+L is a name inside one word.
+-
+Watch a whole program
+
+Go to your own paper. Is it all empty?
+No program, and nothing after the ?
+Then press F6.
+
+Logo lends you a program that draws a spiral.
+Press F6 again and again to see it grow.
+Press Esc to stop.
+Press Esc again to go back to your own paper.
+-
+When the turtle does not draw
+
+Is the pen up? Type PD.
+Is the pen the same colour as the paper?
+Type SETPC 0.
+Is the turtle hidden? Type ST.
+Is it far away? Type HOME.
+
+Is it very slow? Press F8.
+
+= 13 Every word
+How to read this chapter
+
+First comes the word. Some words have a short way too.
+Then you read what it does.
+Many lines end with something you can type.
+
+The words come in groups:
+moving, pens, paper, doing, naming, sums, choosing,
+lists, talking and sound.
+-
+Moving
+
+FORWARD or FD: walk ahead. FD 50
+BACK or BK: walk backwards. BK 50
+RIGHT or RT: turn right. RT 90
+LEFT or LT: turn left. LT 90
+HOME: go to the middle and look up.
+SETXY: go to a place. SETXY 50 20
+SETPOS: go to a place in a list. SETPOS [50 20]
+SETX: go across to a place. SETX 50
+SETY: go up or down to a place. SETY 50
+SETHEADING or SETH: look one way. SETH 90
+POS: the place where the turtle is.
+XCOR: how far across it is.
+YCOR: how far up it is.
+HEADING: which way it looks.
+-
+Pens and the turtle
+
+PENUP or PU: lift the pen.
+PENDOWN or PD: put the pen down.
+PENERASE or PE: rub out where the turtle walks.
+PENDOWN?: TRUE unless the pen is up.
+SETPENCOLOR or SETPC: pick a colour, 0 to 15. SETPC 8
+PENCOLOR: the number of the pen colour.
+SETPENSIZE: make lines thin or fat, 1 to 16.
+PENSIZE: how fat the line is.
+SHOWTURTLE or ST: show the turtle.
+HIDETURTLE or HT: hide the turtle.
+SHOWN?: TRUE when the turtle shows.
+-
+Paper
+
+CLEARSCREEN or CS: wipe the paper and go home.
+CLEAN: wipe the paper and stay there.
+SETBACKGROUND or SETBG: colour the paper. SETBG 12
+BACKGROUND: the number of the paper colour.
+LABEL: write on the paper. LABEL [My cat]
+WRAP: walk off one side, come in at the other.
+FENCE: do not let the turtle walk off.
+WINDOW: let the turtle walk out of sight.
+-
+Doing things
+
+REPEAT: do a list many times. REPEAT 4 [FD 50 RT 90]
+REPCOUNT: which time it is, inside REPEAT.
+WHILE: do it while it is true. WHILE [YCOR < 90] [FD 9]
+FOREVER: do it until you press Esc. FOREVER [FD 5 RT 7]
+RUN: do what is in a list. RUN [FD 50]
+RUNRESULT: do a list and put its answer in a list.
+APPLY: give inputs to a word. APPLY "SUM [2 3]
+WAIT: wait. 60 is one second. WAIT 60
+STOP: end this word now.
+OUTPUT or OP: end this word and give an answer.
+TO: start a new word. TO BOX
+END: end a new word.
+-
+Naming things
+
+MAKE: put a value in a name. MAKE "AGE 7
+THING: the value in a name, like :AGE. THING "AGE
+LOCAL: keep a name inside this word. LOCAL "N
+LOCALMAKE: LOCAL and MAKE in one. LOCALMAKE "N 5
+NAME?: TRUE when a name has a value. NAME? "AGE
+GLOBALS: a list of your names.
+PROCEDURES: a list of the words you made.
+PROCEDURE?: TRUE when Logo knows a word.
+PO: show a word you made. PO "BOX
+TEXT: a word you made, as a list. TEXT "BOX
+SAVE: save your program. SAVE "TREE
+LOAD: open a program. LOAD "TREE
+-
+Sums
+
++: add. 2 + 3
+-: take away. 5 - 2
+*: times. 4 * 6
+/: divide. 12 / 3
+SUM: add. SUM 2 3
+DIFFERENCE: take away. DIFFERENCE 5 2
+PRODUCT: times. PRODUCT 4 6
+QUOTIENT: divide. QUOTIENT 12 3
+REMAINDER: what is left over. REMAINDER 17 5
+MODULO: go around like a clock. MODULO 14 12
+POWER: times itself. POWER 2 3 is 2 * 2 * 2
+MINUS: change + to - and - to +. MINUS 5
+-
+More sums
+
+ABS: the number without its minus. ABS -5
+INT: drop the part after the dot. INT 2.7
+ROUND: the nearest whole number. ROUND 2.7
+RANDOM: a surprise number. RANDOM 6 is 0 to 5
+RERANDOM: get the same surprises again. RERANDOM 1
+SQRT: the square root. SQRT 49
+SIN: the sine of an angle. SIN 30
+COS: the cosine of an angle. COS 60
+ARCTAN: the angle with this tangent. ARCTAN 1
+NUMBER?: TRUE for a number. NUMBER? 5
+-
+Choosing
+
+IF: do it when it is true. IF :N > 5 [FD 50]
+IFELSE: do the first list or the second.
+TRUE: yes.
+FALSE: no.
+=: the same. :N = 5
+<>: not the same. :N <> 5
+<: less. :N < 5
+>: more. :N > 5
+<=: less, or the same. :N <= 5
+>=: more, or the same. :N >= 5
+EQUAL?: like =. EQUAL? :N 5
+LESS?: like <. LESS? :N 5
+GREATER?: like >. GREATER? :N 5
+-
+Choosing more
+
+AND: TRUE when both are true.
+OR: TRUE when one is true, or both.
+NOT: turn TRUE to FALSE, and FALSE to TRUE.
+WORD?: TRUE for a word. WORD? "CAT
+LIST?: TRUE for a list. LIST? [A B]
+EMPTY?: TRUE when nothing is in it. EMPTY? []
+MEMBER?: TRUE when it is in there. MEMBER? 2 [1 2]
+-
+Words and lists
+
+FIRST: the first one. FIRST [A B C]
+LAST: the last one. LAST [A B C]
+BUTFIRST or BF: all but the first. BF [A B C]
+BUTLAST or BL: all but the last. BL [A B C]
+ITEM: the one with this number. ITEM 2 [A B C]
+COUNT: how many there are. COUNT [A B C]
+REVERSE: turn it around. REVERSE [A B C]
+FPUT: put one in front. FPUT "A [B C]
+LPUT: put one at the end. LPUT "C [A B]
+WORD: join words into one. WORD "SUN "NY
+LIST: make a list of two things. LIST 1 2
+SENTENCE or SE: join into one list. SE "HI [ANN]
+-
+A word for each one in a list
+
+FOREACH: give each one to a word.
+MAP: make a list of the answers.
+FILTER: keep the ones that get TRUE.
+REDUCE: join them all into one. REDUCE "SUM [1 2 3]
+-
+Talking and sound
+
+PRINT or PR: show it under the paper. PRINT "HI
+SHOW: like PRINT, but show the [ ] too. SHOW [A B]
+TYPE: like PRINT, but stay on the same line.
+ASK: ask, and wait for an answer. ASK [Your name?]
+READWORD: wait for a line. It gives a word.
+READLIST or RL: wait for a line. It gives a list.
+READCHAR: wait for one key.
+KEYP?: TRUE when a key is waiting.
+MOUSEPOS: where the mouse is.
+BUTTON?: TRUE while the mouse button is down.
+NOTE: play a note. NOTE 60 30
+PLAY: play a list of notes. PLAY [[60 30] [64 30]]
+TONE: play a sound by its real number. TONE 440 30
+
+= 14 For grown-ups
+What Logo keeps on the disk
+
+Logo keeps its files in /WORK/LOGO.
+
+NAME.LGO     a program that was saved with a name
+NAME.PIC     a picture: 480 x 320 bytes, one a pixel
+DESK         My work, one .LWS file for each picture
+LEARN.DAT    how far your child got in Learn
+RECOVER1...  work that Logo saved after a problem
+
+A saved program is plain text of up to 32 KB.
+It has no variables and no lines from the prompt.
+-
+Will the work still be there tomorrow?
+
+Start Logo with a personal disk to keep the work:
+make run-logo-v2 or make run-logo-gui-v2.
+The disk is in the folder .aevum/logo at home.
+
+LOGO_HOME picks another folder, so each child can
+have a disk. Copy the disk only while Logo is closed.
+
+make run-gui-v2 starts with a disk that is thrown away.
+There, green means saved until you close it.
+-
+Limits
+
+A line at the prompt has up to 511 letters.
+History keeps the last 32 lines.
+A program can define 96 words.
+A word can take 12 inputs.
+Words can call words up to 256 deep.
+Numbers go up to 2147483.647 and have three decimals.
+My work holds 999 pictures if the disk has room.
+A file name has 1 to 36 letters.
+Open shows ten programs. Type the name of any other.
+-
+A name in use, or a changed file
+
+Logo saves over the file it opened without asking.
+For any other file it asks first.
+
+Did another program change that file?
+Then Logo wants a new name, so no work is lost.
+
+Is another program using the sound?
+Then Logo goes on without sound.
+-
+Read this manual outside Logo
+
+In the shell, type one of these and press Enter:
+
+help logo      one page for quick use
+help logobook  this whole manual
+
+It is long. This shows one screen at a time:
+more /SYS/HELP/LOGOBOOK.TXT
+
+This is the last page. Have fun!

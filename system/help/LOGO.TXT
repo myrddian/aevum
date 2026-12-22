@@ -1,5 +1,5 @@
 usage: LOGO
-
+help logobook prints the whole manual. In Logo, press F1 and choose Manual.
 Type LOGO for full screen at the shell or a window on the desktop.
 You can also click the Logo icon on the desktop, or press F10 and enter
 LOGO. Do it again to return to your drawing. F11 switches panes.

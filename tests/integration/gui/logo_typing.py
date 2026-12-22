@@ -31,6 +31,7 @@ def escape_clears_first(app):
     app.expect(240, 132, app.base + 7)
 
     app.send(events=F1)
+    app.send(events=ENTER)
     app.send(events=ENTER, clocks=25_000_000)
     hint(app, EMPTY_PROMPT)
     app.send("FOREVER []\n")
@@ -114,14 +115,16 @@ def keep_takes_the_example(app):
     kept = []
     for page, close in ((RIGHT, F1), (RIGHT, ESC), (LEFT, letters("B")), (UP, None)):
         app.send(events=F1)
-        hint(app, BOOK)
+        press(app, ENTER, BOOK)
+        shows(app, 48, 44, "Meet your turtle", 0, 160)
         app.send(events=ENTER, clocks=25_000_000)
         hint(app, EMPTY_PROMPT)
         app.send(events=F1)
-        hint(app, BOOK)
+        press(app, ENTER, BOOK)
         app.send(events=page)
         if close:
-            press(app, close, EMPTY_PROMPT)
+            press(app, close, "Examples are programs to try." + PRESS)
+            press(app, F1, EMPTY_PROMPT)
         app.send(events=F4)
         hint(app, EDITOR)
         kept += ["FD 60", "BK 20", ""]

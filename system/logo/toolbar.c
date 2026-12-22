@@ -12,22 +12,22 @@ void set_speed(int value)
     edited();
 }
 
-/* Run or step. In the Book this opens the example first, and Step on blank paper with nothing to
- * run borrows the spiral example. */
+/* Run or step. On a page with an example this opens the example first, and Step on blank paper with
+ * nothing to run borrows the spiral example. */
 static void start(bool step)
 {
     if (step && !trial && !vm.depth && panel == DRAW && !project->draft[0] &&
         !project->editor.code[0]) {
         lesson = SPIRAL_LESSON;
+        word_book = false;
         change_panel(BOOK);
     }
-    if (vm.depth || panel != BOOK) {
+    bool shown = !vm.depth && ((panel == BOOK && !word_book) || manual_example());
+    if (shown) {
+        perform_action(ACT_EDIT_EXAMPLE);
+    }
+    if (!shown || panel == EDIT) {
         run(step);
-    } else if (lesson < LESSONS) {
-        book_action(ACT_EDIT_EXAMPLE);
-        if (panel == EDIT) {
-            run(step);
-        }
     }
 }
 
@@ -51,9 +51,6 @@ static bool bar_action(int action)
     case ACT_FILE:
         file_menu(FILES);
         return true;
-    case ACT_BOOK:
-        change_panel(panel == BOOK ? DRAW : BOOK);
-        return true;
     case ACT_EDITOR:
         change_panel(panel == EDIT ? DRAW : EDIT);
         return true;
@@ -75,7 +72,7 @@ static bool bar_action(int action)
     }
 }
 
-/* The Book, My work, and the bars of Learn and of the debugger. */
+/* The Book's pages, My work, and the bars of Learn and of the debugger. */
 static bool page_action(int action)
 {
     switch (action) {
@@ -160,7 +157,7 @@ static void file_action(int action)
 void perform_action(int action)
 {
     dirty = true;
-    if (!bar_action(action) && !page_action(action)) {
+    if (!shelf_action(action) && !bar_action(action) && !page_action(action)) {
         file_action(action);
     }
 }

@@ -49,7 +49,7 @@ static void source_view(void)
 static void reference(void)
 {
     text(16, 44, "Word book    /    Number of inputs", 10, 1);
-    int start = 1 + (lesson - LESSONS) * 20;
+    int start = 1 + word_page * 20;
     for (int i = 0; i < 20 && i + start < L_EQ; i++) {
         int op = i + start, x = 16 + (i / 10) * 232, y = 76 + (i % 10) * 22;
         text(x, y, spelling(op), 11, 1);
@@ -75,7 +75,7 @@ static void preview(void)
 
 static void book_view(void)
 {
-    if (lesson >= LESSONS) {
+    if (word_book) {
         reference();
     } else {
         digits(16, 44, (lesson + 1) * UNIT, 10, 1);
@@ -164,6 +164,10 @@ void pane(void)
         source_view();
     } else if (panel == BOOK) {
         book_view();
+    } else if (panel == SHELF) {
+        shelf_view();
+    } else if (panel == MANUAL) {
+        manual_view();
     } else if (panel == HISTORY_VIEW) {
         history_view();
     } else {

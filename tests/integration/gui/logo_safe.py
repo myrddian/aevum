@@ -9,7 +9,8 @@ from pathlib import Path
 import subprocess
 
 from logo import key
-from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, prompt, run_all, shows
+from logo_keys import (EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, lose_my_work, prompt,
+                       run_all, shows)
 from logo_walk import (DOWN, DRAFT, ENTER, ESC, F2, F4, F6, FILE, PAUSED, RIGHT, TAB, ctrl, press)
 
 F1, HOME = key(58), key(74)
@@ -207,8 +208,12 @@ def enter_never_discards(app):
              lambda: shows(app, 20, 72, "FD 60", 0, 64, ink=10))
     app.send(events=ESC)
     app.send(events=F1)
+    asks(app, ctrl(20), DISCARD)
+    press(app, ENTER, "Examples are programs to try." + PRESS)
+    app.send(events=ENTER)
     app.send(events=RIGHT)
     ways_out(app, ctrl(20), DISCARD, BOOK, lambda: shows(app, 48, 44, "Turn a corner", 0, 128))
+    app.send(events=ESC)
     app.send(events=ESC)
     app.send(events=ctrl(22))
     app.send("2")
@@ -333,7 +338,7 @@ UNSAVED = (
 )
 
 if __name__ == "__main__":
-    run_all(TESTS, UNSAVED)
+    run_all(TESTS, [(lose_my_work, tests) for tests in UNSAVED])
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

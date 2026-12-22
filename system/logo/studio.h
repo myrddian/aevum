@@ -40,7 +40,8 @@ typedef struct {
 
 extern Project *project;
 extern int panel, mx, my, lesson, choice, focus;
-extern bool standalone, session, quitting, inspect, trial;
+extern bool standalone, session, quitting, inspect, trial, word_book;
+extern int word_page;
 extern char filename[41], files[10][41], notice[64];
 extern int file_count, pending;
 extern char listing[SOURCE + 1];
@@ -85,6 +86,21 @@ void history(int move);
 void keep_history(bool all);
 void edit_error(int row);
 void book_action(int action);
+/* Practice paper. source is a page of the Book, or LESSONS plus a page of the manual. */
+bool open_example(const char *code, int source); /* false when an edited example must stay */
+void try_example(const char *code);              /* runs the example of the open manual page */
+bool from_manual(void);                          /* the example on the paper is the manual's */
+/* The Book's shelf and the manual. */
+bool shelf_action(int action); /* false when the action belongs to another screen */
+void shelf_screen(Screen *out);
+void shelf_view(void);
+void manual_view(void);
+void manual_accept(void); /* Enter: open the chapter, try the example or turn the page */
+void manual_move(int step);
+void manual_click(int y);
+bool manual_example(void); /* a page with an example is open */
+int manual_place(void);    /* the page that is open, or was last */
+void return_to_manual(int page);
 void pause_sound(bool pause);
 void reset_drawing(void);
 void finish_run(void);

@@ -140,6 +140,7 @@ class Logo:
         self.expect(240, 90, 11)
         self.send('SAVE "TRIP\n', clocks=20_000_000)
         self.send(events=key(58))
+        self.send("\n")
         self.send(events=key(79))
         self.send("\n", clocks=22_000_000)
         self.expect(300, 160, 0)

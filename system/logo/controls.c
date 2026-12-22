@@ -121,6 +121,7 @@ static const Control shelf_items[] = {
     {112, 134, 256, 26, ACT_EXAMPLES, 7, "Examples", "", "Examples are programs to try."},
     {112, 174, 256, 26, ACT_MANUAL, 7, "Manual", "", "Manual tells what Logo does."},
     {112, 214, 256, 26, ACT_WORDS, 7, "Word book", "", "Word book lists every word."},
+    {112, 254, 256, 26, ACT_BACK, 7, "Back", "Esc", "Back closes the Book."},
 };
 
 static int add(Control *out, int n, const Control *control)
@@ -161,8 +162,10 @@ static int book_buttons(const Screen *s, Control *out)
 static int manual_buttons(const Screen *s, Control *out)
 {
     int n = 0;
-    if (s->reading) {
+    if (s->reading && !s->first_page) {
         n = add(out, n, &book_prev);
+    }
+    if (s->reading && !s->last_page) {
         n = add(out, n, &book_next);
     }
     if (s->sample) {
@@ -253,8 +256,8 @@ static int learn_bar(const Screen *s, Control *out, int n)
     n = add(out, n, s->panel == EDIT ? &learn_paper : &learn_editor);
     if (s->solved) {
         n = add(out, n, s->last ? &learn_finish : &learn_next);
-        if (s->panel == EDIT) {
-            listed(out, ACT_CHALLENGE)->key = ""; /* Enter types a new line there */
+        if (s->panel == EDIT || s->draft) {
+            listed(out, ACT_CHALLENGE)->key = ""; /* Enter is for the program or the line */
         }
     }
     return n;
@@ -272,6 +275,9 @@ static int top_bar(const Screen *s, Control *out, int n)
         return add_all(out, n, own_bar, COUNT(own_bar));
     }
     n = s->learning ? learn_bar(s, out, n) : add_all(out, n, example_bar, COUNT(example_bar));
+    if (s->manual) {
+        listed(out, ACT_LEAVE)->hint = "Back goes to the manual.";
+    }
     if (s->panel != DRAW || s->draft) {
         listed(out, ACT_LEAVE)->key = ""; /* Esc does something else first */
     }
@@ -307,13 +313,14 @@ static const char *paper_hint(const Screen *s)
 
 static const char *manual_hint(const Screen *s)
 {
+    if (!s->reading) {
+        return "Up, Down: choose   Enter: open   Esc: back   Tab: buttons";
+    }
     if (s->sample) {
-        return "Enter: try it   Left, Right: turn   Tab: buttons";
+        return "Enter: try it   Arrows: turn   Esc: back   Tab: buttons";
     }
-    if (s->reading) {
-        return "Left, Right: turn page   Esc: back   Tab: buttons";
-    }
-    return "Up, Down: choose   Enter: open   Tab: buttons";
+    return s->last_page ? "Left: turn back   Esc: back   Tab: buttons"
+                        : "Arrows: turn   Enter: next   Esc: back   Tab: buttons";
 }
 
 const char *screen_hint(const Screen *screen)

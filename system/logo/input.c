@@ -27,7 +27,7 @@ static void back(void)
     } else if (panel == CONFIRM) {
         perform_action(ACT_CANCEL);
     } else if (panel != DRAW) {
-        change_panel(DRAW);
+        perform_action(ACT_BACK);
     } else if (trial && !project->draft[0]) {
         perform_action(ACT_LEAVE);
     } else {
@@ -48,6 +48,8 @@ static void accept(void)
         gallery_open();
     } else if (panel == BOOK) {
         perform_action(ACT_TRY);
+    } else if (panel == MANUAL) {
+        manual_accept();
     } else if (panel == HISTORY_VIEW) {
         if (project->entries) {
             keep_history(false);
@@ -78,6 +80,8 @@ void press(int x, int y)
         return;
     } else if (panel == GALLERY) {
         gallery_click(x, y);
+    } else if (panel == MANUAL) {
+        manual_click(y);
     } else if (panel == EDIT) {
         edit_click(x, y, false);
         dragging = true;
@@ -105,6 +109,8 @@ static void menu_arrow(int scan)
         gallery_move((scan == 82 || scan == 81) ? 3 * move : move);
     } else if (panel == BOOK) {
         perform_action(move > 0 ? ACT_NEXT : ACT_PREVIOUS);
+    } else if (panel == MANUAL) {
+        manual_move(move);
     } else if (panel == DRAW) {
         if (scan == 82 || scan == 81) {
             history(-move);

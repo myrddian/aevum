@@ -195,6 +195,8 @@ def shows_panels(app):
 
 def shows_example(app):
     app.send(events=key(58))
+    hint(app, "Examples are programs to try." + PRESS)
+    app.send("\n")
     hint(app, "Enter: try it   Arrows: turn   Esc: back   Tab: buttons")
     app.send("\n", clocks=25_000_000)
     hint(app, EMPTY_PROMPT)
@@ -247,12 +249,13 @@ def lose_my_work(disk):
         subprocess.run(["build/aevum-disk", disk, *args], check=True)
 
 
-def check(directory, tests, version, source, start, my_work=True):
+def check(directory, tests, version, source, start, prepare=None):
     """Run these tests one after another in one Logo on a disk of its own."""
-    disk = Path(directory) / "-".join((tests[0].__name__, start.__name__, version + ".img"))
+    change = prepare.__name__ if prepare else "stock"
+    disk = Path(directory) / "-".join((tests[0].__name__, change, start.__name__, version + ".img"))
     shutil.copyfile(source, disk)
-    if not my_work:
-        lose_my_work(disk)
+    if prepare:
+        prepare(disk)
     with boot(disk, version) as machine:
         app = start(machine, version)
         app.disk = disk
@@ -264,13 +267,15 @@ def check(directory, tests, version, source, start, my_work=True):
     print("Logo", version, start.__name__.replace("_", " "), "passed:", names)
 
 
-def run_all(groups, unsaved=()):
-    """Run each group of tests in every presentation. The unsaved groups get a disk where My work
-    cannot be saved. Half the cores leave room for the other suites that make runs alongside."""
+def run_all(groups, prepared=()):
+    """Run each group of tests in every presentation. A prepared group comes with a function that
+    changes its disk first. Half the cores leave room for the other suites that make runs alongside.
+    """
     workers = max(4, os.cpu_count() // 2)
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(workers) as pool:
-        for job in [pool.submit(check, directory, tests, *run, tests not in unsaved)
-                    for tests in (*groups, *unsaved) for run in RUNS]:
+        jobs = [(None, tests) for tests in groups] + list(prepared)
+        for job in [pool.submit(check, directory, tests, *run, prepare)
+                    for prepare, tests in jobs for run in RUNS]:
             job.result()
 
 

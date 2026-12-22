@@ -64,7 +64,7 @@ static void every_screen(void)
                 continue;
             }
             for (int run = 0; run < (panel == DRAW ? 3 : 1); run++) { /* idle, running, paused */
-                for (int bits = 0; bits < 1 << 11; bits++) {
+                for (int bits = 0; bits < 1 << 14; bits++) {
                     Screen s = {0};
                     s.panel = panel;
                     s.trial = mode > 0;
@@ -82,6 +82,9 @@ static void every_screen(void)
                     s.sample = s.reading && ((bits >> 8) & 1);
                     s.replacing = s.paper_only = (bits >> 9) & 1;
                     s.last = (bits >> 10) & 1;
+                    s.first_page = (bits >> 11) & 1;
+                    s.last_page = (bits >> 12) & 1;
+                    s.manual = mode == 1 && ((bits >> 13) & 1);
                     sound_list(&s);
                 }
             }
@@ -182,6 +185,10 @@ static void learn_bar(void)
     s.solved = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Editor", "F2", 244, 124}, {"Next", "Enter", 368, 112});
+    s.draft = true; /* Enter draws the line first */
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
+           {"Editor", "F2", 244, 124}, {"Next", "", 368, 112});
+    s.draft = false;
     s.panel = EDIT; /* Enter types a new line there, and Esc does not leave */
     PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Paper", "F2", 244, 124}, {"Next", "", 368, 112});
@@ -191,6 +198,9 @@ static void learn_bar(void)
     s.panel = DRAW;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Editor", "F2", 244, 124}, {"Finish", "Enter", 368, 112});
+    s.draft = true;
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
+           {"Editor", "F2", 244, 124}, {"Finish", "", 368, 112});
 }
 
 static void bottom_bar(void)
@@ -277,7 +287,7 @@ static void shelf_and_manual(void)
     Screen s = {0};
     s.panel = SHELF;
     PLACED(s, -1, {"Examples", "", 112, 256}, {"Manual", "", 112, 256},
-           {"Word book", "", 112, 256});
+           {"Word book", "", 112, 256}, {"Back", "Esc", 112, 256});
     s.panel = MANUAL;
     PLACED(s, -1, {"Back", "Esc", 404, 68});
     s.reading = true;
@@ -286,6 +296,23 @@ static void shelf_and_manual(void)
     s.sample = true;
     PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Next", "Right", 84, 68}, {"Try it", "Enter", 164, 72},
            {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+    s.first_page = true; /* there is no page before it */
+    PLACED(s, -1, {"Next", "Right", 84, 68}, {"Try it", "Enter", 164, 72},
+           {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+    s.first_page = s.sample = false;
+    s.last_page = true;
+    PLACED(s, -1, {"Prev", "Left", 8, 64}, {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
+}
+
+static const char *button_hint(Screen s, int action)
+{
+    static Control list[MAX_CONTROLS];
+    int n = list_controls(&s, list), i = 0;
+    while (i < n && list[i].action != action) {
+        i++;
+    }
+    assert(i < n);
+    return list[i].hint;
 }
 
 static void hints(void)
@@ -296,6 +323,21 @@ static void hints(void)
     assert(strstr(screen_hint(&s), "Esc: back"));
     s.reference = true;
     assert(strstr(screen_hint(&s), "Esc: back"));
+    s.panel = MANUAL;
+    assert(!strcmp(screen_hint(&s), "Up, Down: choose   Enter: open   Esc: back   Tab: buttons"));
+    s.reading = true;
+    assert(!strcmp(screen_hint(&s), "Arrows: turn   Enter: next   Esc: back   Tab: buttons"));
+    s.sample = true;
+    assert(!strcmp(screen_hint(&s), "Enter: try it   Arrows: turn   Esc: back   Tab: buttons"));
+    s.sample = false;
+    s.last_page = true;
+    assert(!strcmp(screen_hint(&s), "Left: turn back   Esc: back   Tab: buttons"));
+
+    Screen example = {0};
+    example.trial = true;
+    assert(!strcmp(button_hint(example, ACT_LEAVE), "Back goes to your drawing."));
+    example.manual = true;
+    assert(!strcmp(button_hint(example, ACT_LEAVE), "Back goes to the manual."));
 }
 
 int main(void)

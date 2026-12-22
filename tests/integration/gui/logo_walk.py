@@ -42,7 +42,6 @@ SPEED = "Speed: slow or fast turtle."
 BOOK = "Book shows you what to try."
 INSPECT = "Inspect shows the turtle."
 TO_DRAWING = "Back goes to your drawing."
-CLOSE = "Back closes this page."
 LEARN = "Learn gives you a challenge."
 BARS = [RUN, STEP, RESET, SPEED, "File saves and opens work.", BOOK, "Editor is for long programs.",
         "History shows what you typed.", INSPECT, "My work has your pictures.", LEARN]
@@ -50,7 +49,6 @@ LEARN_BARS = [RUN, STEP, SPEED, TO_DRAWING, "Hint helps you solve it.", "Retry g
               "Editor is for long programs."]
 EXAMPLE_BARS = [RUN, STEP, RESET, SPEED, TO_DRAWING, BOOK, "Editor shows the program.",
                 "Keep saves it in your program.", INSPECT]
-PAGE = ["Prev goes back a page.", "Next turns the page."]
 FILE = ["Save your program to the disk.", "Open a program you saved.", "Save your drawing to the disk.",
         "Start again with clean paper.", "Quit closes Logo.", TO_DRAWING]
 QUESTION = ["Cancel changes nothing.", "Save it under a new name.", "Replace writes over the file."]
@@ -86,14 +84,6 @@ def walks_own_work(app):
     app.send(events=F2)
     hint(app, EDITOR)
     walk(app, BARS, enter=ESC)
-    press(app, ESC, EMPTY_PROMPT)
-
-    app.send(events=key(58))
-    walk_screen(app, "Enter: try it   Arrows: turn   Esc: back   Tab: buttons",
-                PAGE + ["Try it runs this example.", "Edit lets you change it.",
-                        "Keep saves it in your program.", CLOSE] + BARS)
-    app.send(events=LEFT)
-    walk_screen(app, "Left, Right: turn page   Esc: back   Tab: buttons", PAGE + [CLOSE] + BARS)
     press(app, ESC, EMPTY_PROMPT)
 
 
@@ -149,6 +139,7 @@ def walks_practice(app):
                 LEARN_BARS + ["Next goes to a new challenge."])
     app.send(events=ESC)
     app.send(events=key(58))
+    app.send(events=ENTER)
     app.send(events=ENTER, clocks=25_000_000)
     walk_screen(app, EMPTY_PROMPT, EXAMPLE_BARS)
     app.send(events=ESC)

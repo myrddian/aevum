@@ -40,6 +40,9 @@ build/logo-language: tests/logo/language.c $(LOGO_LANGUAGE) $(LOGO_HEADERS) | bu
 build/logo-controls: tests/logo/controls.c system/logo/controls.c system/logo/controls.h | build
 	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< system/logo/controls.c -o $@
 
+build/logo-manual: tests/logo/manual.c system/logo/manual.c system/logo/manual.h $(LOGO_LANGUAGE) $(LOGO_HEADERS) | build
+	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< system/logo/manual.c $(LOGO_LANGUAGE) -o $@
+
 .PHONY: test-logo-workspace
 test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_workspace.py
@@ -49,14 +52,16 @@ test-logo-debug: build/aevum-mcp build/kernel.c32n build/system-v1.img build/sys
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
 
 # Each of these boots Logo many times at once. Apart, each stays under 60 seconds.
-LOGO_KEY_TESTS = test-logo-keys test-logo-walk test-logo-safe test-logo-typing
+LOGO_KEY_TESTS = test-logo-keys test-logo-walk test-logo-safe test-logo-typing test-logo-manual \
+                 test-logo-tries test-logo-help
 .PHONY: $(LOGO_KEY_TESTS)
 $(LOGO_KEY_TESTS): test-logo-%: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v1.img build/system-v2.img build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_$*.py
 
-test-logo: test-logo-workspace test-logo-debug $(LOGO_KEY_TESTS) build/logo-language build/logo-controls
+test-logo: test-logo-workspace test-logo-debug $(LOGO_KEY_TESTS) build/logo-language build/logo-controls build/logo-manual
 	build/logo-controls
 	build/logo-language
+	build/logo-manual
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

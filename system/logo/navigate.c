@@ -44,7 +44,7 @@ void focus_move(int step)
 
 bool only_buttons(void)
 {
-    return panel == FILES || panel == CONFIRM;
+    return panel == FILES || panel == CONFIRM || panel == SHELF;
 }
 
 void focus_clear(void)

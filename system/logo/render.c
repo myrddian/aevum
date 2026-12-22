@@ -161,7 +161,8 @@ void screen_now(Screen *out)
     out->paused = vm.paused;
     out->session = session;
     out->draft = project->draft[0] != 0;
-    out->reference = lesson >= LESSONS;
+    out->reference = word_book;
+    shelf_screen(out);
     out->replacing = pending == REPLACE;
     out->paper_only = watch_hidden();
     out->last = last_challenge();
@@ -170,7 +171,8 @@ void screen_now(Screen *out)
 /* A name in the top bar is yellow while what it opens is showing. */
 static bool showing(int action)
 {
-    return (action == ACT_BOOK && panel == BOOK) || (action == ACT_MY_WORK && panel == GALLERY) ||
+    bool book = panel == SHELF || panel == BOOK || panel == MANUAL;
+    return (action == ACT_BOOK && book) || (action == ACT_MY_WORK && panel == GALLERY) ||
            (action == ACT_EDITOR && panel == EDIT && !learning) ||
            (action == ACT_INSPECT && inspect);
 }
