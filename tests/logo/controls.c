@@ -73,7 +73,7 @@ static void every_screen(void)
                     s.paused = run == 2;
                     s.entries = bits & 1;
                     s.files = (bits >> 1) & 1;
-                    s.pictures = (bits >> 2) & 1;
+                    s.pictures = ((bits >> 2) & 1) * 7;
                     s.solved = (bits >> 3) & 1;
                     s.session = (bits >> 4) & 1;
                     s.draft = (bits >> 5) & 1;
@@ -140,7 +140,7 @@ static void tab_order(void)
     ACTIONS(s, ACT_RUN, ACT_STEP, ACT_STOP, ACT_RESET, ACT_SPEED);
     s.running = false;
     s.panel = GALLERY;
-    s.pictures = 1;
+    s.pictures = 7;
     ACTIONS(s, ACT_PREVIOUS, ACT_NEW_PICTURE, ACT_COPY, ACT_BACK, ACT_NEXT, ACT_RUN, ACT_STEP,
             ACT_RESET, ACT_SPEED, ACT_FILE, ACT_BOOK, ACT_EDITOR, ACT_HISTORY, ACT_INSPECT,
             ACT_MY_WORK, ACT_LEARN);
@@ -157,16 +157,32 @@ static void top_bar(void)
     s.trial = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
            {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
-    s.learning = true;
+    s.panel = EDIT; /* Esc there does not leave the example */
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
+           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+    s.panel = BOOK;
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
+           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+}
+
+static void learn_bar(void)
+{
+    Screen s = {0};
+    s.trial = s.learning = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Editor", "F2", 244, 124});
     s.solved = true;
-    s.panel = EDIT;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
-           {"Paper", "F2", 244, 124}, {"Next", "Enter", 368, 112});
+           {"Editor", "F2", 244, 124}, {"Next", "Enter", 368, 112});
+    s.panel = EDIT; /* Enter types a new line there, and Esc does not leave */
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
+           {"Paper", "F2", 244, 124}, {"Next", "", 368, 112});
     s.last = true;
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
+           {"Paper", "F2", 244, 124}, {"Finish", "", 368, 112});
+    s.panel = DRAW;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
-           {"Paper", "F2", 244, 124}, {"Finish", "Enter", 368, 112});
+           {"Editor", "F2", 244, 124}, {"Finish", "Enter", 368, 112});
 }
 
 static void bottom_bar(void)
@@ -200,12 +216,15 @@ static void pictures_and_history(void)
 {
     Screen s = {0};
     s.panel = GALLERY;
-    s.pictures = 3;
+    s.pictures = 0;
+    PLACED(s, -1, {"New", "", 84, 100}, {"Back", "Esc", 304, 88});
+    for (int pictures = 1; pictures <= 6; pictures += 5) {
+        s.pictures = pictures;
+        PLACED(s, -1, {"New", "", 84, 100}, {"Copy mine", "", 196, 96}, {"Back", "Esc", 304, 88});
+    }
+    s.pictures = 7;
     PLACED(s, -1, {"Prev", "", 8, 64}, {"New", "", 84, 100}, {"Copy mine", "", 196, 96},
            {"Back", "Esc", 304, 88}, {"Next", "", 404, 68});
-    s.pictures = 0;
-    PLACED(s, -1, {"Prev", "", 8, 64}, {"New", "", 84, 100}, {"Back", "Esc", 304, 88},
-           {"Next", "", 404, 68});
     s.panel = HISTORY_VIEW;
     Control list[MAX_CONTROLS];
     int n = list_controls(&s, list);
@@ -267,6 +286,7 @@ int main(void)
     every_screen();
     tab_order();
     top_bar();
+    learn_bar();
     bottom_bar();
     questions();
     pictures_and_history();

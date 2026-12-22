@@ -6,6 +6,9 @@
 
 #include "controls.h"
 
+#define COUNT(table) ((int)(sizeof(table) / sizeof *(table)))
+#define PICTURES_PER_PAGE 6
+
 /* Each table entry is x, y, w, h, action, colour, name, key, hint. A screen's own buttons are
  * where they are drawn. The top bar entries cover their whole click area. A hint is short enough
  * to leave room for the keys that press the button. */
@@ -135,6 +138,15 @@ static int add_all(Control *out, int n, const Control *table, int count)
     return n;
 }
 
+/* The listed button with this action. The caller must have added it. */
+static Control *listed(Control *out, int action)
+{
+    while (out->action != action) {
+        out++;
+    }
+    return out;
+}
+
 static int book_buttons(const Screen *s, Control *out)
 {
     int n = add(out, 0, &book_prev);
@@ -165,13 +177,20 @@ static int manual_buttons(const Screen *s, Control *out)
 
 static int gallery_buttons(const Screen *s, Control *out)
 {
-    int n = add(out, 0, &gallery_prev);
+    bool pages = s->pictures > PICTURES_PER_PAGE;
+    int n = 0;
+    if (pages) {
+        n = add(out, n, &gallery_prev);
+    }
     n = add(out, n, &gallery_new);
     if (s->pictures) {
         n = add(out, n, &gallery_copy);
     }
     n = add(out, n, &gallery_back);
-    return add(out, n, &gallery_next);
+    if (pages) {
+        n = add(out, n, &gallery_next);
+    }
+    return n;
 }
 
 static int question_buttons(const Screen *s, Control *out)
@@ -195,13 +214,13 @@ static int screen_buttons(const Screen *s, Control *out)
     case CONFIRM:
         return question_buttons(s, out);
     case FILES:
-        n = add_all(out, 0, file_items, 6);
+        n = add_all(out, 0, file_items, COUNT(file_items));
         if (s->session) {
-            out[4] = finish_item;
+            *listed(out, ACT_QUIT) = finish_item;
         }
         return n;
     case SHELF:
-        return add_all(out, 0, shelf_items, 3);
+        return add_all(out, 0, shelf_items, COUNT(shelf_items));
     case SAVE_AS:
     case PICTURE:
         return add(out, 0, &save_button);
@@ -233,6 +252,9 @@ static int learn_bar(const Screen *s, Control *out, int n)
     n = add(out, n, s->panel == EDIT ? &learn_paper : &learn_editor);
     if (s->solved) {
         n = add(out, n, s->last ? &learn_finish : &learn_next);
+        if (s->panel == EDIT) {
+            listed(out, ACT_CHALLENGE)->key = ""; /* Enter types a new line there */
+        }
     }
     return n;
 }
@@ -245,13 +267,14 @@ static int top_bar(const Screen *s, Control *out, int n)
     if (s->running) {
         return n;
     }
-    if (s->learning) {
-        return learn_bar(s, out, n);
+    if (!s->learning && !s->trial) {
+        return add_all(out, n, own_bar, COUNT(own_bar));
     }
-    if (s->trial) {
-        return add_all(out, n, example_bar, 5);
+    n = s->learning ? learn_bar(s, out, n) : add_all(out, n, example_bar, COUNT(example_bar));
+    if (s->panel != DRAW) {
+        listed(out, ACT_LEAVE)->key = ""; /* Esc does something else there */
     }
-    return add_all(out, n, own_bar, 7);
+    return n;
 }
 
 int list_controls(const Screen *screen, Control *out)
