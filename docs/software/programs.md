@@ -132,7 +132,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `emacs [FILE]` | An Emacs-style editor written in system Lisp | [EMACS.TXT](../../system/help/EMACS.TXT) |
 | `cc`, `ld`, `make` | Compile C or HolyC32, link objects, rebuild from a `MAKEFILE` ([toolchain](toolchain.md)) | [CC.TXT](../../system/help/CC.TXT), [LD.TXT](../../system/help/LD.TXT), [MAKE.TXT](../../system/help/MAKE.TXT) |
 | `lisp` | The Lisp world: REPL, program runner and batch evaluator ([languages](languages.md)) | [LISP.TXT](../../system/help/LISP.TXT) |
-| `basic [FILE.BAS]` | CONS BASIC, a line-numbered BASIC with graphics and sound | [BASIC.TXT](../../system/help/BASIC.TXT) |
+| `basic [FILE.BAS]` | ÆVUM BASIC, a line-numbered BASIC with graphics and sound | [BASIC.TXT](../../system/help/BASIC.TXT) |
 | `logo` | Logo with an animated turtle | [LOGO.TXT](../../system/help/LOGO.TXT) |
 | `modplay` | Plays a MOD file, `/MUSIC/TEST.MOD` by default | [MODPLAY.TXT](../../system/help/MODPLAY.TXT) |
 | `dsp info\|load\|play\|drop` | Loads and plays programs on the programmable synthesizer | [DSP.TXT](../../system/help/DSP.TXT) |
@@ -168,7 +168,7 @@ With `TERM=ON` in `BOOT.CFG`, the default on the GUI images, the desktop opens i
 
 `lisp` opens the native Lisp REPL. `FILE.LSP ARG...` compiles and runs a program in a fresh world, and `lisp --batch SOURCE REPORT` evaluates a file and writes a JSON report. The REPL, its debugger and MCP drive the same live world ([The Lisp world](../decisions.md#the-lisp-world)). On the desktop, the **Listener** object starts `lisp --desktop`. That world has the desktop library loaded, so it can find, inspect, open and shadow desktop objects and install live `desktop-open` methods for whole object classes ([Desktop Listener](../../spec/lang/lisp-v1.md#desktop-listener)). The language itself is in [languages](languages.md).
 
-### CONS BASIC
+### ÆVUM BASIC
 
 `basic` enters a line-numbered BASIC with `DEF FN`, labels and routines, arrays and strings, graphics frames and sprites, the display Copper, music and break handling. Typing `FILE.BAS` runs a program. `/DEMO` holds `DEAL.BAS`, `FLIGHT.BAS`, `SQUARES.BAS` and `WALK.BAS`, and `SHIP.PX` for their sprites. STOP returns to the console and CONT reopens graphics without losing the claim. The language is [basic-v1](../../spec/lang/basic-v1.md), and its sources are in [system/basic](../../system/basic/).
 

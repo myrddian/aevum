@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS BASIC
+# ÆVUM BASIC
 
 **Design proposal · 13 December 2026**
 
