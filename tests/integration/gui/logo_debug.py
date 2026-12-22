@@ -44,7 +44,7 @@ def debug(app, base):
     app.expect(5, 270, base + 12)
     app.expect(40, 270, base + 10)
     app.expect(277, 270, base + 10)
-    old = glyphs(app, 376, 270)
+    old = glyphs(app, 376, 260)
     assert any(old)
     step(app)
     app.expect(5, 310, base + 12)
@@ -55,8 +55,8 @@ def debug(app, base):
     step(app)
     app.expect(277, 270, base + 10)
     app.expect(56, 330, base + 10)
-    new = glyphs(app, 376, 270)
-    assert old != new and old == glyphs(app, 116, 394) and new == glyphs(app, 164, 394)
+    new = glyphs(app, 376, 260)
+    assert old != new and old == glyphs(app, 116, 381) and new == glyphs(app, 164, 381)
     app.send(events=key(60))
     app.expect(277, 270, base + 7)
     app.expect(240, 190, base)
@@ -73,7 +73,7 @@ def sample(app):
     # Step on a blank page borrows the spiral example. Stop and Back restore it.
     app.click(110, 428)
     app.expect(277, 270, 10)
-    start = glyphs(app, 376, 270)
+    start = glyphs(app, 376, 260)
     for _ in range(4):
         step(app)
         # A turn paints intermediate frames and can sleep between them.
@@ -81,8 +81,8 @@ def sample(app):
         app.expect(385, 5, 12)
     app.expect(56, 330, 10)
     app.expect(277, 270, 10)
-    assert glyphs(app, 116, 394) == start
-    assert glyphs(app, 376, 270) != start
+    assert glyphs(app, 116, 381) == start
+    assert glyphs(app, 376, 260) != start
     app.send(events=key(64))
     app.click(32, 16)
     app.expect(240, 192, 11)

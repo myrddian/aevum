@@ -8,12 +8,11 @@
 #include "paint.h"
 
 #define MAX_PAGES 999
-#define PER_PAGE 6
 
 static int current, count, entries[MAX_PAGES];
 static uint32_t stamps[MAX_PAGES + 1], original, touched;
-static Cover cards[PER_PAGE];
-static bool available[PER_PAGE], pending_save, failed;
+static Cover cards[PICTURES_PER_PAGE];
+static bool available[PICTURES_PER_PAGE], pending_save, failed;
 static char path[64];
 
 static char *page_path(int id)
@@ -189,10 +188,15 @@ void copy_page(void)
     }
 }
 
+int picture_count(void)
+{
+    return count;
+}
+
 static void covers(void)
 {
-    int start = choice / PER_PAGE * PER_PAGE;
-    for (int i = 0; i < PER_PAGE && i + start < count; i++) {
+    int start = choice / PICTURES_PER_PAGE * PICTURES_PER_PAGE;
+    for (int i = 0; i < PICTURES_PER_PAGE && i + start < count; i++) {
         available[i] = read_cover(page_path(entries[start + i]), &cards[i]);
     }
     dirty = true;
@@ -215,9 +219,9 @@ void gallery(void)
 void gallery_move(int step)
 {
     if (count) {
-        int before = choice / PER_PAGE;
+        int before = choice / PICTURES_PER_PAGE;
         choice = (choice + step % count + count) % count;
-        if (choice / PER_PAGE != before) {
+        if (choice / PICTURES_PER_PAGE != before) {
             covers();
         }
     }
@@ -240,9 +244,10 @@ void gallery_click(int x, int y)
 {
     if (y >= 310 && y < 348) {
         if (x < 80 || x >= 400) {
-            int pages = (count + PER_PAGE - 1) / PER_PAGE;
+            int pages = (count + PICTURES_PER_PAGE - 1) / PICTURES_PER_PAGE;
             if (pages) {
-                choice = (choice / PER_PAGE + (x < 80 ? pages - 1 : 1)) % pages * PER_PAGE;
+                int next = choice / PICTURES_PER_PAGE + (x < 80 ? pages - 1 : 1);
+                choice = next % pages * PICTURES_PER_PAGE;
                 covers();
             }
         } else if (x < 192) {
@@ -254,7 +259,7 @@ void gallery_click(int x, int y)
             change_panel(DRAW);
         }
     } else if (y >= 70 && y < 302) {
-        int pos = choice / PER_PAGE * PER_PAGE + x / 160 + (y - 70) / 116 * 3;
+        int pos = choice / PICTURES_PER_PAGE * PICTURES_PER_PAGE + x / 160 + (y - 70) / 116 * 3;
         if (pos < count) {
             choice = pos;
             gallery_open();
@@ -267,15 +272,15 @@ void gallery_view(uint8_t *screen)
     text(16, 42, "My work", 11, 1);
     text(100, 42, "Pick a picture to continue", 7, 1);
     if (count) {
-        digits(388, 42, (1 + choice / PER_PAGE) * UNIT, 10, 1);
+        digits(388, 42, (1 + choice / PICTURES_PER_PAGE) * UNIT, 10, 1);
         text(416, 42, "/", 13, 1);
-        digits(436, 42, ((count + PER_PAGE - 1) / PER_PAGE) * UNIT, 7, 1);
+        digits(436, 42, ((count + PICTURES_PER_PAGE - 1) / PICTURES_PER_PAGE) * UNIT, 7, 1);
     } else {
         text(68, 152, "Your first drawing will appear here.", 7, 1);
         text(68, 178, "Choose New or try Learn.", 12, 1);
     }
-    int start = choice / PER_PAGE * PER_PAGE;
-    for (int i = 0; i < PER_PAGE && start + i < count; i++) {
+    int start = choice / PICTURES_PER_PAGE * PICTURES_PER_PAGE;
+    for (int i = 0; i < PICTURES_PER_PAGE && start + i < count; i++) {
         int n = start + i, id = entries[n], x = 8 + (i % 3) * 160, y = 70 + i / 3 * 116;
         int bg = choice == n ? 12 : 13;
         box(x, y, 144, 106, bg);
@@ -291,11 +296,6 @@ void gallery_view(uint8_t *screen)
         text(x + 12, y + 80, title, current == id ? 11 : 7, 1);
         digits(x + 104, y + 80, id * UNIT, 10, 1);
     }
-    tile(8, 316, 64, "Prev", 7, false);
-    tile(84, 316, 100, "New", 11, false);
-    tile(196, 316, 96, "Copy mine", 12, false);
-    tile(304, 316, 88, "Back", 7, false);
-    tile(404, 316, 68, "Next", 7, false);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

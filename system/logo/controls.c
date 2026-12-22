@@ -7,7 +7,6 @@
 #include "controls.h"
 
 #define COUNT(table) ((int)(sizeof(table) / sizeof *(table)))
-#define PICTURES_PER_PAGE 6
 
 /* Each table entry is x, y, w, h, action, colour, name, key, hint. A screen's own buttons are
  * where they are drawn. The top bar entries cover their whole click area. A hint is short enough

@@ -55,7 +55,7 @@ void coach_action(int index)
     } else if (index == 1) {
         change_panel(DRAW);
         hints = (hints + 1) % 3;
-        message(hints == 1   ? "Click Hint again for the code."
+        message(hints == 1   ? "Hint shows the code next."
                 : hints == 2 ? "Try typing that line. Hint hides it."
                              : "Hints hidden.");
     } else if (index == 2) {
@@ -73,6 +73,11 @@ void coach_action(int index)
     } else {
         start();
     }
+}
+
+bool last_challenge(void)
+{
+    return stage == CHALLENGES - 1;
 }
 
 void coach_check(void)
@@ -107,15 +112,6 @@ void coach_check(void)
     }
 }
 
-void coach_bar(void)
-{
-    text(12, 8, "Back", 7, 1);
-    text(92, 8, "Hint", 10, 1);
-    text(168, 8, "Retry", 7, 1);
-    text(260, 8, panel == EDIT ? "Paper" : "Editor", 7, 1);
-    tile(376, 3, 96, stage == CHALLENGES - 1 ? "Finish" : "Next", solved ? 11 : 13, false);
-}
-
 void coach_draw(void)
 {
     for (int i = 0; i < total; i += 5) {
@@ -140,7 +136,7 @@ void coach_draw(void)
     } else if (hints) {
         text(16, 307, hints == 1 ? games[stage].tip : games[stage].example, 10, 1);
     } else {
-        text(60, 307, "Fill the dots. Click Hint twice for code.", 7, 1);
+        text(60, 307, "Fill the dots. Hint twice shows code.", 7, 1);
     }
 }
 

@@ -11,7 +11,6 @@
 void box(int x, int y, int w, int h, int colour);
 void text(int x, int y, const char *s, int ink, int paper);
 void digits(int x, int y, int n, int ink, int paper);
-void tile(int x, int y, int w, const char *s, int colour, bool selected);
 void pane(void);
 void turtle(int x, int y, int angle, bool moving);
 void paper_view(void);

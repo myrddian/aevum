@@ -11,6 +11,9 @@
 #include <stdbool.h>
 
 #define MAX_CONTROLS 24
+#define PICTURES_PER_PAGE 6
+#define TOP_BAR 0 /* y of each bar */
+#define BOTTOM_BAR 416
 
 enum { DRAW, EDIT, BOOK, FILES, SAVE_AS, OPEN, PICTURE, CONFIRM, HISTORY_VIEW, GALLERY, SHELF,
        MANUAL };

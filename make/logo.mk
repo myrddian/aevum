@@ -48,7 +48,11 @@ test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build
 test-logo-debug: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/gui-v1.img build/gui-v2.img build/default.img build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
 
-test-logo: test-logo-workspace test-logo-debug build/logo-language build/logo-controls
+.PHONY: test-logo-keys
+test-logo-keys: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_keys.py
+
+test-logo: test-logo-workspace test-logo-debug test-logo-keys build/logo-language build/logo-controls
 	build/logo-controls
 	build/logo-language
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo.py

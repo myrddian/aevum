@@ -46,7 +46,7 @@ def practice(app):
     app.expect(240, 132, 12)
     app.send("PU FD 60\n")
     app.expect(240, 132, 11)
-    app.expect(380, 8, 13)  # walking to the end alone is insufficient
+    app.expect(380, 8, 1)  # no Next: walking to the end alone is insufficient
     app.click(194, 14)  # Retry
     app.send("FD 35\n")
     app.expect(100, 297, 12)
@@ -75,7 +75,7 @@ def resume(app):
     app.expect(320, 132, 12)  # saved challenge progress
     app.send("FD 60 RT 90 FD 85\n")
     app.expect(325, 132, 11)
-    app.expect(380, 8, 13)  # overshoot
+    app.expect(380, 8, 1)  # overshoot
     app.click(194, 14)
     app.send("SETXY 0 60 SETX 80\n")
     app.expect(380, 8, 11)  # equivalent program

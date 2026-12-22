@@ -63,6 +63,7 @@ void debug_step(void);
 bool debug_key(int scan);
 void debug_click(int x, int y);
 void debug_draw(void);
+bool watch_hidden(void);
 void tick(void);
 void render(uint8_t *page);
 void file_menu(int mode);
@@ -99,12 +100,15 @@ void gallery_open(void);
 void gallery_move(int step);
 void gallery_click(int x, int y);
 void gallery_view(uint8_t *screen);
+int picture_count(void);
 extern bool learning, solved;
 void learn(void);
 void coach_check(void);
 void coach_action(int index);
 void coach_draw(void);
-void coach_bar(void);
+bool last_challenge(void);
+void screen_now(Screen *out);
+void draw_controls(void);
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
