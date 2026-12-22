@@ -111,6 +111,11 @@ static void check_values(void)
             "app with its required keys only");
     require(parse(&got, "CLASS=x\n" HEAD) == 0 && got.server == GUI_SERVER_DESKTOP && !got.code[0],
             "desktop");
+    require(parse(&got, "CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/LIB/A..B\n") == 0 &&
+                strcmp(got.code, "/SYS/LIB/A..B") == 0,
+            "dots inside a name");
+    require(parse(&got, "CLASS=x\nVERSION=1\nSERVER=process\nNAME=X\nICON=files\nCODE=/BIN/../BIN/X\n") == 0,
+            "another server's path with ..");
     require(parse(&got, "CLASS=" A15 "\nVERSION=65535\nSERVER=program\nNAME=" A31 "\nICON=" A15 "\nCODE=" A95
                         "\nINTERFACES=" A15 "," A15 "," A15 "," A15 "\nFILES=.abcdefg,.abcdefg,.abcdefg,.abc\n") == 0 &&
                 got.version == 65535 && strlen(got.name) == 15 && strlen(got.label) == 31 && strlen(got.icon) == 15 &&
@@ -191,6 +196,8 @@ static void check_bad_files(void)
     expect("CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYSTEM/X\n", -1);
     expect("CLASS=x\nVERSION=1\nSERVER=process\nNAME=X\nICON=files\nCODE=/BIN/X\nRUN=window\n", -1);
     expect(APP "RUN=console\n", -1);
+    expect("CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/../BIN/X\n", -1);
+    expect("CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/LIB/..\n", -1);
 }
 
 // A shipped file, within the size the GUI reads.

@@ -85,7 +85,7 @@ static Bool ClassRun(U32 *out, U8 *value)
     return *out != 0;
 }
 
-// CODE: an absolute path. That an app module is under /SYS/ is checked with the whole file.
+// CODE: an absolute path. That an app module stays under /SYS/ is checked with the whole file.
 static Bool ClassCode(U8 *out, U8 *value)
 {
     return value[0] == '/' && ClassText(out, 96, value);
@@ -198,6 +198,22 @@ static Bool ClassLine(GuiClassInfo *out, U8 *line)
     return ClassKey(out, line, equals + 1);
 }
 
+// An app module's path: under /SYS/ with no .. component, which the kernel would resolve to leave it.
+static Bool ClassSystemPath(U8 *path)
+{
+    I32 i;
+
+    if (strncmp(path, "/SYS/", 5) != 0) {
+        return false;
+    }
+    for (i = 4; path[i]; i++) {
+        if (path[i] == '/' && path[i + 1] == '.' && path[i + 2] == '.' && (path[i + 3] == '/' || !path[i + 3])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The rules that need the whole file. A program without RUN gets a window.
 static Bool ClassWhole(GuiClassInfo *out)
 {
@@ -210,7 +226,7 @@ static Bool ClassWhole(GuiClassInfo *out)
     if (out->server == GUI_SERVER_DESKTOP ? out->code[0] != 0 : out->code[0] == 0) {
         return false;
     }
-    if (out->server == GUI_SERVER_APP && strncmp(out->code, "/SYS/", 5) != 0) {
+    if (out->server == GUI_SERVER_APP && !ClassSystemPath(out->code)) {
         return false;
     }
     if (out->server != GUI_SERVER_PROGRAM) {
