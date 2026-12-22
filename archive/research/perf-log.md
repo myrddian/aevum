@@ -5484,3 +5484,24 @@ first sound to frame 3 or 4 at two of the shifted phases, where main stayed at 1
 
 The idle desktop with TERM, about 63 % busy, is far above the 13.3 % logged under "TERM". Neither
 the cause nor the bench changes in between were investigated here.
+
+## About window
+
+2026-12-23. The System corner's About became the LIBKIT program `/BIN/ABOUT`, and the V2 GUI keeps
+the frame count of the last second for its new status request. Measured with About closed by
+`tests/gui/compact_bench.py` on `build/term-off/default.img`, main (bdb51029) against the branch,
+one run each on the deterministic guest clock:
+
+| Case | main | branch |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 29.2 | 29.2 |
+| numbers | 30.0 | 30.0 |
+| dense | 20.0 | 20.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 267, 117, 50, 117, 117 | 267, 117, 50, 117, 117 |
+
+The idle desktop of `build/default.img`, by `idle_cpu` of `tests/gui/term_bench.py` over 10 s, is
+12.1 % busy on both, and 14.6 % with the About window open, about 0.31M cycles a second for its
+polls, its readings and its one frame. Main is slower than the "Desktop taskbar restored" entry logged (drag 43.6,
+numbers 59.6, dense 29.8, ls 167 ms). That came before this branch and was not investigated here.
+No ISA, image or file format changed.

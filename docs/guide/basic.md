@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# A tour of CONS BASIC
+# A tour of ÆVUM BASIC
 
 A hands-on walk through the BASIC prompt. [Languages](../software/languages.md#basic) describes the language and its limits.
 
@@ -72,4 +72,4 @@ restarts from the beginning. To make the sunset your own, replace line 530
 with `530 AT LINE 450 INK 0,RGB(45,210,190)` and type `RUN`.
 
 See `help basic`, the [language reference](../../spec/lang/basic-v1.md) or the
-[CONS BASIC design and roadmap](../../archive/designs/2026-12-13-cons-basic-design.md).
+[ÆVUM BASIC design and roadmap](../../archive/designs/2026-12-13-aevum-basic-design.md).

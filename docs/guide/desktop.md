@@ -33,6 +33,11 @@ shells and other console programs in TERM windows; `TERM=OFF` keeps the
 older text panes.
 All GUI run targets use volatile copies of the disk.
 
+**About the system.** Click the gear at the right of DESKTOP's top line and
+choose **About AEVUM** for the kernel's release, free memory and disk, the
+frame rate and the uptime. The gear also lists the themes and the open
+windows. In a tiled workspace enter `about` in the Run box.
+
 **Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
 Choose **Make shadow**. The new icon with a `>` badge opens the same program.
 Right-click that icon and choose **Lisp Listener**. At the prompt, evaluate

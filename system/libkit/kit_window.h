@@ -94,6 +94,9 @@ void kit_window_resizer(KitWindow *kw, KitResizer resizer);
 typedef int32_t (*KitDrawer)(GuiWindow *w, const uint32_t *words, int32_t count, bool continues);
 void kit_window_drawer(KitWindow *kw, KitDrawer drawer);
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
+/* The KERR that the last kit_window_open failed with, KERR_NO_SPACE when the desktop has no room for a
+ * window or memory ran out, or 0 when it opened its window. */
+int32_t kit_window_open_status(void);
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);
 /* Whether a step is owed: a resize to make again, damage, scrolls or presents the last step left, which

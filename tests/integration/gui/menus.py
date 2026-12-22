@@ -168,12 +168,12 @@ def disabled_item(m):
 
 
 def no_menu_pane(m):
-    """The boot shell is a TERM window, whose own menus the bar shows. A window with no menus, the
-    About pane (a text pane), shows the Desktop menu instead. The shell has the focus again after."""
+    """The boot shell is a TERM window, whose own menus the bar shows. A text pane, which has no menus,
+    shows the Desktop menu instead. The shell has the focus again after."""
     # The shell's title, left of where the probe's window opened.
     click(m, 200, 104)
     assert text(m, 1, 0, 4) == "Term", text(m, 1, 0, 12)
-    about_open(m)
+    pane_open(m)
     assert text(m, 2, 0, 7) == "Desktop", text(m, 1, 0, 12)
     act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
     assert text(m, 2, 2, 9) == "New Shell", text(m, 2, 2, 12)
@@ -192,14 +192,23 @@ def corner_row(m, label):
 
 
 def corner_choose(m, label):
-    """Chooses the System corner's item label: a theme, a window or About."""
+    """Chooses the System corner's item label: a theme or a window. about.py chooses About."""
     click(m, 8 * CARD + 24, 16 * corner_row(m, label) + 8)
 
 
-def about_open(m):
-    """Opens the About pane from the System corner: a text pane, which has no menus of its own."""
-    corner_choose(m, "About AEVUM")
-    settle(m, 2)
+def pane_open(m):
+    """Has the probe open a text pane running SHELL, which has no menus of its own and gets the focus.
+    Returns its console."""
+    before = consoles(m)
+    m.tool("console_send", id=SHELL, text="t")
+    for _ in range(10):
+        settle(m, 1)
+        opened = consoles(m) - before
+        if opened:
+            break
+    assert len(opened) == 1, (opened, m.console()[-6:])
+    settle(m, 1)
+    return opened.pop()
 
 
 def f10_cmdline(m):
@@ -289,9 +298,9 @@ def run_program(m):
 
 
 def run_menu_item(m):
-    """The Desktop menu's first item, Run..., with F10 as its key, opens the Run box. The About pane,
+    """The Desktop menu's first item, Run..., with F10 as its key, opens the Run box. A text pane,
     which has no menus of its own, has the focus, so that the bar shows the Desktop menu."""
-    about_open(m)
+    pane_open(m)
     desktop_menu(m)
     assert text(m, 2, 1, 6) == "Run...", text(m, 2, 1, 16)
     click(m, 40, 24)
@@ -497,27 +506,24 @@ def new_frame(m, name):
 
 def desktop_items(m):
     """New Frame makes and shows FRAME2, then FRAME3 while FRAME2 exists, which the Desktop menu then
-    lists after OTHER. Close Pane closes the focused About pane, a text pane, at once, and on a LIBKIT
+    lists after OTHER. Close Pane closes a focused text pane at once, and on a LIBKIT
     window whose client takes the close request it asks the client, as the close box does: the menu
     probe started with bare keeps its window. Its window closes when it quits."""
     click(m, 200, 104)
-    about = consoles(m)
-    about_open(m)
-    about = consoles(m) - about
-    assert len(about) == 1, about
+    pane = pane_open(m)
     desktop_menu(m)
     labels = [text(m, 2, row, 15).rstrip() for row in range(1, 6)]
     assert labels == ["Run...", "New Shell", "New Frame", "Close Pane", "Arrange Windows"], labels
     act(m, *tap(ESCAPE))
     shell = new_frame(m, "FRAME2")
     new_frame(m, "FRAME3")
-    # DESKTOP gives the focus back to the About pane, so the bar shows the Desktop menu again.
+    # DESKTOP gives the focus back to the text pane, so the bar shows the Desktop menu again.
     desktop_menu(m)
     shows = [text(m, 2, SHOW_ROW + i, 11).rstrip() for i in range(4)]
     assert shows == ["Show MAIN", "Show OTHER", "Show FRAME2", "Show FRAME3"], shows
     click(m, 40, 16 * CLOSE_ROW + 8)
     settle(m, 1)
-    assert not about & consoles(m), (about, consoles(m))
+    assert pane not in consoles(m), (pane, consoles(m))
     # The bare probe, run from FRAME2's shell, opens a window on DESKTOP with no menus of its own.
     m.tool("console_send", id=shell, text="/BIN/TST/MENUPROBE bare\n")
     probe = [line for line in m.tool("console_cells", id=shell)["lines"] if line]
@@ -560,10 +566,10 @@ def frame_list(m):
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
     settle(m, 1)
-    # The About pane has no menus, so the bar shows the Desktop menu, which lists the frames. The
+    # A text pane has no menus, so the bar shows the Desktop menu, which lists the frames. The
     # shell window is a TERM, whose own menus the bar would show. Focus it first, as before.
     click(m, 200, 104)
-    about_open(m)
+    pane_open(m)
     desktop_menu(m)
     assert text(m, 2, SHOW_ROW, 9) == "Show MAIN", text(m, 1, SHOW_ROW, 16)
     assert text(m, 2, SHOW_ROW + 1, 10) == "Show OTHER", text(m, 1, SHOW_ROW + 1, 16)
@@ -675,17 +681,6 @@ def work_corner(m):
     assert pixels(m, x - 100, y + 40, 16, 16) == body, "the corner did not restore the probe"
 
 
-def about_pane(m):
-    before = {c["id"] for c in m.tool("console_list")["consoles"]}
-    corner_choose(m, "About AEVUM")
-    settle(m, 2)
-    new = [c["id"] for c in m.tool("console_list")["consoles"] if c["id"] not in before]
-    assert len(new) == 1, new
-    about = [line for line in m.tool("console_cells", id=new[0])["lines"] if line]
-    assert len(about) == 1 and about[0].startswith("AEVUM kernel 0."), about
-    command(m, "close")
-
-
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "menus.img"
@@ -697,7 +692,7 @@ def main():
             wait_for(m, "READY")
             wait_for(m, "TREE 1 0")
             refused = [line for line in lines(m) if line.startswith(("PASS", "FAIL"))]
-            assert len(refused) == 11 and all(line.startswith("PASS") for line in refused), refused
+            assert len(refused) == 12 and all(line.startswith("PASS") for line in refused), refused
             print("PASS invalid_trees")
             classes_query(m)
             print("PASS classes_query")
@@ -710,8 +705,8 @@ def main():
                 print("PASS", check.__name__)
             no_menu_pane(m)
             print("PASS no_menu_pane")
-            for check in (corner_windows, taskbar, zoom_above_taskbar, frame_list, alt_passes, stuck_alt, desktop_items, no_logo_button,
-                          about_pane, gear_menu):
+            for check in (corner_windows, taskbar, zoom_above_taskbar, frame_list, alt_passes, stuck_alt, desktop_items,
+                          no_logo_button, gear_menu):
                 check(m)
                 print("PASS", check.__name__)
     print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, the Run box from F10"

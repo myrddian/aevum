@@ -106,6 +106,18 @@ typedef struct {
 /* Posted to a window that has sent a draw list when the desktop loses its image: redraw it all. */
 #define GUI_EVENT_EXPOSE 0x0F000000u
 
+/* No payload. The reply carries a GuiStatus. A desktop without this request replies KERR_INVALID;
+ * later desktops may add words, so a client reads the ones it knows. */
+#define GUI_STATUS_GET 18u
+
+/* What only the desktop knows: the frames it composed and showed in the last whole second, rounded
+ * to frames a second, 0 when nothing changed; and the screen's size in pixels. */
+typedef struct GuiStatus {
+    uint32_t frame_rate;
+    uint32_t width;
+    uint32_t height;
+} GuiStatus;
+
 /* The window's current handle and the byte offset of its writable image, as present rectangle
  * passes, then the list's range and the flags. */
 typedef struct GuiDraw {

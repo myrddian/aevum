@@ -152,10 +152,6 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
     if (g->opening.kind != PANE_TEXT) {
         w = DeskClamp((g->opening.w + 7) & ~7, DESK_MIN_W, GUI_WIDTH);
         h = DeskClamp(((g->opening.h + 15) & ~15) + 16, DESK_MIN_H, DESK_BOTTOM - 16);
-    } else if (g->opening.spawn) {
-        // A pane of the GUI's own text, such as About (syscorner.HC), shows a few lines.
-        w = 400;
-        h = 96;
     }
     I32 x = DeskClamp(144 + 112 * (stack_size % 4), 0, GUI_WIDTH - w);
     // Windows open where they did above the bottom rows, so a tall one still opens at the top.

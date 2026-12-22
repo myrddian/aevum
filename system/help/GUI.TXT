@@ -33,7 +33,9 @@ and Escape closes the box. Messages show at the right of the top line for
 a few seconds. The desktop keeps one row at the bottom, its taskbar: MAIN
 and DESKTOP, then a button for each window; click one to bring the window
 back after minimising it. In every theme the System corner (the gear at
-the right of the desktop's top line) lists the desktop's windows too.
+the right of the desktop's top line) lists the desktop's windows too,
+and its About AEVUM shows the versions, free memory and disk, frame rate
+and uptime (help about). In MAIN type about in the Run box.
 On obsolete emulator_1 and emulator_2 the command line, the mouse line
 (what the left, middle and right buttons do over what is under the
 pointer) and the who line (user, theme, the focused pane's task, frame

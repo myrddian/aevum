@@ -42,7 +42,6 @@ These keep the old name on purpose:
 
 1. Rebuild the MiSTer core and install it as `_Computer/AEVUM.rbf`. Rename or copy `games/CONS32/` to `games/AEVUM/`, where the core now looks for its ROMs and disk images. This build is also the first test of the RTL change to the disk's vendor name.
 2. Point MCP clients at `build/aevum-mcp`.
-3. Decide whether CONS BASIC keeps its name.
 
 ## Documentation
 
