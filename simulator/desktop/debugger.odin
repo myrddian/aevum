@@ -9,17 +9,17 @@ package desktop
 import "core:fmt"
 import "core:math/rand"
 import "core:os"
-import "cons32:simulator/debugui"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugui"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 // The debugger session owns the window and view. With attach enabled the desktop keeps the view
 // alive independently of the window. The Ui keeps its layout and command line across openings.
 //
-// Test hook: with CONS32_DEBUG_SMOKE set to a non-empty value, the debugger opens before the first
+// Test hook: with AEVUM_DEBUG_SMOKE set to a non-empty value, the debugger opens before the first
 // frame, renders one frame, reports it on standard error and closes (tests/integration/desktop.sh).
-SMOKE_VARIABLE :: "CONS32_DEBUG_SMOKE"
+SMOKE_VARIABLE :: "AEVUM_DEBUG_SMOKE"
 
 Debugger :: struct {
 	enabled:    bool, // F12 opens it; false under --once, where F12 stays an ordinary key

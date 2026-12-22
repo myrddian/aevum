@@ -11,8 +11,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Decision
 
-Launch `cons32-desktop` with `--listen SOCKET` to make its running machine available to
-a local MCP client. `cons32-mcp --attach SOCKET` continues to speak MCP over stdio.
+Launch `aevum-desktop` with `--listen SOCKET` to make its running machine available to
+a local MCP client. `aevum-mcp --attach SOCKET` continues to speak MCP over stdio.
 It handles initialization and tool discovery locally and connects to the desktop for each
 tool call. A missing desktop is a tool error. The next call can reach a restarted desktop.
 The desktop owns the machine, the disk session, and the debugger view for the lifetime of the

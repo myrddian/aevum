@@ -10,8 +10,8 @@ package xchbench
 // with no operation, on a stack prepared for it.
 
 import "core:fmt"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 NOP :: u32(native.Opcode.NOP)
 RUN :: 64

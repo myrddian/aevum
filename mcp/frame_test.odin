@@ -8,8 +8,8 @@ package mcp
 
 import "core:encoding/json"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // frame_read bounds follow the raster size, which V2 keeps in RASTER (video word 0) as V1 does.
 @(test)
@@ -20,10 +20,10 @@ frame_rectangle_follows_the_v2_raster :: proc(t: ^testing.T) {
 		return
 	}
 	defer machine.destroy(&system)
-	reply := cpu.cons32_devices_bus(&system.devices[0], .Write, cpu.VIDEO_BASE + machine.RASTER_OFFSET, 1, 15)
+	reply := cpu.aevum_devices_bus(&system.devices[0], .Write, cpu.VIDEO_BASE + machine.RASTER_OFFSET, 1, 15)
 	testing.expect_value(t, reply, cpu.BUS_READY)
-	for _ in 0 ..< cpu.cons32_machine_vblank_clocks(&system.devices[0], 1) {
-		cpu.cons32_devices_tick(&system.devices[0])
+	for _ in 0 ..< cpu.aevum_machine_vblank_clocks(&system.devices[0], 1) {
+		cpu.aevum_devices_tick(&system.devices[0])
 	}
 	width, height := machine.frame_size(&system)
 	testing.expect_value(t, width, 1024)

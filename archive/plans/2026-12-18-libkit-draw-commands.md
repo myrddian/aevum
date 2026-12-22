@@ -20,10 +20,10 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
 - **GUI2:** runs lists on the GPU for floating windows with a texture, and in software everywhere else.
 
 **Tech Stack:**
-- C99 subset (cons32cc) for `system/drawlist`, LIBKIT and LIBGUI.
+- C99 subset (aevumcc) for `system/drawlist`, LIBKIT and LIBGUI.
 - HolyC32 for the desktop, `system/gui`.
 - CORE, LIBDRAW and the PP tile program (`system/gui/tile_text.HC`).
-- Python integration tests on `build/cons32-mcp`.
+- Python integration tests on `build/aevum-mcp`.
 
 **Spec:** `archive/designs/2026-12-18-libkit-draw-commands-design.md`
 
@@ -98,7 +98,7 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
 - Create: `system/drawlist/drawlist.h` (format, opcodes, the `DlList` encoder and the executor's API)
 - Create: `system/drawlist/encode.c` and `system/drawlist/run.c`
 - Create: `tests/integration/gui/drawlist_test.c`, a host program like `diag_test.c`
-- Modify: `make/gui.mk`: `build/drawlist.o` (cons32cc), plus a `test-drawlist` target that is part of `make test`
+- Modify: `make/gui.mk`: `build/drawlist.o` (aevumcc), plus a `test-drawlist` target that is part of `make test`
 
 **Interfaces:**
 - Produces:
@@ -190,7 +190,7 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
 
 **Files:**
 - Modify: `system/libgui/protocol.h` (`GUI_DRAW 17u`, `GuiDraw`, `GUI_DRAW_CONTINUES 1u`, `GUI_EVENT_EXPOSE`)
-- Modify: `system/libgui/client.c` and `compiler/runtime/include/cons32_gui.h`. Add
+- Modify: `system/libgui/client.c` and `compiler/runtime/include/aevum_gui.h`. Add
   `int32_t gui_draw(GuiWindow *w, const uint32_t *words, int32_t count, bool continues)`, which copies into the
   window's 16 KiB command allocation (made on first use, freed by `gui_close`) and calls type 17. Export it in
   `LIBGUI_NAMES`.

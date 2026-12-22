@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Background file streaming experiment
 
 This experiment compares an ordinary background file producer with blocking
-reads on the CONS-32 sequencer release. Both variants use the existing kernel
+reads on the ÆVUM sequencer release. Both variants use the existing kernel
 API. The private trial kernel can exercise the system-owned disk sequencer
 without exposing a list or DMA API to the consumer.
 
@@ -143,7 +143,7 @@ measured production source matches merge commit
 Host wall time and FPGA throughput are outside the measurement.
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/system.img build/kernel.c32n build/kernel-seq-bench.c32n
 sh tests/benchmarks/sequencer-stream.sh build/seqstreambench > stream-results.tsv
 ```

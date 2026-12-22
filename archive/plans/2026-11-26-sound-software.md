@@ -14,15 +14,15 @@ See LICENSE for the terms governing use, modification, and redistribution.
 **Architecture:**
 - **Player core.** It is pure HolyC32 over a byte buffer: it parses the MOD and steps the tracker per tick, producing channel register writes. It has no kernel or I/O dependency, so kernel-free compiler test programs can test it.
 - **Kernel front end.** A thin layer opens the file, uploads the samples and drives the tick.
-- **Test MOD.** An Odin host tool generates it at build time, and `cons32-disk` packs it into the disk image.
+- **Test MOD.** An Odin host tool generates it at build time, and `aevum-disk` packs it into the disk image.
 
-**Tech Stack:** HolyC32 via `cons32cc`, Odin (`tools/modgen`), POSIX sh, jq, the Phase 5c kernel and `cons32-disk`.
+**Tech Stack:** HolyC32 via `aevumcc`, Odin (`tools/modgen`), POSIX sh, jq, the Phase 5c kernel and `aevum-disk`.
 
 **Spec:** [ADR 0012](../adr/0012-sound-system.md), the [sound design](../designs/2026-11-26-sound-design.md) and `spec/devices/mmio-v3.md` from [Plan S1](2026-11-26-sound-hardware.md). Kernel interfaces come from `spec/abi/kernel-v1.md`, `spec/abi/elf-v1.md` and `spec/disk/fat-v1.md`, as merged by Phase 5c ([ADR 0011](../adr/0011-phase5c-kernel.md)).
 
 ## Preconditions
 
-- Plan S1 is merged, and Phase 5c is merged to `main` with its kernel, ELF loader, shell, `cons32-disk` and the kernel core interface.
+- Plan S1 is merged, and Phase 5c is merged to `main` with its kernel, ELF loader, shell, `aevum-disk` and the kernel core interface.
 - Task 3's kernel interfaces and tick driver are recorded in its kernel interface binding below.
 
 ## Global Constraints
@@ -56,7 +56,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - Create: `tools/modgen/main.odin`. It writes a deterministic 4-channel `M.K.` MOD to stdout with 3 synthesized 8-bit instruments (a sine-like lead of 32 points looped, a square bass of 64 points looped, and a noise drum of 2,048 points one-shot from an LFSR) and 2 patterns, using effects 0, 3, 4, A, C, F and E9.
-- Modify: the Makefile (`build/cons32-modgen` and `build/test.mod`) and `docs/provenance/sources.md` (record it as original generated work)
+- Modify: the Makefile (`build/aevum-modgen` and `build/test.mod`) and `docs/provenance/sources.md` (record it as original generated work)
 - Test: `tests/integration/modgen.sh`
 
 - [ ] **Step 1:** Write `modgen.sh`. Check that the file size is 1084 + 2 × 1024 + the sample bytes, computed by hand from the lengths above, that bytes 1080–1083 are `M.K.`, that the song length byte at 950 is 2, and that two runs give identical output.
@@ -65,7 +65,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ### Task 2: Player core (kernel-free)
 
 **Files:**
-- Create: `system/sound/mod_parse.HC` (the header, instruments, order table and sample-RAM layout), `mod_period.HC` (period, finetune and RATE), `mod_effects.HC` (per-tick effect state) and `mod_tick.HC` (the row and tick state machine, writing channel registers through `CONS32_CHANNEL_*`)
+- Create: `system/sound/mod_parse.HC` (the header, instruments, order table and sample-RAM layout), `mod_period.HC` (period, finetune and RATE), `mod_effects.HC` (per-tick effect state) and `mod_tick.HC` (the row and tick state machine, writing channel registers through `AEVUM_CHANNEL_*`)
 - Test: `tests/compiler/programs/mod_*.HC`. Each test builds a tiny MOD in a byte array in code and uses `with:` to pull in the player files.
 
 **Interfaces:**
@@ -91,7 +91,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Files:**
 - Create: `system/sound/modplay.HC`, built as an ELF program for the kernel, and `examples/sound/README.md` (usage and the effect list)
-- Modify: the Makefile (build `modplay`, and put `build/test.mod` and the programs into the shipped disk image with `cons32-disk`) and `tests/integration/` (a kernel sound test, `sound_kernel.sh`)
+- Modify: the Makefile (build `modplay`, and put `build/test.mod` and the programs into the shipped disk image with `aevum-disk`) and `tests/integration/` (a kernel sound test, `sound_kernel.sh`)
 
 **Kernel interface binding** ([kernel-v1](../../spec/abi/kernel-v1.md)):
 - Consumes: `ModParse`, `ModLayout`, `ModUpload`, `ModStart`, `ModTick` and `ModStop` from Task 2

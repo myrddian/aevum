@@ -15,14 +15,14 @@
 #define TEST_LBA UINT32_C(7)
 #define CHANNEL_BASE (LIST_CONTROL_BASE + 0x100)
 #define CONTROL (CHANNEL_BASE + 0x24)
-#define BUSY_REPLY (CONS32_BUS_READY | CONS32_BUS_REFUSED | \
-                    ((uint64_t)CONS32_REFUSAL_BUSY << CONS32_BUS_REFUSAL_SHIFT))
-#define VALUE_REPLY (CONS32_BUS_READY | CONS32_BUS_REFUSED | \
-                     ((uint64_t)CONS32_REFUSAL_VALUE << CONS32_BUS_REFUSAL_SHIFT))
+#define BUSY_REPLY (AEVUM_BUS_READY | AEVUM_BUS_REFUSED | \
+                    ((uint64_t)AEVUM_REFUSAL_BUSY << AEVUM_BUS_REFUSAL_SHIFT))
+#define VALUE_REPLY (AEVUM_BUS_READY | AEVUM_BUS_REFUSED | \
+                     ((uint64_t)AEVUM_REFUSAL_VALUE << AEVUM_BUS_REFUSAL_SHIFT))
 
 static uint8_t *sector(Bench *bench)
 {
-    return bench->devices + CONS32_DISK_OFFSET + TEST_LBA * CONS32_SECTOR_BYTES;
+    return bench->devices + AEVUM_DISK_OFFSET + TEST_LBA * AEVUM_SECTOR_BYTES;
 }
 
 static void disk_bench_init(Bench *bench)
@@ -34,10 +34,10 @@ static void disk_bench_init(Bench *bench)
     emit(&program, (Microinstruction){.alu = ALU_PASS_L, .mem = MEM_LOAD,
                                       .seq = SEQ_JUMP, .cond = COND_ALWAYS});
     list_bench_init(bench, &program);
-    assert(cons32_disk_service(bench->devices, 32)); /* A scheduled media reply for this edge trace. */
+    assert(aevum_disk_service(bench->devices, 32)); /* A scheduled media reply for this edge trace. */
     Cpu *cpu = bench->cpu;
     cpu->exec.fault_control = 0;
-    for (uint32_t index = 0; index < CONS32_SECTOR_BYTES; index++) {
+    for (uint32_t index = 0; index < AEVUM_SECTOR_BYTES; index++) {
         sector(bench)[index] = (uint8_t)(75u * index + 43);
     }
 }
@@ -46,39 +46,39 @@ static uint64_t cpu_access(Bench *bench, uint32_t command, uint32_t address, uin
 {
     Cpu *cpu = bench->cpu;
     /* Resume the CPU at the fixture's real load or store microinstruction. */
-    assert(cpu->bus.command == CONS32_BUS_IDLE && cpu->list_bus.request.command == CONS32_BUS_IDLE);
-    uint32_t pc = command == CONS32_BUS_WRITE ? 1 : 2;
+    assert(cpu->bus.command == AEVUM_BUS_IDLE && cpu->list_bus.request.command == AEVUM_BUS_IDLE);
+    uint32_t pc = command == AEVUM_BUS_WRITE ? 1 : 2;
     cpu->exec.pc = pc;
     cpu->exec.mir = cpu->control[pc];
     cpu->exec.decoded = cpu->decoded_control[pc];
     cpu->exec.a[0] = address;
     cpu->exec.m[0] = data;
-    assert(list_bench_step(bench, NULL) == CONS32_ADVANCED);
+    assert(list_bench_step(bench, NULL) == AEVUM_ADVANCED);
     uint32_t edge[8];
-    assert(list_bench_step(bench, edge) == CONS32_RETIRED);
+    assert(list_bench_step(bench, edge) == AEVUM_RETIRED);
     assert(edge[0] == command && edge[1] == address && edge[5] == 1);
     return (uint64_t)edge[7] << 32 | edge[6];
 }
 
 static uint64_t write_word(Bench *bench, uint32_t address, uint32_t data)
 {
-    return cpu_access(bench, CONS32_BUS_WRITE, address, data);
+    return cpu_access(bench, AEVUM_BUS_WRITE, address, data);
 }
 
 static void configure(Bench *bench, uint32_t channel, uint32_t data_base, uint32_t lba)
 {
     uint32_t base = CHANNEL_BASE + 0x80 * channel;
-    assert(write_word(bench, base + 0x10, data_base) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x14, CONS32_SECTOR_BYTES) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x18, LIST_AUTHORITY_DISK) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x50, lba) == CONS32_BUS_READY);
+    assert(write_word(bench, base + 0x10, data_base) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x14, AEVUM_SECTOR_BYTES) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x18, LIST_AUTHORITY_DISK) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x50, lba) == AEVUM_BUS_READY);
 }
 
 static void hard_run(Bench *bench, uint32_t count)
 {
     uint32_t clocks, retired;
-    assert(cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES, bench->devices,
-                              count, 1, &clocks, &retired) == CONS32_RETIRED);
+    assert(aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES, bench->devices,
+                              count, 1, &clocks, &retired) == AEVUM_RETIRED);
     assert(clocks == count && retired == count);
 }
 
@@ -87,48 +87,48 @@ static void sector_edges_and_state(void)
     Bench bench;
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
-    assert(cpu_access(&bench, CONS32_BUS_READ, LIST_CONTROL_BASE + 0x18, 0) ==
-           (CONS32_BUS_READY | 23));
+    assert(cpu_access(&bench, AEVUM_BUS_READ, LIST_CONTROL_BASE + 0x18, 0) ==
+           (AEVUM_BUS_READY | 23));
     configure(&bench, 0, DESTINATION, TEST_LBA);
     assert(write_word(&bench, CONTROL, 1) == VALUE_REPLY); /* ordinary START */
     assert(reg_read(bench.devices, DISK_STATUS) == DISK_IDLE);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     ListChannel *job = &cpu->list.channels[0];
     assert(job->generation == 1 && job->phase == LIST_PHASE_DISK_WAIT && job->state == LIST_WAITING);
     assert(reg_read(bench.devices, DISK_WAIT) == 31 && list_disk_state_valid(&cpu->list, bench.devices,
-                                                                            CONS32_RAM_BYTES));
+                                                                            AEVUM_RAM_BYTES));
 
     list_snapshot_replay(&bench, 30);
     assert(job->phase == LIST_PHASE_DISK_WAIT && reg_read(bench.devices, DISK_WAIT) == 1);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
     assert(reg_read(bench.devices, IRQ_PENDING) == (1u << IRQ_DISK));
     assert(job->phase == LIST_PHASE_COPY_READ && job->state == LIST_RUNNING);
-    assert(cpu->list_bus.request.command == CONS32_BUS_IDLE);
+    assert(cpu->list_bus.request.command == AEVUM_BUS_IDLE);
 
     for (uint32_t index = 0; index < 128; index++) {
         uint32_t edge[8];
-        assert(list_bench_step(&bench, edge) == CONS32_RETIRED && edge[5] == 0);
-        assert(list_bench_step(&bench, edge) == CONS32_RETIRED);
-        assert(edge[0] == CONS32_BUS_READ && edge[1] == DISK_BASE + 4 * index);
+        assert(list_bench_step(&bench, edge) == AEVUM_RETIRED && edge[5] == 0);
+        assert(list_bench_step(&bench, edge) == AEVUM_RETIRED);
+        assert(edge[0] == AEVUM_BUS_READ && edge[1] == DISK_BASE + 4 * index);
         assert(edge[5] == 2 && edge[7] == 1 && job->progress == index);
-        assert(list_bench_step(&bench, edge) == CONS32_RETIRED && edge[5] == 0);
-        assert(list_bench_step(&bench, edge) == CONS32_RETIRED);
-        assert(edge[0] == CONS32_BUS_WRITE && edge[1] == DESTINATION + 4 * index);
+        assert(list_bench_step(&bench, edge) == AEVUM_RETIRED && edge[5] == 0);
+        assert(list_bench_step(&bench, edge) == AEVUM_RETIRED);
+        assert(edge[0] == AEVUM_BUS_WRITE && edge[1] == DESTINATION + 4 * index);
         assert(edge[5] == 2 && edge[7] == 0 && job->progress == index);
-        assert(list_bench_step(&bench, edge) == CONS32_RETIRED);
+        assert(list_bench_step(&bench, edge) == AEVUM_RETIRED);
         assert(edge[5] == 2 && edge[7] == 1 && job->progress == index + 1);
-        assert(list_disk_state_valid(&cpu->list, bench.devices, CONS32_RAM_BYTES));
+        assert(list_disk_state_valid(&cpu->list, bench.devices, AEVUM_RAM_BYTES));
     }
     assert(job->state == LIST_DONE && job->pc == 1 && job->flags == (LIST_WORD0 | LIST_WORD1));
     assert(job->pair[0] == 0 && job->events == LIST_EVENT_DONE && job->desc_read == 0);
     assert(reg_read(bench.devices, IRQ_PENDING) == ((1u << IRQ_DISK) | (1u << IRQ_SEQUENCER)));
-    for (uint32_t index = 0; index < CONS32_SECTOR_BYTES; index++) {
+    for (uint32_t index = 0; index < AEVUM_SECTOR_BYTES; index++) {
         assert(bench.ram[DESTINATION + index] == (uint8_t)(75u * index + 43));
         assert(sector(&bench)[index] == (uint8_t)(75u * index + 43));
     }
-    assert(write_word(&bench, CHANNEL_BASE + 0x50, UINT32_MAX) == CONS32_BUS_READY);
-    assert(list_disk_state_valid(&cpu->list, bench.devices, CONS32_RAM_BYTES));
-    assert(write_word(&bench, DISK_COMMAND_ADDRESS, 0) == CONS32_BUS_READY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x50, UINT32_MAX) == AEVUM_BUS_READY);
+    assert(list_disk_state_valid(&cpu->list, bench.devices, AEVUM_RAM_BYTES));
+    assert(write_word(&bench, DISK_COMMAND_ADDRESS, 0) == AEVUM_BUS_READY);
     assert(reg_read(bench.devices, DISK_STATUS) == DISK_IDLE);
     bench_free(&bench);
 }
@@ -139,8 +139,8 @@ static void claim_and_cancel(void)
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
     configure(&bench, 0, DESTINATION, TEST_LBA);
-    configure(&bench, 1, DESTINATION + CONS32_SECTOR_BYTES, TEST_LBA + 1);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    configure(&bench, 1, DESTINATION + AEVUM_SECTOR_BYTES, TEST_LBA + 1);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     assert(write_word(&bench, CONTROL + 0x80, 4) == BUSY_REPLY);
     assert(cpu->list.channels[1].generation == 0);
     assert(write_word(&bench, DISK_LBA_ADDRESS, TEST_LBA + 1) == BUSY_REPLY);
@@ -154,29 +154,29 @@ static void claim_and_cancel(void)
     assert(write_word(&bench, DISK_LBA_ADDRESS, TEST_LBA + 1) == BUSY_REPLY);
     assert(write_word(&bench, DISK_COMMAND_ADDRESS, 0) == BUSY_REPLY);
     assert(write_word(&bench, DISK_BASE, UINT32_MAX) == BUSY_REPLY);
-    assert(cpu_access(&bench, CONS32_BUS_READ, DISK_BASE, 0) ==
-           (CONS32_BUS_READY | le_read(sector(&bench))));
+    assert(cpu_access(&bench, AEVUM_BUS_READ, DISK_BASE, 0) ==
+           (AEVUM_BUS_READY | le_read(sector(&bench))));
     ListRequest purported;
     assert(list_request(&cpu->list, 0, &purported));
     purported.generation++;
     assert(list_disk_read_word(&cpu->list, bench.devices, &purported) == BUS_FAILURE);
     hard_run(&bench, 5);
     assert(job->progress == 1 && job->phase == LIST_PHASE_COPY_READ);
-    assert(write_word(&bench, CONTROL, 2) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 2) == AEVUM_BUS_READY);
     hard_run(&bench, 700);
     assert(job->state == LIST_CANCELLED && job->events == LIST_EVENT_CANCELLED && job->progress == 1);
     assert(job->pair[0] == UINT32_C(0x30000000) && job->desc_read == 0);
     assert(le_read(bench.ram + DESTINATION) == le_read(sector(&bench)));
     assert(le_read(bench.ram + DESTINATION + 4) == 0);
-    assert(list_disk_state_valid(&cpu->list, bench.devices, CONS32_RAM_BYTES));
+    assert(list_disk_state_valid(&cpu->list, bench.devices, AEVUM_RAM_BYTES));
     assert(write_word(&bench, CONTROL + 0x80, 4) == BUSY_REPLY); /* ordinary ACK required */
-    assert(write_word(&bench, DISK_COMMAND_ADDRESS, 0) == CONS32_BUS_READY);
-    assert(write_word(&bench, CONTROL + 0x80, 4) == CONS32_BUS_READY);
-    assert(write_word(&bench, CONTROL + 0x80, 2) == CONS32_BUS_READY);
+    assert(write_word(&bench, DISK_COMMAND_ADDRESS, 0) == AEVUM_BUS_READY);
+    assert(write_word(&bench, CONTROL + 0x80, 4) == AEVUM_BUS_READY);
+    assert(write_word(&bench, CONTROL + 0x80, 2) == AEVUM_BUS_READY);
     assert(reg_read(bench.devices, DISK_STATUS) == DISK_BUSY);
     hard_run(&bench, 40);
     assert(reg_read(bench.devices, DISK_STATUS) == DISK_COMPLETE);
-    assert(le_read(bench.ram + DESTINATION + CONS32_SECTOR_BYTES) == 0);
+    assert(le_read(bench.ram + DESTINATION + AEVUM_SECTOR_BYTES) == 0);
     bench_free(&bench);
 }
 
@@ -186,22 +186,22 @@ static void timed_move_overtakes_a_disk_write(void)
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
     configure(&bench, 0, DESTINATION, TEST_LBA);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     hard_run(&bench, 31);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, DISK_BASE, 2);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, DISK_BASE, 2);
     list_bench_timed(cpu, 2, cpu->exec.clocks + 1);
 
     uint32_t edge[8];
-    assert(list_bench_step(&bench, edge) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, edge) == AEVUM_RETIRED);
     assert(edge[1] == DISK_BASE && edge[5] == 2 && edge[7] == 1);
     assert(cpu->list.channels[0].phase == LIST_PHASE_COPY_WRITE);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 4);
-    assert(list_bench_step(&bench, edge) == CONS32_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 4);
+    assert(list_bench_step(&bench, edge) == AEVUM_RETIRED);
     assert(edge[1] == VOICE && edge[5] == 4 && edge[7] == 1);
     assert(cpu->list.channels[0].progress == 0);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, DESTINATION, 2);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, DESTINATION, 2);
     bench_free(&bench);
 }
 
@@ -212,14 +212,14 @@ static void bind_pcm(Bench *bench, uint32_t ring)
     le_write(bench->ram + LIST_WORD, UINT32_C(0x40000000));
     le_write(bench->ram + descriptor, ring);
     le_write(bench->ram + descriptor + 4, 64);
-    assert(write_word(bench, base, LIST_WORD) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 4, 1) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 8, descriptor) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x0c, 1) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x10, ring) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x14, 256) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x18, LIST_SOUND) == CONS32_BUS_READY);
-    assert(write_word(bench, base + 0x24, 1) == CONS32_BUS_READY);
+    assert(write_word(bench, base, LIST_WORD) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 4, 1) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 8, descriptor) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x0c, 1) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x10, ring) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x14, 256) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x18, LIST_SOUND) == AEVUM_BUS_READY);
+    assert(write_word(bench, base + 0x24, 1) == AEVUM_BUS_READY);
     hard_run(bench, 19);
     Cpu *cpu = bench->cpu;
     assert(cpu->list.stream_channel == 2 && cpu->list.channels[1].state == LIST_PRIMING);
@@ -233,15 +233,15 @@ static void critical_refill_overtakes_a_disk_write(void)
     Cpu *cpu = bench.cpu;
     bind_pcm(&bench, ring);
     configure(&bench, 0, DESTINATION, TEST_LBA);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     hard_run(&bench, 33);
     ListChannel *job = &cpu->list.channels[0];
     assert(job->phase == LIST_PHASE_COPY_WRITE && job->progress == 0);
     le_write(bench.ram + ring, UINT32_C(0x1617c9ca));
-    assert(write_word(&bench, CHANNEL_BASE + 0x80 + 0x48, 1) == CONS32_BUS_READY);
-    assert(cpu->list_bus.request.command == CONS32_BUS_IDLE);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, ring, 3);
+    assert(write_word(&bench, CHANNEL_BASE + 0x80 + 0x48, 1) == AEVUM_BUS_READY);
+    assert(cpu->list_bus.request.command == AEVUM_BUS_IDLE);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, ring, 3);
     assert(cpu->list_bus.request.priority == LIST_CRITICAL);
     hard_run(&bench, 2);
     assert(sound_pcm_occupancy(bench.devices) == 1 && cpu->list.channels[1].pcm_head == 1);
@@ -257,20 +257,20 @@ static void reset_discards_pending_disk_write(void)
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
     configure(&bench, 0, DESTINATION, TEST_LBA);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     hard_run(&bench, 40);
     assert(cpu->list.channels[0].progress == 1 && cpu->list_bus.waited == 1);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, DESTINATION + 4, 2);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, DESTINATION + 4, 2);
     uint32_t prefix = le_read(sector(&bench));
     assert(le_read(bench.ram + DESTINATION) == prefix);
     assert(le_read(bench.ram + DESTINATION + 4) == 0 && le_read(sector(&bench) + 4) != 0);
 
-    cons32_cpu_reset(cpu);
-    cons32_devices_reset(bench.devices, CONS32_RAM_BYTES);
+    aevum_cpu_reset(cpu);
+    aevum_devices_reset(bench.devices, AEVUM_RAM_BYTES);
     assert(cpu->list.channels[0].state == LIST_IDLE && !cpu->list_bus.enabled);
     assert(reg_read(bench.devices, DISK_STATUS) == DISK_IDLE);
     cpu->list_bus.enabled = true;
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
     hard_run(&bench, 700);
     assert(cpu->list.channels[0].state == LIST_IDLE && reg_read(bench.devices, IRQ_PENDING) == 0);
     assert(le_read(bench.ram + DESTINATION) == prefix && le_read(bench.ram + DESTINATION + 4) == 0);
@@ -283,11 +283,11 @@ static void invalid_starts_preserve_device(void)
     Bench bench;
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
-    configure(&bench, 0, CONS32_RAM_BYTES - CONS32_SECTOR_BYTES + 4, TEST_LBA);
+    configure(&bench, 0, AEVUM_RAM_BYTES - AEVUM_SECTOR_BYTES + 4, TEST_LBA);
     assert(write_word(&bench, CONTROL, 4) == VALUE_REPLY);
     configure(&bench, 0, DESTINATION + 1, TEST_LBA);
     assert(write_word(&bench, CONTROL, 4) == VALUE_REPLY);
-    configure(&bench, 0, DESTINATION, CONS32_SECTOR_COUNT);
+    configure(&bench, 0, DESTINATION, AEVUM_SECTOR_COUNT);
     assert(write_word(&bench, CONTROL, 4) == VALUE_REPLY);
     ListChannel *job = &cpu->list.channels[0];
     assert(job->generation == 0 && job->state == LIST_IDLE && job->events == 0);
@@ -303,30 +303,30 @@ static void adapter_round_trip(void)
     disk_bench_init(&bench);
     Cpu *cpu = bench.cpu;
     ListChannel *job = &cpu->list.channels[0];
-    uint32_t bytes = ADAPTER_MAX_BLOCKS * CONS32_SECTOR_BYTES;
+    uint32_t bytes = ADAPTER_MAX_BLOCKS * AEVUM_SECTOR_BYTES;
     uint32_t target = LIST_DISK_ADAPTER | TEST_LBA;
     uint8_t *data = bench.ram + DESTINATION;
     for (uint32_t i = 0; i < bytes; i++) {
-        data[i] = (uint8_t)(i + 13u * (i / CONS32_SECTOR_BYTES));
+        data[i] = (uint8_t)(i + 13u * (i / AEVUM_SECTOR_BYTES));
     }
     configure(&bench, 0, DESTINATION, target | LIST_DISK_WRITE);
-    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes + CONS32_SECTOR_BYTES) == CONS32_BUS_READY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes + AEVUM_SECTOR_BYTES) == AEVUM_BUS_READY);
     assert(write_word(&bench, CONTROL, 4) == VALUE_REPLY);
-    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes) == CONS32_BUS_READY);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes) == AEVUM_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     hard_run(&bench, 50000);
     assert(job->generation == 1 && job->state == LIST_DONE && job->progress == bytes / 4);
     assert(adapter_read(bench.devices, ADAPTER_STATE) == ADAPTER_DONE);
     assert(memcmp(data, sector(&bench), bytes) == 0);
-    assert(write_word(&bench, ADAPTER_ISSUE_ADDRESS, ISSUE_RELEASE) == CONS32_BUS_READY);
-    assert(write_word(&bench, CHANNEL_BASE + 0x50, target) == CONS32_BUS_READY);
+    assert(write_word(&bench, ADAPTER_ISSUE_ADDRESS, ISSUE_RELEASE) == AEVUM_BUS_READY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x50, target) == AEVUM_BUS_READY);
     memset(data, 0, bytes);
-    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == AEVUM_BUS_READY);
     hard_run(&bench, 50000);
     assert(job->generation == 2 && job->state == LIST_DONE && job->progress == bytes / 4);
     assert(adapter_read(bench.devices, ADAPTER_RESIDUE) == 0);
     for (uint32_t i = 0; i < bytes; i++) {
-        assert(data[i] == (uint8_t)(i + 13u * (i / CONS32_SECTOR_BYTES)));
+        assert(data[i] == (uint8_t)(i + 13u * (i / AEVUM_SECTOR_BYTES)));
     }
     bench_free(&bench);
 }

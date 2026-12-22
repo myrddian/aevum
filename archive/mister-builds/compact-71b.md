@@ -12,12 +12,12 @@ with the current copy. The CPU, CSC, graphics and SDRAM clocks are unchanged.
 
 ## Bus changes
 
-- The [CSC](../../fpga/processor/compact/cons32_csc.sv) reads the shared 8 KiB physical
+- The [CSC](../../fpga/processor/compact/aevum_csc.sv) reads the shared 8 KiB physical
   cache on the falling edge. The idle port already has a registered CPU address.
   An aligned, enabled RAM read miss or store can start on the accepting rising
   edge. The full address is checked before selecting RAM. List traffic and
   continuation requests use the latched route. The reply stays registered.
-- The [SDRAM controller](../../fpga/memory/compact/cons32_sdram.sv) recognizes adjacent
+- The [SDRAM controller](../../fpga/memory/compact/aevum_sdram.sv) recognizes adjacent
   word reads and fetches ahead opportunistically. The board enables four words.
   Only a matching head can satisfy a read. A store in the same 2 KiB stripe
   discards the stream, including for byte writes. The stream stops at the stripe

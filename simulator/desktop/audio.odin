@@ -6,7 +6,7 @@
 
 package desktop
 
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 AUDIO_FRAME_BYTES :: size_of(i16) * machine.SAMPLE_CHANNELS

@@ -9,7 +9,7 @@
 #include "../display_moves.h"
 #include "../mesh.h"
 
-#include <cons32_gfx_values.h>
+#include <aevum_gfx_values.h>
 
 /* The display Copper list, committed once with g2_copper_commit. It is the V1 demo's
  * (display_moves.c) with the scene's moves turned into the raster's: the logo's colours are
@@ -30,7 +30,7 @@ static bool append(uint32_t line, uint32_t target, uint32_t value)
     if (count == MOVES_MAX) {
         return false;
     }
-    moves[2u * count] = CONS32_COPPER_MOVE(line, target);
+    moves[2u * count] = AEVUM_COPPER_MOVE(line, target);
     moves[2u * count + 1u] = value;
     count++;
     return true;
@@ -39,13 +39,13 @@ static bool append(uint32_t line, uint32_t target, uint32_t value)
 /* One of the V1 list's moves, turned into the raster's or dropped. */
 static bool convert(uint32_t line, uint32_t target, uint32_t value)
 {
-    uint32_t scene = CONS32_COPPER_SCENE_RGB(0);
+    uint32_t scene = AEVUM_COPPER_SCENE_RGB(0);
 
-    if (target == CONS32_COPPER_PRESENT_CONTROL || target == scene) {
+    if (target == AEVUM_COPPER_PRESENT_CONTROL || target == scene) {
         return true;
     }
-    if (target > scene && target <= CONS32_COPPER_SCENE_RGB(3)) {
-        target = CONS32_COPPER_RASTER_RGB(LOGO_INDEX + (target - scene));
+    if (target > scene && target <= AEVUM_COPPER_SCENE_RGB(3)) {
+        target = AEVUM_COPPER_RASTER_RGB(LOGO_INDEX + (target - scene));
     }
     return append(line, target, value);
 }
@@ -59,26 +59,26 @@ static const uint32_t palette[24] = {
     0xff7d43, 0xf7c475, 0x526be0, 0x8e88ff, 0xe74472, 0xac427d, 0xa7fff2, 0x37b8b2,
 };
 
-Cons32DeviceStatus demo2_palette(void)
+AevumDeviceStatus demo2_palette(void)
 {
-    return g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, palette, 24u);
+    return g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, palette, 24u);
 }
 
-Cons32DeviceStatus demo2_copper(void)
+AevumDeviceStatus demo2_copper(void)
 {
     count = 0;
     if (!demo_display_moves(&convert)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     return g2_copper_commit(moves, count);
 }
 
 /* Region 1 over the logo, its scroll frame `frame`'s offset of the V1 wobble's top row, rotated
  * into the region's width, so the logo sways. */
-Cons32DeviceStatus demo2_wobble(uint32_t frame)
+AevumDeviceStatus demo2_wobble(uint32_t frame)
 {
     int32_t offset = demo_sine(7 * frame) / 32;
-    Cons32G2Region r = {LOGO_X, LOGO_Y, LOGO_WIDTH, LOGO_HEIGHT, LOGO_X, LOGO_Y, 0, 0};
+    AevumG2Region r = {LOGO_X, LOGO_Y, LOGO_WIDTH, LOGO_HEIGHT, LOGO_X, LOGO_Y, 0, 0};
 
     r.scroll_x = (uint32_t)((LOGO_WIDTH - offset) % LOGO_WIDTH);
     return g2_region_set(LOGO_REGION, &r);

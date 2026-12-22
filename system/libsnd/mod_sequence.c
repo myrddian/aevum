@@ -9,7 +9,7 @@
 #if SND_SEQ_MOD
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 
@@ -61,51 +61,51 @@ static void segment(uint32_t channel, uint32_t address, const SndSamplePlay *pla
     store(channel, 3, play->loop_length);
 }
 
-static Cons32DeviceStatus tune(uint32_t channel, uint32_t rate, uint32_t volume, uint32_t pan)
+static AevumDeviceStatus tune(uint32_t channel, uint32_t rate, uint32_t volume, uint32_t pan)
 {
     store(channel, 4, rate);
     store(channel, 5, volume);
     store(channel, 6, pan);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus stop(uint32_t channel)
+static AevumDeviceStatus stop(uint32_t channel)
 {
     store(channel, 7, 0);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus start(uint32_t channel, const SndSamplePlay *play)
+static AevumDeviceStatus start(uint32_t channel, const SndSamplePlay *play)
 {
     SndChannelSetup setup;
-    Cons32DeviceStatus status = snd_prepare_channel(play, &setup);
+    AevumDeviceStatus status = snd_prepare_channel(play, &setup);
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         stop(channel);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         emit(SEQ_SAMPLE_CLEAR | (channel << 25));
 #endif
         segment(channel, setup.address, play);
         tune(channel, play->rate, play->volume, play->pan);
-        store(channel, 7, setup.control | CONS32_CHANNEL_PLAY);
+        store(channel, 7, setup.control | AEVUM_CHANNEL_PLAY);
     }
     return status;
 }
 
-static Cons32DeviceStatus stage(uint32_t channel, const SndSamplePlay *play)
+static AevumDeviceStatus stage(uint32_t channel, const SndSamplePlay *play)
 {
     SndChannelSetup setup;
     const SndSamplePlay empty = {0};
 
     if (play == NULL) {
         segment(channel, 0, &empty);
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32DeviceStatus status = snd_prepare_channel(play, &setup);
-    if (status == CONS32_DEVICE_OK && setup.control != 0) {
-        return CONS32_DEVICE_INVALID;
+    AevumDeviceStatus status = snd_prepare_channel(play, &setup);
+    if (status == AEVUM_DEVICE_OK && setup.control != 0) {
+        return AEVUM_DEVICE_INVALID;
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         /* Atomic staging needs neither transient RATE=0 nor a RATE restoration. */
         segment(channel, setup.address, play);
     }
@@ -137,7 +137,7 @@ static bool prepare_tick(void)
     record = true;
     uint32_t duration = mod_tick(&sequence->planned);
     record = false;
-    if (duration == 0 || sequence->planned.status != CONS32_DEVICE_OK ||
+    if (duration == 0 || sequence->planned.status != AEVUM_DEVICE_OK ||
         sequence->written > SEQ_SAMPLE_MAX_WRITES) {
         sequence->used = pair;
         return false;
@@ -203,7 +203,7 @@ static void pin_instruments(const ModSong *song, bool pin)
 
 static bool supported(void)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (enabled && snd_seq_available()) {
         if (stop_status == NULL) {
             stop_status = (StopStatusFn)SymLookup("SeqStopStatus");
@@ -268,7 +268,7 @@ uint32_t snd_mod_seq_job(void)
 
 bool snd_mod_seq_wait(const SndEdge *deadline, const SndEdge *distance)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (sequence != NULL && sequence->handle != 0 &&
         snd_edge_compare(&sequence->service, deadline) == 0 &&
         snd_seq_wait_terminal(sequence->handle, distance->low / MOD_SEQ_EDGES_PER_MS + 12u)) {
@@ -320,7 +320,7 @@ bool snd_mod_seq_reconcile(ModSong *song, SndTrackerClock *clock, SndEdge *next)
     }
     song->output = NULL;
     if (!known) {
-        song->status = CONS32_DEVICE_REFUSED;
+        song->status = AEVUM_DEVICE_REFUSED;
     }
     /* Contention can delay admission past the first edge. Replay only the committed
      * prefix and let a later scalar tick submit a fresh list on the original clock. */

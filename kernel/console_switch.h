@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_CONSOLE_SWITCH_H
-#define CONS32_KERNEL_CONSOLE_SWITCH_H
+#ifndef AEVUM_KERNEL_CONSOLE_SWITCH_H
+#define AEVUM_KERNEL_CONSOLE_SWITCH_H
 
 /* Console switching (archive/adr/0028-gui-session-support.md Amendment 1 §A1,
  * spec/abi/kernel-v6.md#console-switching): Ctrl+Alt+F1 to F9 show consoles 1 to 9 in text mode

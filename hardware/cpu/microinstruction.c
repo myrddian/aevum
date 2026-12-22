@@ -10,7 +10,7 @@
 #include "mmu.h"
 #include "stack.h"
 
-/* The protected profile adds ROOT, ENTER and CTRL writes and reads of 24-29 (cons32_word_valid). */
+/* The protected profile adds ROOT, ENTER and CTRL writes and reads of 24-29 (aevum_word_valid). */
 static bool mmu_context_valid(const Microinstruction *ins, bool writes)
 {
     if (writes) {
@@ -92,7 +92,7 @@ static bool valid_sequencing(uint64_t word, const Microinstruction *ins)
     }
 }
 
-bool cons32_decode(uint64_t word, Microinstruction *out)
+bool aevum_decode(uint64_t word, Microinstruction *out)
 {
     return decode_control(word, out, false);
 }
@@ -134,16 +134,16 @@ bool decode_profile(uint64_t word, Microinstruction *out, bool private_operands,
     return true;
 }
 
-bool cons32_condition(enum cond condition, uint32_t flags)
+bool aevum_condition(enum cond condition, uint32_t flags)
 {
     switch (condition) {
     case COND_ALWAYS: return true;
-    case COND_Z: return (flags & CONS32_ZERO) != 0;
-    case COND_NZ: return (flags & CONS32_ZERO) == 0;
-    case COND_N: return (flags & CONS32_NEGATIVE) != 0;
-    case COND_NN: return (flags & CONS32_NEGATIVE) == 0;
-    case COND_C: return (flags & CONS32_CARRY) != 0;
-    case COND_NC: return (flags & CONS32_CARRY) == 0;
+    case COND_Z: return (flags & AEVUM_ZERO) != 0;
+    case COND_NZ: return (flags & AEVUM_ZERO) == 0;
+    case COND_N: return (flags & AEVUM_NEGATIVE) != 0;
+    case COND_NN: return (flags & AEVUM_NEGATIVE) == 0;
+    case COND_C: return (flags & AEVUM_CARRY) != 0;
+    case COND_NC: return (flags & AEVUM_CARRY) == 0;
     }
     return false;
 }

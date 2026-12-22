@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 #define CHECK(test)                                                                                \
     do {                                                                                           \
@@ -12,8 +12,8 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
-#define INVALID(call) CHECK((call) == CONS32_DEVICE_INVALID)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
+#define INVALID(call) CHECK((call) == AEVUM_DEVICE_INVALID)
 
 static int check_geometry(CoreContext ctx, CoreFrame *frame, CoreView dst)
 {
@@ -78,7 +78,7 @@ int test_draw(CoreContext ctx)
         return failure;
     }
     OK(draw_line(&frame, dst, -32768, -32768, 32767, 32767, 1, 1));
-    CHECK(core_drop_view(ctx, dst) == CONS32_DEVICE_BUSY);
+    CHECK(core_drop_view(ctx, dst) == AEVUM_DEVICE_BUSY);
     OK(core_submit(&frame, &fence));
     OK(core_wait(ctx, fence, CORE_PUBLISHED, 1000));
     INVALID(draw_line(&frame, dst, 2, 3, 4, 5, 6, 0));

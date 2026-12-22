@@ -85,7 +85,7 @@ static bool clear(uint32_t color)
     return slot && gc_replay(&select, 1, 1, 0) && rectangle(full(), 2, false);
 }
 
-static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t color, bool opaque,
+static AevumDeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t color, bool opaque,
                                 uint32_t format)
 {
     CoreSurface dst;
@@ -95,7 +95,7 @@ static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t colo
         dst.role > CORE_SCENE_BACK || (format && (dst.role || dst.width % bytes ||
         ((dst.offset | dst.stride) & 3u))) ||
         (dst.flags & CORE_READ_ONLY)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
@@ -113,33 +113,33 @@ static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t colo
         !gc_words(words, 2) || (!opaque && !clear(color))) {
         gc_pp_finish();
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_begin_bands(CoreFrame *frame, CoreView target, uint32_t backdrop)
+AevumDeviceStatus core_begin_bands(CoreFrame *frame, CoreView target, uint32_t backdrop)
 {
     return begin(frame, target, backdrop, false, 0);
 }
 
-Cons32DeviceStatus gc_begin_opaque(CoreFrame *frame, CoreView target)
+AevumDeviceStatus gc_begin_opaque(CoreFrame *frame, CoreView target)
 {
     return begin(frame, target, 0, true, 0);
 }
 
-Cons32DeviceStatus core_end_bands(CoreFrame *frame)
+AevumDeviceStatus core_end_bands(CoreFrame *frame)
 {
     uint32_t end = 0x23000000u;
     if (!gc_frame(frame) || !band.active) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     band.active = false;
     if (!gc_words(&end, 1)) {
         band.active = true;
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Clip without adding a possibly unrepresentable endpoint. */
@@ -162,18 +162,18 @@ static bool finish_rows(const GcBinding *b)
     return !b->rows || gc_replay(disable, 2, 2, 0);
 }
 
-static Cons32DeviceStatus draw(CoreFrame *frame, CoreBinding id, GcSceneInputs *inputs,
+static AevumDeviceStatus draw(CoreFrame *frame, CoreBinding id, GcSceneInputs *inputs,
                                CoreRect area)
 {
     GcBinding *b = gc_binding(id);
     if (!gc_frame(frame) || !band.active || area.w < 0 || area.h < 0 ||
         !gc_ready(b, inputs) || b->program->numerical) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     area.w = clip(&area.x, area.w, band.width);
     area.h = clip(&area.y, area.h, band.height);
     if (!area.w || !area.h) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     GcMark mark;
     gc_mark(&mark);
@@ -181,23 +181,23 @@ static Cons32DeviceStatus draw(CoreFrame *frame, CoreBinding id, GcSceneInputs *
     if (!gc_emit_state(b, inputs, false) || !rectangle(area, cycles, b->rows != 0) ||
         !finish_rows(b)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits)
+AevumDeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits)
 {
     GcBinding *b = gc_binding(id);
     uint32_t format = bits == 8 ? 1 : bits == 16 ? 2 : bits == 32 ? 3 : 0;
     if (!format || !gc_ready(b, NULL) || !b->program->numerical ||
         !gc_disjoint(b, target)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
-    Cons32DeviceStatus status = begin(frame, target, 0, true, format);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = begin(frame, target, 0, true, format);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     uint32_t cycles = b->program->expanded * b->program->charge;
@@ -207,19 +207,19 @@ Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding i
         !finish_rows(b) || core_end_bands(frame) || !gc_charge(1, 1, 0) || !gc_words(&fence, 1)) {
         gc_pp_finish();
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     gc_state.draft.compute_words += gc_state.draft.words - mark.words;
     gc_state.draft.result_bytes = band.width * band.height * (bits / 8);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_draw(CoreFrame *frame, CoreBinding id, CoreRect area)
+AevumDeviceStatus core_draw(CoreFrame *frame, CoreBinding id, CoreRect area)
 {
     return draw(frame, id, NULL, area);
 }
 
-Cons32DeviceStatus gc_layer(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs)
+AevumDeviceStatus gc_layer(CoreFrame *frame, CoreBinding binding, GcSceneInputs *inputs)
 {
     return draw(frame, binding, inputs, full());
 }
@@ -307,31 +307,31 @@ uint32_t gc_motion_cost(GcSpriteBatch *batch, uint32_t index)
     return motion_cost(&batch->motion[index], batch->records + 4 * index);
 }
 
-Cons32DeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height, uint32_t rows)
+AevumDeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height, uint32_t rows)
 {
     band.width = width;
     band.height = height;
     band.rows = rows;
     band.count = (height + rows - 1) / rows;
-    return charge_sprites(batch, 2, false, true) ? CONS32_DEVICE_OK : CONS32_DEVICE_NO_SPACE;
+    return charge_sprites(batch, 2, false, true) ? AEVUM_DEVICE_OK : AEVUM_DEVICE_NO_SPACE;
 }
 
-Cons32DeviceStatus gc_sprites(CoreFrame *frame, CoreBinding id, GcSceneInputs *inputs,
+AevumDeviceStatus gc_sprites(CoreFrame *frame, CoreBinding id, GcSceneInputs *inputs,
                               GcSpriteBatch *batch)
 {
     GcBinding *b = gc_binding(id);
     if (!gc_frame(frame) || !band.active || !gc_ready(b, inputs) || b->program->numerical) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
     uint32_t cycles = b->program->expanded * b->program->charge;
     if (!gc_emit_state(b, inputs, true) || !charge_sprites(batch, cycles, b->rows != 0, false) ||
-        gc_reserve_sprites(batch) != CONS32_DEVICE_OK || !finish_rows(b)) {
+        gc_reserve_sprites(batch) != AEVUM_DEVICE_OK || !finish_rows(b)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

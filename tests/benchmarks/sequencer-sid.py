@@ -40,12 +40,12 @@ def build(output):
     program = output / 'SIDBENCH'
     image = output / 'sid.img'
     trace = output / 'trace'
-    run(BUILD / 'cons32cc', '--isa=7', '-I', 'kernel/include', '-o', obj,
+    run(BUILD / 'aevumcc', '--isa=7', '-I', 'kernel/include', '-o', obj,
         'tests/benchmarks/sequencer-sid.c')
-    run(BUILD / 'cons32-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / 'libsnd.o')
+    run(BUILD / 'aevum-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / 'libsnd.o')
     shutil.copyfile(BUILD / 'shell.img', image)
-    run(BUILD / 'cons32-disk', image, 'put', program, '/BIN/SIDBENCH')
-    run(os.environ.get('ODIN', 'odin'), 'build', 'tools/sidbench', '-collection:cons32=.',
+    run(BUILD / 'aevum-disk', image, 'put', program, '/BIN/SIDBENCH')
+    run(os.environ.get('ODIN', 'odin'), 'build', 'tools/sidbench', '-collection:aevum=.',
         '-o:speed', '-warnings-as-errors', '-strict-style', '-vet-tabs', '-disallow-do', '-vet',
         f'-out:{trace}')
     return image, trace
@@ -181,7 +181,7 @@ def matrix(output, cases):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Compare SID-style catalog clips on CONS-32')
+    parser = argparse.ArgumentParser(description='Compare SID-style catalog clips on AEVUM')
     parser.add_argument('output', nargs='?', type=Path, default=BUILD / 'sequencer-sid')
     parser.add_argument('cases', nargs='*')
     args = parser.parse_args()

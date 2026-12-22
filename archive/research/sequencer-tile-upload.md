@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Background tile uploads on CONS-32
+# Background tile uploads on ÆVUM
 
 Prepared tile uploads can move work out of a frame-critical CPU interval.
 In this fixture, a prepared 64 KiB list and the same foreground computation
@@ -72,7 +72,7 @@ Run from the repository root with the sequencer runtime merged at `a28ee4d`.
 The script installs a benchmark guest on a private copy of the system image.
 
 ```sh
-make build/cons32cc build/cons32-ld build/cons32-disk build/cons32-mcp \
+make build/aevumcc build/aevum-ld build/aevum-disk build/aevum-mcp \
     build/libc.o build/system.img build/kernel.c32n
 python3 tests/benchmarks/sequencer-upload.py > upload-results.tsv
 cmp upload-results.tsv archive/research/sequencer-tile-upload.tsv

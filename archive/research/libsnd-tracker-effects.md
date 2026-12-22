@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# MOD and tracker effects on CONS-32
+# MOD and tracker effects on ÆVUM
 
 This report covers the original v1 PCM experiment. A later extension implements
 [live sample-voice lists for MOD playback](tracker-live-playback.md).
@@ -100,7 +100,7 @@ The replay verifier includes every silent frame and compares every signed left a
 sample with the native capture. The ring must drain fully with zero underruns. The preparation
 stage includes filling the initial ring and is outside the playback window. Pre-compiling
 the source into the capture and preparing the disk asset are also outside that window.
-This test checks CONS-32's two playback paths against each other. It contains no independent
+This test checks ÆVUM's two playback paths against each other. It contains no independent
 render from a historical tracker.
 
 ## Cost of a prepared rendition
@@ -147,7 +147,7 @@ That favors a sample-lane commit operation over a larger list of individual regi
 ## Reproduction
 
 ```sh
-make build/libcons32.a build/cons32cc build/cons32-ld build/cons32-disk \
+make build/libaevum.a build/aevumcc build/aevum-ld build/aevum-disk \
     build/libc.o build/libsnd-mod-cpu.o build/kernel.c32n build/system.img build/test.mod
 sh tests/benchmarks/tracker-bench.sh build/tracker-bench
 sh tests/benchmarks/tracker-bench.sh build/tracker-bench-copper build/test.mod

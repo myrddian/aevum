@@ -134,8 +134,8 @@ static void compact(const Gfx2SurfaceKey *keys, uint32_t surfaces,
     uint32_t first = count && commands[0].source == GFX2_SLOT_RASTER_FRONT ? 1u : 0u;
     const Gfx2Transfer *t = commands + first;
     if (flip && first < count && t->op == GFX2_OP_FILL && t->destination == GFX2_SLOT_RASTER &&
-        t->mode == CONS32_GFX_REPLACE && t->dst_xy == 0 &&
-        t->size == CONS32_PACK_XY(gfx_state.width, gfx_state.height)) {
+        t->mode == AEVUM_GFX_REPLACE && t->dst_xy == 0 &&
+        t->size == AEVUM_PACK_XY(gfx_state.width, gfx_state.height)) {
         if (logbook.clear + 1u == logbook.frame) {
             logbook.keep = logbook.clear;
         }
@@ -164,11 +164,11 @@ void gfx2_history_frame(const Gfx2SurfaceKey *keys, uint32_t surfaces,
     }
 }
 
-static Cons32DeviceStatus replay(const Record *record)
+static AevumDeviceStatus replay(const Record *record)
 {
     const uint8_t *data = (const uint8_t *)(record + 1);
     if (record->address < GFX2_BITMAP_BASE && record->frame < logbook.keep) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (record->address > 1u) {
         return gfx2_upload(record->address, data, record->bytes, NULL);
@@ -181,20 +181,20 @@ static Cons32DeviceStatus replay(const Record *record)
                              record->address != 0);
 }
 
-Cons32DeviceStatus gfx2_history_replay(void)
+AevumDeviceStatus gfx2_history_replay(void)
 {
     for (uint32_t i = 0; i < logbook.count; i++) {
         Run *run = &logbook.runs[i];
         for (uint32_t at = 0; at < run->used;) {
             const Record *record = (const Record *)(run->base + at);
-            Cons32DeviceStatus status = replay(record);
-            if (status != CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = replay(record);
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
             at += sizeof(Record) + record->bytes;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

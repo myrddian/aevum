@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Direct-call inlining in cons32cc
+# Direct-call inlining in aevumcc
 
 C and HolyC32 accept three function specifiers. `inline` gives automatic selection a
 preference. `__noinline` vetoes both inliners. An evaluated direct call to an

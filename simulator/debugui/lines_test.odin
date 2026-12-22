@@ -9,8 +9,8 @@ package debugui
 import "core:fmt"
 import "core:strings"
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The who line, the documentation line and the command line's typing (lines.odin, input.odin).
 

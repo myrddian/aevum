@@ -51,8 +51,8 @@ the guest shell when playback ends.
 To start at the guest shell instead, build and boot the standard kernel.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/kernel.o build/shell.img
-build/cons32-desktop --disk build/shell.img --symbols build/kernel.o build/kernel.c32n
+make build/aevum-desktop build/kernel.c32n build/kernel.o build/shell.img
+build/aevum-desktop --disk build/shell.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 At the guest prompt, enter `run copper` for Copper Steps or `run synth` for the synth demo.

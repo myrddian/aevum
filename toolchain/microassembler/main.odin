@@ -8,11 +8,11 @@ package microassembler
 
 import "core:fmt"
 import "core:os"
-import "cons32:microcode"
+import "aevum:microcode"
 
 main :: proc() {
 	if len(os.args) != 2 {
-		fmt.eprintln("Usage: cons32-microasm SOURCE.uasm > PROGRAM.c32u")
+		fmt.eprintln("Usage: aevum-microasm SOURCE.uasm > PROGRAM.c32u")
 		os.exit(2)
 	}
 	if !assemble_file(os.args[1]) {

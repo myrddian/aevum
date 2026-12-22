@@ -5,10 +5,10 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 sequencer design
+# ÆVUM sequencer design
 
 **Status** · Proposed. Based on the hardware and guest tree at `a8cf7af` and
-[ADR 0032 as merged at `eb46875`](https://github.com/myrddian/fantasy-os/blob/eb46875e8b344e37c06ee7ff81eb9b148d667f42/docs/adr/0032-sequencer.md).
+[ADR 0032 as merged at `eb46875`](https://github.com/myrddian/aevum/blob/eb46875e8b344e37c06ee7ff81eb9b148d667f42/docs/adr/0032-sequencer.md).
 The merge adds the ADR alone. This document proposes the bounded behavior and
 compatibility decisions needed before the implementation specifications are frozen.
 

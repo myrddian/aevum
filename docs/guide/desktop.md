@@ -159,7 +159,7 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
-once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
+once to a personal disk image and run `build/aevum-desktop --disk my.img build/kernel.c32n`
 with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
 `emulator_1` and `emulator_2` profiles.
 

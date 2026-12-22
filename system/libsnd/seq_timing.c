@@ -7,7 +7,7 @@
 #include "effect_queue.h"
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 enum { WAIT_AT_EDGE = 0x20000005u, MOVE = 0x10000000u, END = 0 };
 
@@ -22,15 +22,15 @@ static bool one_voice_change(const SndEffect *effect, uint32_t index, uint32_t *
 
     switch (change) {
     case 1:
-        *address = (uint32_t)CONS32_VOICE_FREQ(index);
+        *address = (uint32_t)AEVUM_VOICE_FREQ(index);
         *value = after->frequency;
         return true;
     case 2:
-        *address = (uint32_t)CONS32_VOICE_VOLUME(index);
+        *address = (uint32_t)AEVUM_VOICE_VOLUME(index);
         *value = after->volume;
         return true;
     case 4:
-        *address = (uint32_t)CONS32_VOICE_CONTROL(index);
+        *address = (uint32_t)AEVUM_VOICE_CONTROL(index);
         *value = effect->voice.control | after->gate;
         return true;
     default:

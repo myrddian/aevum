@@ -24,11 +24,11 @@
 #define UNIL 0x13010000u
 
 typedef struct {
-    uint32_t words[32 + CONS32_SCENE_SPRITES];
+    uint32_t words[32 + AEVUM_SCENE_SPRITES];
     uint32_t used, size;
 } SceneList;
 
-static Cons32DeviceStatus programs(const Cons32Scene *config)
+static AevumDeviceStatus programs(const AevumScene *config)
 {
     static const uint32_t opaque[16] = {TILE, OUT};
     static const uint32_t keyed[16] = {TILE, KEY_ZERO, 0, OUT};
@@ -55,19 +55,19 @@ static uint32_t dimension(uint32_t cells)
     return cells == 32 ? 0 : (cells == 64 ? 1 : 2);
 }
 
-static Cons32DeviceStatus layers(SceneList *list, const Cons32Scene *config, uint32_t rows)
+static AevumDeviceStatus layers(SceneList *list, const AevumScene *config, uint32_t rows)
 {
     /* A higher opaque layer hides all lower layers. A keyed base needs a clear
      * because the previous band can leave arbitrary bytes in the output buffer. */
     uint32_t first = 0;
-    if (config->layer_count == 2 && config->layers[1].flags == CONS32_SCENE_OPAQUE) {
+    if (config->layer_count == 2 && config->layers[1].flags == AEVUM_SCENE_OPAQUE) {
         first = 1;
     }
     /* Bind once outside BANDS. When both maps use the reset value of U17,
      * each draw only has to reload the scroll word U16. */
     uint32_t uniforms_arg = 16;
     for (uint32_t i = first; i < config->layer_count; i++) {
-        const Cons32SceneLayer *layer = &config->layers[i];
+        const AevumSceneLayer *layer = &config->layers[i];
         list->words[list->used++] = SURF(SCENE_MAP + i, 1u + i - first);
         if (layer->width != 32 || layer->height != 32 || layer->block) {
             uniforms_arg |= 1u << 8;
@@ -79,7 +79,7 @@ static Cons32DeviceStatus layers(SceneList *list, const Cons32Scene *config, uin
         rectangle(list, PROG_TWO | SCENE_BACKDROP);
     }
     for (uint32_t i = first; i < config->layer_count; i++) {
-        const Cons32SceneLayer *layer = &config->layers[i];
+        const AevumSceneLayer *layer = &config->layers[i];
         uint32_t control =
             dimension(layer->width) << 4 | dimension(layer->height) << 6 | layer->block << 8;
         uint32_t uniforms[16] = {0, control};
@@ -89,16 +89,16 @@ static Cons32DeviceStatus layers(SceneList *list, const Cons32Scene *config, uin
         list->words[list->used++] = uniforms_arg;
         rectangle(list, layer->flags ? (PROG_ONE | SCENE_BASE) : (PROG_TWO | keyed));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus scene_compile(const Cons32Scene *config, uint32_t output_bytes)
+AevumDeviceStatus scene_compile(const AevumScene *config, uint32_t output_bytes)
 {
     static const uint32_t disabled[16] = {0};
     SceneList list;
-    uint32_t width = config->mode == CONS32_G2_640 ? 640u : 1024u;
-    uint32_t height = config->mode == CONS32_G2_640 ? 480u : 768u;
-    list.size = CONS32_SCENE_XY(width, height);
+    uint32_t width = config->mode == AEVUM_G2_640 ? 640u : 1024u;
+    uint32_t height = config->mode == AEVUM_G2_640 ? 480u : 768u;
+    list.size = AEVUM_SCENE_XY(width, height);
     list.used = 0;
     SCENE_TRY(programs(config));
     list.words[list.used++] = SURF(SCENE_TILES, 0);

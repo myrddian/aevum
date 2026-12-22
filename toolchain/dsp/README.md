@@ -3,19 +3,19 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 synthesizer tools
+# ÆVUM synthesizer tools
 
 ## Play a patch
 
 Build the compact emulator and shell disk on a host with SDL2.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/shell.img
+make build/aevum-desktop build/kernel.c32n build/shell.img
 cp build/shell.img build/dsp-demo.img
-build/cons32-desktop --graphics v2 --disk build/dsp-demo.img build/kernel.c32n
+build/aevum-desktop --graphics v2 --disk build/dsp-demo.img build/kernel.c32n
 ```
 
-At the CONS-32 prompt run these commands. Press Q to finish each playback.
+At the ÆVUM prompt run these commands. Press Q to finish each playback.
 
 ```text
 DSP INFO
@@ -29,7 +29,7 @@ DSP DROP
 
 LOAD installs a silent instrument. PLAY starts its default settings. To install
 your own assembled image, close the emulator, then run
-`build/cons32-disk build/dsp-demo.img put build/ACID.DSP /SYS/SOUND/ACID.DSP`
+`build/aevum-disk build/dsp-demo.img put build/ACID.DSP /SYS/SOUND/ACID.DSP`
 and start it again. Use [LIBSND](../../spec/abi/libsnd-v1.md#programmable-synthesis)
 for live edits. Build 51 supports offline file inspection with the updated
 shell disk. Playing a patch requires the programmable audio device.
@@ -39,12 +39,12 @@ shell disk. Playing a patch requires the programmable audio device.
 Build and run the host tools from the repository root.
 
 ```sh
-make build/cons32-dsp
-build/cons32-dsp asm toolchain/dsp/examples/tone.asm -o build/TONE.DSP
-build/cons32-dsp asm toolchain/dsp/examples/echo.asm -o build/ECHO.DSP
-build/cons32-dsp check build/ECHO.DSP
-build/cons32-dsp disasm build/ECHO.DSP -o build/echo-roundtrip.asm
-build/cons32-dsp profile build/ECHO.DSP --schedule
+make build/aevum-dsp
+build/aevum-dsp asm toolchain/dsp/examples/tone.asm -o build/TONE.DSP
+build/aevum-dsp asm toolchain/dsp/examples/echo.asm -o build/ECHO.DSP
+build/aevum-dsp check build/ECHO.DSP
+build/aevum-dsp disasm build/ECHO.DSP -o build/echo-roundtrip.asm
+build/aevum-dsp profile build/ECHO.DSP --schedule
 make test-dsp-tools
 ```
 

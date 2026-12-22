@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_REGIONS_TEST_H
-#define CONS32_VIDEO_REGIONS_TEST_H
+#ifndef AEVUM_VIDEO_REGIONS_TEST_H
+#define AEVUM_VIDEO_REGIONS_TEST_H
 
 #include "video_copper_test.h"
 
@@ -76,11 +76,11 @@ static inline void expect_frame(const uint8_t *pixels, const TestRegion regions[
 
 static inline uint8_t *hires_fixture(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_write(state, 0xf005c010, 1);
     copper_grey_palette(state);
-    copper_fill_pattern(state + CONS32_HIRES_OFFSET, 1024, 768);
-    return state + CONS32_HIRES_OFFSET;
+    copper_fill_pattern(state + AEVUM_HIRES_OFFSET, 1024, 768);
+    return state + AEVUM_HIRES_OFFSET;
 }
 
 #endif

@@ -111,11 +111,11 @@ M1 built the program heaps as kernel exports: `malloc`, `free`, `realloc` and `c
 
 Consequences for the design above:
 
-- **The kernel exports kernel calls only.** The string functions, the memory functions, `abs`, `exit` and `abort` leave the kernel's export table and come from the C library. The console functions (`Print` and the `cons32_` console calls) stay kernel exports, because the console and its lock belong to the kernel.
+- **The kernel exports kernel calls only.** The string functions, the memory functions, `abs`, `exit` and `abort` leave the kernel's export table and come from the C library. The console functions (`Print` and the `aevum_` console calls) stay kernel exports, because the console and its lock belong to the kernel.
 - **The first run stays.** The kernel still gives a new task its first run, `heap_pages` or `__cc_heap_pages`. The C library's start code takes it as the first arena.
 - **Misuse ends only the program.** A bad `free` makes the C library call `abort`, which ends the task. The kernel's per-task allocator state and its misuse checks are removed, because nothing of the allocator is in the kernel any more.
-- **The kernel's own allocator is unchanged.** The system heap keeps `cons32_heap_*`.
-- **Every program is linked.** A single-file program is now `cons32cc` then `ld`, as multi-file programs already are. Programs built for M1's kernel must be relinked, and the build does that.
+- **The kernel's own allocator is unchanged.** The system heap keeps `aevum_heap_*`.
+- **Every program is linked.** A single-file program is now `aevumcc` then `ld`, as multi-file programs already are. Programs built for M1's kernel must be relinked, and the build does that.
 - **Runs follow the code that takes them.** The kernel charges `PagesTake` and `PagesGive` to the program whose code block holds the call's return address, because each program carries its own library and heap. An export that allocates uses its own program's heap and runs whichever task calls it, so a caller's end frees none of them, and a free there never ends the caller. A thread that outlives its program inside a file call holds the program's runs, as it holds the code block, until it ends.
 - **The heap lock (2026-11-28).** The C library's heap lock is `ProgramLock`/`ProgramUnlock`, kernel calls, so that moving to a kernel mutex when an MMU arrives changes no program. That move is a future ADR.
 

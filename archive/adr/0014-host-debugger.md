@@ -11,13 +11,13 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-CONS-32 is easy for an agent to inspect. MCP gives it memory access, native stepping, breakpoints, backtraces, decoded trap frames, and the kernel's crash record, task table and symbols ([ADR 0011](0011-phase5c-kernel.md)). A person at the desktop sees only the machine's own screen. The owner wants a way for a person to look inside the running machine, the way a debugger window does in an emulator or a disassembler like Ghidra.
+ÆVUM is easy for an agent to inspect. MCP gives it memory access, native stepping, breakpoints, backtraces, decoded trap frames, and the kernel's crash record, task table and symbols ([ADR 0011](0011-phase5c-kernel.md)). A person at the desktop sees only the machine's own screen. The owner wants a way for a person to look inside the running machine, the way a debugger window does in an emulator or a disassembler like Ghidra.
 
-This is separate from a user interface inside the machine, such as the MicroOS concept of a REPL, editor and file browser drawn by CONS-32 software. The debugger is host software. It watches the machine from outside, and it works even when the guest has crashed or has no operating system at all.
+This is separate from a user interface inside the machine, such as the MicroOS concept of a REPL, editor and file browser drawn by ÆVUM software. The debugger is host software. It watches the machine from outside, and it works even when the guest has crashed or has no operating system at all.
 
 The owner decided:
 
-- **Placement.** First, a second window inside `cons32-desktop`. Its panel logic reads the machine through one interface, so that a later attach mode can reuse it unchanged. In attach mode, a separate debugger, or an agent's MCP server, connects to a running desktop, and a person and an agent can look at the same live machine.
+- **Placement.** First, a second window inside `aevum-desktop`. Its panel logic reads the machine through one interface, so that a later attach mode can reuse it unchanged. In attach mode, a separate debugger, or an agent's MCP server, connects to a running desktop, and a person and an agent can look at the same live machine.
 - **Look.** Workstation minimalism in the manner of the MIT CADR Lisp machine interface, crossed with high resolution and simple elements.
 - **Font.** The existing original 8 × 16 CP437 font, drawn 1:1.
 
@@ -97,7 +97,7 @@ Whenever the per-frame run stops a running machine for any reason other than `Pa
   | CPU | NPC, the instruction address, DSP, RSP, FP, the stack limits and bases, IE, FAULT_VECTOR, the fault address, the phase and fault, and the trap frame when one is in use |
   | Memory | Hex and ASCII. Opens at an address or a symbol. Editing a word writes through the same rules as MCP `memory_write` |
   | Stacks | The data stack, on-chip entries included, and the caller chain from the return stack as a backtrace with symbols (ADR 0034) |
-  | Tasks | The kernel task table and the last crash record, when the kernel info block is valid. Otherwise it says the machine runs no CONS-32 kernel |
+  | Tasks | The kernel task table and the last crash record, when the kernel info block is valid. Otherwise it says the machine runs no ÆVUM kernel |
   | I/O | Interrupt masks and line level, timer countdowns, input FIFO, disk transfer status, mailbox slots, video state and sound activity |
 
   The Disassembly pane also offers **Symbol details** in its context menu. `sym` follows the PC,
@@ -122,7 +122,7 @@ Whenever the per-frame run stops a running machine for any reason other than `Pa
 
 ### Provenance
 
-`microui` (rxi, MIT licence) ships with Odin as `vendor:microui`. Using it needs a provenance row recording the Odin version, the licence and that CONS-32 does not vendor it, the same treatment SDL2 has today.
+`microui` (rxi, MIT licence) ships with Odin as `vendor:microui`. Using it needs a provenance row recording the Odin version, the licence and that ÆVUM does not vendor it, the same treatment SDL2 has today.
 
 ### Testing
 
@@ -144,7 +144,7 @@ Whenever the per-frame run stops a running machine for any reason other than `Pa
 | A separate debugger process from the start | It needs a transport and protocol before anything is visible. The interface split keeps that path open |
 | Drawing every widget by hand | It is more code for scrolling, text entry and layout, and gives no better result in this style |
 | Dear ImGui or another full toolkit | It needs C++ bindings and a dependency outside Odin, and its look works against the minimal workstation style |
-| A debugger drawn by CONS-32 software, inside the machine | That is the separate in-machine UI track. A host debugger must work when the guest has crashed |
+| A debugger drawn by ÆVUM software, inside the machine | That is the separate in-machine UI track. A host debugger must work when the guest has crashed |
 | A web or browser UI | Another runtime and transport for a single-user desktop tool |
 
 <!--

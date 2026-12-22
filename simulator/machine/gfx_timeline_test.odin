@@ -9,7 +9,7 @@ package machine
 import "core:bytes"
 import "core:testing"
 
-// Task 3 of the frame timeline: the Odin side of cons32_gfx_timeline and its detail call.
+// Task 3 of the frame timeline: the Odin side of aevum_gfx_timeline and its detail call.
 
 @(private = "file")
 fill_machine :: proc(t: ^testing.T, system: ^Machine) -> bool {

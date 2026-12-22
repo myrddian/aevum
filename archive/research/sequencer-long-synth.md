@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Long timed synth sequence on CONS-32
+# Long timed synth sequence on ÆVUM
 
 A single prepared list played a 12.8-second phrase with 127 pitch, volume and
 gate changes. Every write committed one guest edge after its target while
@@ -82,7 +82,7 @@ place through all motifs.
 Run from the repository root on the sequencer runtime merged at `a28ee4d`.
 
 ```sh
-make build/kernel.c32n build/system.img build/libsnd.o build/libc.o build/libcons32.a
+make build/kernel.c32n build/system.img build/libsnd.o build/libc.o build/libaevum.a
 mkdir -p build/sequencer-synth-long
 sh tests/benchmarks/sequencer-synth.sh build/sequencer-synth-long long \
     > build/sequencer-synth-long/results.tsv

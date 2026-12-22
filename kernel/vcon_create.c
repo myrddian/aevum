@@ -100,8 +100,8 @@ int32_t vcon_create(int32_t w, int32_t h, int32_t surface_w, int32_t surface_h)
  * 80 or 30. Returns its id, -4 for a size out of range, or -3 as vcon_create. */
 int32_t ConCreate(int32_t w, int32_t h)
 {
-    w = w == 0 ? CONS32_TEXT_COLUMNS : w;
-    h = h == 0 ? CONS32_TEXT_ROWS : h;
+    w = w == 0 ? AEVUM_TEXT_COLUMNS : w;
+    h = h == 0 ? AEVUM_TEXT_ROWS : h;
     if (w < 1 || w > VCON_MAX_COLUMNS || h < 1 || h > VCON_MAX_ROWS) {
         return KERR_INVALID;
     }

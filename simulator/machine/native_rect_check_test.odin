@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Rectangle checks of spec/isa/native-v6.md: exact overlap at one stride, the descriptor and a
 // stale continuation marker. Behaviour only.
@@ -108,7 +108,7 @@ rect_stale_continuation_marker_is_ignored :: proc(t: ^testing.T) {
 			if !testing.expect(t, restore_snapshot(&system, snapshot)) {
 				return
 			}
-			testing.expect_value(t, cpu.cons32_cpu_read_scratch(system.cpu_state, .A, MARKER), stale)
+			testing.expect_value(t, cpu.aevum_cpu_read_scratch(system.cpu_state, .A, MARKER), stale)
 			rect_patterns(system.ram)
 			put_rect(system.ram, RECT_DESC, rect)
 			result, reason := run_until(&system, 100_000)

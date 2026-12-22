@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Robo-Soccer plan
+# ÆVUM Robo-Soccer plan
 
 Start with a deterministic 1v1 simulator and evolve the players in Lisp. Use the
 2026 RoboCupJunior Soccer Entry Infrared League rules for the first match
@@ -14,7 +14,7 @@ profile. The Entry rules are published for regional and super-regional play.
 
 ## Match rules
 
-| Rule | CONS-32 design |
+| Rule | ÆVUM design |
 | --- | --- |
 | One autonomous robot per side | Use equal circular bodies with a 220 mm footprint. Each robot acts on observations in its own frame of reference. The viewer controls playback and leaves both policies autonomous during the match. |
 | Walled pitch and recessed goals | Use a 2,000 × 1,400 mm playing area, approximately 140 mm corner chamfers, centered 500 mm goal mouths with 74 mm recesses, and a 74 mm ball. These pitch dimensions are choices within the Entry ranges. |
@@ -57,7 +57,7 @@ Verify kickoff spacing, side switching, goal-back-wall contact, own goals,
 neutral-spot placement, calibrated kick reach, and the final score cap with
 deterministic fixtures. Finish with an evolved player that wins more often than
 it loses against the fixed bots on held-out paired matches. Report wins, draws,
-losses, and goal difference per opponent, then demonstrate a replay on CONS-32.
+losses, and goal difference per opponent, then demonstrate a replay on ÆVUM.
 
 Add 2v2 after 1v1. Use the separate international Soccer rulebook for the
 2v2 match profile and evaluate passing and positioning within that profile.

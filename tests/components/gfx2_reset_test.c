@@ -21,7 +21,7 @@ static void reset_bindings(void)
     assert(gfx2_le(gfx2_gfx_word(state, 22)) == 0x180000);
     assert(gfx2_le(gfx2_gfx_word(state, 23)) == 0x1cb000);
     assert(gfx2_le(gfx2_gfx_word(state, 24)) == ((480u << 16) | 640u));
-    for (uint32_t word = 1; word < CONS32_V2_GFX_WORDS; word++) {
+    for (uint32_t word = 1; word < AEVUM_V2_GFX_WORDS; word++) {
         if (word < 20 || word > 24) {
             assert(gfx2_le(gfx2_gfx_word(state, word)) == (word == 64 || word == 72));
         }
@@ -37,12 +37,12 @@ static void reset_bindings(void)
     uint8_t *vram = gfx2_vram(state);
     vram[0] = 9;
     vram[GFX2_MIN_VRAM - 1] = 9;
-    state[CONS32_DEVICE_V2_BASE_BYTES] = 9;
-    state[CONS32_V2_BANK_SETS_OFFSET + 5] = 9;
+    state[AEVUM_DEVICE_V2_BASE_BYTES] = 9;
+    state[AEVUM_V2_BANK_SETS_OFFSET + 5] = 9;
     gfx2_le_put(gfx2_gfx_word(state, 21), 4);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     assert(vram[0] == 0 && vram[GFX2_MIN_VRAM - 1] == 0);
-    assert(state[CONS32_DEVICE_V2_BASE_BYTES] == 0 && state[CONS32_V2_BANK_SETS_OFFSET + 5] == 0);
+    assert(state[AEVUM_DEVICE_V2_BASE_BYTES] == 0 && state[AEVUM_V2_BANK_SETS_OFFSET + 5] == 0);
     assert(gfx2_le(gfx2_gfx_word(state, 21)) == 0xc0000);
     gfx2_free(state);
 }
@@ -52,7 +52,7 @@ static bool valid_with(uint8_t *state, uint8_t *word, uint32_t value)
 {
     uint32_t saved = gfx2_le(word);
     gfx2_le_put(word, value);
-    bool valid = cons32_devices_valid(state) != 0;
+    bool valid = aevum_devices_valid(state) != 0;
     gfx2_le_put(word, saved);
     return valid;
 }
@@ -60,7 +60,7 @@ static bool valid_with(uint8_t *state, uint8_t *word, uint32_t value)
 static void validity(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     const uint32_t zero_video[] = {1, 12, 23, 24, 27, 34, 41, 63};
     for (uint32_t i = 0; i < sizeof zero_video / sizeof zero_video[0]; i++) {
         assert(!valid_with(state, gfx2_video_word(state, zero_video[i]), 1));
@@ -71,9 +71,9 @@ static void validity(void)
     }
     assert(!valid_with(state, gfx2_video_word(state, 0), 2));
     assert(!valid_with(state, gfx2_extension_word(state, 1), 4));
-    state[CONS32_PALETTE_OFFSET - 1] = 1;
-    assert(cons32_devices_valid(state) == 0);
-    state[CONS32_PALETTE_OFFSET - 1] = 0;
+    state[AEVUM_PALETTE_OFFSET - 1] = 1;
+    assert(aevum_devices_valid(state) == 0);
+    state[AEVUM_PALETTE_OFFSET - 1] = 0;
 
     /* Graphics V2 word ranges, bindings inside VRAM and reserved words. */
     const uint32_t bad[][2] = {
@@ -113,9 +113,9 @@ static void validity(void)
     assert(valid_with(state, gfx2_gfx_word(state, 24), (1u << 16) | 1u));
 
     /* Interrupt bits 9 and 10 are V2 sources, and bit 7, BLIT, never rises in peripherals v14. */
-    assert(gfx2_write(state, IRQ_PENDING_ADDRESS + 4, 0x7ff) == CONS32_BUS_READY);
-    assert(cons32_devices_valid(state) == 1);
-    uint8_t *pending = state + CONS32_FONT_OFFSET + CONS32_FONT_BYTES + 4 * 22;
+    assert(gfx2_write(state, IRQ_PENDING_ADDRESS + 4, 0x7ff) == AEVUM_BUS_READY);
+    assert(aevum_devices_valid(state) == 1);
+    uint8_t *pending = state + AEVUM_FONT_OFFSET + AEVUM_FONT_BYTES + 4 * 22;
     assert(valid_with(state, pending, 0x77f));
     assert(!valid_with(state, pending, 0x80));
     assert(!valid_with(state, pending, 0x800));
@@ -125,18 +125,18 @@ static void validity(void)
 static void tick_latches_display(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(gfx2_write(state, PAGE + 0x080, 1) == CONS32_BUS_READY);
-    assert(gfx2_write(state, 0xf0252000, 0x123456) == CONS32_BUS_READY);
+    assert(gfx2_write(state, PAGE + 0x080, 1) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, 0xf0252000, 0x123456) == AEVUM_BUS_READY);
     for (uint32_t edge = 1; edge < VBLANK_EDGES; edge++) {
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
     }
-    assert(gfx2_read(state, PAGE + 0x008) == CONS32_BUS_READY);
+    assert(gfx2_read(state, PAGE + 0x008) == AEVUM_BUS_READY);
     assert(gfx2_le(gfx2_video_word(state, 18)) == 0);
-    cons32_devices_tick(state);
-    assert(gfx2_read(state, PAGE + 0x008) == (CONS32_BUS_READY | 1));
+    aevum_devices_tick(state);
+    assert(gfx2_read(state, PAGE + 0x008) == (AEVUM_BUS_READY | 1));
     assert(gfx2_read(state, IRQ_PENDING_ADDRESS) & (1u << 6));
     assert(gfx2_le(gfx2_video_word(state, 18)) == 1);
-    assert(gfx2_le(state + CONS32_V2_SCENE_PALETTE_OFFSET + 1024) == 0x123456);
+    assert(gfx2_le(state + AEVUM_V2_SCENE_PALETTE_OFFSET + 1024) == 0x123456);
 
     /* No V1 engine ran: its words are still zero and the machine is still valid. */
     const uint32_t v1_words[] = {1, 23, 24, 27, 28, 32, 33, 34, 41, 44};
@@ -144,7 +144,7 @@ static void tick_latches_display(void)
         assert(gfx2_le(gfx2_video_word(state, v1_words[i])) == 0);
     }
     assert(gfx2_le(gfx2_gfx_word(state, 10)) == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -161,7 +161,7 @@ static void compose_from_vram(void)
     vram[0] = 0xff;
     vram[640 + 1] = 0xe0;
     vram[0xc0000] = 0x03;
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(width == 640 && height == 480);
     assert(rgb[0] == 255 && rgb[1] == 255 && rgb[2] == 255);
     assert(rgb[3] == 0 && rgb[4] == 0 && rgb[5] == 0);
@@ -170,7 +170,7 @@ static void compose_from_vram(void)
 
     /* The front raster index selects page 1. */
     gfx2_le_put(gfx2_gfx_word(state, 4), 1);
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 255);
 
     /* The scene comes from the front scene page where the raster shows the key. */
@@ -179,20 +179,20 @@ static void compose_from_vram(void)
     vram[0x180000] = 0x1c;
     vram[0x1cb000] = 0xe0;
     memset(vram, 0, 2);
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(rgb[0] == 0 && rgb[1] == 255 && rgb[2] == 0);
     gfx2_le_put(gfx2_gfx_word(state, 5), 1);
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(rgb[0] == 255 && rgb[1] == 0 && rgb[2] == 0);
 
     /* A scene binding past VRAM shows no scene, and a raster binding past VRAM shows black. */
     gfx2_le_put(gfx2_gfx_word(state, 23), GFX2_MIN_VRAM - 4);
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     assert(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0);
     vram[0] = 0xff;
     gfx2_le_put(gfx2_gfx_word(state, 20), GFX2_MIN_VRAM - 4);
     memset(rgb, 7, capacity);
-    assert(cons32_video_compose(state, rgb, capacity, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, capacity, &width, &height) == 1);
     for (uint32_t i = 0; i < 3 * 640 * 480; i++) {
         assert(rgb[i] == 0);
     }

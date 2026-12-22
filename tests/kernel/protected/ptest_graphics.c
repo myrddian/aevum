@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx2.h>
+#include <aevum.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 #include <gfx_working_set.h>
 #include <stdint.h>
@@ -81,13 +81,13 @@ static int32_t drained(void)
 {
     uint32_t frames = 0;
 
-    while (CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE) {
+    while (AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) != AEVUM_GFX2_UPLOAD_IDLE) {
         if (++frames > SETTLE_FRAMES) {
             return 96;
         }
         WaitFrame();
     }
-    return *CONS32_GFX2_UPLOAD_REMAINING == 0 ? 0 : 96;
+    return *AEVUM_GFX2_UPLOAD_REMAINING == 0 ? 0 : 96;
 }
 
 /* The fast path may stop at a busy OPEN, but it must never skip
@@ -98,7 +98,7 @@ static int32_t check_rows(uint32_t dst)
     uint32_t desc[4] = {dst, 4u, GFX_PUSH_ROWS, 128u};
     uint32_t source = (uint32_t)upload_words;
     uint32_t rows = (uint32_t)desc;
-    uint32_t stamp = *CONS32_GFX2_FRAME_COMMIT;
+    uint32_t stamp = *AEVUM_GFX2_FRAME_COMMIT;
 
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, epoch, 0) ||
         !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, epoch + 1u, 0) ||
@@ -113,7 +113,7 @@ static int32_t check_rows(uint32_t dst)
         return 95;
     }
     desc[2]--;
-    desc[0] = *CONS32_GFX2_VRAM_SIZE - 4u;
+    desc[0] = *AEVUM_GFX2_VRAM_SIZE - 4u;
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PUSH, source, rows, epoch)) {
         return 95;
     }
@@ -125,7 +125,7 @@ static int32_t check_rows(uint32_t dst)
 /* Two uploads: through the UPLOAD request, then by a MOVEW into the window as libg2 pushes. */
 static int32_t check_upload(void)
 {
-    uint32_t vram = *CONS32_GFX2_VRAM_SIZE;
+    uint32_t vram = *AEVUM_GFX2_VRAM_SIZE;
     uint32_t pair[2];
     uint32_t i;
 
@@ -144,7 +144,7 @@ static int32_t check_upload(void)
         return 96;
     }
     if (GraphicsUploadOpen(vram - VRAM_TAIL, UPLOAD_WORDS * 4u) != 0 ||
-        __builtin_movew(CONS32_GFX2_UPLOAD_WINDOW, upload_words, UPLOAD_WORDS) != 0) {
+        __builtin_movew(AEVUM_GFX2_UPLOAD_WINDOW, upload_words, UPLOAD_WORDS) != 0) {
         return 98;
     }
     if (drained() != 0) {
@@ -155,7 +155,7 @@ static int32_t check_upload(void)
     }
     pair[0] = pair[1] = 0xFFFFFFFFu;
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RESULT, (uint32_t)pair, 0, 0) != 0 ||
-        pair[1] != *CONS32_GFX2_COMMIT_SEQ) {
+        pair[1] != *AEVUM_GFX2_COMMIT_SEQ) {
         return 97;
     }
     return 0;
@@ -172,7 +172,7 @@ static int32_t check_patch(void)
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, TaskId(), epoch, 1) ||
         !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, TaskId(), epoch + 1u, 1) ||
         !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_FENCE, 0, 2, 0) ||
-        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_FENCE, *CONS32_GFX2_FRAME_COMMIT, 0, 0)) {
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_FENCE, *AEVUM_GFX2_FRAME_COMMIT, 0, 0)) {
         return 98;
     }
     /* Even the graphics owner cannot use the V1 sprite aperture on V2. */
@@ -181,7 +181,7 @@ static int32_t check_patch(void)
         return 98;
     }
     *slot = 0;
-    uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
+    uint32_t seq = *AEVUM_GFX2_COMMIT_SEQ;
     uint32_t src = (uint32_t)sprite;
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (1u << 16) | 3072u, epoch - 1u) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (2u << 16) | 4095u, epoch) ||
@@ -189,7 +189,7 @@ static int32_t check_patch(void)
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (17u << 16) | 3072u, epoch) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, 1u, epoch, 0xfffffffcu) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, 0, epoch - 1u, src) ||
-        *slot || *CONS32_GFX2_COMMIT_SEQ != seq || sprite[0] != 1u) {
+        *slot || *AEVUM_GFX2_COMMIT_SEQ != seq || sprite[0] != 1u) {
         return 98;
     }
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH, (uint32_t)pairs, 2, epoch) != KERR_INVALID ||
@@ -207,9 +207,9 @@ static int32_t check_patch(void)
  * and a later owner-only frame after both stamps have started. */
 static int32_t check_gates(void)
 {
-    volatile uint32_t *gate = CONS32_GFX2_SLOT(GFX2_SLOT_GATES);
-    volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
-    uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
+    volatile uint32_t *gate = AEVUM_GFX2_SLOT(GFX2_SLOT_GATES);
+    volatile uint32_t *frame = AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME);
+    uint32_t seq = *AEVUM_GFX2_COMMIT_SEQ;
     uint32_t old_size = 0x01E00280u, size = 0x00F00140u;
 
     gate[0] = 0;
@@ -219,7 +219,7 @@ static int32_t check_gates(void)
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SUBMIT, 0, epoch, 0xfffffffcu) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SUBMIT, 0, epoch + 1, (uint32_t)reply) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_TAKE, seq, epoch + 1, GFX_TAKE_SCENE) ||
-        *CONS32_GFX2_COMMIT_SEQ != seq || gate[0] || gate[2] ||
+        *AEVUM_GFX2_COMMIT_SEQ != seq || gate[0] || gate[2] ||
         reply[0] != size || reply[1] != 1 || reply[2] != 2) {
         return 99;
     }
@@ -233,21 +233,21 @@ static int32_t check_gates(void)
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, 3, 0, size) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_SCENE, 2, size) ||
         DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_BOTH, 3, size) != 1 ||
-        *CONS32_GFX2_COMMIT_SEQ != seq || gate[0] != 1 || gate[2] != 1 ||
+        *AEVUM_GFX2_COMMIT_SEQ != seq || gate[0] != 1 || gate[2] != 1 ||
         gate[1] != seq + 1u || gate[3] != seq + 1u || gate[GFX2_PREVIOUS_SIZE] != old_size ||
         frame[GFX2_FRAME_SCENE_SIZE] != size || frame[GFX2_FRAME_FLAGS] != 0x33u ||
-        CONS32_GFX2_LIST[GFX2_OWNER_GATE] != GFX2_FENCE || CONS32_GFX2_LIST[GFX2_SCENE_GATE] != GFX2_FENCE) {
+        AEVUM_GFX2_LIST[GFX2_OWNER_GATE] != GFX2_FENCE || AEVUM_GFX2_LIST[GFX2_SCENE_GATE] != GFX2_FENCE) {
         return 99;
     }
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_OWNER, 0, 0) ||
         gate[3] != seq + 1u || !gate[2] || frame[GFX2_FRAME_FLAGS] != 0x33u) {
         return 99;
     }
-    gate[1] = *CONS32_GFX2_FRAME_COMMIT;
+    gate[1] = *AEVUM_GFX2_FRAME_COMMIT;
     gate[3] = gate[1];
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_OWNER, 0, 0) != 1 ||
         !gate[0] || gate[2] || frame[GFX2_FRAME_FLAGS] != 3u ||
-        CONS32_GFX2_LIST[GFX2_SCENE_GATE] != GFX2_JUMP(GFX2_LIST_END)) {
+        AEVUM_GFX2_LIST[GFX2_SCENE_GATE] != GFX2_JUMP(GFX2_LIST_END)) {
         return 99;
     }
     return 0;
@@ -279,7 +279,7 @@ int32_t ptest_graphics(const uint32_t *params)
         result = check_gates();
     }
     if (result == 0) {
-        cons32_puts("protected: graphics checked\n");
+        aevum_puts("protected: graphics checked\n");
     }
     return result;
 }

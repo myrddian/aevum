@@ -29,8 +29,8 @@ Each unpaced run restored the same snapshot taken after 96 vblanks and measured 
 To reproduce the unpaced desktop readout on another Mac with the repository toolchain, run the following on each revision. The desktop prints the slowest-frame capacity for its final complete 60-frame window. Driver time is included, so this figure and mean core throughput answer different questions.
 
 ```sh
-make build/cons32-desktop build/demo-copper-blitter.c32n build/system.img
-build/cons32-desktop --once --vblanks 600 --disk build/system.img --disk-volatile build/demo-copper-blitter.c32n
+make build/aevum-desktop build/demo-copper-blitter.c32n build/system.img
+build/aevum-desktop --once --vblanks 600 --disk build/system.img --disk-volatile build/demo-copper-blitter.c32n
 ```
 
 ## Paced desktop results

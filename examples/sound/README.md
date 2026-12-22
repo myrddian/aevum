@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 sound programs
+# ÆVUM sound programs
 
 Use `make demo-copper-steps` or `make demo-synth` to play a demo as soon as the desktop boots.
 Ctrl-C ends playback and opens the guest shell. The synth demo also ends on its own after about
@@ -15,8 +15,8 @@ To choose a program or a MOD file from the guest shell, start the desktop with t
 and the supplied system disk.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/shell.img
-build/cons32-desktop --disk build/shell.img build/kernel.c32n
+make build/aevum-desktop build/kernel.c32n build/shell.img
+build/aevum-desktop --disk build/shell.img build/kernel.c32n
 ```
 
 - Enter `run copper` to start Copper Steps from `/DEMO/COPPER` without a prompt.
@@ -32,8 +32,8 @@ To add a module, use an 8.3 name on a disk you can modify.
 
 ```sh
 cp build/shell.img build/music.img
-build/cons32-disk build/music.img put ./my-song.mod /MUSIC/MYSONG.MOD
-build/cons32-desktop --disk build/music.img build/kernel.c32n
+build/aevum-disk build/music.img put ./my-song.mod /MUSIC/MYSONG.MOD
+build/aevum-desktop --disk build/music.img build/kernel.c32n
 ```
 
 Enter `run modplay`, then `/MUSIC/MYSONG.MOD`. The player accepts the 31-instrument MOD format
@@ -74,12 +74,12 @@ programs through the SDL presentation and audio loop with dummy drivers.
 Build the HolyC32 [example](mod-effects.HC) with the same LIBSND object that ships on the guest disk.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/shell.img
-build/cons32cc -c -I kernel/include examples/sound/mod-effects.HC -o build/mod-effects.o
-build/cons32-ld --libc build/libc.o -o build/MODEFFECT build/mod-effects.o build/libsnd.o
+make build/aevum-desktop build/kernel.c32n build/shell.img
+build/aevumcc -c -I kernel/include examples/sound/mod-effects.HC -o build/mod-effects.o
+build/aevum-ld --libc build/libc.o -o build/MODEFFECT build/mod-effects.o build/libsnd.o
 cp build/shell.img build/music-effects.img
-build/cons32-disk build/music-effects.img put build/MODEFFECT /BIN/MODEFFECT
-build/cons32-desktop --disk build/music-effects.img build/kernel.c32n
+build/aevum-disk build/music-effects.img put build/MODEFFECT /BIN/MODEFFECT
+build/aevum-desktop --disk build/music-effects.img build/kernel.c32n
 ```
 
 At the guest prompt, enter `run modeffect`. Press a key to play a short sample over Copper Steps,
@@ -103,8 +103,8 @@ SndSampleEvent events[] = {
 SndSampleClip clip = {play, events, 5, 5};
 SndEdge origin;
 uint32_t handle;
-Cons32DeviceStatus status = snd_time(&origin);
-if (status == CONS32_DEVICE_OK) {
+AevumDeviceStatus status = snd_time(&origin);
+if (status == AEVUM_DEVICE_OK) {
     status = snd_sample_clip_at(&clip, 0, &origin, &handle);
 }
 ```

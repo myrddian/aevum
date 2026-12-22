@@ -8,7 +8,7 @@
 #include "../../system/libgfxcore/transfer.h"
 #include "gfx2_draw_test.h"
 
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 /* Capture guest transfers in the component suite's DrawSet. Surface ids identify
  * VRAM or input TRAM. The C17 device runs the actual recorded words. */
@@ -177,17 +177,17 @@ static void lines(void)
 static void scratch(void)
 {
     gc_state.compact = true;
-    assert(core_load(&frame, 4, 1) == CONS32_DEVICE_OK);
+    assert(core_load(&frame, 4, 1) == AEVUM_DEVICE_OK);
     assert(draft.words == 1 && set.list[0] == 0x30000020);
     GcMark before = draft;
     DrawSet saved = set;
-    assert(core_store(&frame, 4, 5) == CONS32_DEVICE_INVALID);
-    assert(core_store(&frame, 5, 4) == CONS32_DEVICE_FAULT_UNAVAILABLE);
+    assert(core_store(&frame, 4, 5) == AEVUM_DEVICE_INVALID);
+    assert(core_store(&frame, 5, 4) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
     assert(memcmp(&before, &draft, sizeof draft) == 0);
     assert(memcmp(&saved, &set, sizeof set) == 0);
 
     gc_state.compact = false;
-    assert(core_store(&frame, 5, 4) == CONS32_DEVICE_OK);
+    assert(core_store(&frame, 5, 4) == AEVUM_DEVICE_OK);
     assert(draft.words == 2 && set.list[1] == 0x31000021);
     uint8_t *state = gfx2_machine();
     uint8_t *image = gfx2_vram(state) + TARGET_BASE;

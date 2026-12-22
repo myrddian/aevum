@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The v19 container of a V1 machine (spec/snapshots/format-v19.md): its layout, the files of
 // older versions it still reads, and what it refuses.
@@ -22,7 +22,7 @@ v19_image :: proc(t: ^testing.T, system: ^Machine) -> []byte {
 	}
 	// The fixture deliberately loads the legacy CPU profile.
 	program := boot_program()
-	ok := cpu.cons32_cpu_load_program(system.cpu_state, &program.control[0], &program.dispatch[0])
+	ok := cpu.aevum_cpu_load_program(system.cpu_state, &program.control[0], &program.dispatch[0])
 	testing.expect_value(t, ok, 1)
 	testing.expect_value(t, write_memory(system, 0x2000, {0xC0DE0019}, 4), Debug_Error.None)
 	saved := make([]byte, snapshot_size(system))

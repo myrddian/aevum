@@ -39,16 +39,16 @@ of this page:
 | Thing | Name |
 | --- | --- |
 | Library object | `build/libg2.o`, installed as `/SYS/LIB/LIBG2.O` |
-| Public header | `<cons32_g2.h>` (`compiler/runtime/include/cons32_g2.h`) |
-| Public prefix | `g2_` for calls, `Cons32G2` for types, `CONS32_G2_` for constants |
+| Public header | `<aevum_g2.h>` (`compiler/runtime/include/aevum_g2.h`) |
+| Public prefix | `g2_` for calls, `AevumG2` for types, `AEVUM_G2_` for constants |
 | Sources | `system/libg2/` |
 | Specification | `spec/abi/libg2-v1.md` |
 
 The prefix cannot be `gfx2_`: that is the V2 driver's private prefix, and the library links
 those objects, so a public `gfx2_open` would collide with the driver's own. It should not be
-`gfx_` either: that is the frozen V1 interface, and `cons32_gfx2.h` is already the device header.
+`gfx_` either: that is the frozen V1 interface, and `aevum_gfx2.h` is already the device header.
 
-**The build.** `build/libg2.o` is linked by `cons32-ld --library` from the objects of
+**The build.** `build/libg2.o` is linked by `aevum-ld --library` from the objects of
 `system/libg2/*.c` and a fixed list of LIBGFX's V2 driver objects under `build/libgfx-objs/`
 ([What is reused](#what-of-the-v2-driver-is-reused)). It exports only the `g2_` names. No file
 is compiled twice, and LIBGFX's object is built exactly as before.
@@ -79,11 +79,11 @@ is compiled twice, and LIBGFX's object is built exactly as before.
 
 ## Status values
 
-Every call returns a `Cons32DeviceStatus`. One value is new, in `<cons32_device.h>`:
+Every call returns a `AevumDeviceStatus`. One value is new, in `<aevum_device.h>`:
 
 | Status | Value | Meaning |
 | --- | ---: | --- |
-| `CONS32_DEVICE_LOST` | -35 | The graphics epoch changed since the session last held the device. Uploaded resources are gone. See [Holds and the epoch](#holds-and-the-epoch) |
+| `AEVUM_DEVICE_LOST` | -35 | The graphics epoch changed since the session last held the device. Uploaded resources are gone. See [Holds and the epoch](#holds-and-the-epoch) |
 
 The others keep their meanings: OK, PENDING, NO_SPACE, INVALID, IO (a library fault: the device
 refused a list the library built), BUSY (the call would have to wait and cannot, or must not),
@@ -91,7 +91,7 @@ CONFLICT (another task has the screen), REFUSED (a lock that cannot clear) and
 FAULT_UNAVAILABLE (a V1 machine).
 
 **Interrupts off** (owner decision 5). A call that would have to wait for a vertical blank or a
-publication returns `CONS32_DEVICE_BUSY` and changes nothing it does not state. A commit's copy
+publication returns `AEVUM_DEVICE_BUSY` and changes nothing it does not state. A commit's copy
 window, 5,120 edges, is the one wait that is polled to its end, as the shared commit span does
 today, because it is bounded and short. `g2_close` with interrupts off returns BUSY while a
 committed frame is unpublished, and closes nothing.
@@ -102,13 +102,13 @@ committed frame is unpublished, and closes nothing.
 | --- | --- |
 | `g2_open(uint32_t mode, uint32_t flags)` | Opens the session; OK, FAULT_UNAVAILABLE, BUSY, INVALID |
 | `g2_close(void)` | Waits for the last committed frame's publication and restores the display controls; the graphics claim stays the task's until it exits |
-| `g2_caps(Cons32G2Caps *out)` | Reports the machine and the session |
+| `g2_caps(AevumG2Caps *out)` | Reports the machine and the session |
 | `g2_restore(void)` | Acknowledges `LOST` and re-establishes the session on the device |
 
-- **`g2_open`.** `mode` is `CONS32_G2_1024` (0) or `CONS32_G2_640` (1). `flags` are the display
+- **`g2_open`.** `mode` is `AEVUM_G2_1024` (0) or `AEVUM_G2_640` (1). `flags` are the display
   flags of LIBGFX v1's `gfx_open`, with the same values, since MODE is a kept register.
   1. It reads SYSTEM_FEATURES. With bit 3 clear it returns
-     `CONS32_DEVICE_FAULT_UNAVAILABLE` before it takes the claim, reads another register or
+     `AEVUM_DEVICE_FAULT_UNAVAILABLE` before it takes the claim, reads another register or
      changes any state. This is the only thing the library does on a V1 machine.
   2. It returns BUSY if the task already owns graphics (`GraphicsOwned()` is 1), which is what
      a program that linked both libraries and opened LIBGFX first gets: ADR 0038 §10 allows one
@@ -125,7 +125,7 @@ committed frame is unpublished, and closes nothing.
   tests ownership alone. While its screen is lent away it writes nothing to the device and
   only ends the session's state. Assets are not freed one by one: the heap is the session's
   and ends with it.
-- **`Cons32G2Caps`** is eight words: the library version (1), TRAM_INPUT_SIZE, TRAM_MAP_SIZE,
+- **`AevumG2Caps`** is eight words: the library version (1), TRAM_INPUT_SIZE, TRAM_MAP_SIZE,
   TRAM_OUTPUT_SIZE, VRAM_SIZE, the bytes free in the asset heap, the transfers one pass holds
   (223) and the session's epoch.
 - **One session per program.** The claim is the task's until it exits, so a second `g2_open`
@@ -136,12 +136,12 @@ committed frame is unpublished, and closes nothing.
 
 | Call | Result |
 | --- | --- |
-| `g2_submit(Cons32G2List *list, uint32_t flags, uint32_t *fence)` | Draws the list as one frame and returns its fence |
-| `g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms)` | Waits for `CONS32_G2_STARTED` (1) or `CONS32_G2_PUBLISHED` (2) of a fence |
-| `g2_frame_status(Cons32G2Frame *out)` | Reports the frame in flight and the last submit |
+| `g2_submit(AevumG2List *list, uint32_t flags, uint32_t *fence)` | Draws the list as one frame and returns its fence |
+| `g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms)` | Waits for `AEVUM_G2_STARTED` (1) or `AEVUM_G2_PUBLISHED` (2) of a fence |
+| `g2_frame_status(AevumG2Frame *out)` | Reports the frame in flight and the last submit |
 
-**`g2_submit`.** Flags: `CONS32_G2_FLIP` (1) presents the raster; `CONS32_G2_WAIT` (2) returns
-only at publication; `CONS32_G2_NOWAIT` (4) returns BUSY where the call would sleep, as with
+**`g2_submit`.** Flags: `AEVUM_G2_FLIP` (1) presents the raster; `AEVUM_G2_WAIT` (2) returns
+only at publication; `AEVUM_G2_NOWAIT` (4) returns BUSY where the call would sleep, as with
 interrupts off. The steps:
 
 1. **The epoch test.** CONFLICT while another task has the screen, LOST after it came back.
@@ -171,7 +171,7 @@ v3's: 0, 1 to `0x7fffffff` milliseconds, or `0xffffffff`.
 - *Started* means the commit was latched. The next `g2_submit` will not wait.
 - *Published* means the picture is on screen. Source 10 rises in that tick.
 
-**`Cons32G2Frame`** is fourteen words: the frame state, the last fence issued, started and
+**`AevumG2Frame`** is fourteen words: the frame state, the last fence issued, started and
 published, the cost and the remaining edges of the frame in flight, the deferred flag, and of
 the last submit its passes, commands drawn, transfers, summed cost, text bytes uploaded and
 bank words written, and one reserved word.
@@ -183,9 +183,9 @@ V15*):
 
 | Hint | The library's wait |
 | --- | --- |
-| `CONS32_GFX_WAIT_NONE`: a commit's copy window, a busy upload window | `TaskYield`. Never a vertical blank: a span that slept past the blank with STOP still set would start every frame a blank late and halve the rate |
-| `CONS32_GFX_WAIT_FRAME`: a start, a publication, an upload lock | Read `p` = FRAME_PUBLISHED first. Then, if the frame state is RUNNING or COMPLETE, `GraphicsWait(p)`; otherwise `WaitFrame` |
-| `CONS32_GFX_WAIT_BLIT` | Never asked |
+| `AEVUM_GFX_WAIT_NONE`: a commit's copy window, a busy upload window | `TaskYield`. Never a vertical blank: a span that slept past the blank with STOP still set would start every frame a blank late and halve the rate |
+| `AEVUM_GFX_WAIT_FRAME`: a start, a publication, an upload lock | Read `p` = FRAME_PUBLISHED first. Then, if the frame state is RUNNING or COMPLETE, `GraphicsWait(p)`; otherwise `WaitFrame` |
+| `AEVUM_GFX_WAIT_BLIT` | Never asked |
 
 `p` is read before the frame state because a publication that fell between the two reads would
 otherwise leave `GraphicsWait` asleep until a later publication, which might never come. Every
@@ -257,7 +257,7 @@ library's outer span holds across them. None of these functions needs to change.
 **Frame rate.** A frame starts at a vertical blank and is published at the first blank after it
 completes. With one frame in flight and one pending, a loop of `g2_submit` alone runs at 60 Hz
 while each frame costs under 266,666 edges, and at the cost rounded up to whole blanks above
-that. A loop that passes `CONS32_G2_WAIT` runs at half that, as `gfx_present` does.
+that. A loop that passes `AEVUM_G2_WAIT` runs at half that, as `gfx_present` does.
 
 ## Palette and display
 
@@ -267,14 +267,14 @@ library's own, over the same addresses LIBGFX's shared code uses.
 | Call | Reaches |
 | --- | --- |
 | `g2_palette_set(uint32_t which, uint32_t first, const uint32_t *rgb, uint32_t count)`, `g2_palette_get` | The raster palette (`which` 0) or the scene palette (1) |
-| `g2_present(const Cons32G2Present *p)` | The presentation registers: control, origin, clip and key, which place the scene pair on the raster |
-| `g2_region_set(uint32_t index, const Cons32G2Region *r)` | The raster region table |
+| `g2_present(const AevumG2Present *p)` | The presentation registers: control, origin, clip and key, which place the scene pair on the raster |
+| `g2_region_set(uint32_t index, const AevumG2Region *r)` | The raster region table |
 | `g2_glyphs`, `g2_glyph_cells`, `g2_glyph_rows`, `g2_glyph_move`, `g2_glyph_load` | The glyph plane, with LIBGFX v1's arguments |
 | `g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length)`, `g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)` | Glyph RAM and Font RAM, read (Stage 8 ruling K18, placed here) |
 | `g2_copper_commit(const uint32_t *moves, uint32_t count)`, `g2_copper_disable(void)` | The Display Copper: the inactive bank, DISPLAY_COPPER and the wait for its latch |
 
-- The value macros a program passes (`CONS32_COPPER_MOVE`, the target codes, `CONS32_PACK_XY`)
-  come from `cons32_gfx_values.h` (Stage 8 ruling K19), which both libraries' headers include.
+- The value macros a program passes (`AEVUM_COPPER_MOVE`, the target codes, `AEVUM_PACK_XY`)
+  come from `aevum_gfx_values.h` (Stage 8 ruling K19), which both libraries' headers include.
 - The Display Copper is not latched while a frame runs
   ([peripherals v14 ruling R5](../../spec/devices/mmio-v14.md#rulings)), so
   `g2_copper_commit` may wait more than one blank, and with interrupts off returns BUSY.
@@ -290,9 +290,9 @@ with its rulings (L17) and these changes.
 
 | Call | Result |
 | --- | --- |
-| `g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)` | First fit, 32 handles with a generation; OK, INVALID, NO_SPACE. `CONS32_G2_ASSET_PAGE` (1) starts and ends the extent on 64 KiB upload pages |
+| `g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)` | First fit, 32 handles with a generation; OK, INVALID, NO_SPACE. `AEVUM_G2_ASSET_PAGE` (1) starts and ends the extent on 64 KiB upload pages |
 | `g2_asset_free(uint32_t asset)` | BUSY while a committed, unpublished frame or a free-running raw list names it |
-| `g2_asset_info(uint32_t asset, Cons32G2Asset *out)` | Its VRAM address, bytes, surface description and whether it is lost |
+| `g2_asset_info(uint32_t asset, AevumG2Asset *out)` | Its VRAM address, bytes, surface description and whether it is lost |
 | `g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_t *bytes, uint32_t length, uint32_t *done)` | Uploads under [LIBGFX v3's upload rules](../../spec/abi/libgfx-v3.md#uploads-refusal-and-retry); `offset` and `length` are multiples of 4 |
 | `g2_asset_surface(uint32_t asset, uint32_t width, uint32_t height, uint32_t stride, uint32_t format)` | Describes the asset as a surface, 1 bpp or 8 bpp, so draw commands can name it |
 
@@ -301,7 +301,7 @@ with its rulings (L17) and these changes.
   flight is published, and returns BUSY where it cannot wait. A program that submits every
   frame and also uploads to an asset every frame therefore alternates: the upload waits for the
   publication, so such a loop runs at 30 Hz. The way to 60 Hz is two assets used in turn, as
-  [ADR 0038 §4](../adr/0038-graphics-v2-contract.md) states. `CONS32_G2_ASSET_PAGE` keeps one
+  [ADR 0038 §4](../adr/0038-graphics-v2-contract.md) states. `AEVUM_G2_ASSET_PAGE` keeps one
   asset's lock from delaying an upload to its neighbour.
 - **Lost.** After an epoch change every asset is marked lost. The handle, the extent and the
   surface description stay. The mark clears at the first successful `g2_asset_upload` to the
@@ -314,27 +314,27 @@ The retained command list of owner decision 3. It is the program's memory, linke
 program, and the library holds no copy of it.
 
 ```c
-typedef struct Cons32G2Cmd {
-    struct Cons32G2Cmd *next; /* the program's link; NULL ends the list */
-    uint8_t op;               /* CONS32_G2_OP_* */
+typedef struct AevumG2Cmd {
+    struct AevumG2Cmd *next; /* the program's link; NULL ends the list */
+    uint8_t op;               /* AEVUM_G2_OP_* */
     uint8_t mode;             /* logic mode 0 to 3, as BLIT_MODE of v11; bit 7 hides the command */
     uint16_t reserved;        /* zero */
     int16_t x, y;             /* destination origin on the raster */
     int16_t w, h;             /* size; the end point for a line */
     uint32_t color;           /* see the table */
-    uint32_t source;          /* an asset handle, CONS32_G2_FRONT, or the glyph pointer of text */
+    uint32_t source;          /* an asset handle, AEVUM_G2_FRONT, or the glyph pointer of text */
     int16_t sx, sy;           /* source origin; for text the glyph count and the capacity */
     uint32_t lib[3];          /* the library's; zero when the command is made */
-} Cons32G2Cmd;
+} AevumG2Cmd;
 
-typedef struct { Cons32G2Cmd *first; uint32_t lib[4]; } Cons32G2List;
+typedef struct { AevumG2Cmd *first; uint32_t lib[4]; } AevumG2List;
 ```
 
 | Op | Draws | Fields |
 | --- | --- | --- |
 | `CLIP` | Nothing. It sets the clip for the commands after it, until the next `CLIP`. A list starts with the whole raster | `x, y, w, h` |
 | `FILL` | A rectangle | `color` |
-| `COPY`, `KEY` | A rectangle from a surface asset, or from `CONS32_G2_FRONT`, the picture on screen | `source`, `sx, sy`; the key in `color` |
+| `COPY`, `KEY` | A rectangle from a surface asset, or from `AEVUM_G2_FRONT`, the picture on screen | `source`, `sx, sy`; the key in `color` |
 | `EXPAND` | A 1 bpp asset as foreground and optional background | `color` = fg, bg in bits 15:8, bit 16 opaque |
 | `LINE` | The [v11 line](../../spec/devices/mmio-v11.md#line) from `(x, y)` to `(w, h)`; coordinates −16,384 to 16,383 | `color` |
 | `TEXT` | `sx` glyphs of the 8 × 16 font from the bytes at `source`, at `(x, y)` | `color` as `EXPAND`; `sy` the capacity |
@@ -355,8 +355,8 @@ typedef struct { Cons32G2Cmd *first; uint32_t lib[4]; } Cons32G2List;
   list of more than 16,384 nodes (8 passes of 2,048) returns INVALID and commits nothing. A
   cycle always looks like that, so a cyclic list returns INVALID instead of hanging. Measure
   and submit make the same walk.
-- **`g2_list_init(Cons32G2List *list)`** zeroes the library words. `g2_list_measure(list,
-  Cons32G2Measure *out)` reports the passes, transfers and cost a submit would take, without
+- **`g2_list_init(AevumG2List *list)`** zeroes the library words. `g2_list_measure(list,
+  AevumG2Measure *out)` reports the passes, transfers and cost a submit would take, without
   touching the device.
 
 ### Text commands
@@ -396,7 +396,7 @@ decoded commands and 8,000,000 edges: the owner part's share under the frame bui
 - A pass ends where the next command's transfers, surfaces or cost would not fit. Commands are
   never split and never reordered.
 - Each pass must start before the next is written, so a k-pass list takes at least k blanks.
-  With interrupts off, or with `CONS32_G2_NOWAIT`, a list of more than one pass returns BUSY.
+  With interrupts off, or with `AEVUM_G2_NOWAIT`, a list of more than one pass returns BUSY.
 - More than 8 passes returns NO_SPACE with nothing committed.
 - A submit measures first, so a list is known to fit before its first pass is committed.
 
@@ -425,8 +425,8 @@ the library last wrote there.**
   word the bank does not hold.
 - **The result does not depend on history.** Whatever the program edited, touched or not, a
   submit of a single-pass list leaves the owner part equal to a full write of that list. An
-  incremental write and a `CONS32_G2_REBUILD` submit commit the same bank words.
-- `CONS32_G2_REBUILD` (8) in the submit flags invalidates the shadow for that submit.
+  incremental write and a `AEVUM_G2_REBUILD` submit commit the same bank words.
+- `AEVUM_G2_REBUILD` (8) in the submit flags invalidates the shadow for that submit.
 - **The cost** is CPU: one emit for each command each frame, whether or not it changed. Task 17
   measures it. If it is too high for long static lists, a later version may let a program mark
   a run of commands unchanged; this version has no such mark, so no edit can be missed.
@@ -434,20 +434,20 @@ the library last wrote there.**
 ### How a program draws a frame
 
 ```c
-static Cons32G2Cmd background = { .op = CONS32_G2_OP_FILL, .w = 1024, .h = 768, .color = 1 };
-static Cons32G2Cmd title = { .op = CONS32_G2_OP_TEXT, .x = 16, .y = 16, .color = 15, .sy = 64 };
-static Cons32G2Cmd ship = { .op = CONS32_G2_OP_KEY, .w = 32, .h = 32 };
-static Cons32G2List list;
+static AevumG2Cmd background = { .op = AEVUM_G2_OP_FILL, .w = 1024, .h = 768, .color = 1 };
+static AevumG2Cmd title = { .op = AEVUM_G2_OP_TEXT, .x = 16, .y = 16, .color = 15, .sy = 64 };
+static AevumG2Cmd ship = { .op = AEVUM_G2_OP_KEY, .w = 32, .h = 32 };
+static AevumG2List list;
 
 void frame(void)
 {
     uint32_t fence;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     ship.x = ship_x;                 /* move a command */
     title.sx = typed_count;          /* the text grew */
-    status = g2_submit(&list, CONS32_G2_FLIP, &fence);
-    if (status == CONS32_DEVICE_LOST) {
+    status = g2_submit(&list, AEVUM_G2_FLIP, &fence);
+    if (status == AEVUM_DEVICE_LOST) {
         g2_restore();                /* the session is back on the device */
         load_assets();               /* palettes, glyph cells and every asset again */
     }
@@ -468,7 +468,7 @@ The list half of Stage 7 Task 12, renamed and otherwise as
 | `g2_raw_begin(void)` | Waits for the last frame's publication and enters raw mode; BUSY while a scene lease is held |
 | `g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count)` | Writes list words of the working bank |
 | `g2_raw_slot(uint32_t slot, const uint32_t *words)` | Writes the 16 words of descriptor slot 1 to 254 |
-| `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `CONS32_G2_RAW_REPEAT` (1) free-runs; `CONS32_G2_RAW_FLIP_RASTER` (2), `CONS32_G2_RAW_FLIP_SCENE` (4) |
+| `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `AEVUM_G2_RAW_REPEAT` (1) free-runs; `AEVUM_G2_RAW_FLIP_RASTER` (2), `AEVUM_G2_RAW_FLIP_SCENE` (4) |
 | `g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost)` | COMMIT_RESULT and COMMIT_COST of the last commit |
 | `g2_raw_stop(void)` | Sets STOP and waits for the frame state IDLE |
 | `g2_raw_end(void)` | Stops, leaves raw mode and initialises the working set again |
@@ -500,8 +500,8 @@ got LOST can ask `g2_asset_info` which assets to upload again.
 | State | What calls return |
 | --- | --- |
 | The session owns the screen and the epoch is the one it recorded | Their results |
-| Another task has the screen (lent away, or held and not yet resumed) | `CONS32_DEVICE_CONFLICT`. Nothing is written |
-| The session owns the screen again and the epoch changed | `CONS32_DEVICE_LOST` from every call that tests, until `g2_restore` |
+| Another task has the screen (lent away, or held and not yet resumed) | `AEVUM_DEVICE_CONFLICT`. Nothing is written |
+| The session owns the screen again and the epoch changed | `AEVUM_DEVICE_LOST` from every call that tests, until `g2_restore` |
 
 **What is lost.** Everything outside the program's own RAM:
 
@@ -554,7 +554,7 @@ be applied to that file.
 > R6*). Interrupt source 10, FRAME_PUBLISHED, is set in step 5 of the tick that publishes a
 > frame (*ruling R11*). PENDING, ENABLE and ACK widen to 11 bits, so `IRQ_MASK` becomes `7FF`.
 > Sources 0 to 8 keep their rules. Source 7, BLIT, never rises in v14. Guest headers name the
-> new bits `CONS32_IRQ_FRAME_START` (`0x200`) and `CONS32_IRQ_FRAME_PUBLISHED` (`0x400`).
+> new bits `AEVUM_IRQ_FRAME_START` (`0x200`) and `AEVUM_IRQ_FRAME_PUBLISHED` (`0x400`).
 >
 > - **Every publication raises source 10**: one with no flip bit set, one of a frame that was in
 >   flight when STOP or GRAPHICS_RELEASE was written, and one of a restart of the same list.
@@ -591,8 +591,8 @@ snapshot exists, no word or offset moves, and new versions need not read old ima
   23 hold 11 sources, bit 10 is FRAME_PUBLISHED, and bits 31:11 are zero. No word is added and
   no offset moves. A snapshot with bit 10 set is valid on a V2 machine and invalid on a V1
   machine.
-- [ABI v22](../../spec/abi/c-odin-v22.md): on a V2 machine `cons32_devices_irq` and
-  `cons32_devices_seq_irq_access` use the mask `7FF`. No function changes.
+- [ABI v22](../../spec/abi/c-odin-v22.md): on a V2 machine `aevum_devices_irq` and
+  `aevum_devices_seq_irq_access` use the mask `7FF`. No function changes.
 - A V1 machine keeps its 9-bit mask and never sees bits 9 or 10.
 - The sequencer reads and acknowledges bit 10 through its interrupt endpoint as it does bit 9.
   It gains no WAIT on it.
@@ -774,7 +774,7 @@ them.
 
 | | Question | Recommendation |
 | --- | --- | --- |
-| D1 | The library's name, header and prefix | `LIBG2.O`, `<cons32_g2.h>`, `g2_` ([Names and build](#names-and-build)) |
+| D1 | The library's name, header and prefix | `LIBG2.O`, `<aevum_g2.h>`, `g2_` ([Names and build](#names-and-build)) |
 | D2 | A program links one library, so a program moved to the V2 library no longer opens on a V1 machine. Are the system's programs moved in place, or built twice? | Built twice from the same sources until the cut-over. The V1 builds and every V1 suite stay untouched, and the V2 image carries the V2 builds. `make bench-gui` is the gate for the `draw.h` indirection: the V1 GUI must be no slower, within noise, than before it |
 | D3 | With no kernel save, a LIBGFX program that is held before the V1 stream delivers its own restore would resume onto a zeroed device | A borrower is held only if it called `GraphicsRestores(1)`, which the V2 library does at open and LIBGFX will do when its restore exists. Until then the hold key ends such a borrower, as the kernel v8 interim does today. On a V1 machine the flag is kept and has no effect: the V1 hold saves and holds every borrower, as now. Kernel v9 says so |
 | D4 | The V2 library has no scene interface beyond raw list mode and no scene lessee (ruling V14), and only the GUI and `vector.c` get V2 builds. Every other program that opens a LIBGFX hardware session stays LIBGFX work and runs on a V2 machine only through the V1 stream's compatibility driver: the Lisp device's whole GFX family outside a pane and the Lisp programs that use it, `copblit.c` with `copper.c` and `logo.c`, Robo Maze, Robo Soccer, Railball, the guest examples and the LIBGFX test fixtures ([the full list](#the-kernel-stage-8-for-v2)). The GUI's scene panes have no lessee, so scene-pane programs do not run in the V2 GUI | Accept for this plan, and design a V2-native scene builder and lessee afterwards. The V2 GUI shows "not available" in a scene pane until then. A V2 build of the Lisp device's raster calls is the natural next caller once the draw list exists |
@@ -786,9 +786,9 @@ decides what Tasks 15A to 16 build.
 ## Conflicts with existing specifications
 
 1. **LIBGFX v3 "Advanced access" and ruling G9** make the asset and list calls LIBGFX calls
-   that return `CONS32_DEVICE_FAULT_UNAVAILABLE` under the V1 driver. ADR 0038 §10 moves them
+   that return `AEVUM_DEVICE_FAULT_UNAVAILABLE` under the V1 driver. ADR 0038 §10 moves them
    to the V2 library. The section and the ruling should be withdrawn from LIBGFX v3 and point
-   at `libg2-v1.md`. `Cons32GfxCaps`'s asset-heap word then reports 0.
+   at `libg2-v1.md`. `AevumGfxCaps`'s asset-heap word then reports 0.
 2. **Peripherals v14** says "no publication interrupt", gives `IRQ_MASK` as `3FF` and 10 bits.
    Snapshot v19 and ABI v22 repeat the 10 bits.
 3. **LIBGFX v3 ruling G12 and plan ruling L11** say the driver needs no interrupt service.
@@ -894,7 +894,7 @@ item, five important items and 17 minor items. Each was checked against the code
 | M4 | Accepted. Plan ruling N13 |
 | M5 | Accepted. No bus-write counter is added. `incremental` uses `bank_words` of `g2_frame_status`, checked against the working set as MCP `gfx_timeline` (`"set": "working"`) or a saved snapshot shows it |
 | M6 to M10 | Accepted. [Which calls test](#holds-and-the-epoch); the atlas copy per submit; the device text; ruling V5; ADR §11 |
-| M11, M12 | Accepted. The plan's Task 15A lists every GUI file that calls `gfx_`, and Task 15B adds the HolyC32 mirror of `Cons32G2Cmd` (`I16` and `U8` fields, the same 40-byte layout, checked by a test). Tasks 7 and 15 are split into 7A and 7B, and 15A and 15B |
+| M11, M12 | Accepted. The plan's Task 15A lists every GUI file that calls `gfx_`, and Task 15B adds the HolyC32 mirror of `AevumG2Cmd` (`I16` and `U8` fields, the same 40-byte layout, checked by a test). Tasks 7 and 15 are split into 7A and 7B, and 15A and 15B |
 | M13 | Accepted. The test kernel's `GraphicsAcquire` caller hook is in Task 17's Files. The `BlitWait` -6 behaviour is in the kernel section |
 | M14 to M17 | Accepted. A lender waits for its events; `g2_close` with interrupts off returns BUSY; the open gap is accepted and documented; D1 to D4 are asked before Task 2 |
 

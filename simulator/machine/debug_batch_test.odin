@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The batched breakpoint run (watch.odin) against the single-edge loop it replaced, and the
 // sampled profile against a workload whose hot function is known.
@@ -66,8 +66,8 @@ start_call_loop :: proc(t: ^testing.T, system: ^Machine, image: []byte) -> bool 
 		return false
 	}
 	devices := &system.devices[0]
-	ok := cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, 3001, 15) == cpu.BUS_READY
-	ok &&= cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15) == cpu.BUS_READY
+	ok := cpu.aevum_devices_bus(devices, .Write, TIMER0_PERIOD, 3001, 15) == cpu.BUS_READY
+	ok &&= cpu.aevum_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15) == cpu.BUS_READY
 	return testing.expect(t, ok)
 }
 

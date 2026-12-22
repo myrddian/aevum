@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:strings"
-import "cons32:native"
+import "aevum:native"
 
 @(private)
 ELF_HEADER_BYTES :: 52

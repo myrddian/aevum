@@ -58,9 +58,9 @@ def inspect_elf(client, object_bytes):
     symbols = {symbol["name"]: symbol for symbol in table(client, path, "symbols", version)}
     assert symbols["Probe"]["section"] == ".text" and symbols["External"]["section"] == "UNDEF"
     relocations = list(table(client, path, "relocations", version))
-    assert any(r["name"] == "values" and r["addend"] == 12 and r["type"] == "R_CONS32_32"
+    assert any(r["name"] == "values" and r["addend"] == 12 and r["type"] == "R_AEVUM_32"
                for r in relocations), relocations
-    assert any(r["name"] == "External" and r["type"] == "R_CONS32_N32" for r in relocations), relocations
+    assert any(r["name"] == "External" and r["type"] == "R_AEVUM_N32" for r in relocations), relocations
     native = client.tool("guest.run", path="/BIN/HEXDUMP", args=["relocations", path])
     assert native["exitCode"] == 0 and "addend 0000000c  values" in native["output"], native
     put(client, path, object_bytes, version)

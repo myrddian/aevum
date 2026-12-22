@@ -7,7 +7,7 @@
 package machine
 
 import "core:encoding/endian"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The glyph plane of peripherals v10 as a reader of the screen sees it, without bus side
 // effects. The map is 128 × 96 little-endian cells. The registers are video words 35–37 (the

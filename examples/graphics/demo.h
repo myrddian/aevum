@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GRAPHICS_DEMO_H
-#define CONS32_GRAPHICS_DEMO_H
+#ifndef AEVUM_GRAPHICS_DEMO_H
+#define AEVUM_GRAPHICS_DEMO_H
 
-#include <cons32.h>
+#include <aevum.h>
 
 enum {
     DEMO_SCENERY_TILES = 52,

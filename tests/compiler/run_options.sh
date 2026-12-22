@@ -267,8 +267,8 @@ PROGRAM
 # The presence and value of the target macro follow physical-frame selection in both dialects.
 run_option_frames_macro() {
     cat > "$scratch/frame-policy.c" <<'PROGRAM'
-#ifdef __CONS32_FRAMES__
-__CONS32_FRAMES__
+#ifdef __AEVUM_FRAMES__
+__AEVUM_FRAMES__
 #else
 absent
 #endif
@@ -280,7 +280,7 @@ PROGRAM
             [ "$(tr -d '[:space:]' < "$scratch/frames.i")" = 1 ]; then
             passed=$((passed + 1))
         else
-            fail "$dialect --frames" "unexpected __CONS32_FRAMES__ expansion"
+            fail "$dialect --frames" "unexpected __AEVUM_FRAMES__ expansion"
         fi
     done
 }

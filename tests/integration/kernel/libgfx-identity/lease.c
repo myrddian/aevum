@@ -7,13 +7,13 @@
 #include "lease.h"
 
 #define TELL(value) OK(gfx_palette_set(SIGNAL, value))
-#define WAIT(value) CHECK(received(CONS32_SCENE_PALETTE, value))
+#define WAIT(value) CHECK(received(AEVUM_SCENE_PALETTE, value))
 #define KEY 4u
 #define SCENE_ARMED (*(const __device uint32_t *)0xF0263fc8u) /* slot 255, word 2 */
 
 static int32_t paint(void)
 {
-    Cons32GfxComposition place = {1, 16, 16, {16, 16, 160, 120}, KEY};
+    AevumGfxComposition place = {1, 16, 16, {16, 16, 160, 120}, KEY};
 
     OK(gfx_palette_set(KEY, 0x123456));
     OK(gfx_palette_set(5, 0x887766));
@@ -38,11 +38,11 @@ static int32_t boundary(void)
 
     WAIT(BLOCKED);
     OK(gfx_flush(0, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
     CHECK(*V2_COMMIT_SEQ == seq + 1u);
     PART(fills());
     OK(gfx_flush(0, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
     CHECK(*V2_COMMIT_SEQ == seq + 3u);
     TELL(START);
     return 0;
@@ -59,7 +59,7 @@ static int32_t child(const char *mode, int32_t *id)
     TELL(0);
     *id = TaskRunWith("/BIN/TST/LESSEE", mode, TASK_INTERACTIVE, 0);
     CHECK(*id > 0 && SceneLease(*id) == 0);
-    IS(gfx_scene_size(160, 120, 1), CONS32_GFX_REFUSED);
+    IS(gfx_scene_size(160, 120, 1), AEVUM_GFX_REFUSED);
     if (wide) {
         PART(boundary());
     }
@@ -77,7 +77,7 @@ static int32_t prepare(uint32_t *started)
             OK(gfx_fill(0, 0, 640, 480, KEY));
         }
         OK(gfx_flush(0, &fence));
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, FOREVER));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, FOREVER));
         *started = *V2_FRAME_STARTED;
     } else {
         OK(gfx_fill(0, 0, 640, 480, KEY));
@@ -90,8 +90,8 @@ static int32_t flip(uint32_t started, uint32_t frames)
 {
     uint32_t fence = 0;
 
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
     if (v2_driver()) {
         CHECK(*V2_FRAME_STARTED == started + frames);
     }
@@ -106,14 +106,14 @@ static int32_t release_conflict(void)
             OK(gfx_fill(0, 0, 640, 480, KEY));
         }
         OK(gfx_flush(0, &fence));
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, FOREVER));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, FOREVER));
     }
     TELL(RELEASE);
     if (v2_driver()) {
         WAIT(SUBMITTED);
         OK(gfx_close());
         WAIT(DISCARDED);
-        OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+        OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
         TELL(REOPEN);
         PART(paint());
     }
@@ -126,7 +126,7 @@ static int32_t session(void)
     int32_t id;
     uint32_t started = 0, fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     PART(paint());
     PART(child("game", &id));
     PART(release_conflict());

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 processor v1
+# ÆVUM processor v1
 
 This file is normative for CPU v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes the [v0 processor](../../archive/spec/processor-v0.md). The [microword format](../microcode/format-v1.md) defines encodings, ALU operations and the assembler. The [bus contract](../bus/memory-v1.md) and [native ISA](../isa/native-v1.md) are unchanged.
 
@@ -161,7 +161,7 @@ ABI v18 adds host-only bus-idle counters to the observe API ([ABI v18](../abi/c-
 
 This amendment, marked ABI v6, is additive. It follows [ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md). With `IE` clear, or the IRQ sample clear, the CPU behaves exactly as above, so every v5 microprogram and timing is unchanged. It adds no pipeline stage, no stall and no bus signal.
 
-**State.** The CPU gains `IE` (one bit) and the IRQ sample (one bit). A warm or cold reset clears both. The host sets the sample with `cons32_cpu_set_irq` ([ABI v6](../abi/c-odin-v6.md)) before each edge and the CPU keeps it until the next call. Neither bit affects any other state.
+**State.** The CPU gains `IE` (one bit) and the IRQ sample (one bit). A warm or cold reset clears both. The host sets the sample with `aevum_cpu_set_irq` ([ABI v6](../abi/c-odin-v6.md)) before each edge and the CPU keeps it until the next call. Neither bit affects any other state.
 
 **IE.** Microcode reads IE with M source 27 and writes it with M-space DEST 26, from bit 0 of the ALU result. Both are in [microcode format v1](../microcode/format-v1.md). Hardware also clears IE when vector 6 is entered. A write to IE obeys the rules of every destination: a microword suppressed by its own fault, or by vectors 1–4 or 7, does not write it.
 
@@ -174,7 +174,7 @@ This amendment, marked ABI v6, is additive. It follows [ADR 0010](../../archive/
 
 The IRQ sample is not changed by taking the interrupt. The NATIVE microword retires normally, since its effects belong to the previous native instruction. This is the same "never suppress the retiring microword" rule as vector 5. A NATIVE whose condition is false, or one outside native mode, does not dispatch and does not take an interrupt. A halted or faulted CPU takes none. The CPU does not take an interrupt while it executes a microword that is not a NATIVE dispatch point, so every native instruction completes or never starts.
 
-**Edge timing.** The edge order is: Odin evaluates the bus, ticks the CPU, ticks the devices. Before the next edge Odin computes `(PENDING & ENABLE) != 0` from the devices as the tick left them, and calls `cons32_cpu_set_irq`. The CPU samples that level at the NATIVE boundary of the next edge.
+**Edge timing.** The edge order is: Odin evaluates the bus, ticks the CPU, ticks the devices. Before the next edge Odin computes `(PENDING & ENABLE) != 0` from the devices as the tick left them, and calls `aevum_cpu_set_irq`. The CPU samples that level at the NATIVE boundary of the next edge.
 
 | Edge | What happens |
 | --- | --- |

@@ -29,7 +29,7 @@ the CP through a [registered receive port](compact-cp.md#registered-pp-receive-p
 Both the current word and the spare retain their own execution schedule.
 For a GROUP the 42 payload bits hold group X (8), row Y (12), coverage (4),
 band word index (14) and final PC (4). The adapter retains the band address while the
-[engine](../../../fpga/graphic/compact/cons32_pp.sv) works on the pixels. CONFIG loads
+[engine](../../../fpga/graphic/compact/aevum_pp.sv) works on the pixels. CONFIG loads
 the program, uniforms and bindings separately. ROW returns a 32-bit word to the CP.
 
 The engine reads the 32-bit FETCH and 32-bit ALU slots together. **FETCH takes effect
@@ -45,7 +45,7 @@ A new group reads zero from unwritten registers and begins with all predicates s
 | --- | --- | --- |
 | [Arithmetic](../../../fpga/graphic/compact/pp_arithmetic.svh) | No fetch or REMAP and one final OUT. Read pair → read operands → evaluate → write back or export. Two forwarding paths supply recent results. | A blocked result freezes the arithmetic pipeline. |
 | [Managed TEX](../../../fpga/graphic/compact/pp_texture.svh) | Only managed TEX fetches, no REMAP and a single final OUT. Up to four groups occupy the adapter. The [prefetch queues](../../../fpga/graphic/compact/pp_prefetch.svh) hold eight instruction pairs and eight replies. | The oldest pair waits for its matching sample. Register-relative coordinates wait for prior writes. |
-| [General](../../../fpga/graphic/compact/cons32_pp.sv) | Local TEX, TILE, SPR, DST, REMAP and programs with multiple exports. An independent address can advance while an older pair executes. | Map dependencies, register reads and a held request can delay handoff. DST requires the original band word before launch. |
+| [General](../../../fpga/graphic/compact/aevum_pp.sv) | Local TEX, TILE, SPR, DST, REMAP and programs with multiple exports. An independent address can advance while an older pair executes. | Map dependencies, register reads and a held request can delay handoff. DST requires the original band word before launch. |
 
 The [CP scoreboard](../../../fpga/graphic/compact/cp_score.sv) counts up to eight
 groups across the issue and completion path. Its count, the four managed groups and
@@ -96,7 +96,7 @@ uses two paths into [vr_scratch](../../../fpga/graphic/compact/vr_scratch.sv).
 
 | Path | Request and return | Destination |
 | --- | --- | --- |
-| LOCAL input | Four 16-bit local byte addresses, up to four bytes returned | [64 KiB input TRAM](../../../fpga/graphic/compact/cons32_input_tram.sv) |
+| LOCAL input | Four 16-bit local byte addresses, up to four bytes returned | [64 KiB input TRAM](../../../fpga/graphic/compact/aevum_input_tram.sv) |
 | LOCAL map | Four aligned halfword reads, up to four 16-bit entries returned. An odd base needs two reads and a merge. | [16 KiB map RAM](../../../fpga/graphic/compact/risk_mapram.sv) |
 | DEMAND | Four 24-bit VRAM byte addresses, up to four bytes per reply. A managed map entry takes two byte vectors. | [Input cache](../../../fpga/graphic/compact/vr_refill.sv) sharing the 64 KiB input store. A miss fetches a 128-byte sector via the fabric. |
 | LOCAL band | A 14-bit word index selects bank and offset. DST reads 32 bits. OUT supplies 32 bits with four byte enables. | [Two 32 KiB output bands](../../../fpga/graphic/compact/risk_bands.sv) |

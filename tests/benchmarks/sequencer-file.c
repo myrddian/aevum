@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -104,9 +104,9 @@ static bool file_bench(uint32_t mode, bool contend)
         }
     }
     RESULT[0] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    (void)*CONS32_MAILBOX_RECEIVE;
+    (void)*AEVUM_MAILBOX_RECEIVE;
     uint32_t work_before = worker_count;
     RESULT[0] = RUNNING;
     uint32_t start = TimeEdges();

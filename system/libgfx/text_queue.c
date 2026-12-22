@@ -12,7 +12,7 @@
  * sleeps in BlitWait while the Blitter runs the chain. The descriptors sit after the font rows in
  * the text's part of scratch, which the Blitter must not be reading while the CPU writes it. */
 
-#define TEXT_QUEUE ((uint32_t)CONS32_BLIT_SCRATCH + GFX_FONT_BYTES)
+#define TEXT_QUEUE ((uint32_t)AEVUM_BLIT_SCRATCH + GFX_FONT_BYTES)
 
 bool gfx_text_queue_fits(const GfxJob *job)
 {
@@ -37,11 +37,11 @@ static uint32_t store_fill(const GfxJob *job)
         GfxCommand fill = {
             {0, 0, 0},
             gfx_operand(&raster, job->bounds.left, job->bounds.top + (int32_t)row),
-            CONS32_PACK_XY(width, rows),
+            AEVUM_PACK_XY(width, rows),
             job->color,
             gfx_state.logic,
             0,
-            CONS32_BLIT_FILL,
+            AEVUM_BLIT_FILL,
         };
         gfx_descriptor_store(entry(count), &fill);
         row += rows;
@@ -50,7 +50,7 @@ static uint32_t store_fill(const GfxJob *job)
 }
 
 /* Copies every glyph's rows into scratch, a glyph at a time with interrupts off. */
-static Cons32DeviceStatus load_glyphs(const GfxJob *job, const uint8_t *glyphs)
+static AevumDeviceStatus load_glyphs(const GfxJob *job, const uint8_t *glyphs)
 {
     for (uint32_t i = 0; i < job->length;) {
         if (GFX_FONT_LOADED(glyphs[i])) {
@@ -58,17 +58,17 @@ static Cons32DeviceStatus load_glyphs(const GfxJob *job, const uint8_t *glyphs)
             continue;
         }
         uint32_t enabled = gfx_irq_save();
-        Cons32DeviceStatus status = gfx_font_load(glyphs[i]);
+        AevumDeviceStatus status = gfx_font_load(glyphs[i]);
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
-        } else if (status != CONS32_DEVICE_PENDING && status != CONS32_DEVICE_OK) {
+        } else if (status != AEVUM_DEVICE_PENDING && status != AEVUM_DEVICE_OK) {
             return status;
-        } else if (status == CONS32_DEVICE_OK) {
+        } else if (status == AEVUM_DEVICE_OK) {
             ++i;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Writes the chain, fills then glyphs, and returns the number of fill bands. */
@@ -79,8 +79,8 @@ static uint32_t store_chain(const GfxJob *job, const uint8_t *glyphs)
     int32_t left = job->original.left;
     volatile uint32_t *d = entry(fills);
     for (uint32_t i = 0; i < job->length; ++i) {
-        command.source.base = (uint32_t)CONS32_BLIT_SCRATCH + glyphs[i] * GFX_GLYPH_HEIGHT;
-        command.destination.xy = CONS32_PACK_XY(left, job->original.top);
+        command.source.base = (uint32_t)AEVUM_BLIT_SCRATCH + glyphs[i] * GFX_GLYPH_HEIGHT;
+        command.destination.xy = AEVUM_PACK_XY(left, job->original.top);
         gfx_descriptor_store(d, &command);
         d += GFX_DESCRIPTOR_BYTES / 4u;
         left += (int32_t)GFX_GLYPH_WIDTH;
@@ -90,30 +90,30 @@ static uint32_t store_chain(const GfxJob *job, const uint8_t *glyphs)
 }
 
 /* Starts the queue once the Blitter and renderer are idle and the page is still the session's. */
-static Cons32DeviceStatus start(void)
+static AevumDeviceStatus start(void)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         uint32_t enabled = gfx_irq_save();
         status = gfx_guard(true);
-        if (status == CONS32_DEVICE_OK) {
-            *CONS32_BLIT_QUEUE_CONTROL = 0;
-            *CONS32_BLIT_QUEUE = TEXT_QUEUE;
-            if (CONS32_QUEUE_RESULT(*CONS32_BLIT_QUEUE_STATUS) != 0) {
-                status = CONS32_DEVICE_CONFLICT;
+        if (status == AEVUM_DEVICE_OK) {
+            *AEVUM_BLIT_QUEUE_CONTROL = 0;
+            *AEVUM_BLIT_QUEUE = TEXT_QUEUE;
+            if (AEVUM_QUEUE_RESULT(*AEVUM_BLIT_QUEUE_STATUS) != 0) {
+                status = AEVUM_DEVICE_CONFLICT;
             }
         }
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
 /* A queue that an entry's refusal stopped, which only a renderer started outside LIBGFX can
  * cause, is finished by the steps from its first entry that did not complete. */
-static Cons32DeviceStatus resume(GfxJob *job, uint32_t fills, uint32_t completed)
+static AevumDeviceStatus resume(GfxJob *job, uint32_t fills, uint32_t completed)
 {
     if (completed < fills) {
         uint32_t width = (uint32_t)(job->bounds.right - job->bounds.left);
@@ -122,37 +122,37 @@ static Cons32DeviceStatus resume(GfxJob *job, uint32_t fills, uint32_t completed
         for (uint32_t i = 0; i < completed; ++i) {
             job->row += gfx_band_rows(width, height - job->row, 1u);
         }
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     if (job->phase == 0) {
         job->color = job->background;
-        job->background = CONS32_GFX_TRANSPARENT;
+        job->background = AEVUM_GFX_TRANSPARENT;
         job->phase = 1;
     }
     job->index = completed - fills;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
 /* OK when the text is drawn, PENDING when the steps must finish it, else the failure. */
-Cons32DeviceStatus gfx_text_queue(GfxJob *job, const uint8_t *glyphs)
+AevumDeviceStatus gfx_text_queue(GfxJob *job, const uint8_t *glyphs)
 {
-    Cons32DeviceStatus status = gfx_drain();
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_drain();
+    if (status == AEVUM_DEVICE_OK) {
         status = load_glyphs(job, glyphs);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     uint32_t fills = store_chain(job, glyphs);
     status = start();
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = gfx_drain();
     }
-    uint32_t queue = *CONS32_BLIT_QUEUE_STATUS;
-    if (status != CONS32_DEVICE_OK || CONS32_QUEUE_RESULT(queue) == 0) {
+    uint32_t queue = *AEVUM_BLIT_QUEUE_STATUS;
+    if (status != AEVUM_DEVICE_OK || AEVUM_QUEUE_RESULT(queue) == 0) {
         return status;
     }
-    return resume(job, fills, CONS32_QUEUE_COUNT(queue));
+    return resume(job, fills, AEVUM_QUEUE_COUNT(queue));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

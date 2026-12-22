@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-/* Struct and union layout on CONS-32: alignment is the largest member alignment. */
+/* Struct and union layout on AEVUM: alignment is the largest member alignment. */
 #define offsetof(type, member) ((unsigned)&((type *)0)->member)
 
 struct ci { char c; int i; };

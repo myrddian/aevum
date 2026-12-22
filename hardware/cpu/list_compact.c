@@ -9,7 +9,7 @@
 #include "../devices/internal.h"
 #include "list_internal.h"
 
-/* Only these CPU-local registers exist on cons32_dual_cpu_port. Other E-page
+/* Only these CPU-local registers exist on aevum_dual_cpu_port. Other E-page
  * addresses, including SYSTEM_FEATURES and the retired staging RAM, are shared. */
 static bool compact_register(uint32_t address)
 {
@@ -44,7 +44,7 @@ static uint64_t compact_put(ListEngine *engine, uint8_t *devices, uint32_t addre
         if (data == 2) {
             if (busy) {
                 list_terminal(engine, index, LIST_CANCELLED, 0, 0);
-                cons32_devices_seq_irq(devices);
+                aevum_devices_seq_irq(devices);
             }
         } else if (data == 1 && job->config.list_count != 0) {
             *job = (ListChannel){.config = job->config, .state = LIST_ACCEPTED,
@@ -56,20 +56,20 @@ static uint64_t compact_put(ListEngine *engine, uint8_t *devices, uint32_t addre
     case 0x34: job->events &= ~data; break;
     default: return BUS_REFUSAL(DIRECTION);
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 uint64_t compact_list_access(ListEngine *engine, uint8_t *devices, uint32_t command,
                              uint32_t address, uint32_t data, uint32_t lanes)
 {
-    if (command == CONS32_BUS_IDLE) {
+    if (command == AEVUM_BUS_IDLE) {
         return 0;
     }
     if (!compact_register(address) || lanes == 0 || lanes > 15 ||
-        (command != CONS32_BUS_READ && command != CONS32_BUS_WRITE)) {
+        (command != AEVUM_BUS_READ && command != AEVUM_BUS_WRITE)) {
         return BUS_FAILURE;
     }
-    bool write = command == CONS32_BUS_WRITE;
+    bool write = command == AEVUM_BUS_WRITE;
     uint64_t reply;
     uint32_t value;
     if (lanes != 15) {
@@ -78,9 +78,9 @@ uint64_t compact_list_access(ListEngine *engine, uint8_t *devices, uint32_t comm
         reply = compact_put(engine, devices, address, data);
     } else {
         reply = compact_list_peek(engine, address, &value) ?
-                CONS32_BUS_READY | value : BUS_REFUSAL(DIRECTION);
+                AEVUM_BUS_READY | value : BUS_REFUSAL(DIRECTION);
     }
-    return device_bus_reply(reply, CONS32_BUS_PROFILE_V5_1, write, lanes);
+    return device_bus_reply(reply, AEVUM_BUS_PROFILE_V5_1, write, lanes);
 }
 
 /* The selected request is frozen by the arbiter until READY. COPY indexes
@@ -93,14 +93,14 @@ ListRequest compact_list_request(const ListEngine *engine)
     }
     const ListChannel *job = &engine->channels[index];
     ListRequest request = {.channel = index, .phase = job->phase, .lanes = 15,
-                           .command = CONS32_BUS_READ};
+                           .command = AEVUM_BUS_READ};
     switch (job->phase) {
     case LIST_PHASE_PAIR0:
     case LIST_PHASE_PAIR1:
         request.address = job->config.list_base + 8 * job->pc + 4 * (job->phase == LIST_PHASE_PAIR1);
         break;
     case LIST_PHASE_DECODE:
-        request.command = CONS32_BUS_WRITE;
+        request.command = AEVUM_BUS_WRITE;
         request.address = list_move_address(job->pair[0]);
         request.data = job->pair[1];
         break;
@@ -116,7 +116,7 @@ ListRequest compact_list_request(const ListEngine *engine)
             request.address += 4 * job->progress;
         }
         if (write) {
-            request.command = CONS32_BUS_WRITE;
+            request.command = AEVUM_BUS_WRITE;
             request.data = job->copy_word;
         }
         break;
@@ -132,7 +132,7 @@ static void compact_retire(ListEngine *engine, uint32_t index, uint32_t target, 
     job->pc = target & 0x1fff;
     if (job->pc >= job->config.list_count) {
         list_terminal(engine, index, LIST_ERROR, LIST_INVALID, 0);
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
     } else {
         list_next(job, job->pc);
     }
@@ -150,7 +150,7 @@ static void compact_operand(ListEngine *engine, uint32_t index, uint32_t operand
     switch (list_opcode(job->pair[0])) {
     case LIST_END:
         list_terminal(engine, index, LIST_DONE, 0, 0);
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
         return;
     case LIST_MOVE:
         job->phase = LIST_PHASE_DECODE;
@@ -158,7 +158,7 @@ static void compact_operand(ListEngine *engine, uint32_t index, uint32_t operand
     case LIST_COPY:
         if (argument >= job->config.desc_count || (operand & ~0x300u)) {
             list_terminal(engine, index, LIST_ERROR, LIST_INVALID, 0);
-            cons32_devices_seq_irq(devices);
+            aevum_devices_seq_irq(devices);
             return;
         }
         job->progress = 0;
@@ -166,7 +166,7 @@ static void compact_operand(ListEngine *engine, uint32_t index, uint32_t operand
         return;
     case LIST_SIGNAL:
         job->events |= 1u << (argument & 15);
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
         break;
     case LIST_LOOP: {
         uint32_t passes = job->loop_remaining ? job->loop_remaining : (argument & 0xffff);
@@ -181,7 +181,7 @@ static void compact_operand(ListEngine *engine, uint32_t index, uint32_t operand
         break;
     default:
         list_terminal(engine, index, LIST_ERROR, LIST_INVALID, 0);
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
         return;
     }
     compact_retire(engine, index, target, devices);
@@ -193,9 +193,9 @@ void compact_list_complete(ListEngine *engine, const ListRequest *request, uint6
     uint32_t index = request->channel;
     ListChannel *job = &engine->channels[index];
     engine->normal_channel = index ^ 1;
-    if (reply & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) {
+    if (reply & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)) {
         list_terminal(engine, index, LIST_ERROR, LIST_ENDPOINT, request->address);
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
         return;
     }
     switch (request->phase) {

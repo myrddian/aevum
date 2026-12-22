@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_text.h>
-#include <cons32_draw.h>
+#include <aevum_text.h>
+#include <aevum_draw.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -15,9 +15,9 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
-#define INVALID(call) CHECK((call) == CONS32_DEVICE_INVALID)
-#define BUSY(call) CHECK((call) == CONS32_DEVICE_BUSY)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
+#define INVALID(call) CHECK((call) == AEVUM_DEVICE_INVALID)
+#define BUSY(call) CHECK((call) == AEVUM_DEVICE_BUSY)
 
 static uint8_t rows[4096];
 static const uint8_t glyphs[] = {0, 10, 255, 10, 0};
@@ -36,12 +36,12 @@ static int rollback(CoreContext ctx)
     CoreView views[128];
     uint32_t used = 0;
     TextFont font = 123;
-    while (used < 128 && core_backbuffer(ctx, CORE_RASTER_BACK, &views[used]) == CONS32_DEVICE_OK) {
+    while (used < 128 && core_backbuffer(ctx, CORE_RASTER_BACK, &views[used]) == AEVUM_DEVICE_OK) {
         used++;
     }
     CHECK(used >= 2);
     OK(core_drop_view(ctx, views[--used]));
-    CHECK(text_open(ctx, rows, 1, &font) == CONS32_DEVICE_NO_SPACE);
+    CHECK(text_open(ctx, rows, 1, &font) == AEVUM_DEVICE_NO_SPACE);
     CHECK(font == 123);
     OK(core_drop_view(ctx, views[--used]));
     OK(text_open(ctx, rows, 1, &font));
@@ -64,7 +64,7 @@ static int places(Fixture *f)
     OK(text_open(f->ctx, rows, 1, &f->font));
     INVALID(text_reserve(f->font, 129, &run));
     OK(text_reserve(f->font, 128, &run));
-    CHECK(text_reserve(f->font, 1, &f->a) == CONS32_DEVICE_NO_SPACE);
+    CHECK(text_reserve(f->font, 1, &f->a) == AEVUM_DEVICE_NO_SPACE);
     OK(text_set(run, long_run, 127));
     OK(text_measure(run, &bounds));
     CHECK(bounds.w == 1016 && bounds.h == 16);

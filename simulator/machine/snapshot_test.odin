@@ -8,8 +8,8 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import "cons32:microcode"
-import cpu "cons32:simulator/bindings"
+import "aevum:microcode"
+import cpu "aevum:simulator/bindings"
 
 // The snapshot keeps the interrupt-line replay behavior introduced by v4.
 
@@ -78,7 +78,7 @@ snapshot_mid_irq_replays :: proc(t: ^testing.T) {
 	for edge in 0 ..< 3000 {
 		result, _ := run_clocks(&system, 1)
 		state := result.state
-		if cpu.cons32_cpu_observe(system.cpu_state, .IRQ) == 0 && snapshots == 0 {
+		if cpu.aevum_cpu_observe(system.cpu_state, .IRQ) == 0 && snapshots == 0 {
 			continue
 		}
 		testing.expect(t, save_snapshot(&system, snapshot))

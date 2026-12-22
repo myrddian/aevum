@@ -39,12 +39,12 @@ static bool quit(void)
 
 /* Drain frame zero before sampling. The submission interval includes the
  * transform and API calls. Count waits separately through final publication. */
-static Cons32DeviceStatus animate(bool bench, uint32_t setup)
+static AevumDeviceStatus animate(bool bench, uint32_t setup)
 {
     uint32_t fence;
     TRY(flux_submit(0, &fence));
     TRY(flux_wait(fence, bench)); /* Interactive V2 can queue frame one immediately. */
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     uint32_t start = TimeEdges();
     uint32_t submit = 0;
     for (uint32_t n = 1; bench || !quit(); n++) {
@@ -56,12 +56,12 @@ static Cons32DeviceStatus animate(bool bench, uint32_t setup)
         if (last) {
             uint32_t elapsed = TimeEdges() - start;
             Print("Flux frames %u blanks %u submit %u device %u elapsed %u\n", n,
-                  *CONS32_VIDEO_FRAME - blank, submit / n, flux_cost(), elapsed / n);
+                  *AEVUM_VIDEO_FRAME - blank, submit / n, flux_cost(), elapsed / n);
             Print("Flux setup %u\n", setup);
             break;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 int main(int argc, char **argv)
@@ -70,13 +70,13 @@ int main(int argc, char **argv)
     bool tunnel = argc > 0 && tunnel_name(argv[0]);
     bool bench = argc > 1 && strcmp(argv[argc - 1], "bench") == 0;
     uint32_t before = TimeEdges();
-    Cons32DeviceStatus status = flux_start(tunnel);
+    AevumDeviceStatus status = flux_start(tunnel);
     uint32_t setup = TimeEdges() - before;
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = animate(bench, setup);
         flux_close();
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         Print("Flux failed (%d). Check the device and FLUX.DAT.\n", status);
         return 1;
     }

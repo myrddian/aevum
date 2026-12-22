@@ -12,14 +12,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The block medium is one fixed 32 MiB disk. On MiSTer nothing else moves data in or out of a
 running machine.
 
-- **Capacity.** The LBA register at `F0054200` is 32 bits wide, but `fpga/io/cons32_disk.sv:45`
-  rejects any LBA with a bit above 15 set, SECTORS reads a constant 65,536 (`cons32_disk.sv:71`,
+- **Capacity.** The LBA register at `F0054200` is 32 bits wide, but `fpga/io/aevum_disk.sv:45`
+  rejects any LBA with a bit above 15 set, SECTORS reads a constant 65,536 (`aevum_disk.sv:71`,
   [peripherals v9](../../spec/devices/mmio-v9.md)), and a host refuses any image that is not
   exactly 33,554,432 bytes ([peripherals v8](../../spec/devices/mmio-v8.md)). This is the owner's
-  2026-11-28 choice in ADR 0023. On MiSTer a smaller image already mounts: `cons32_disk.sv:77`
+  2026-11-28 choice in ADR 0023. On MiSTer a smaller image already mounts: `aevum_disk.sv:77`
   latches its size, so LBAs past its end fail with status 4 while SECTORS still reads 65,536.
 - **The medium lives in device state.** The C model keeps the whole 32 MiB image inside the
-  canonical device array (`CONS32_DISK_OFFSET`, `hardware/include/cons32_devices.h:22`), so
+  canonical device array (`AEVUM_DISK_OFFSET`, `hardware/include/aevum_devices.h:22`), so
   every snapshot carries it ([snapshot v18](../../spec/snapshots/format-v18.md), "medium
   mirror"). The host's disk session keeps a second full copy as its baseline
   (`simulator/machine/disk_session.odin`). Neither scales past a few tens of MiB.
@@ -63,7 +63,7 @@ running machine.
 
   The core sees the same `uart_mode`, 1, for PPP and Modem. MiSTer's documentation uses 115200
   baud, 8N1, RTS/CTS for PPP and Console. That is about 11 KB/s, or 45 ms per 512 bytes. None of
-  this has been tried with CONS-32.
+  this has been tried with ÆVUM.
 
 The owner wants a SCSI-2-like interface: one command model for any number of disks, and the
 same model for other devices later. Hardware stays capable but simple: the adapter decodes a
@@ -167,8 +167,8 @@ entries in the configuration string, which store the image last mounted in a slo
 `<core>.s<n>` file and mount it again at the next start, so they are picked once from the OSD.
 
 In the emulator the hardware model does no I/O. Media leave the device array: the host serves
-each disk through the existing request and reply calls (`cons32_disk_request` and
-`cons32_disk_reply` in `cons32_devices.h`), widened with a target ID. The link's FIFOs stay in
+each disk through the existing request and reply calls (`aevum_disk_request` and
+`aevum_disk_reply` in `aevum_devices.h`), widened with a target ID. The link's FIFOs stay in
 device state, and the Odin host moves bytes between them and the socket between guest edges.
 
 On MiSTer the UART takes the fastest speeds the HPS side accepts. The configuration string
@@ -258,14 +258,14 @@ Each step lands with its tests and leaves `make test` passing.
    tests pass, a snapshot no longer grows with the disk, and a restore against a changed image
    warns and raises UNIT ATTENTION once the adapter exists.
 2. **Size per image.** SECTORS reports the mounted size, and an LBA at or past it is refused.
-   The RTL drops the bit-16 check and widens the latched size. `cons32-disk format` takes a
+   The RTL drops the bit-16 check and widens the latched size. `aevum-disk format` takes a
    size. Test: a 16 MiB and a 32 MiB image both mount and pass `fsck`; LBA SECTORS − 1 reads and
    LBA SECTORS gives status 3, in the C model and in `fpga/test/io_test.sv`.
 3. **The adapter in the specification and the C model**, with disk targets 0–9, multi-block
    transfers through COPY, and the v9 alias.
    Test: a table-driven component test of every command, every sense row above and the
    selection timeout. The alias tests stay unchanged.
-4. **The boot disk.** `cons32-disk` writes `KERNEL`, every built image gets it, and the
+4. **The boot disk.** `aevum-disk` writes `KERNEL`, every built image gets it, and the
    boot stage becomes the loader. Test: the emulator boots each image from target 0 with the
    loader alone; a disk without the file halts with `BOOT` and the reason.
 5. **Several disks in the emulator.** `--disk N=FILE` and a `--disk-out` per target. Test: an
@@ -274,7 +274,7 @@ Each step lands with its tests and leaves `make test` passing.
    ready target at its mount point, uses multi-block transfers through COPY and gives `DiskRead`
    a target, in a new kernel ABI version.
    Test: the kernel FAT tests on targets 0 and 1, and `fsck` on both.
-7. **The RTL.** `cons32_disk.sv` becomes the adapter. Both `emu.sv` files use `VDNUM` 10 and
+7. **The RTL.** `aevum_disk.sv` becomes the adapter. Both `emu.sv` files use `VDNUM` 10 and
    slots `S0`–`S9`, and decode the `boot0.rom` and `boot1.rom` indices. Test: `io_test.sv`
    replays a C-model trace for each command, the compact tests pass, a fit reports the cost,
    and the board boots from a folder holding only the three boot files. Then the v9 alias
@@ -310,19 +310,19 @@ Each step lands with its tests and leaves `make test` passing.
     `spec/snapshots/format-v21.md`, `spec/abi/c-odin-v23.md` and `spec/abi/kernel-v16.md`;
     `spec/devices/mmio-v12-system.md` if COPY gains a target.
   - **C model:** `hardware/devices/disk.c`, `disk.h`, `disk_media.c`, `bus.c`, `devices.c`,
-    `internal.h`, `tick_window.c`; `hardware/include/cons32_devices.h` (offsets,
-    `CONS32_SECTOR_COUNT`) and `cons32.h` (ABI version); `hardware/cpu/list_system_disk.c`,
+    `internal.h`, `tick_window.c`; `hardware/include/aevum_devices.h` (offsets,
+    `AEVUM_SECTOR_COUNT`) and `aevum.h` (ABI version); `hardware/cpu/list_system_disk.c`,
     `snapshot_list_check.c`; `hardware/memory/machine_list.c`.
   - **Emulator and host:** `simulator/bindings/cpu.odin`; `simulator/machine/devices.odin`,
     `disk_file.odin`, `disk_session.odin`, `snapshot.odin`, `snapshot_legacy.odin`,
     `io_state.odin`; `simulator/monitor/options.odin`, `devices.odin`, `main.odin`;
     `simulator/desktop/options.odin`; `simulator/debugui/pane_io.odin`; `mcp/cmd/options.odin`,
     `mcp/disk.odin`, `mcp/filesystem.odin`.
-  - **RTL:** `fpga/io/cons32_disk.sv`, `cons32_system_io.sv`, `cons32_list_engine.sv`,
-    `cons32_list_channel.sv`; `fpga/io/compact/cons32_system_io.sv`, `cons32_csc_system.sv`;
-    `fpga/mister/emu.sv`, `fpga/mister/compact/emu.sv` and both `cons32_machine.sv`.
+  - **RTL:** `fpga/io/aevum_disk.sv`, `aevum_system_io.sv`, `aevum_list_engine.sv`,
+    `aevum_list_channel.sv`; `fpga/io/compact/aevum_system_io.sv`, `aevum_csc_system.sv`;
+    `fpga/mister/emu.sv`, `fpga/mister/compact/emu.sv` and both `aevum_machine.sv`.
   - **Kernel:** `kernel/disk.c`, `diskread.c`, `disk_file.c`, `geometry.c`, `seq_open.c`,
-    `fs.h`; `compiler/runtime/include/cons32.h` (register addresses).
+    `fs.h`; `compiler/runtime/include/aevum.h` (register addresses).
   - **Boot:** `boot/stage.c` and its build rules in the `Makefile`, which stop embedding the
     kernel object and install it on each disk image instead.
   - **Tools:** `toolchain/disk/image.odin`, `geometry.odin`, `main.odin`, `upgrade.odin`;

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v3
+# ÆVUM peripherals v3
 
 Peripherals v3 extends [v2](mmio-v2.md) with the sound device from [ADR 0012](../../archive/adr/0012-sound-system.md) and a sixth interrupt source. The eight v1 audio voices at `F0053000–F005303F` are retired and every access to that range returns bus ERROR. Other v2 devices retain their register and timing contracts.
 

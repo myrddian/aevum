@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_HASH_H
-#define CONS32_LISP_HASH_H
+#ifndef AEVUM_LISP_HASH_H
+#define AEVUM_LISP_HASH_H
 
 #include "lisp.h"
 

@@ -23,12 +23,12 @@
 static const char *const runtime_files[RUNTIME_FILES] = { "start.c", "string.c", "malloc.c",
                                                           "print.c", "console.c" };
 
-/* The runtime directory: CONS32_RUNTIME, else compiler/runtime beside the binary's build
- * directory (build/cons32cc finds ../compiler/runtime). Returns a malloc'd path or NULL. */
+/* The runtime directory: AEVUM_RUNTIME, else compiler/runtime beside the binary's build
+ * directory (build/aevumcc finds ../compiler/runtime). Returns a malloc'd path or NULL. */
 static char *runtime_dir(const char *argv0)
 {
     static const char suffix[] = "/../compiler/runtime";
-    const char *env = sys_getenv("CONS32_RUNTIME");
+    const char *env = sys_getenv("AEVUM_RUNTIME");
     size_t dir_len = strlen(argv0);
     char *path;
 
@@ -203,12 +203,12 @@ static int compile(Options *opt, const char *runtime)
     if (opt->preprocess_only) {
         return write_preprocessed(opt);
     }
-    /* An image needs the runtime's sources, which CONS-32 does not carry. */
+    /* An image needs the runtime's sources, which AEVUM does not carry. */
     if (!opt->check_only && !opt->object && runtime == NULL) {
-#ifdef __CONS32__
-        diag_error(NULL, 0, 0, "--compile-all without -c is not supported on CONS-32");
+#ifdef __AEVUM__
+        diag_error(NULL, 0, 0, "--compile-all without -c is not supported on AEVUM");
 #else
-        diag_error(NULL, 0, 0, "cannot find the runtime: set CONS32_RUNTIME");
+        diag_error(NULL, 0, 0, "cannot find the runtime: set AEVUM_RUNTIME");
 #endif
         return 0;
     }
@@ -243,7 +243,7 @@ static void warn_image_name(const Options *opt)
     }
     len = strlen(opt->output);
     if (len >= sizeof ext - 1u && strcmp(opt->output + len - (sizeof ext - 1u), ext) == 0) {
-        sys_diag("cons32cc: warning: ");
+        sys_diag("aevumcc: warning: ");
         sys_diag(opt->output);
         sys_diag(" is an ELF object; use --compile-all for an image\n");
     }
@@ -254,10 +254,10 @@ int main(int argc, char **argv)
     Options opt;
     char *runtime;
 
-#ifdef __CONS32__
-    buf_tool_name = "CC"; /* the name it runs as on CONS-32, /BIN/CC */
+#ifdef __AEVUM__
+    buf_tool_name = "CC"; /* the name it runs as on AEVUM, /BIN/CC */
 #else
-    buf_tool_name = "cons32cc";
+    buf_tool_name = "aevumcc";
 #endif
     memset(&opt, 0, sizeof opt);
     if (!options_parse(&opt, argc, argv)) {

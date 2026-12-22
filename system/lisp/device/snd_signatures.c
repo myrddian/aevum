@@ -44,7 +44,7 @@ const DeviceSignature lisp_device_sound[] = {
     SND("TIME", time, DEVICE_CALL, "", "uu"),
     SND("NEXT-DEADLINE", next_deadline, DEVICE_POLL, "", "uu"),
     SND("UPDATE", update, DEVICE_POLL, "", ""),
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     SND("AWAIT", next_deadline, DEVICE_SOUND_AWAIT, "", "uu"),
 #endif
     SND("EFFECT-SAMPLE", effect_sample, DEVICE_CALL, "puu", "e"),

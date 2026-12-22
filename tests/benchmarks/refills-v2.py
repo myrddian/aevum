@@ -37,7 +37,7 @@ def replay(root, case, results):
     frames = reference(root, case)
     csv_path = root / (case + ".csv")
     with csv_path.open("w") as out:
-        subprocess.run(["build/cons32-bankbench", root / (case + ".rfl")], stdout=out, check=True)
+        subprocess.run(["build/aevum-bankbench", root / (case + ".rfl")], stdout=out, check=True)
     missing = {(frame, policy, layout) for frame in frames for policy in POLICIES for layout in LAYOUTS}
     with csv_path.open() as stream:
         for row in csv.DictReader(stream):

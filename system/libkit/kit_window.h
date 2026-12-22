@@ -5,8 +5,8 @@
  * redistribution.
  */
 
-#ifndef CONS32_LIBKIT_WINDOW_H
-#define CONS32_LIBKIT_WINDOW_H
+#ifndef AEVUM_LIBKIT_WINDOW_H
+#define AEVUM_LIBKIT_WINDOW_H
 
 /* Part of kit.h, which includes it: LIBKIT's window host, dialogs and menus. */
 

@@ -29,14 +29,14 @@ void gc_expire(void)
     }
 }
 
-static Cons32DeviceStatus take_vram(GcAllocation *a, uint32_t flags)
+static AevumDeviceStatus take_vram(GcAllocation *a, uint32_t flags)
 {
-    Cons32G2Asset info;
-    uint32_t page = flags & CORE_PAGE ? CONS32_G2_ASSET_PAGE : 0;
-    Cons32DeviceStatus status = g2_asset_alloc(a->bytes, page, &a->asset);
-    if (status == CONS32_DEVICE_OK) {
+    AevumG2Asset info;
+    uint32_t page = flags & CORE_PAGE ? AEVUM_G2_ASSET_PAGE : 0;
+    AevumDeviceStatus status = g2_asset_alloc(a->bytes, page, &a->asset);
+    if (status == AEVUM_DEVICE_OK) {
         status = g2_asset_info(a->asset, &info);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             a->base = info.vram;
         } else {
             g2_asset_free(a->asset);
@@ -45,7 +45,7 @@ static Cons32DeviceStatus take_vram(GcAllocation *a, uint32_t flags)
     return status;
 }
 
-static Cons32DeviceStatus take_tram(GcAllocation *a)
+static AevumDeviceStatus take_tram(GcAllocation *a)
 {
     uint32_t end = a->space == CORE_INPUT ? gc_state.caps.tram_input : gc_state.caps.tram_map;
     uint32_t start = 0;
@@ -62,28 +62,28 @@ static Cons32DeviceStatus take_tram(GcAllocation *a)
         }
         if (a->bytes <= next - start) {
             a->base = start;
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         if (next - start > largest) {
             largest = next - start;
         }
         if (after >= end) {
             gc_shortage(CORE_POOL, a->bytes, largest);
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         start = after;
     }
 }
 
-Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
+AevumDeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
                               CoreResource *out)
 {
     if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out)) || !bytes || space > CORE_MAP ||
         (flags && (space != CORE_VRAM || flags != CORE_PAGE))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.lost) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
     uint32_t i = 0;
     while (i < GC_RESOURCES && allocations[i].id) {
@@ -91,18 +91,18 @@ Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, u
     }
     if (i == GC_RESOURCES || generation == 0x3fffffu) {
         gc_shortage(CORE_POOL, 1, 0);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     GcAllocation *a = &allocations[i];
     a->space = space;
     a->bytes = bytes;
     a->last = 0;
     a->asset = 0;
-    Cons32DeviceStatus status = space == CORE_VRAM ? take_vram(a, flags) : take_tram(a);
-    if (status != CONS32_DEVICE_OK) {
-        if (space == CORE_VRAM && status == CONS32_DEVICE_NO_SPACE) {
-            Cons32G2Caps hw;
-            if (g2_caps(&hw) == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = space == CORE_VRAM ? take_vram(a, flags) : take_tram(a);
+    if (status != AEVUM_DEVICE_OK) {
+        if (space == CORE_VRAM && status == AEVUM_DEVICE_NO_SPACE) {
+            AevumG2Caps hw;
+            if (g2_caps(&hw) == AEVUM_DEVICE_OK) {
                 gc_shortage(CORE_POOL, bytes, hw.asset_free);
             }
         }
@@ -111,74 +111,74 @@ Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, u
     generation++;
     a->id = 0x10000000u | generation * GC_RESOURCES | i;
     *out = a->id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gc_pin_status(CoreResource resource)
+AevumDeviceStatus gc_pin_status(CoreResource resource)
 {
     GcAllocation *a = gc_allocation(resource);
     if (!a) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.token) {
         for (uint32_t i = 1; i <= gc_state.draft.surfaces; i++) {
             if (gc_resource(gc_state.surface[i]) == resource) {
-                return CONS32_DEVICE_BUSY;
+                return AEVUM_DEVICE_BUSY;
             }
         }
         for (uint32_t i = 0; i < gc_state.draft.uploads; i++) {
             if (gc_state.upload[i].resource == resource) {
-                return CONS32_DEVICE_BUSY;
+                return AEVUM_DEVICE_BUSY;
             }
         }
         for (uint32_t i = 0; i < gc_state.draft.borrows; i++) {
             if (gc_resource(gc_state.borrowed[i]) == resource) {
-                return CONS32_DEVICE_BUSY;
+                return AEVUM_DEVICE_BUSY;
             }
         }
     }
     return gc_poll(a->last);
 }
 
-Cons32DeviceStatus core_release(CoreContext ctx, CoreResource res)
+AevumDeviceStatus core_release(CoreContext ctx, CoreResource res)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gc_pin_status(res);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gc_pin_status(res);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GcAllocation *a = gc_allocation(res);
     if (a->asset) {
         status = gc_result(g2_asset_free(a->asset));
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
     gc_drop_views(res);
     a->id = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_upload(CoreContext ctx, CoreResource res, uint32_t offset,
+AevumDeviceStatus core_upload(CoreContext ctx, CoreResource res, uint32_t offset,
                                const uint8_t *bytes, uint32_t count, uint32_t *done)
 {
     GcAllocation *a = gc_allocation(res);
     if (!gc_context(ctx) || !a || !a->asset || ((offset | count) & 3u) || offset > a->bytes ||
         count > a->bytes - offset || !gc_bytes(bytes, count) ||
         (done && !gc_buffer(done, sizeof(*done)))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.lost) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
-    Cons32DeviceStatus status = gc_pin_status(res);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gc_pin_status(res);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (gc_state.job) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     return gc_result(g2_asset_upload(a->asset, offset, bytes, count, done));
 }

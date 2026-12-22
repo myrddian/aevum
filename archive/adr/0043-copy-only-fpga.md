@@ -55,7 +55,7 @@ completion or fault for the granted beat.
 In the tables, width is per named signal. Direction is relative to the named module.
 The command regression checks these tables against the elaborated module declarations.
 
-### `cons32_single_cpu_port`
+### `aevum_single_cpu_port`
 
 | Direction | Bits each | Ports | Producer or consumer and meaning |
 | --- | ---: | --- | --- |
@@ -79,7 +79,7 @@ The command regression checks these tables against the elaborated module declara
 **143 input bits and 112 output bits.** The standalone fit assigns one physical clock
 pin and 254 virtual pins. These counts include both the CPU and memory sides of the wrapper.
 
-### `cons32_single_sequencer`
+### `aevum_single_sequencer`
 
 | Direction | Bits each | Ports | Producer or consumer and meaning |
 | --- | ---: | --- | --- |
@@ -150,7 +150,7 @@ After END, the CPU-side driver read DONE and progress one through MMIO and indep
 read `0xA55A0033` from destination RAM.
 
 
-### `cons32_single_soc`
+### `aevum_single_soc`
 
 The CPU issues ordinary loads and stores to the local channel bank at 0xf005e100–0xf005e17f.
 The decoder returns its reply on the CPU bus and drives the downstream command idle.
@@ -212,7 +212,7 @@ the bus word latch: a successful payload read captures the next write word, and 
 bus fault captures the failing address for MMIO. These mutually exclusive uses need
 one register. The list PC, opcode validation and MMIO state stay in the dispatcher.
 
-### `cons32_single_dma`
+### `aevum_single_dma`
 
 | Direction | Bits each | Ports | Producer or consumer and meaning |
 | --- | ---: | --- | --- |

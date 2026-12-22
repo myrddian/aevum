@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Logo for CONS-32
+# Logo for ÆVUM
 
 **Application proposal · 13 December 2026** · [Language design](2026-12-13-logo-language-design.md)
 
@@ -215,7 +215,7 @@ scores, timers, compulsory progression or pop-ups on startup.
 
 Implement in guest C99 or HolyC32 under [system/](../../system) following
 [ADR 0010](../adr/0010-phase5a-platform-and-compiler.md). Use a dedicated Logo
-reader and evaluator. All words, lists, numeric operations and drawing run on CONS-32.
+reader and evaluator. All words, lists, numeric operations and drawing run on ÆVUM.
 The simulator supplies its ordinary devices. No change to the ISA, machine timing,
 kernel or desktop protocol is proposed.
 

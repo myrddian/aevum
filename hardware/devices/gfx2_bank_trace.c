@@ -6,7 +6,7 @@
 
 #include "gfx2_bank_trace.h"
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "gfx2_pp.h"
 
 #include <string.h>
@@ -38,12 +38,12 @@ static void gfx2_bank_attach(Gfx2BankTrace *trace, uint32_t *words, uint32_t cap
     }
 }
 
-void cons32_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity)
+void aevum_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity)
 {
     gfx2_bank_attach(gfx2_profile_bank_sink(profile), words, capacity);
 }
 
-void cons32_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity)
+void aevum_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity)
 {
     Gfx2BankTrace *trace = gfx2_profile_bank_sink(profile);
     gfx2_bank_attach(trace, words, capacity);

@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Snapshot v14 (spec/snapshots/format-v14.md) holds the glyph plane, and v13 files load with the
 // reset glyph state. Offsets are spelled out so that the tests state the format independently.
@@ -46,7 +46,7 @@ show_glyph_plane :: proc(t: ^testing.T, system: ^Machine) {
 @(private = "file")
 compose_frame :: proc(t: ^testing.T, system: ^Machine, rgb: []byte) {
 	width, height: u32
-	ok := cpu.cons32_video_compose(&system.devices[0], &rgb[0], u32(len(rgb)), &width, &height)
+	ok := cpu.aevum_video_compose(&system.devices[0], &rgb[0], u32(len(rgb)), &width, &height)
 	testing.expect_value(t, ok, u32(1))
 	testing.expect_value(t, width, 1024)
 }

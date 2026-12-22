@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-CONS-32 shows one 640 × 480 indexed framebuffer and an 80 × 30 text plane. The CPU draws every pixel at about 31 clocks per word, so moving scenery and large animated objects cost a whole frame's budget. The owner wants three things: a larger desktop; a game engine in the spirit of the Game Boy Advance, with tiles, two backgrounds (one affine) and sprites up to 512 × 512 with affine transforms; and a way to run a game in a window of that desktop. The model must stay deterministic and reproducible on a MiSTer-class FPGA, and the bus keeps one master.
+ÆVUM shows one 640 × 480 indexed framebuffer and an 80 × 30 text plane. The CPU draws every pixel at about 31 clocks per word, so moving scenery and large animated objects cost a whole frame's budget. The owner wants three things: a larger desktop; a game engine in the spirit of the Game Boy Advance, with tiles, two backgrounds (one affine) and sprites up to 512 × 512 with affine transforms; and a way to run a game in a window of that desktop. The model must stay deterministic and reproducible on a MiSTer-class FPGA, and the bus keeps one master.
 
 ## Decision
 
@@ -37,7 +37,7 @@ CONS-32 shows one 640 × 480 indexed framebuffer and an 80 × 30 text plane. The
 - A render accepts sprites in index order while their clipped box areas total at most 393,216 samples. The first sprite that would exceed the budget, and every enabled sprite after it, are dropped and reported.
 - Background work is bounded by construction at 2 × 640 × 480 samples.
 
-**One composition path in C.** `cons32_video_compose` builds the presented RGB image from the raster framebuffer, the keyed and clipped scene window at 1× or 2× scale, and the text plane. The Odin text drawing moves into C. SDL and the headless export call the same function, so they cannot diverge.
+**One composition path in C.** `aevum_video_compose` builds the presented RGB image from the raster framebuffer, the keyed and clipped scene window at 1× or 2× scale, and the text plane. The Odin text drawing moves into C. SDL and the headless export call the same function, so they cannot diverge.
 
 **Frame-coherent presentation.** The presentation registers, the key and the scene palette are latched at each vertical blank. Legacy raster, palette and text state still take effect at once.
 
@@ -49,7 +49,7 @@ CONS-32 shows one 640 × 480 indexed framebuffer and an 80 × 30 text plane. The
 | --- | --- | --- |
 | Bus memory | v3 | The graphics window `F0100000–F02FFFFF` with 1 wait edge |
 | Peripherals | v4 | RASTER, the scene engine, the video registers at `F005C000` and IRQ source 6 |
-| C ABI | v9 | Device layout, `cons32_video_bus`, `cons32_video_compose` and `cons32_video_peek` |
+| C ABI | v9 | Device layout, `aevum_video_bus`, `aevum_video_compose` and `aevum_video_peek` |
 | Snapshot format | v7 | Device payload v4 with a 1,739,008-byte graphics block |
 
 ## Consequences

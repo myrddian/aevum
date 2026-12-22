@@ -74,7 +74,7 @@ diagram(cpuSheet,676,busBg,busBlocks,[
  io:['MMIO','An endpoint selects its register and returns data or a refusal. A hard fault is distinct from a direction refusal.',
  'The writable IRQ 8 probe can advertise a missing SYSTEM_FEATURES register on this profile. Check kernel discovery before boot.']
 })
-refs(cpuSheet,[['CPU address pins','fpga/processor/cons32_processor.sv#L7-L22'],['Address map','spec/bus/memory-v9.md#address-map'],['SoC port accounting','archive/adr/0043-copy-only-fpga.md#cons32_single_soc'],['CPU implementation','fpga/processor/README.md'],['Memory controller','fpga/memory/README.md'],['Guest decoder','fpga/io/cons32_system_io.sv']])
+refs(cpuSheet,[['CPU address pins','fpga/processor/aevum_processor.sv#L7-L22'],['Address map','spec/bus/memory-v9.md#address-map'],['SoC port accounting','archive/adr/0043-copy-only-fpga.md#aevum_single_soc'],['CPU implementation','fpga/processor/README.md'],['Memory controller','fpga/memory/README.md'],['Guest decoder','fpga/io/aevum_system_io.sv']])
 
 const audio=sheet('audio','Sound','Eight PCM channels share one stepper',
  'Each voice needs independent state. The stepper can visit that state in turn, provided every prediction is ready when the next 44.1 kHz sample is captured.')
@@ -133,7 +133,7 @@ diagram(audio,465,soundBg,soundBlocks,[
  play:['Playback','The reader supplies eight PCM sources. Eight synth voices join at the shared multiplier. One signed stereo pair leaves each period.',
  'Confirm sample deadlines under refresh and queue pressure. The shared design still missed PCM register timing in its board fit.']
 })
-refs(audio,[['Sound design and GF1 comparison','fpga/sound/README.md#timing-and-storage'],['Stepper','fpga/sound/cons32_pcm_channels.sv'],['Mixer','fpga/sound/cons32_sound_mix.sv'],['Board fits','fpga/mister/README.md#shared-pcm-stepper-fit']])
+refs(audio,[['Sound design and GF1 comparison','fpga/sound/README.md#timing-and-storage'],['Stepper','fpga/sound/aevum_pcm_channels.sv'],['Mixer','fpga/sound/aevum_sound_mix.sv'],['Board fits','fpga/mister/README.md#shared-pcm-stepper-fit']])
 /* SPDX-FileCopyrightText: 2026 Enzo Reyes
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

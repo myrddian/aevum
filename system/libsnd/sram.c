@@ -6,8 +6,8 @@
 
 #include "internal.h"
 
-#if __CONS32_PROFILE__
-#include <cons32.h>
+#if __AEVUM_PROFILE__
+#include <aevum.h>
 #include "../include/address_limit.h"
 
 #define OUTW_BATCH 32u
@@ -35,10 +35,10 @@ static uint32_t write_batch(uint32_t address, const uint32_t *data, uint32_t wor
 {
     uint32_t enabled = __builtin_rdctx(7);
     __builtin_di();
-    uint32_t refused = __builtin_mmio_write32(CONS32_SOUND_SRAM_ADDR, address);
+    uint32_t refused = __builtin_mmio_write32(AEVUM_SOUND_SRAM_ADDR, address);
     uint32_t remaining = words;
     if (refused == 0) {
-        remaining = __builtin_outw(CONS32_SOUND_SRAM_DATA, data, words);
+        remaining = __builtin_outw(AEVUM_SOUND_SRAM_DATA, data, words);
     }
     if (enabled) {
         __builtin_ei();
@@ -51,9 +51,9 @@ static uint32_t write_tail(uint32_t address, const uint8_t *data, uint32_t lengt
     uint32_t word = pack(data, length);
     uint32_t enabled = __builtin_rdctx(7);
     __builtin_di();
-    uint32_t refused = __builtin_mmio_write32(CONS32_SOUND_SRAM_ADDR, address);
+    uint32_t refused = __builtin_mmio_write32(AEVUM_SOUND_SRAM_ADDR, address);
     if (refused == 0) {
-        refused = __builtin_mmio_write32(CONS32_SOUND_SRAM_DATA, word);
+        refused = __builtin_mmio_write32(AEVUM_SOUND_SRAM_DATA, word);
     }
     if (enabled) {
         __builtin_ei();
@@ -61,7 +61,7 @@ static uint32_t write_tail(uint32_t address, const uint8_t *data, uint32_t lengt
     return refused;
 }
 
-Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length)
+AevumDeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length)
 {
     uint32_t staging[OUTW_BATCH];
 
@@ -70,9 +70,9 @@ Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uin
     if (program_limit() == 0xF0000000u && length >= 4u && snd_can_output_words(data, length / 4u)) {
         uint32_t words = length / 4u;
 
-        if (__builtin_mmio_write32(CONS32_SOUND_SRAM_ADDR, address) ||
-            __builtin_outw(CONS32_SOUND_SRAM_DATA, (const uint32_t *)data, words)) {
-            return CONS32_DEVICE_REFUSED;
+        if (__builtin_mmio_write32(AEVUM_SOUND_SRAM_ADDR, address) ||
+            __builtin_outw(AEVUM_SOUND_SRAM_DATA, (const uint32_t *)data, words)) {
+            return AEVUM_DEVICE_REFUSED;
         }
         address += words * 4u;
         data += words * 4u;
@@ -92,7 +92,7 @@ Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uin
         }
         uint32_t remaining = write_batch(address, batch, words);
         if (remaining != 0) {
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         }
         uint32_t bytes = words * 4u;
         address += bytes;
@@ -100,9 +100,9 @@ Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uin
         length -= bytes;
     }
     if (length != 0 && write_tail(address, data, length) != 0) {
-        return CONS32_DEVICE_REFUSED;
+        return AEVUM_DEVICE_REFUSED;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 #endif
 

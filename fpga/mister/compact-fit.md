@@ -67,12 +67,12 @@ Child tables break down a parent. Add only the rows in the board breakdown.
 | Component | Placed ALMs | ALMs needed | Registers | M10K | DSP |
 |---|---:|---:|---:|---:|---:|
 | Parent and residual | 973.5 | 936.1 | 382 | 0 | 0 |
-| cons32_stack:stack_unit | 850.2 | 816.6 | 332 | 0 | 0 |
-| cons32_fetch:fetch_unit | 394.2 | 380.9 | 181 | 0 | 0 |
-| cons32_alu:alu | 373.8 | 367.1 | 0 | 0 | 2 |
-| cons32_bus:bus_unit | 273.3 | 263.7 | 146 | 0 | 0 |
-| cons32_context:context_unit | 162.5 | 161.8 | 221 | 0 | 0 |
-| cons32_word_valid:program_check | 29.7 | 28.3 | 0 | 0 | 0 |
+| aevum_stack:stack_unit | 850.2 | 816.6 | 332 | 0 | 0 |
+| aevum_fetch:fetch_unit | 394.2 | 380.9 | 181 | 0 | 0 |
+| aevum_alu:alu | 373.8 | 367.1 | 0 | 0 | 2 |
+| aevum_bus:bus_unit | 273.3 | 263.7 | 146 | 0 | 0 |
+| aevum_context:context_unit | 162.5 | 161.8 | 221 | 0 | 0 |
+| aevum_word_valid:program_check | 29.7 | 28.3 | 0 | 0 | 0 |
 | altdpram:m_regs_rtl_0 | 20 | 20 | 0 | 0 | 0 |
 | altdpram:returns_rtl_0 | 10 | 10 | 0 | 0 | 0 |
 | altsyncram:a_regs_rtl_0 | 0 | 0 | 0 | 1 | 0 |
@@ -85,25 +85,25 @@ Child tables break down a parent. Add only the rows in the board breakdown.
 |---|---:|---:|---:|---:|---:|
 | gus_device:samples | 1,358.3 | 1,299 | 695 | 6 | 1 |
 | Parent and residual | 490 | 458.9 | 296 | 0 | 0 |
-| cons32_voice:voices[7].voice | 200 | 192.6 | 173 | 0 | 0 |
-| cons32_voice:voices[1].voice | 191 | 179.9 | 184 | 0 | 0 |
-| cons32_voice:voices[0].voice | 190.4 | 185.7 | 178 | 0 | 0 |
-| cons32_voice:voices[3].voice | 189 | 177.8 | 173 | 0 | 0 |
-| cons32_voice:voices[4].voice | 188.6 | 177.5 | 174 | 0 | 0 |
-| cons32_voice:voices[6].voice | 188.3 | 181.2 | 173 | 0 | 0 |
-| cons32_voice:voices[2].voice | 187.8 | 181.9 | 175 | 0 | 0 |
-| cons32_voice:voices[5].voice | 183.8 | 179.1 | 174 | 0 | 0 |
+| aevum_voice:voices[7].voice | 200 | 192.6 | 173 | 0 | 0 |
+| aevum_voice:voices[1].voice | 191 | 179.9 | 184 | 0 | 0 |
+| aevum_voice:voices[0].voice | 190.4 | 185.7 | 178 | 0 | 0 |
+| aevum_voice:voices[3].voice | 189 | 177.8 | 173 | 0 | 0 |
+| aevum_voice:voices[4].voice | 188.6 | 177.5 | 174 | 0 | 0 |
+| aevum_voice:voices[6].voice | 188.3 | 181.2 | 173 | 0 | 0 |
+| aevum_voice:voices[2].voice | 187.8 | 181.9 | 175 | 0 | 0 |
+| aevum_voice:voices[5].voice | 183.8 | 179.1 | 174 | 0 | 0 |
 
 ## System I/O detail
 
 | Component | Placed ALMs | ALMs needed | Registers | M10K | DSP |
 |---|---:|---:|---:|---:|---:|
-| cons32_disk:disk | 294.9 | 287.7 | 278 | 1 | 0 |
-| cons32_text_rows:text_rows | 165.8 | 163.5 | 38 | 8 | 0 |
+| aevum_disk:disk | 294.9 | 287.7 | 278 | 1 | 0 |
+| aevum_text_rows:text_rows | 165.8 | 163.5 | 38 | 8 | 0 |
 | Parent and residual | 102.7 | 98.8 | 35 | 0 | 0 |
-| cons32_input_fifo:fifo | 58.7 | 57.7 | 71 | 0 | 0 |
-| cons32_timer:timers[1].timer | 55.3 | 54.1 | 82 | 0 | 0 |
-| cons32_timer:timers[0].timer | 55.2 | 54.4 | 79 | 0 | 0 |
+| aevum_input_fifo:fifo | 58.7 | 57.7 | 71 | 0 | 0 |
+| aevum_timer:timers[1].timer | 55.3 | 54.1 | 82 | 0 | 0 |
+| aevum_timer:timers[0].timer | 55.2 | 54.4 | 79 | 0 | 0 |
 
 ## Timing
 
@@ -113,7 +113,7 @@ Worst values across corners. Negative slack fails timing.
 |---|---:|---:|
 | FPGA_CLK1_50 | +8.669 | +0.164 |
 | FPGA_CLK2_50 | -8.299 | -1.886 |
-| cons32_cpu | -32.576 | -6.755 |
+| aevum_cpu | -32.576 | -6.755 |
 | emu / mem_pll / general[0].gpll~PLL_OUTPUT_COUNTER / divclk | -17.987 | +0.128 |
 | emu / mem_pll / general[1].gpll~PLL_OUTPUT_COUNTER / divclk | -5.435 | +0.116 |
 | emu / mem_pll / general[2].gpll~PLL_OUTPUT_COUNTER / divclk | -19.966 | +0.108 |

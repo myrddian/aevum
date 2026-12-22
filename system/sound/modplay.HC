@@ -29,10 +29,10 @@ static Bool ModPath(char *path)
         }
         if ((ch == '\b' || ch == 127) && length != 0) {
             length--;
-            cons32_putc('\b');
+            aevum_putc('\b');
         } else if (ch >= 32 && ch <= 126 && length < PATH_BYTES - 1) {
             path[length++] = ch;
-            cons32_putc(ch);
+            aevum_putc(ch);
         }
     }
     "\n";

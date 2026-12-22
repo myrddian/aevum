@@ -28,10 +28,10 @@ static void start_batch(Bench *bench, uint32_t mode, uint32_t target, const uint
     for (uint32_t i = 0; i < words; i++) {
         le_write(bench->ram + BATCH_PAYLOAD + 4 * i, payload[i]);
     }
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
-    assert(list_control_access(&cpu->list, bench->devices, &view, CONS32_BUS_WRITE,
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
+    assert(list_control_access(&cpu->list, bench->devices, &view, AEVUM_BUS_WRITE,
                                LIST_CONTROL_BASE + 0x124, 1, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
 }
 
 static void armed_batch(Bench *bench)
@@ -68,10 +68,10 @@ static void exact_two_lanes(void)
     list_snapshot_replay(&bench, 3);
     armed_batch(&bench);
     list_snapshot_replay(&bench, 0);
-    uint64_t malformed[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(cpu, malformed);
+    uint64_t malformed[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(cpu, malformed);
     malformed[5760] |= UINT64_C(0x10000000);
-    assert(!cons32_cpu_restore(cpu, malformed));
+    assert(!aevum_cpu_restore(cpu, malformed));
 
     while (cpu->exec.clocks < 362) {
         list_bench_step(&bench, NULL);
@@ -80,18 +80,18 @@ static void exact_two_lanes(void)
     assert(sound_channel_read(bench.devices, 0, 7) == 0);
     assert(sound_channel_read(bench.devices, 1, 7) == 0);
     assert(sound_read(bench.devices, SOUND_STATUS) == 3);
-    cpu->bus = (BusState){.command = CONS32_BUS_READ, .address = CONS32_ROM_BASE,
+    cpu->bus = (BusState){.command = AEVUM_BUS_READ, .address = AEVUM_ROM_BASE,
                           .lanes = 15, .purpose = BUS_OWN};
     uint32_t port[8];
     list_bench_step(&bench, port);
-    assert(port[1] == CONS32_ROM_BASE && port[5] == 1 && port[7] == 0);
+    assert(port[1] == AEVUM_ROM_BASE && port[5] == 1 && port[7] == 0);
     assert(cpu->exec.clocks == 363 && sound_pcm_sample(bench.devices) == 0);
     assert(sound_channel_read(bench.devices, 0, 7) == 1);
     assert(sound_channel_read(bench.devices, 1, 7) == 1);
     assert(sound_read(bench.devices, SOUND_STATUS) == 2);
     assert(cpu->list.channels[0].progress == 1 && cpu->list.channels[0].pc == 7);
     int16_t pcm[2];
-    assert(cons32_audio_read(bench.devices, pcm, 1) == 1);
+    assert(aevum_audio_read(bench.devices, pcm, 1) == 1);
     assert(pcm[0] == 8128 && pcm[1] == 8128);
     bench_free(&bench);
 }
@@ -104,7 +104,7 @@ static void rejected_endpoint_is_atomic(void)
     list_bench_init(&bench, &program);
     Cpu *cpu = bench.cpu;
     const uint32_t batch[] = {
-        SAMPLE_WRITE(0, 5, 17), SAMPLE_ACK(0), SAMPLE_WRITE(1, 0, CONS32_SOUND_RAM_BYTES - 1),
+        SAMPLE_WRITE(0, 5, 17), SAMPLE_ACK(0), SAMPLE_WRITE(1, 0, AEVUM_SOUND_RAM_BYTES - 1),
         SAMPLE_WRITE(1, 1, 2), SAMPLE_WRITE(1, 7, 1),
     };
     sound_write(bench.devices, SOUND_STATUS, 1);
@@ -136,7 +136,7 @@ static void stop_wins_on_target(void)
     while (cpu->exec.clocks < 99) {
         list_bench_step(&bench, NULL);
     }
-    cpu->bus = (BusState){.command = CONS32_BUS_WRITE, .address = LIST_CONTROL_BASE + 0x124,
+    cpu->bus = (BusState){.command = AEVUM_BUS_WRITE, .address = LIST_CONTROL_BASE + 0x124,
                           .data = 2, .lanes = 15, .purpose = BUS_OWN};
     list_bench_step(&bench, NULL);
     assert(cpu->list.channels[0].state == LIST_CANCELLED);
@@ -186,10 +186,10 @@ static void batched_machine_observes_clock_target(void)
     armed_batch(&bench);
     uint32_t clocks, retired;
     uint32_t budget = 499 - (uint32_t)cpu->exec.clocks;
-    cons32_machine_run(cpu, bench.ram, bench.rom, CONS32_RAM_BYTES, bench.devices,
+    aevum_machine_run(cpu, bench.ram, bench.rom, AEVUM_RAM_BYTES, bench.devices,
                        budget, 1, &clocks, &retired);
     assert(clocks == budget && sound_channel_read(bench.devices, 0, 5) != 17);
-    cons32_machine_run(cpu, bench.ram, bench.rom, CONS32_RAM_BYTES, bench.devices,
+    aevum_machine_run(cpu, bench.ram, bench.rom, AEVUM_RAM_BYTES, bench.devices,
                        1, 1, &clocks, &retired);
     assert(clocks == 1 && sound_channel_read(bench.devices, 0, 5) == 17);
     assert(cpu->list.channels[0].progress == 1);

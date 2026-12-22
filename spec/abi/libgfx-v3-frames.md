@@ -79,7 +79,7 @@ page, and they are always referenced together.
   is published. A batch whose run is used up is flushed, and a request that no free side can hold
   waits one more frame, after which the whole megabyte is free: a full 1024 × 768 page fits.
 - The bitmap heap is larger than V1's 244 KiB of scratch, so every allocation that fits V1 fits
-  V2. A program near V1's limit may get `CONS32_DEVICE_NO_SPACE` on V1 only.
+  V2. A program near V1's limit may get `AEVUM_DEVICE_NO_SPACE` on V1 only.
 
 ## The working set
 
@@ -155,7 +155,7 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
 A session commits in one span with interrupts off (*ruling F3*). The span is bounded: its work was
 prepared in the session's disarmed part before the span began.
 
-1. If the commit state is VALIDATING or PENDING, leave the span and wait or return `CONS32_DEVICE_BUSY`.
+1. If the commit state is VALIDATING or PENDING, leave the span and wait or return `AEVUM_DEVICE_BUSY`.
 2. Write 3 to GFX_CONTROL (STOP and ONCE) before reading FRAME_COMMIT so a blank cannot
    start a frame between this read and COMMIT. For each armed part whose stamp `s` has
    `(FRAME_COMMIT − s) mod 2^32` below 2^31, the frame that ran it has started. Disarm its
@@ -170,7 +170,7 @@ After the span the session waits for the copy window to end, 5,120 edges.
 - **PENDING.** In a second span the session reads the commit state again and, if it is still
   PENDING, writes 2 to GFX_CONTROL. This permits dispatch on the first eligible edge.
   ONCE sets STOP at dispatch.
-- **REFUSED.** The session disarms its own gate and reports `CONS32_DEVICE_IO`. Each part is
+- **REFUSED.** The session disarms its own gate and reports `AEVUM_DEVICE_IO`. Each part is
   kept within half of the command and cost caps, so two parts together cannot be refused for
   their size, and a refusal is a library fault.
 
@@ -206,7 +206,7 @@ yield and retry. Polls and interrupt-disabled callers never sleep.
 `gfx_open` disarms the opener's own gate after its release. A session sees a release that was not
 its own in GFX_CONTROL: its commits set ONCE, the device keeps it, and only GRAPHICS_RELEASE
 clears it. With ONCE clear, or RASTER or MODE changed from the session's values, the session's
-drawing, flushing and presenting calls return `CONS32_DEVICE_CONFLICT` (*ruling F11*).
+drawing, flushing and presenting calls return `AEVUM_DEVICE_CONFLICT` (*ruling F11*).
 
 ## Uploads
 
@@ -217,9 +217,9 @@ drawing, flushing and presenting calls return `CONS32_DEVICE_CONFLICT` (*ruling 
   pending set's, or the active set's while the device is not stopped, so it ends when a frame
   starts that does not name the pages, and at the latest when the frame in flight is published.
   A stopped, idle device that still reports a lock is a library fault. Under a list that runs
-  freely, with neither STOP nor ONCE in GFX_CONTROL, it returns `CONS32_GFX_REFUSED` instead;
+  freely, with neither STOP nor ONCE in GFX_CONTROL, it returns `AEVUM_GFX_REFUSED` instead;
   only LIBG2's [raw list mode](libg2-v1.md#raw-list-mode) commits such a list. Result 3 is a library fault and returns
-  `CONS32_DEVICE_IO`.
+  `AEVUM_DEVICE_IO`.
 - **The source.** A chunk's words are stored from where they lie in RAM when they are
   word-aligned and outside the data-stack homes, which a block store may not read. Other bytes
   are first moved into the driver's 1,024-byte chunk buffer.
@@ -236,7 +236,7 @@ drawing, flushing and presenting calls return `CONS32_DEVICE_CONFLICT` (*ruling 
   With too few left, the driver
   commits a frame whose scene part holds only the `COPY`s of the entries that wait, without the
   scene flip, and waits for its publication, or with interrupts off returns
-  `CONS32_DEVICE_BUSY` once it is committed, with no entry of that call staged or placed.
+  `AEVUM_DEVICE_BUSY` once it is committed, with no entry of that call staged or placed.
   The `COPY`s take scene transfer descriptors, as the loads do: the plan counts both, and a
   submit whose loads do not fit beside the staged entries commits them first, in a frame with
   the loads that do fit ([the plan](#the-plan)).
@@ -354,11 +354,11 @@ of these that works.
 3. **Refused.** A group of one item that does not fit, a plan whose groups have more than 26
    extents between them, where a run that wraps is two, a scene part that would pass word 1,022,
    decode more than 2,048 commands or cost more than half of `FRAME_COST_MAX` returns
-   `CONS32_DEVICE_NO_SPACE`. Nothing is drawn and the batch keeps its other drawing.
+   `AEVUM_DEVICE_NO_SPACE`. Nothing is drawn and the batch keeps its other drawing.
 
 **A frame that only loads or places** is committed by `gfx_scene_submit`, which waits for its
 publication before it goes on. With interrupts off it cannot wait: it commits that frame and
-returns `CONS32_DEVICE_BUSY`, and the submit after the frame's publication goes on from there,
+returns `AEVUM_DEVICE_BUSY`, and the submit after the frame's publication goes on from there,
 so every retry makes progress (*ruling F19*). The frame carries the batch's drawing, as a
 scene's frame does.
 
@@ -420,7 +420,7 @@ A committed scene-domain list is compiled into row tables, which replace the V1 
 ## Building the owner part
 
 - **The raster** is slot 1, display role 1, the size and stride of the session's mode. Handle
-  `CONS32_GFX_RASTER` means this surface.
+  `AEVUM_GFX_RASTER` means this surface.
 - **The clip.** A rectangle the library has already clipped to the session clip, which is every
   fill, outline piece and band span, is issued as its clipped box on slot 1 (*ruling F10*). A
   call whose clipping the device must do, a line or an expand under a clip that is not the whole
@@ -436,7 +436,7 @@ A committed scene-domain list is compiled into row tables, which replace the V1 
   after another. LIBGFX coordinates are themselves signed 16-bit values, so this arises only
   under a clip whose left or top edge is not 0.
 - **Blits** carry the box that the shared code clipped to both surfaces and the session clip, on
-  slot 1 or a bitmap's surface, as fills do. `CONS32_GFX_RASTER` as a source is slot 1 too: the
+  slot 1 or a bitmap's surface, as fills do. `AEVUM_GFX_RASTER` as a source is slot 1 too: the
   draw page.
 - **An expand's source** is the bitmap as a 1 bpp surface: its base and stride, and
   `min(8 × width, 4,096)` pixels a row, the widest a surface may be.
@@ -494,7 +494,7 @@ the lease inside its commit span, as v2 tests it inside every scene call.
   restores the previous SCENE_SIZE. Even a raster-only publication latches the size of a
   valid scene pair.
 - The owner's `gfx_open` and `gfx_close` write GRAPHICS_RELEASE, which discards a commit that
-  has not started. A lessee waiting on that commit sees `CONS32_DEVICE_CONFLICT` while ONCE
+  has not started. A lessee waiting on that commit sees `AEVUM_DEVICE_CONFLICT` while ONCE
   is clear. The owner's open rebinds just its own part. The lessee's scene part stays armed
   with its original stamp and runs with the next commit.
 
@@ -520,7 +520,7 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 | F16 | At most sixteen odd map entries are staged. One more commits a frame that only places them, and so do a submit that needs their transfer descriptors for its loads and the close of the session. Task 8 ruling, accepted by the owner 2026-12-11 |
 | F17 | A scene is resident when its needs fit TRAM laid out from nothing. The driver evicts by least recent use among eligible extents (only those in reach of a sprite when making room for its tiles), and lays TRAM out anew when the extents that stay leave a need no room. More separate sprite runs than the 48 listed needs are joined, not refused. Task 9 ruling, accepted by the owner 2026-12-11 |
 | F18 | A streamed group has TRAM to itself while it draws. Staged map entries that leave its loads too few transfers are placed by a frame of their own first. Task 9 ruling, accepted by the owner 2026-12-11. Its first form, in which every band loaded every group whole and the frame left nothing resident, is replaced by F20 |
-| F19 | Loads beyond a part's 26 transfers go into frames that only load, each published before the next is planned. With interrupts off the submit commits such a frame, or the frame that places staged entries, and returns `CONS32_DEVICE_BUSY`; so does a `gfx_map_upload` that finds its sixteen places taken. Task 9 ruling, accepted by the owner 2026-12-11 |
+| F19 | Loads beyond a part's 26 transfers go into frames that only load, each published before the next is planned. With interrupts off the submit commits such a frame, or the frame that places staged entries, and returns `AEVUM_DEVICE_BUSY`; so does a `gfx_map_upload` that finds its sixteen places taken. Task 9 ruling, accepted by the owner 2026-12-11 |
 | F20 | A streamed frame loads in each band only the rows that another group left with other bytes, and loads the rest once, before the bands. The rows loaded once are resident after the frame, entered in the residency table once it is emptied, so the next streamed frame does not load them again; they are forgotten only as the table's other entries are, of which `gfx2_residency_reset` is still the one call that forgets all. A plan whose ranges need more than 26 transfers falls back to F18's first form. Task 9P ruling, accepted by the owner 2026-12-11 |
 
 <!--

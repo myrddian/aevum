@@ -8,8 +8,8 @@ package videobench
 
 import "core:fmt"
 import "core:time"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 GLYPH_CONTROL :: 0x0f0
 GLYPH_COLUMNS :: 128
@@ -30,7 +30,7 @@ bench_glyph :: proc(iterations: int) -> bool {
 glyph_compose_median :: proc(iterations: int, plane: bool) -> (time.Duration, bool) {
 	system: machine.Machine
 	if !machine.init(&system) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return 0, false
 	}
 	defer machine.destroy(&system)

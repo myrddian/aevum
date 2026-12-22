@@ -22,7 +22,7 @@ module io_machine_test;
 	wire [12:0] a;
 	wire [1:0] ba;
 	tri [15:0] dq;
-	cons32_machine #(.LEGACY_LISTS(1), .RAM_BITS(24), .SOUND_BITS(15), .ROM_BITS(17)) machine (.*, .SDRAM_CLK(clk),
+	aevum_machine #(.LEGACY_LISTS(1), .RAM_BITS(24), .SOUND_BITS(15), .ROM_BITS(17)) machine (.*, .SDRAM_CLK(clk),
 		.SDRAM_nCS(cs_n), .SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n),
 		.SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.CHIP(0), .RAM_BITS(25)) chip0 (.*);

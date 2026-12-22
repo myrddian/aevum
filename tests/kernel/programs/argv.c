@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* Prints its arguments on one line, `ARGV <argc>` and then each argument after a space, and
  * returns a hash of argc and every argument, each with its NUL, so the load tests can check
@@ -22,7 +22,7 @@
 #ifdef ARGV_QUIET
 #define SHOW(...)
 #else
-#define SHOW(...) cons32_print(__VA_ARGS__)
+#define SHOW(...) aevum_print(__VA_ARGS__)
 #endif
 
 static uint32_t mix(uint32_t hash, const char *s)

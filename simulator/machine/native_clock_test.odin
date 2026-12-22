@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 CLOCK_ORIGINAL_STACK :: 0x00f00000
 CLOCK_ALTERNATE_STACK :: 0x00f10000
@@ -58,7 +58,7 @@ advance_to_clock_sample :: proc(system: ^Machine) -> bool {
 	// PASS_M A15 CTX -> TOS PUSH NATIVE is the retiring word of RDCTX 15.
 	CLOCK_LO_WORD :: 0x40000207FA104000
 	for _ in 0..<300 {
-		if cpu.cons32_cpu_observe(system.cpu_state, .Instruction) == CLOCK_LO_WORD {
+		if cpu.aevum_cpu_observe(system.cpu_state, .Instruction) == CLOCK_LO_WORD {
 			return true
 		}
 		clock_edge(system, nil)
@@ -94,8 +94,8 @@ v5_1_clock_wrap_irq_and_snapshot_replay :: proc(t: ^testing.T) {
 	}
 
 	// Timer expiry on the sample edge reaches the CPU on the next edge.
-	testing.expect_value(t, cpu.cons32_devices_bus(&system.devices[0], .Write, IRQ_ENABLE, 1, 0xf), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(&system.devices[0], .Write, TIMER0_PERIOD, 1, 0xf), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(&system.devices[0], .Write, IRQ_ENABLE, 1, 0xf), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(&system.devices[0], .Write, TIMER0_PERIOD, 1, 0xf), cpu.BUS_READY)
 	testing.expect_value(t, clock_edge(&system, nil), cpu.Event.Retired)
 	captured := inspect(&system)
 	testing.expect_value(t, captured.clocks, u64(0x0000000800000000))

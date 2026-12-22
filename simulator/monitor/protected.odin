@@ -7,9 +7,9 @@
 package monitor
 
 import "core:fmt"
-import "cons32:microcode"
-import "cons32:simulator/machine"
-import cpu "cons32:simulator/bindings"
+import "aevum:microcode"
+import "aevum:simulator/machine"
+import cpu "aevum:simulator/bindings"
 
 // --native GUEST --mmu HANDLERS runs a guest on the protected profile one edge at a time and
 // reports each privilege change in the lines of the RTL bench (fpga/test/compact/test.sh --mmu):
@@ -53,13 +53,13 @@ load_protected :: proc(system: ^machine.Machine, options: Options) -> bool {
 		return false
 	}
 	if _, parsed := microcode.read_image(handlers[:count], true); !parsed {
-		fmt.eprintfln("%s: invalid CONS-32 image size or header", options.mmu_handlers)
+		fmt.eprintfln("%s: invalid AEVUM image size or header", options.mmu_handlers)
 		return false
 	}
 	if !load_native_file(system, options.native_program, handlers[:count]) {
 		return false
 	}
-	fmt.printfln("CONS-32 native program %s, protected with %s", options.native_program, options.mmu_handlers)
+	fmt.printfln("AEVUM native program %s, protected with %s", options.native_program, options.mmu_handlers)
 	return true
 }
 
@@ -71,7 +71,7 @@ run_protected :: proc(system: ^machine.Machine, options: Options) -> machine.Sta
 		if event == .Idle {
 			break
 		}
-		if user := cpu.cons32_cpu_observe(system.cpu_state, .User_Mode) != 0; user != run.user {
+		if user := cpu.aevum_cpu_observe(system.cpu_state, .User_Mode) != 0; user != run.user {
 			report_privilege(system, &run, user)
 		}
 		if event == .Trapped {

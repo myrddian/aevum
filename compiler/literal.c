@@ -10,7 +10,7 @@
 
 /*
  * Values of integer constants (C99 6.4.4.1), character constants (6.4.4.4) and string literals
- * (6.4.5). CONS-32 has no 64-bit integers or floating point, so ll suffixes and floating
+ * (6.4.5). AEVUM has no 64-bit integers or floating point, so ll suffixes and floating
  * constants are rejected here. char is signed, so '\xff' is -1.
  */
 

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_GRAPHICS_LOCKS_H
-#define CONS32_KERNEL_GRAPHICS_LOCKS_H
+#ifndef AEVUM_KERNEL_GRAPHICS_LOCKS_H
+#define AEVUM_KERNEL_GRAPHICS_LOCKS_H
 
 /* The graphics page tracker and device LOST (spec/abi/kernel-v15.md, ADR 0070
  * decisions 3 to 5). The tracker keeps, for every set committed through it by any task, the

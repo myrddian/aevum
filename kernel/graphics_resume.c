@@ -11,7 +11,7 @@
 #include "seq_internal.h"
 #include "vcon.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* GraphicsResume (spec/abi/kernel-v6.md#graphicsresume): the lender gives a held borrower back
  * everything the hold saved and lends it the screen again. The copies run in the caller's time,
@@ -55,7 +55,7 @@ static void resume_failed(void)
     lend_restore_lender();
     if (gfx_device_v2) {
         gfx_device_zero_set();
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+        *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
         graphics_epoch_bump();
     }
 }
@@ -98,8 +98,8 @@ static int32_t resume_v2(GraphicsHold *h)
     gfx_device_zero_set();
     kernel_lock();
     graphics_release(&h->display);
-    CONS32_PALETTE[0] = 0;
-    CONS32_SCENE_PALETTE[0] = 0;
+    AEVUM_PALETTE[0] = 0;
+    AEVUM_SCENE_PALETTE[0] = 0;
     kernel_unlock();
     if (!kernel_bind_frame(h->display.raster)) {
         h->refused = 1;

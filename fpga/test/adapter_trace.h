@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#ifndef CONS32_ADAPTER_TRACE_H
-#define CONS32_ADAPTER_TRACE_H
+#ifndef AEVUM_ADAPTER_TRACE_H
+#define AEVUM_ADAPTER_TRACE_H
 
 /* The trace of the C model's I/O adapter that fpga/test/adapter_test.sv replays (adapter_trace.c).
  * Each helper performs its edges on the model and prints the matching trace lines. */
 
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 #include <stdbool.h>
 

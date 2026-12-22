@@ -25,7 +25,7 @@ static uint8_t *busy_machine(void)
     assert(gfx2_commit(state) == 0);
     gfx2_run_frame(state);
     assert(gfx2_frame_state(state) == 1);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, 1);
     assert(gfx2_commit_state(state) == 1);
     return state;
@@ -37,8 +37,8 @@ static void every_call(const uint8_t *state)
     static const uint32_t codes[] = {0, 8, 9, 10, 11, 12, 13, 14, 0xffffffff};
     for (uint32_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
         (void)timeline_all(state, codes[i], words, summary);
-        (void)cons32_gfx_timeline(state, codes[i], 3, words, 2, summary);
-        (void)cons32_gfx_timeline(state, codes[i], 0, NULL, 0, summary);
+        (void)aevum_gfx_timeline(state, codes[i], 3, words, 2, summary);
+        (void)aevum_gfx_timeline(state, codes[i], 0, NULL, 0, summary);
     }
     Gfx2TimelineEvent found;
     for (uint32_t ordinal = 0; ordinal < 30; ordinal++) {
@@ -68,7 +68,7 @@ static void run_batched(uint8_t *state, uint32_t edges)
         uint32_t quiet = device_quiet_edges(state);
         quiet = quiet < edges - 1 ? quiet : edges - 1;
         device_advance_quiet(state, quiet);
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
         edges -= quiet + 1;
     }
 }
@@ -90,8 +90,8 @@ static void timeline_batched_equals_stepwise(void)
 {
     timeline_list_e(&set, false);
     uint8_t *stepped = timeline_machine(&set);
-    assert(gfx2_write(stepped, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
-    assert(gfx2_write(stepped, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(stepped, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
+    assert(gfx2_write(stepped, GFX2_PAGE + 0x304, 2) == AEVUM_BUS_READY);
     uint8_t *batched = malloc(GFX2_MIN_BYTES);
     assert(batched != NULL);
     memcpy(batched, stepped, GFX2_MIN_BYTES);

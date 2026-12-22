@@ -1,6 +1,6 @@
 # OVERTONE
 
-An eight-voice instrument and original four-bar study for CONS-32 DSP revision 2.
+An eight-voice instrument and original four-bar study for ÆVUM DSP revision 2.
 It opens on Glass at 100 BPM. The same phrase repeats every 9.6 seconds so
 you can compare the six lead sounds at the same pitch and tempo.
 
@@ -23,9 +23,9 @@ Run `make demo-overtone` to boot directly into the instrument in the
 simulator. The direct-boot disk is `build/overtone-demo.img`.
 
 For the original PP64 MiSTer bundle, copy the contents of the bundle's `sd` folder to the SD card root.
-Keep the existing `_Computer/CONS32_PP64.rbf` if it matches the supplied
+Keep the existing `_Computer/AEVUM_PP64.rbf` if it matches the supplied
 checksum. The launcher and disks have separate Overtone names. Select
-**CONS32-Overtone** for continuous play or **CONS32-Overtone-Shell** for a prompt.
+**AEVUM-Overtone** for continuous play or **AEVUM-Overtone-Shell** for a prompt.
 Quitting the direct boot session restarts it. Quitting from the shell returns
 to the prompt and restores the factory synth.
 Use the matching 71b core and kernel for newly built ISA v7 images.
@@ -74,7 +74,7 @@ plus eight handoff clocks. That leaves 120 of 1,280 clocks per sample.
 
 Run `make test-overtone` to exercise both disks, stereo output levels,
 the tour and its wraparound, keyboard, release, controls and shutdown.
-Run `build/cons32-dsp profile build/OVER.DSP` to check the schedule.
+Run `build/aevum-dsp profile build/OVER.DSP` to check the schedule.
 
 The MiSTer bundle includes two stereo recordings of the emulator's audio
 output. **Overtone.wav** plays all six presets and the release tail.

@@ -6,7 +6,7 @@
 
 #include "media.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 static void print_items(Parser *p)
@@ -19,7 +19,7 @@ static void print_items(Parser *p)
             if (p->error) {
                 break;
             }
-            cons32_puts(text);
+            aevum_puts(text);
         } else {
             int value = expression(p);
             if (p->error) {
@@ -29,7 +29,7 @@ static void print_items(Parser *p)
         }
         printed = true;
         if (take(p, ',')) {
-            cons32_putc(' ');
+            aevum_putc(' ');
         } else if (!take(p, ';')) {
             finished(p);
             break;
@@ -39,7 +39,7 @@ static void print_items(Parser *p)
         }
     }
     if (printed || !p->error) {
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
 }
 
@@ -51,7 +51,7 @@ static void input(Parser *p)
         return;
     }
     char line[MAX_INPUT + 1];
-    cons32_puts("? ");
+    aevum_puts("? ");
     const char *error = NULL;
     if (!read_line(line, &error)) {
         fail(p, "End of input");

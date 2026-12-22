@@ -7,8 +7,8 @@
 package debugview
 
 import "base:runtime"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 // The one interface the debugger's panels and the desktop use to read and drive the machine
 // (archive/adr/0014-host-debugger.md). It wraps the machine package's debugging procedures, the ones

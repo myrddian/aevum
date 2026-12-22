@@ -13,7 +13,7 @@
 // instructions, and the halt check requires balanced stacks, so every IRET left both stacks as
 // the interrupt found them.
 //   result = ticks = 30 = 0x1E, or 0xBAD when fewer than 5 ticks arrived during the work
-#include <cons32.h>
+#include <aevum.h>
 
 static volatile int ticks;
 
@@ -30,15 +30,15 @@ int main(void)
     int sum;
 
     __builtin_setivec(tick);
-    *CONS32_TIMER_PERIOD(0) = 1500;
-    *CONS32_IRQ_ENABLE = 1;
+    *AEVUM_TIMER_PERIOD(0) = 1500;
+    *AEVUM_IRQ_ENABLE = 1;
     __builtin_ei();
     sum = fib(15);
     during = ticks;
     while (ticks < 30) {
     }
     __builtin_di();
-    *CONS32_IRQ_ENABLE = 0;
+    *AEVUM_IRQ_ENABLE = 0;
     if (during < 5 || sum != 610) {
         return 0xBAD;
     }
@@ -49,14 +49,14 @@ void __interrupt tick(void)
 {
     int scratch[2];
 
-    *CONS32_IRQ_ACK = 1;
+    *AEVUM_IRQ_ACK = 1;
     scratch[0] = ticks;
     scratch[1] = scratch[0] + 1;
     ticks = scratch[1];
     if (ticks < 30) {
         return;
     }
-    *CONS32_TIMER_PERIOD(0) = 0;
+    *AEVUM_TIMER_PERIOD(0) = 0;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

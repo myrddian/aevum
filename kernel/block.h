@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_BLOCK_H
-#define CONS32_KERNEL_BLOCK_H
+#ifndef AEVUM_KERNEL_BLOCK_H
+#define AEVUM_KERNEL_BLOCK_H
 
 /* The kernel's arch layer for the word block operations, MOVEW and FILLW (ADR 0029,
  * spec/isa/native-v6.md#block-progress-and-faults): the console code (vcon_block.c) reaches them
- * through these, as programs reach the rectangle operations through cons32_block.h. The kernel's
+ * through these, as programs reach the rectangle operations through aevum_block.h. The kernel's
  * memcpy, memmove and memset are the C library's profile build (compiler/runtime/profile), which
  * is the library's own arch layer under ruling R9 of ADR 0029 and names the builtins itself. Each takes a
  * count of words and returns the words still outstanding after a flagged device refusal, 0 when
@@ -23,7 +23,7 @@
 
 /* Macros, not functions: the kernel's objects are compiled one at a time, so a static inline
  * function would cost a call on the console's hottest paths. */
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define kernel_move_words(to, from, n) __builtin_movew((to), (from), (n))
 #define kernel_fill_words(to, value, n) __builtin_fillw((to), (value), (n))
 #else

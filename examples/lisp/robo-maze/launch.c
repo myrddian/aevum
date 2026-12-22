@@ -10,8 +10,8 @@
 #include "intro.h"
 #include "music.h"
 
-#include <cons32.h>
-#include <cons32_compact.h>
+#include <aevum.h>
+#include <aevum_compact.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -93,7 +93,7 @@ static void workshop(void)
 int main(void)
 {
     KTaskInfo entry;
-    if ((*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES) &&
+    if ((*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES) &&
         TaskInfo(TaskId(), &entry) == 0 && entry.priority == TASK_INTERACTIVE) {
         int result = rm_audio_run(workshop);
         if (result >= 0) {

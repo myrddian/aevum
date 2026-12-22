@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_LIST_TEST_H
-#define CONS32_GFX2_LIST_TEST_H
+#ifndef AEVUM_GFX2_LIST_TEST_H
+#define AEVUM_GFX2_LIST_TEST_H
 
 #include "gfx2_test.h"
 
@@ -17,13 +17,13 @@ static inline void gfx2_bank_put(uint8_t *state, uint32_t address, uint32_t valu
     /* Validation fixtures that stage several independent lists on a stopped
      * machine must explicitly release each accepted list before editing. */
     if (gfx2_commit_state(state) == 2 && (gfx2_reg(state, 0x304) & 1)) {
-        assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
+        assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == AEVUM_BUS_READY);
     }
     uint64_t reply = 0;
     for (uint32_t waited = 0; waited < 4 && reply == 0; waited++) {
-        reply = cons32_video_bus(state, CONS32_BUS_WRITE, address, value, 15, waited);
+        reply = aevum_video_bus(state, AEVUM_BUS_WRITE, address, value, 15, waited);
     }
-    assert(reply == CONS32_BUS_READY);
+    assert(reply == AEVUM_BUS_READY);
 }
 
 static inline void gfx2_put_list(uint8_t *state, uint32_t index, uint32_t word)
@@ -39,7 +39,7 @@ static inline void gfx2_put_slot(uint8_t *state, uint32_t slot, uint32_t word, u
 /* Writes COMMIT on an edge, runs that edge and the whole copy window, and returns COMMIT_RESULT. */
 static inline uint32_t gfx2_commit(uint8_t *state)
 {
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, 1 + GFX2_COPY_EDGES);
     return gfx2_reg(state, 0x314);
 }
@@ -47,7 +47,7 @@ static inline uint32_t gfx2_commit(uint8_t *state)
 /* Sets ONCE, clears STOP and runs to dispatch. */
 static inline void gfx2_run_frame(uint8_t *state)
 {
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_commit_state(state) == 2 ? 1 : gfx2_edges_to_vblank(state));
 }
 

@@ -127,7 +127,7 @@ uint32_t heap_pair_pages(const Task *program, uint32_t base)
     }
     for (i = 0; i < TASK_RUNS; i++) {
         if (runs[i].base == (base | RUN_TAKEN)) {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
             if (disk_file_run_pinned(base)) {
                 return 0;
             }
@@ -138,7 +138,7 @@ uint32_t heap_pair_pages(const Task *program, uint32_t base)
     return 0;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* The pin belongs to the physical run, so the existing file-thread handoff can move its row. */
 uint32_t heap_file_run(const Task *program, uint32_t address, uint32_t bytes)
 {
@@ -167,7 +167,7 @@ static bool run_give(Task *task, uint32_t base)
     if (base == 0 || base % PAGE_SIZE != 0) {
         return false;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (disk_file_run_pinned(base)) {
         return false;
     }

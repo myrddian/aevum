@@ -47,11 +47,11 @@ main :: proc() {
 		fmt.print(strings.to_string(out))
 	case .Usage:
 		fmt.eprintln("Usage:")
-		fmt.eprintln("  cons32-disk IMAGE format | ls [-l] PATH | mkdir PATH | rm PATH | rename FROM TO | upgrade")
-		fmt.eprintln("  cons32-disk IMAGE put|write|append HOSTFILE PATH | get PATH HOSTFILE")
+		fmt.eprintln("  aevum-disk IMAGE format | ls [-l] PATH | mkdir PATH | rm PATH | rename FROM TO | upgrade")
+		fmt.eprintln("  aevum-disk IMAGE put|write|append HOSTFILE PATH | get PATH HOSTFILE")
 		os.exit(2)
 	case .Error:
-		fmt.eprintfln("cons32-disk: %s", message)
+		fmt.eprintfln("aevum-disk: %s", message)
 		os.exit(1)
 	}
 }
@@ -118,7 +118,7 @@ prepare :: proc(image, word: string) -> (work: Disk, failure: Failure, message: 
 	}
 	if original.version != VERSION_3 {
 		return {}, .Error, fmt.tprintf(
-			"%s: a FAT v%d image: run cons32-disk %s upgrade to convert it to v3",
+			"%s: a FAT v%d image: run aevum-disk %s upgrade to convert it to v3",
 			image,
 			original.version,
 			image,

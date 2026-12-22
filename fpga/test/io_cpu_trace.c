@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "cpu_image.h"
 #include "cpu_state.h"
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include <assert.h>
 #include <stdlib.h>
 
-static uint8_t devices[CONS32_DEVICE_BYTES], ram[CONS32_RAM_BYTES], rom[CONS32_ROM_BYTES];
+static uint8_t devices[AEVUM_DEVICE_BYTES], ram[AEVUM_RAM_BYTES], rom[AEVUM_ROM_BYTES];
 
 static void load_guest(const char *path)
 {
@@ -21,35 +21,35 @@ static void load_guest(const char *path)
 static void reply_to_disk(void)
 {
     uint32_t lba, tag;
-    uint8_t sector[CONS32_SECTOR_BYTES];
-    uint32_t command = cons32_disk_request(devices, &lba, &tag, NULL);
+    uint8_t sector[AEVUM_SECTOR_BYTES];
+    uint32_t command = aevum_disk_request(devices, &lba, &tag, NULL);
     assert(command == 1 && lba == 7);
     for (unsigned i = 0; i < sizeof(sector) / 2; i++) {
         sector[2*i] = (uint8_t)i;
         sector[2*i+1] = 0x41;
     }
-    assert(cons32_disk_reply(devices, command, lba, tag, 1, sector));
+    assert(aevum_disk_reply(devices, command, lba, tag, 1, sector));
 }
 
 int main(int argc, char **argv)
 {
     assert(argc == 3);
-    Cpu *cpu = calloc(1, cons32_cpu_size());
+    Cpu *cpu = calloc(1, aevum_cpu_size());
     assert(cpu);
-    cons32_cpu_init(cpu);
+    aevum_cpu_init(cpu);
     assert(load_image(cpu, argv[1]));
     cpu->list_bus.enabled = true;
     load_guest(argv[2]);
-    cons32_devices_reset(devices, sizeof(ram));
-    assert(cons32_disk_service(devices, CONS32_DISK_EXTERNAL));
+    aevum_devices_reset(devices, sizeof(ram));
+    assert(aevum_disk_service(devices, AEVUM_DISK_EXTERNAL));
     uint32_t stereo = 0, previous = 0;
     for (unsigned edge = 1; edge <= 500000; edge++) {
         uint32_t port[8];
-        if (edge == 16) assert(cons32_input_push(devices, 0x01010004));
+        if (edge == 16) assert(aevum_input_push(devices, 0x01010004));
         if (edge == 1258) reply_to_disk();
-        cons32_machine_step(cpu, ram, rom, sizeof(ram), devices, port);
+        aevum_machine_step(cpu, ram, rom, sizeof(ram), devices, port);
         int16_t pcm[2];
-        if (cons32_audio_read(devices, pcm, 1)) {
+        if (aevum_audio_read(devices, pcm, 1)) {
             stereo = previous;
             previous = (uint16_t)pcm[0] | (uint32_t)(uint16_t)pcm[1] << 16;
         }
@@ -60,9 +60,9 @@ int main(int argc, char **argv)
             printf(" %x %x %x", ch->state | ch->error << 8, ch->pc, ch->events);
         }
         putchar('\n');
-        if (cpu->exec.phase == CONS32_HALTED || cpu->exec.phase == CONS32_FAULTED) break;
+        if (cpu->exec.phase == AEVUM_HALTED || cpu->exec.phase == AEVUM_FAULTED) break;
     }
-    assert(cpu->exec.phase == CONS32_HALTED && le_read(ram + 0x6000) == 0x600dcafe);
+    assert(cpu->exec.phase == AEVUM_HALTED && le_read(ram + 0x6000) == 0x600dcafe);
     fprintf(stderr, "C native I/O guest halted on edge %llu\n", (unsigned long long)cpu->exec.clocks);
     free(cpu);
     return ferror(stdout);

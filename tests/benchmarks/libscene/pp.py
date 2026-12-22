@@ -22,8 +22,8 @@ def capture(directory):
     cfg.write_text("SESSION=/BIN/SC2\n")
     for op, source, dest in (("put", "build/scene2-bench", "/BIN/SC2"),
                              ("write", cfg, "/SYS/BOOT.CFG")):
-        subprocess.run(["build/cons32-disk", disk, op, source, dest], check=True)
-    result = subprocess.run(["build/cons32-monitor", "--native", "build/kernel.c32n",
+        subprocess.run(["build/aevum-disk", disk, op, source, dest], check=True)
+    result = subprocess.run(["build/aevum-monitor", "--native", "build/kernel.c32n",
                              "--graphics", "emulator_2", "--disk", disk, "--disk-volatile",
                              "--vblanks", "180", "--gfx-profile", TRACE],
                             check=True, text=True, stdout=subprocess.PIPE)

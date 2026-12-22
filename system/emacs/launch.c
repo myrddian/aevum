@@ -7,7 +7,7 @@
 #include "condition.h"
 #include "module.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -29,11 +29,11 @@ int main(void)
     const char variable[] = "*EM-INITIAL-FILE*";
     char **argv = TaskArgv(&argc);
     if (argc > 2) {
-        cons32_puts("usage: emacs [FILE]\n");
+        aevum_puts("usage: emacs [FILE]\n");
         return 1;
     }
     if (!lisp_init(&world)) {
-        cons32_puts("EMACS: cannot allocate Lisp arenas\n");
+        aevum_puts("EMACS: cannot allocate Lisp arenas\n");
         return 1;
     }
     lisp_condition_start(&world);

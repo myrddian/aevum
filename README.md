@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 The system on it is its own: C and HolyC32 compiled on the machine, a live compiled Lisp, BASIC, Logo, editors, a sprite and music studio, a game studio and demos. People and agents share one running machine, because the simulator also speaks MCP.
 
-The project was called CONS-32 until December 2026. Tools, files and identifiers keep the `cons32` prefix until a scripted rename lands.
+The project was called CONS-32 until December 2026. The old name survives only in the on-disk marker of a protected kernel image.
 
 ![The ÆVUM 32: CPU, bus controller, memory, graphics, I/O adapter, sound and system devices](docs/diagrams/machine.svg)
 
@@ -47,7 +47,7 @@ These run on a throwaway copy of the disk. To keep your work, copy the disk once
 
 ```sh
 cp build/default.img my.img
-build/cons32-desktop --disk my.img --symbols build/kernel.o build/kernel.c32n
+build/aevum-desktop --disk my.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 To run on a MiSTer, see the [board guide](docs/hardware/mister.md#installing-on-a-mister).

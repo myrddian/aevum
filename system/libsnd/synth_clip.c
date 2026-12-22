@@ -8,7 +8,7 @@
 
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 #define CLIP_HANDLE_INDEX SND_CHANNELS
 #define SEQ_DONE_STATE 9u
@@ -73,27 +73,27 @@ static bool prepare_clip(const SndSynthClip *source, const SndEdge *origin)
     return snd_edge_compare(&clip.reconcile, origin) > 0;
 }
 
-Cons32DeviceStatus snd_synth_clip_at(const SndSynthClip *source, uint32_t priority,
+AevumDeviceStatus snd_synth_clip_at(const SndSynthClip *source, uint32_t priority,
                                      const SndEdge *origin, uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = snd_owner();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(source, sizeof(*source), 4) || !snd_buffer(origin, sizeof(*origin), 4) ||
         !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (clip.handle != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (clip.generation == SND_GEN_MAX) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     SndSynthClip input = *source;
     SndEdge start = *origin;
     if (!prepare_clip(&input, &start)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     clip.voice = input.voice;
     clip.origin = start;
@@ -103,20 +103,20 @@ Cons32DeviceStatus snd_synth_clip_at(const SndSynthClip *source, uint32_t priori
     clip.generation++;
     clip.handle = snd_handle(SND_HANDLE_EFFECT, CLIP_HANDLE_INDEX, clip.generation);
     *out = clip.handle;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_synth_clip_cancel(uint32_t handle)
+AevumDeviceStatus snd_synth_clip_cancel(uint32_t handle)
 {
-    Cons32DeviceStatus status = snd_owner();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = snd_owner();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (handle == 0 || handle != clip.handle) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     release_clip(true);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 bool snd_clip_due(SndEdge *out)
@@ -133,24 +133,24 @@ bool snd_clip_due(SndEdge *out)
     return true;
 }
 
-Cons32DeviceStatus snd_clip_refresh(bool cutoff)
+AevumDeviceStatus snd_clip_refresh(bool cutoff)
 {
     if (clip.job == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     SeqStatusInfo status;
     if (!snd_seq_status(clip.job, &status)) {
         release_clip(true);
-        return CONS32_DEVICE_REFUSED;
+        return AEVUM_DEVICE_REFUSED;
     }
     if (status.state >= SEQ_DONE_STATE) {
         /* PC precedes STATUS in the kernel's readout. A second terminal read is stable. */
         if (!snd_seq_status(clip.job, &status)) {
             release_clip(true);
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         }
     } else if (!cutoff) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     /* At cutoff every possible timed MOVE has already reached its service limit. */
     uint32_t prefix = status.pc / CLIP_TIMED_PAIRS;
@@ -161,14 +161,14 @@ Cons32DeviceStatus snd_clip_refresh(bool cutoff)
         clip.job = 0;
         clip.cursor = prefix;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_clip_service(void)
+AevumDeviceStatus snd_clip_service(void)
 {
     if (clip.lane == 0) {
-        Cons32DeviceStatus status = snd_voice_start(&clip.voice, clip.priority, &clip.lane);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = snd_voice_start(&clip.voice, clip.priority, &clip.lane);
+        if (status != AEVUM_DEVICE_OK) {
             release_clip(false);
             return status;
         }
@@ -178,16 +178,16 @@ Cons32DeviceStatus snd_clip_service(void)
         return snd_clip_refresh(true);
     } else {
         const SndClipWrite *write = &clip.writes[clip.cursor++];
-        uint32_t base = (uint32_t)CONS32_VOICE_FREQ(clip.lane & 63u);
+        uint32_t base = (uint32_t)AEVUM_VOICE_FREQ(clip.lane & 63u);
         *(__device uint32_t *)(base + write->reg) = write->value;
         if (clip.cursor == clip.count) {
             release_clip(false);
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 uint32_t snd_synth_clip_seq_job(void)
 {
     return clip.job;
@@ -200,7 +200,7 @@ bool snd_clip_wait_terminal(const SndEdge *deadline, const SndEdge *distance)
     }
     /* A clip error can make fallback work due before any current sound deadline. */
     SndEdge first;
-    if (snd_next_deadline(&first) != CONS32_DEVICE_OK || snd_edge_compare(deadline, &first) != 0) {
+    if (snd_next_deadline(&first) != AEVUM_DEVICE_OK || snd_edge_compare(deadline, &first) != 0) {
         return false;
     }
     /* SeqWait uses 10 ms scheduler ticks. Leave at least one tick for the exact edge wait. */

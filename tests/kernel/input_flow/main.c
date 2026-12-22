@@ -103,7 +103,7 @@ static bool in_order(void)
             return false;
         }
     }
-    return !EventAvail() && (*CONS32_IRQ_ENABLE & IRQ_INPUT) != 0;
+    return !EventAvail() && (*AEVUM_IRQ_ENABLE & IRQ_INPUT) != 0;
 }
 
 static void busy(void)
@@ -151,7 +151,7 @@ static void rescue(void)
     }
     push_list(FIFO_EVENTS);
     TaskYield();
-    check(*CONS32_INPUT_COUNT == 0, 8);
+    check(*AEVUM_INPUT_COUNT == 0, 8);
     TaskSleep(30);
     check(vcon_shown() == VCON_SYSTEM, 9);
     ConFree(other);

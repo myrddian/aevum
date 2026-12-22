@@ -5,11 +5,11 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel interface v2
+# ÆVUM kernel interface v2
 
 Kernel interface v2 is [v1](kernel-v1.md) with the memory layout of [ADR 0016](../../archive/adr/0016-memory-layout.md): fixed things at the two ends of RAM and one page pool in the middle. Everything in v1 still applies, except where this file amends it: the crash record, the task table, the symbol table's entries, the errors and every call of the [core API](kernel-v1.md#core-api) keep their names and meanings. v2 adds the [page runs](#page-runs) calls and their error, and the read-only [disk](#disk) call. The kernel gives a program pages only: its heap, `malloc` and its friends, is the [C library](elf-v1.md#the-c-library)'s, linked into the program ([task heaps](#task-heaps)), and the [exports](#exports) are kernel calls only.
 
-The kernel is C, compiled by `cons32cc` into one relocatable [kernel object](elf-v1.md#the-kernel-object) for native ISA v4. The host loads a C32N v4 boot stage that carries it, and the boot stage places it below the stack slots at the top of RAM. Programs reach it only through [shims](#shims), as in v1.
+The kernel is C, compiled by `aevumcc` into one relocatable [kernel object](elf-v1.md#the-kernel-object) for native ISA v4. The host loads a C32N v4 boot stage that carries it, and the boot stage places it below the stack slots at the top of RAM. Programs reach it only through [shims](#shims), as in v1.
 
 ## Memory map
 
@@ -41,7 +41,7 @@ The boot stage clears the kernel's BSS and calls its `__cc_entry`, which calls `
 3. Give the allocator the system heap, from `__heap_start` to `__heap_end`.
 4. As in v1.
 5. Empty the page pool, then follow v1. The console banner shows the kernel release and build
-   as `CONS-32 kernel MAJOR.MINOR.PATCH+BUILD`. The kernel reports memory initialization, disk
+   as `AEVUM kernel MAJOR.MINOR.PATCH+BUILD`. The kernel reports memory initialization, disk
    mount and scheduler startup. The system heap is sized by the boot stage.
 
 Steps 6 to 8 are those of v1.
@@ -111,7 +111,7 @@ A task may hold up to 64 runs of the pool's pages: its heap's [first run](#task-
 
 ## Task heaps
 
-A task spawned with heap pages gets a first run of them from the kernel, as the heap of [v1](kernel-v1.md#task-heaps) was, and the kernel gives it nothing smaller than pages. `malloc`, `free`, `calloc` and `realloc` are the [C library](elf-v1.md#the-c-library)'s, linked into each program, and run a binary buddy allocator, the runtime's `cons32_buddy_` calls of `cons32.h`, in the program's own memory. The kernel keeps no allocator state for a task. The kernel's own tasks allocate from the system heap as in v1.
+A task spawned with heap pages gets a first run of them from the kernel, as the heap of [v1](kernel-v1.md#task-heaps) was, and the kernel gives it nothing smaller than pages. `malloc`, `free`, `calloc` and `realloc` are the [C library](elf-v1.md#the-c-library)'s, linked into each program, and run a binary buddy allocator, the runtime's `aevum_buddy_` calls of `aevum.h`, in the program's own memory. The kernel keeps no allocator state for a task. The kernel's own tasks allocate from the system heap as in v1.
 
 - **First run.** The kernel gives the task one run of its heap pages: those of `TaskSpawnFn`, 16 for 0, or those of a [program](#programs)'s heap request. A program's arguments are not in it. The library's start-up takes the whole run as its first arena.
 - **Arenas and roots.** Each run is an arena. It starts with a side table, whole pages of one byte for each 16-byte granule of the roots that follow it: the fewest pages that cover the rest of the run, so a 16-page arena has a 1-page table and a 1-page run is all table, its first request growing the heap. The rest is split into power-of-two roots, largest first, so an 816-page arena is a 48-page table, a 512-page root and then a 256-page root.
@@ -195,14 +195,14 @@ The exports are kernel calls only (*ruling*: the runtime exports were never part
 
 | Group | Exports |
 | --- | --- |
-| Console | `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts`, `cons32_set_attr` |
+| Console | `Print`, `aevum_print`, `aevum_vprint`, `aevum_putc`, `aevum_puts`, `aevum_set_attr` |
 | Core | v1's core calls in v1's order, `TaskSpawnFn` to `EventAvail` |
 | Page runs | `PagesTake`, `PagesGive` |
 | Disk | `DiskRead` ([disk](#disk)) |
 | Kernel v3 | `PagesTakeCode`, `PairArenaConfigure`, `TrapGuard`, `TrapTake` ([kernel v3](kernel-v3.md)) |
 | Program lock | `ProgramLock`, `ProgramUnlock` ([program lock](#program-lock)) |
 
-So `Print`'s shim is at `00002000`. The kernel exports no `__cc_libc_init`: every program object's [entry](elf-v1.md#entry) calls it, and the C library defines it. A program linked with `--nostdlib` that does not define it, or calls a library name it does not define, imports a name nobody exports, and `TaskRun` refuses it with -10 and names the symbol, as for any unresolved symbol ([programs](kernel-v1.md#programs)). When `__cc_libc_init` is among its imports, the console says instead that the program is not linked with the C library ([the C library](elf-v1.md#the-c-library)), the likely mistake of running a `cons32cc` object without LD.
+So `Print`'s shim is at `00002000`. The kernel exports no `__cc_libc_init`: every program object's [entry](elf-v1.md#entry) calls it, and the C library defines it. A program linked with `--nostdlib` that does not define it, or calls a library name it does not define, imports a name nobody exports, and `TaskRun` refuses it with -10 and names the symbol, as for any unresolved symbol ([programs](kernel-v1.md#programs)). When `__cc_libc_init` is among its imports, the console says instead that the program is not linked with the C library ([the C library](elf-v1.md#the-c-library)), the likely mistake of running a `aevumcc` object without LD.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

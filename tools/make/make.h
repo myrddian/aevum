@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MAKE_H
-#define CONS32_MAKE_H
+#ifndef AEVUM_MAKE_H
+#define AEVUM_MAKE_H
 
 #include "buffer.h"
 
@@ -15,7 +15,7 @@
  * make (spec/tools/make-v1.md). It reads a MAKEFILE of variables and rules, builds the requested
  * target's dependencies first and runs the commands of every out-of-date target. It is written
  * in the compiler's subset and reaches the host only through compiler/sys.h, so the same source
- * builds on the host and on CONS-32. Every error is fatal: make_fail reports it and exits 1.
+ * builds on the host and on AEVUM. Every error is fatal: make_fail reports it and exits 1.
  */
 
 /* The fixed limits (spec/tools/make-v1.md#limits). Exceeding one is an error. */

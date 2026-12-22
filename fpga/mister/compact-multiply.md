@@ -12,7 +12,7 @@ use the same encodings. The control store appends five handler words and
 assigns three formerly custom dispatch entries. Use the matching
 `native-stack-v6.c32u`. Earlier CPUs reject selectors 14 and 15.
 
-The [compact ALU](../processor/compact/cons32_alu.sv) uses one signed
+The [compact ALU](../processor/compact/aevum_alu.sv) uses one signed
 32 × 32 product with three fixed slices and the original 32-bit writeback.
 There is no product latch, second write port, new clock or private connection.
 `MUL` still returns bits 31 through 0. `MULH` returns bits 63 through 32.
@@ -22,7 +22,7 @@ high word on the stack in three clocks. All counts exclude fetch and stack
 memory waits. Interrupts observe the normal native boundary.
 
 The C builtins are `__builtin_mulh` and `__builtin_mulq16`. Defining
-`CONS32_WIDE_MUL` enables the high-half instruction in the affine product
+`AEVUM_WIDE_MUL` enables the high-half instruction in the affine product
 helper. The default remains compatible with earlier guest binaries.
 Neither the compiler nor the CPU changes division or variable shifts.
 
@@ -74,8 +74,8 @@ the combinational multiplier pins, run the following after compilation.
 ```
 
 Inspect `output_files/units.tsv`, `violations.tsv`, `isolation.tsv`,
-`sdram-pins.tsv`, `CONS32.fit.rpt` and the multicorner summary in
-`CONS32.sta.rpt`. The same four inputs and 50 outputs remain unconstrained
+`sdram-pins.tsv`, `AEVUM.fit.rpt` and the multicorner summary in
+`AEVUM.sta.rpt`. The same four inputs and 50 outputs remain unconstrained
 as in 61b, with no unconstrained clocks.
 
 `make test` and `sh fpga/test/test.sh` exercise the compiler, instruction

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# 0034 · Stack-resident locals in cons32cc
+# 0034 · Stack-resident locals in aevumcc
 
 **Status:** Accepted, implemented on branch codegen-stack-locals. This is phase 2 of
 [ADR 0033](0033-stack-exchange.md), which the owner asked for. It amends the
@@ -27,7 +27,7 @@ argument.
 
 ### 1. Where the pass runs
 
-`cons32cc` still generates each function with every local in a frame slot. At the end of the
+`aevumcc` still generates each function with every local in a frame slot. At the end of the
 function, the function's own instructions get the ordinary peephole pass. Then a new pass,
 `compiler/codegen_stack_locals.c` with `stack_locals_*.c`, rewrites them. The pass runs after
 the peephole pass, so the frame rules (`STL n; LDL n`, pure-operand order and the rest) have
@@ -156,7 +156,7 @@ Measured against main 204468f, each bench on its own. Guest clocks are exact.
 | `make bench-loader`, DUEL `elf_parse`, clocks | 7,316,947 | 5,194,300 | −29.0 % |
 | `make bench-loader`, boot to the first check, clocks | 17,308,083 | 10,886,985 | −37.1 % |
 | `make bench-console`, boot to the first phase, clocks | 13,628,355 | 8,779,204 | −35.6 % |
-| `make bench-console`, `cons32_putc`, clocks | 661 | 561 | −15.1 % |
+| `make bench-console`, `aevum_putc`, clocks | 661 | 561 | −15.1 % |
 | `make bench-console`, `ConPutAt`, clocks | 784 | 664 | −15.3 % |
 | Lisp REPL bench form, edges | 48,270,000 | 27,670,000 | −42.7 % |
 | `.text`: kernel.o / DUEL / LISP.o, bytes | 69,544 / 94,042 / 126,668 | 68,648 / 93,568 / 126,504 | −1.3 / −0.5 / −0.1 % |

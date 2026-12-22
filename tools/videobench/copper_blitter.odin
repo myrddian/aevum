@@ -8,8 +8,8 @@ package videobench
 
 import "core:fmt"
 import "core:time"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 COPPER_MOVES :: cpu.COPPER_BANK_BYTES / 8 - 1
 COPPER_RENDER_EDGES :: RENDER_EDGES + 2 * COPPER_MOVES + 1
@@ -101,7 +101,7 @@ measure_blit :: proc(system: ^machine.Machine, clock: ^u64) -> (time.Duration, b
 	devices := &system.devices[0]
 	flips, _ := machine.video_peek(system, RASTER_FLIPS_1024)
 	start := time.tick_now()
-	reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_START, BLIT_COLOR_KEY, 15)
+	reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_START, BLIT_COLOR_KEY, 15)
 	duration := time.tick_since(start)
 	status, _ := machine.video_peek(system, BLIT_STATUS)
 	edges, _ := machine.video_peek(system, BLIT_DURATION)

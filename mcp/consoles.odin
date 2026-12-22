@@ -10,7 +10,7 @@ import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
 import "core:unicode/utf8"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // The console tools (ADR 0028 §5): console_list, console_cells and console_send read the kernel's
 // console record (spec/abi/kernel-v6.md#the-console-record) through info-block word 18, and

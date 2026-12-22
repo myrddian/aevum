@@ -6,8 +6,8 @@
 
 package debugview
 
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 // Pending targets of step_over and run_to, and the user's breakpoints around them. A target
 // sets temporary breakpoints in the machine's table, at the address to reach and, for a step

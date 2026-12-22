@@ -25,8 +25,8 @@ elif cmp -s "$scratch/default.s32" "$scratch/ssa.s32"; then
 elif ! cmp -s "$scratch/default.s32" "$scratch/old.s32"; then
     fail "compiler default" "implicit code generation differs from both explicit backends"
 fi
-if [ "$default_ssa" != "${CONS32CC_SSA:-$default_ssa}" ]; then
-    fail "compiler default" "detected SSA=$default_ssa in a CONS32CC_SSA=$CONS32CC_SSA build"
+if [ "$default_ssa" != "${AEVUMCC_SSA:-$default_ssa}" ]; then
+    fail "compiler default" "detected SSA=$default_ssa in a AEVUMCC_SSA=$AEVUMCC_SSA build"
 fi
 
 check_screen() {

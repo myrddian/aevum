@@ -6,8 +6,8 @@
 
 #include "../libgui/protocol.h"
 #include "studio.h"
-#include <cons32_gfx.h>
-#include <cons32_snd.h>
+#include <aevum_gfx.h>
+#include <aevum_snd.h>
 
 static GuiWindow window;
 static uint8_t image[WIDTH * HEIGHT];
@@ -68,7 +68,7 @@ static void window_colours(uint32_t *pixels)
         return;
     }
     for (int i = 0; i < 16; i++) {
-        if (CONS32_PALETTE[240 + i] != palette[i]) {
+        if (AEVUM_PALETTE[240 + i] != palette[i]) {
             PaletteSet(240 + i, palette[i]);
         }
     }
@@ -79,7 +79,7 @@ static void window_colours(uint32_t *pixels)
 
 static bool open_screen(void)
 {
-    if (gfx_open(CONS32_GFX_BUFFERED_640, 0)) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0)) {
         return false;
     }
     for (int i = 0; i < 16; i++) {
@@ -171,11 +171,11 @@ int main(void)
     if (standalone) {
         if (!open_screen()) {
             gfx_close();
-            cons32_puts("Logo cannot open the screen.\n");
+            aevum_puts("Logo cannot open the screen.\n");
             return 1;
         }
     } else if (gui_open(&window, "Logo", WIDTH, HEIGHT)) {
-        cons32_puts("Logo needs a free desktop pane.\n");
+        aevum_puts("Logo needs a free desktop pane.\n");
         return 1;
     }
     select_project(false);

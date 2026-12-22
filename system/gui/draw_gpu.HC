@@ -133,7 +133,7 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     t.height = p->surface_h;
     t.page = r->page;
     t.font = software_font();
-    t.smooth = cons32_smooth_font;
+    t.smooth = aevum_smooth_font;
     dl_draw(&t, text_words, n + words, tb);
     if (!tb[2] || !GpuVisible(r, tb[0], tb[1], tb[2], tb[3], v)) {
         return;

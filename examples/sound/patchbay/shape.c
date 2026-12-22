@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "bay.h"
-#include <cons32_pp.h>
+#include <aevum_pp.h>
 
 /* Each column is one phase. Row zero is the DSP table, later cycles
  * lose both phase distortion and amplitude for the GUS one-shot. */
@@ -12,7 +12,7 @@ static CoreBinding warp;
 static CoreView dest;
 uint32_t pluck;
 
-Cons32DeviceStatus prepare(void)
+AevumDeviceStatus prepare(void)
 {
     CoreSurface a = {0, 512, 1, 512, 8, CORE_INPUT, CORE_MANAGED, 0};
     CoreSurface b = {0, 512, 32, 512, 8, CORE_VRAM, 0, 0};
@@ -52,7 +52,7 @@ Cons32DeviceStatus prepare(void)
     return core_bind_surface(ctx, warp, 0, in);
 }
 
-Cons32DeviceStatus generate(void)
+AevumDeviceStatus generate(void)
 {
     CoreFrame frame;
     uint8_t *src = (uint8_t *)points;
@@ -77,10 +77,10 @@ Cons32DeviceStatus generate(void)
         image[base] = ((int)sine[i]-128)*172;
         image[base+512] = (samples[i] - mean/512)*145;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus sample_upload(void)
+AevumDeviceStatus sample_upload(void)
 {
     if (pluck) {
         TRY(snd_sample_free(pluck));

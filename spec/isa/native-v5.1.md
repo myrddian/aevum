@@ -5,12 +5,12 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native ISA v5.1 block operations
+# ÆVUM native ISA v5.1 block operations
 
 The v5.1 image profile extends the v5 stack machine and keeps its RAM-dependent layout.
 A C32N v5.1 header is `43 33 32 4E 05 01 00 00`. The assembler directive is
-`.version 5.1`. The compiler option `--isa=5.1` keeps `__CONS32_ISA__` at 5 and
-sets `__CONS32_PROFILE__` to 1. Earlier targets define the profile as 0. Earlier headers
+`.version 5.1`. The compiler option `--isa=5.1` keeps `__AEVUM_ISA__` at 5 and
+sets `__AEVUM_PROFILE__` to 1. Earlier targets define the profile as 0. Earlier headers
 select their original microprograms. [Native ISA v5](native-v5.md) ·
 [ADR 0021](../../archive/adr/0021-microcoded-block-operations.md)
 

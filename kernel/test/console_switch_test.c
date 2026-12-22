@@ -21,7 +21,7 @@
 #define SCANCODE_F1 58u
 #define SCANCODE_LCTRL 224u
 #define SCANCODE_LALT 226u
-#define ROW_BYTES (CONS32_TEXT_COLUMNS * VCON_CELL_BYTES)
+#define ROW_BYTES (AEVUM_TEXT_COLUMNS * VCON_CELL_BYTES)
 
 uint32_t switch_fx_theme(uint32_t i)
 {
@@ -48,8 +48,8 @@ void switch_fx_function(int32_t n)
 
 bool switch_fx_text(void)
 {
-    return *CONS32_VIDEO_RASTER == 0 && *CONS32_MODE == 1 && CONS32_PALETTE[7] == TEXT_GREY &&
-           CONS32_PALETTE[1] == 0x0000AAu;
+    return *AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 1 && AEVUM_PALETTE[7] == TEXT_GREY &&
+           AEVUM_PALETTE[1] == 0x0000AAu;
 }
 
 static volatile int32_t owner_ready, owner_go, owner_theme, owner_set;
@@ -57,25 +57,25 @@ static volatile uint32_t owner_frames;
 
 void switch_fx_take_display(void)
 {
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
     for (uint32_t i = 0; i < 16; i++) {
-        CONS32_PALETTE[i] = switch_fx_theme(i);
+        AEVUM_PALETTE[i] = switch_fx_theme(i);
     }
-    *CONS32_GLYPH_FONT = 7u;
-    *CONS32_GLYPH_ORIGIN = CONS32_PACK_XY(3, 4);
-    *CONS32_GLYPH_CONTROL = 1u;
-    *CONS32_REGION(3, 0) = CONS32_PACK_XY(10, 20);
-    *CONS32_REGION(3, 3) = CONS32_PACK_XY(5, 6);
-    *CONS32_PRESENT_KEY = LEND_FX_KEY;
+    *AEVUM_GLYPH_FONT = 7u;
+    *AEVUM_GLYPH_ORIGIN = AEVUM_PACK_XY(3, 4);
+    *AEVUM_GLYPH_CONTROL = 1u;
+    *AEVUM_REGION(3, 0) = AEVUM_PACK_XY(10, 20);
+    *AEVUM_REGION(3, 3) = AEVUM_PACK_XY(5, 6);
+    *AEVUM_PRESENT_KEY = LEND_FX_KEY;
 }
 
 bool switch_fx_theme_holds(uint32_t four)
 {
-    bool same = *CONS32_MODE == 0 && *CONS32_VIDEO_RASTER == 1;
+    bool same = *AEVUM_MODE == 0 && *AEVUM_VIDEO_RASTER == 1;
 
     for (uint32_t i = 0; i < 16; i++) {
-        same = same && CONS32_PALETTE[i] == (i == 4 ? four : switch_fx_theme(i));
+        same = same && AEVUM_PALETTE[i] == (i == 4 ? four : switch_fx_theme(i));
     }
     return same;
 }
@@ -83,10 +83,10 @@ bool switch_fx_theme_holds(uint32_t four)
 /* The owner's display, but for theme entry 4, which it set while a text console was shown. */
 static bool display_holds(void)
 {
-    return switch_fx_theme_holds(0x00445566u) && *CONS32_GLYPH_CONTROL == 1u &&
-           *CONS32_GLYPH_FONT == 7u && *CONS32_GLYPH_ORIGIN == CONS32_PACK_XY(3, 4) &&
-           *CONS32_REGION(3, 0) == CONS32_PACK_XY(10, 20) &&
-           *CONS32_REGION(3, 3) == CONS32_PACK_XY(5, 6) && *CONS32_PRESENT_KEY == LEND_FX_KEY;
+    return switch_fx_theme_holds(0x00445566u) && *AEVUM_GLYPH_CONTROL == 1u &&
+           *AEVUM_GLYPH_FONT == 7u && *AEVUM_GLYPH_ORIGIN == AEVUM_PACK_XY(3, 4) &&
+           *AEVUM_REGION(3, 0) == AEVUM_PACK_XY(10, 20) &&
+           *AEVUM_REGION(3, 3) == AEVUM_PACK_XY(5, 6) && *AEVUM_PRESENT_KEY == LEND_FX_KEY;
 }
 
 /* A graphics owner that waits for frames until told to stop, and sets a theme entry on request. */
@@ -138,21 +138,21 @@ bool test_console_switch_text(void)
     id = TaskSpawnFn(&owner, "owner", TASK_INTERACTIVE, 1);
     CHECK(id > 0 && lend_fx_wait(&owner_ready, 1000));
     switch_fx_key(SCANCODE_F1);
-    texted = switch_fx_text() && vcon_shown() == VCON_SYSTEM && *CONS32_GLYPH_CONTROL == 1u &&
-             *CONS32_REGION(3, 0) == CONS32_PACK_XY(10, 20) && *CONS32_PRESENT_KEY == LEND_FX_KEY &&
+    texted = switch_fx_text() && vcon_shown() == VCON_SYSTEM && *AEVUM_GLYPH_CONTROL == 1u &&
+             *AEVUM_REGION(3, 0) == AEVUM_PACK_XY(10, 20) && *AEVUM_PRESENT_KEY == LEND_FX_KEY &&
              owner_runs();
     owner_set = 1;
     while (owner_set != 2) {
         TaskSleep(10);
     }
-    texted = texted && owner_theme == 0 && CONS32_PALETTE[4] == 0x00AA0000u;
+    texted = texted && owner_theme == 0 && AEVUM_PALETTE[4] == 0x00AA0000u;
     switch_fx_function(1); /* again: still text */
     texted = texted && switch_fx_text();
     back = switch_back(id);
     owner_go = 1;
     CHECK(TaskWait(id) == 0);
     lend_fx_tidy();
-    return texted && back && graphics_owner() == NULL && *CONS32_MODE == 1;
+    return texted && back && graphics_owner() == NULL && *AEVUM_MODE == 1;
 }
 
 static int32_t ids[9];
@@ -192,7 +192,7 @@ bool test_console_switch_consoles(void)
     CHECK(n >= 2 && graphics_owner() == NULL);
     last = ids[n - 1];
     switch_fx_function(ids[0]);
-    shown = vcon_shown() == ids[0] && *CONS32_MODE == 1 && vcon_test_on_screen(vcon_get(ids[0]));
+    shown = vcon_shown() == ids[0] && *AEVUM_MODE == 1 && vcon_test_on_screen(vcon_get(ids[0]));
     ConFree(last);
     ids[n - 1] = 0;
     switch_fx_function(last); /* gone: nothing changes */
@@ -224,7 +224,7 @@ static void mark_rows(VConsole *c)
 
 static uint8_t screen_char(int32_t y)
 {
-    return CONS32_TEXT_RAM[ROW_BYTES * y];
+    return AEVUM_TEXT_RAM[ROW_BYTES * y];
 }
 
 /* A 128 x 64 console shown by its key shows rows 34 to 63, with its cursor and its writes there;
@@ -243,14 +243,14 @@ bool test_console_switch_tall(void)
     switch_fx_function(id);
     vcon_settle();
     bottom = screen_char(0) == 'A' + 34 % 26 && screen_char(29) == 'A' + 63 % 26 &&
-             *CONS32_CURSOR == (5u | (6u << 8));
+             *AEVUM_CURSOR == (5u | (6u << 8));
     self->vcon = c;
     ConPutAt(0, 63, 'z', VCON_DEFAULT_ATTR);
     ConPutAt(0, 10, 'y', VCON_DEFAULT_ATTR);
     ConGoto(0, 2);
     self->vcon = saved;
     bottom = bottom && screen_char(29) == 'z' && screen_char(0) == 'A' + 34 % 26 &&
-             ((*CONS32_CURSOR >> 8) & 0xFFu) >= CONS32_TEXT_ROWS;
+             ((*AEVUM_CURSOR >> 8) & 0xFFu) >= AEVUM_TEXT_ROWS;
     CHECK(ConShow(id) == 0);
     top = screen_char(0) == 'A' && screen_char(10) == 'y' && screen_char(29) == 'A' + 29 % 26;
     CHECK(ConShow(VCON_SYSTEM) == 0 && ConFree(id) == 0);

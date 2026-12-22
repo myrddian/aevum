@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // CPU lock waits across queue entries (peripherals v11, ADR 0030 §6), through the machine loop
 // and so its quiet-edge fast path. During a queue only the running entry's locks apply, so a

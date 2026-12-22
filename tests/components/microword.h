@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_MICROWORD_H
-#define CONS32_TEST_MICROWORD_H
+#ifndef AEVUM_TEST_MICROWORD_H
+#define AEVUM_TEST_MICROWORD_H
 
 #include "components.h"
 

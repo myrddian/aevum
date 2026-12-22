@@ -222,7 +222,7 @@ class Logo:
 def boot(disk, gfx, *args):
     # These historical workspace checks require glyph readback and 1:1 input.
     gfx = "emulator_2" if gfx == "v2" else "emulator_1"
-    return Machine("build/cons32-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx, *args)
+    return Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx, *args)
 
 
 if __name__ == "__main__":
@@ -233,17 +233,17 @@ if __name__ == "__main__":
             cfg = Path(directory) / "BOOT.CFG"
             cfg.write_text("SESSION=/BIN/LOGO\n")
             shutil.copyfile("build/system" + suffix, saved)
-            subprocess.run(["build/cons32-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+            subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
             with boot(saved, version) as m:
                 app = Logo(m, "logo")
                 app.interrupt_walk()
                 app.draw()
                 app.author()
             source = Path(directory) / ("trip-" + version + ".lgo")
-            subprocess.run(["build/cons32-disk", saved, "get", "/WORK/LOGO/TRIP.LGO", source], check=True)
+            subprocess.run(["build/aevum-disk", saved, "get", "/WORK/LOGO/TRIP.LGO", source], check=True)
             assert source.read_text() == "TO LINE :X\nFD :X\nEND\nLINE 72\n", source.read_text()
             cfg.write_text("SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n")
-            subprocess.run(["build/cons32-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+            subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
             with boot(saved, version) as m:
                 app = Logo(m, "gui", fresh=False)
                 app.expect(240, 90, 11)

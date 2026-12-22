@@ -10,7 +10,7 @@
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
 // one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
 // minimised one marked with a -, then About
-// CONS-32. Choosing a theme switches to it, and a window raises and focuses it, showing it again
+// AEVUM. Choosing a theme switches to it, and a window raises and focuses it, showing it again
 // when it was hidden, as its taskbar button does (desktop.HC); the tree is built as it
 // opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
 // pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
@@ -24,7 +24,7 @@
 #define SYS_THEME 1 // the commands of a theme item and of About
 #define SYS_ABOUT 2
 #define SYS_WINDOW 16 // the window in pane slot command - SYS_WINDOW
-#define SYS_ABOUT_TITLE "About CONS-32"
+#define SYS_ABOUT_TITLE "About AEVUM"
 
 static CoreResource gear_pixels;
 static CoreView gear_view;
@@ -214,7 +214,7 @@ static U0 SysOpen(class GuiState *g)
 // close ends it, so that the title never shows done.
 static U0 SysAboutText()
 {
-    "CONS-32 kernel %s\n", KernelRelease();
+    "AEVUM kernel %s\n", KernelRelease();
     while (true) {
         TaskSleep(1000);
     }

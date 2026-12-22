@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 The graphics and sound libraries share this ABI for guest C, HolyC32 and typed Lisp calls.
 Each exposes its own functions and resource handles. The common definitions are in
-`<cons32_device.h>`, available from `/SYS/INCLUDE` on the guest.
+`<aevum_device.h>`, available from `/SYS/INCLUDE` on the guest.
 [ADR 0020](../../archive/adr/0020-guest-device-libraries.md)
 
 ## Calls and storage
@@ -17,7 +17,7 @@ Each exposes its own functions and resource handles. The common definitions are 
 Use fixed-arity functions with one guest word per scalar or pointer. Pass signed and unsigned
 words as `int32_t` and `uint32_t`. A signed Q16.16 value travels as an `int32_t` with its exact
 fixed-point bits. Functions take arguments in declaration order under the C calling convention
-and return a single signed `Cons32DeviceStatus` word when reporting an outcome. Pass records
+and return a single signed `AevumDeviceStatus` word when reporting an outcome. Pass records
 by pointer to caller-owned storage with a specified size and layout.
 [C calling convention](c-calling-v1.md)
 
@@ -37,16 +37,16 @@ before passing a buffer to guest code.
 
 | Constant | Value | Meaning |
 | --- | ---: | --- |
-| `CONS32_DEVICE_OK` | 0 | The call completed successfully. |
-| `CONS32_DEVICE_PENDING` | 1 | An admitted operation requires further progress. |
-| `CONS32_DEVICE_NO_SPACE` | -3 | The required resource or storage is exhausted. |
-| `CONS32_DEVICE_INVALID` | -4 | An argument, range, handle or required session is invalid. |
-| `CONS32_DEVICE_IO` | -5 | An underlying read, write or device operation failed. |
-| `CONS32_DEVICE_BUSY` | -6 | The caller could not admit the operation because a required resource is in use. |
-| `CONS32_DEVICE_CONFLICT` | -32 | A device state or generation changed during a checked operation. |
-| `CONS32_DEVICE_REFUSED` | -33 | The device refused an access in flagged mode. |
-| `CONS32_DEVICE_FAULT_UNAVAILABLE` | -34 | Reliable refusal observation is unavailable for the access. |
-| `CONS32_DEVICE_LOST` | -35 | The graphics epoch changed and the session lost its device state ([LIBG2](libg2-v1.md#holds-and-the-epoch) or failed [LIBGFX restoration](libgfx-v3.md#holds-on-v2)). |
+| `AEVUM_DEVICE_OK` | 0 | The call completed successfully. |
+| `AEVUM_DEVICE_PENDING` | 1 | An admitted operation requires further progress. |
+| `AEVUM_DEVICE_NO_SPACE` | -3 | The required resource or storage is exhausted. |
+| `AEVUM_DEVICE_INVALID` | -4 | An argument, range, handle or required session is invalid. |
+| `AEVUM_DEVICE_IO` | -5 | An underlying read, write or device operation failed. |
+| `AEVUM_DEVICE_BUSY` | -6 | The caller could not admit the operation because a required resource is in use. |
+| `AEVUM_DEVICE_CONFLICT` | -32 | A device state or generation changed during a checked operation. |
+| `AEVUM_DEVICE_REFUSED` | -33 | The device refused an access in flagged mode. |
+| `AEVUM_DEVICE_FAULT_UNAVAILABLE` | -34 | Reliable refusal observation is unavailable for the access. |
+| `AEVUM_DEVICE_LOST` | -35 | The graphics epoch changed and the session lost its device state ([LIBG2](libg2-v1.md#holds-and-the-epoch) or failed [LIBGFX restoration](libgfx-v3.md#holds-on-v2)). |
 
 The four common kernel errors have their kernel values so library APIs can forward the
 matching results. `PENDING` identifies progress on an admitted operation. `BUSY` is an error
@@ -64,7 +64,7 @@ guest. The guest linker supplies `/SYS/LIB/LIBC.O` by default. The host linker t
 corresponding object through `--libc`.
 
 ```sh
-build/cons32-ld --libc build/libc.o -o APP app.o build/libgfx.o build/libsnd.o
+build/aevum-ld --libc build/libc.o -o APP app.o build/libgfx.o build/libsnd.o
 ```
 
 ```text

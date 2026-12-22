@@ -13,22 +13,22 @@
 /* The PENDING span, finished before the commit returns. A failed guard writes nothing: the
  * kernel's release at the handover has already discarded the commit, so `settling` is cleared
  * and the shared code's own settle can never write GFX_CONTROL for the library. */
-static Cons32DeviceStatus settle(bool sleeps)
+static AevumDeviceStatus settle(bool sleeps)
 {
     for (;;) {
-        Cons32DeviceStatus status;
+        AevumDeviceStatus status;
         uint32_t enabled = g2_guard_begin(&status);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = gfx2_commit_settle();
         } else {
             gfx2_state.settling = false;
         }
         g2_guard_end(enabled);
-        if (status != CONS32_DEVICE_PENDING) {
+        if (status != AEVUM_DEVICE_PENDING) {
             return status;
         }
         if (sleeps) {
-            gfx_wait(CONS32_GFX_WAIT_NONE);
+            gfx_wait(AEVUM_GFX_WAIT_NONE);
         }
     }
 }
@@ -37,29 +37,29 @@ static Cons32DeviceStatus settle(bool sleeps)
  * does: it is bounded by BANK_COPY_EDGES. Another commit's open window is BUSY instead. A commit
  * the device refuses is IO: its stamp never starts, so the last stamp issued is again the one
  * before it, which has started, and the next commit does not wait on it. */
-Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
+AevumDeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
 {
     bool sleeps = g2_interrupts_enabled();
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     for (;;) {
         uint32_t enabled = g2_guard_begin(&status);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = gfx2_commit_start(part, flip, stamp);
         }
         g2_guard_end(enabled);
-        if (status != CONS32_DEVICE_BUSY || !sleeps) {
+        if (status != AEVUM_DEVICE_BUSY || !sleeps) {
             break;
         }
-        gfx_wait(CONS32_GFX_WAIT_NONE);
+        gfx_wait(AEVUM_GFX_WAIT_NONE);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = settle(sleeps);
     /* The rejected list did not start. Keep the last accepted stamp as the
      * slot wait target and retain its predecessor for publication reporting. */
-    if (status == CONS32_DEVICE_IO && gfx2_state.issued == *stamp && gfx2_state.prior != *stamp) {
+    if (status == AEVUM_DEVICE_IO && gfx2_state.issued == *stamp && gfx2_state.prior != *stamp) {
         gfx2_state.issued = gfx2_state.prior;
         gfx2_state.prior = gfx2_state.oldest;
     }
@@ -70,25 +70,25 @@ Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
  * stay in the layout for a raw scene or a lessee. Withdraw earlier owner surfaces. */
 void g2_bind_frame(void)
 {
-    bool high = g2_state.mode == CONS32_G2_1024;
+    bool high = g2_state.mode == AEVUM_G2_1024;
     uint32_t bytes = g2_state.truecolour ? 4u : 1u; /* a true-colour row is XRGB words */
     uint32_t width = (high ? 1024u : 640u) * bytes;
     uint32_t height = high ? 768u : 480u;
-    uint32_t surface[CONS32_GFX2_SLOT_WORDS] = {
+    uint32_t surface[AEVUM_GFX2_SLOT_WORDS] = {
         0, width | height << 16, width,
         GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK)};
 
     gfx2_set_init(GFX2_FRAME_RASTER_VALID);
     g2_shadow_invalidate();
     if (g2_state.truecolour) {
-        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = G2_TC_PAGE0;
-        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = G2_TC_PAGE1;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = G2_TC_PAGE0;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = G2_TC_PAGE1;
     } else if (!high) {
-        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
-        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = GFX2_RASTER_640_1;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = GFX2_RASTER_640_1;
     }
     for (uint32_t slot = GFX2_SLOT_OWNER_SURFACES; slot < GFX2_SLOT_SCENE_SURFACES; slot++) {
-        CONS32_GFX2_SLOT(slot)[3] = 0;
+        AEVUM_GFX2_SLOT(slot)[3] = 0;
     }
     gfx2_slot_write(GFX2_SLOT_RASTER, surface);
     surface[3] = GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_FRONT);
@@ -98,22 +98,22 @@ void g2_bind_frame(void)
 /* A frame is published at most a few blanks after its start. The wait ends early when the
  * session loses the device, and a commit that a release discarded is never published: after
  * G2_SETTLE_FRAMES blanks that is a conflict. */
-Cons32DeviceStatus g2_wait_published(uint32_t stamp)
+AevumDeviceStatus g2_wait_published(uint32_t stamp)
 {
     for (uint32_t blanks = 0; blanks < G2_SETTLE_FRAMES; blanks++) {
-        Cons32DeviceStatus status = g2_access();
-        if (status != CONS32_DEVICE_OK || gfx2_published(stamp)) {
+        AevumDeviceStatus status = g2_access();
+        if (status != AEVUM_DEVICE_OK || gfx2_published(stamp)) {
             return status;
         }
-        if (gfx2_list_error(*CONS32_GFX2_STATUS, stamp)) {
-            return CONS32_DEVICE_INVALID;
+        if (gfx2_list_error(*AEVUM_GFX2_STATUS, stamp)) {
+            return AEVUM_DEVICE_INVALID;
         }
         if (!g2_interrupts_enabled()) {
-            return CONS32_DEVICE_BUSY;
+            return AEVUM_DEVICE_BUSY;
         }
-        gfx_wait(CONS32_GFX_WAIT_FRAME);
+        gfx_wait(AEVUM_GFX_WAIT_FRAME);
     }
-    return CONS32_DEVICE_CONFLICT;
+    return AEVUM_DEVICE_CONFLICT;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

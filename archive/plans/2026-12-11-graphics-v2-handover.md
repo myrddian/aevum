@@ -5,7 +5,7 @@ the files it names.
 
 ## Where the work is
 
-- **Repository:** `myrddian/fantasy-os` (GitHub, `origin`).
+- **Repository:** `myrddian/aevum` (GitHub, `origin`).
 - **Worktree:** a separate worktree on the implementation branch.
 - **Branch:** `claude/graphics-v2-impl`, based on `origin/main` at `993de8ff` (PR #62). About 75
   commits ahead. Pushed to `origin/claude/graphics-v2-impl` as a backup (2026-12-11, owner approved); no PR. Nothing is merged.
@@ -29,7 +29,7 @@ the files it names.
   in date order. Task briefs, reports and reviews sit beside each ledger.
 - Every libgfx task must keep V1's stepped edges from growing (batch `1605 5733 4738 1764 3555`,
   raster copy `1512 3775 3199 3660 3272`) and keep V1/V2 frames byte-identical
-  (`make test-libgfx-identity`, `cons32-gfxdiff`). Measure frame costs with FRAME_COST or the
+  (`make test-libgfx-identity`, `aevum-gfxdiff`). Measure frame costs with FRAME_COST or the
   frame timeline, not timer 0 (it wraps at 160,000 edges).
 
 ## Design documents
@@ -85,7 +85,7 @@ reviewed; its ledger and reports are in `.superpowers/sdd/2026-12-11-graphics-v2
 | Tasks | Commits | What works |
 |---|---|---|
 | 1 | b717fb26 | Interrupt source 10, FRAME_PUBLISHED, in the device model |
-| 2–8 (and 7B, 7C, 8 fixes) | 7988b900 … a0667e81 | LIBG2 (`build/libg2.o`, `/SYS/LIB/LIBG2.O`, `<cons32_g2.h>`): sessions, frames and fences, palette and display calls, assets, raw list mode, the retained draw list with passes and incremental writes, release and debug builds, text through the atlas |
+| 2–8 (and 7B, 7C, 8 fixes) | 7988b900 … a0667e81 | LIBG2 (`build/libg2.o`, `/SYS/LIB/LIBG2.O`, `<aevum_g2.h>`): sessions, frames and fences, palette and display calls, assets, raw list mode, the retained draw list with passes and incremental writes, release and debug builds, text through the atlas |
 | 9 | 3eff5ae4 | Kernel ABI v9 (`spec/abi/kernel-v9.md`), accepted by the owner 2026-12-12 |
 | 10 | f1dcc5f3 | One kernel image binds V1 or V2 at boot (the device layer, `kernel/gfx_device*`); `make test-kernel-v2` runs the test kernel on V2 |
 | 11 | 8cc0498f | GraphicsWait on source 10; BlitWait waits for a quiet device on V2 |

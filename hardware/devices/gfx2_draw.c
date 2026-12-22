@@ -84,7 +84,7 @@ static Video_Box sprite_box(const Gfx2Cp *cp, uint32_t slot)
     Gfx2Surface target = {0};
     (void)gfx2_surface_read(cp->set, cp->band.target, &target);
     uint32_t bottom = gfx2_band_top(cp) + gfx2_band_rows(cp);
-    const uint8_t *descriptor = cp->set + CONS32_V2_LIST_BYTES + 4 * GFX2_SLOT_WORDS * slot;
+    const uint8_t *descriptor = cp->set + AEVUM_V2_LIST_BYTES + 4 * GFX2_SLOT_WORDS * slot;
     Video_Box box;
     (void)video_sprite_box(descriptor, bottom << 16 | target.width, &box);
     return box;

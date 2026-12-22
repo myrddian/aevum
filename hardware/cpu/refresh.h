@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_REFRESH_H
-#define CONS32_REFRESH_H
+#ifndef AEVUM_REFRESH_H
+#define AEVUM_REFRESH_H
 
 #include "bus_unit.h"
 
@@ -25,7 +25,7 @@
 static inline bool refresh_gate(Cpu *cpu, bool latch_free)
 {
     if (!cpu->bus_contract_9 || !latch_free || cpu->refresh_age + 1 < REFRESH_DEADLINE ||
-        cpu->exec.phase == CONS32_HALTED || cpu->exec.phase == CONS32_FAULTED) {
+        cpu->exec.phase == AEVUM_HALTED || cpu->exec.phase == AEVUM_FAULTED) {
         return false;
     }
     cpu->list_bus.deny |= REFRESH_DENY;

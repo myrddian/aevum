@@ -6,8 +6,8 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
-import "cons32:native"
+import cpu "aevum:simulator/bindings"
+import "aevum:native"
 
 // Machine-level debugging for the MCP tools and other hosts (spec/abi/c-odin-v7.md, ADR 0011
 // "Debugging through MCP"). Memory access is RAM only, 0 to RAM_SIZE - 1: a read of the device
@@ -79,7 +79,7 @@ write_memory :: proc(machine: ^Machine, address: u32, values: []u32, width: int)
 		return error
 	}
 	bytes := u32(len(values) * width)
-	if cpu.cons32_machine_seq_overlap(machine.cpu_state, address, bytes) != 0 {
+	if cpu.aevum_machine_seq_overlap(machine.cpu_state, address, bytes) != 0 {
 		return .Sequencer_Overlap
 	}
 	for value, index in values {
@@ -88,7 +88,7 @@ write_memory :: proc(machine: ^Machine, address: u32, values: []u32, width: int)
 			machine.ram[offset + lane] = byte(value >> (8 * u32(lane)))
 		}
 	}
-	cpu.cons32_cpu_snoop_ram_write(machine.cpu_state, address, bytes)
+	cpu.aevum_cpu_snoop_ram_write(machine.cpu_state, address, bytes)
 	return .None
 }
 
@@ -188,7 +188,7 @@ single_edge_run :: proc(machine: ^Machine, limit: u32, use_breakpoints: bool) ->
 	reason := Stop_Reason.Budget
 	state := machine.cpu_state
 	watch_dispatch := !use_breakpoints || machine.breakpoints.count != 0
-	last_count := cpu.cons32_cpu_observe(state, .Native_Count)
+	last_count := cpu.aevum_cpu_observe(state, .Native_Count)
 	for result.clocks < u64(limit) && reason == .Budget {
 		event := clock_edge(machine, nil)
 		if event == .Idle {
@@ -200,7 +200,7 @@ single_edge_run :: proc(machine: ^Machine, limit: u32, use_breakpoints: bool) ->
 			result.retired += 1
 		}
 		if watch_dispatch {
-			count := cpu.cons32_cpu_observe(state, .Native_Count)
+			count := cpu.aevum_cpu_observe(state, .Native_Count)
 			if count != last_count {
 				last_count = count
 				if !use_breakpoints || has_breakpoint(&machine.breakpoints, observe(state, .IR_Address)) {

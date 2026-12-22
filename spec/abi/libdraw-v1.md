@@ -20,21 +20,21 @@ without linking either specialist.
 
 ## Interface
 
-The `<cons32_draw.h>` includes `<cons32_gfxcore.h>`. Link LIBDRAW
-with CORE. All calls return `Cons32DeviceStatus`. Rectangles and ink are
+The `<aevum_draw.h>` includes `<aevum_gfxcore.h>`. Link LIBDRAW
+with CORE. All calls return `AevumDeviceStatus`. Rectangles and ink are
 four-word values, passed by value. Coordinates and dimensions are pixels.
 
 ```c
-Cons32DeviceStatus draw_fill(CoreFrame *frame, CoreView dst, CoreRect rect,
+AevumDeviceStatus draw_fill(CoreFrame *frame, CoreView dst, CoreRect rect,
                              uint32_t color, uint32_t logic);
-Cons32DeviceStatus draw_line(CoreFrame *frame, CoreView dst,
+AevumDeviceStatus draw_line(CoreFrame *frame, CoreView dst,
                              int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                              uint32_t color, uint32_t logic);
-Cons32DeviceStatus draw_copy(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
+AevumDeviceStatus draw_copy(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
                              CoreView src, CoreRect rect, uint32_t logic);
-Cons32DeviceStatus draw_key(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
+AevumDeviceStatus draw_key(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
                             CoreView src, CoreRect rect, uint32_t key, uint32_t logic);
-Cons32DeviceStatus draw_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
+AevumDeviceStatus draw_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y,
                                CoreView src, CoreRect rect, CoreInk ink);
 ```
 
@@ -130,16 +130,16 @@ the preparation for a later PP draw. The caller retains both writable
 views and handles submission. An empty run needs no conversion.
 
 ```c
-Cons32DeviceStatus prepare_mask(CoreFrame *frame, CoreView mask, CoreRect area,
+AevumDeviceStatus prepare_mask(CoreFrame *frame, CoreView mask, CoreRect area,
                                 CoreView scratch, CoreView texture)
 {
     CoreInk ink = {1, 0, 1, 0};
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     if (area.w == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     status = draw_expand(frame, scratch, 0, 0, mask, area, ink);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     return core_load(frame, texture, scratch);

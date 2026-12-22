@@ -44,17 +44,17 @@ static int32_t logic_modes(void)
 {
     INVALID(gfx_blit_mode(4));
     OK(gfx_fill(800, 600, 64, 64, 0x33));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_fill(800, 600, 64, 64, 0x0F));
     CHECK(PIXEL_1024(800, 600) == 0x3C && PIXEL_1024(863, 663) == 0x3C);
     OK(gfx_fill(800, 600, 4, 1, 0xFF)); /* small, but still the Blitter's in a logic mode */
     CHECK(PIXEL_1024(803, 600) == 0xC3 && PIXEL_1024(804, 600) == 0x3C);
     OK(gfx_fill(800, 600, 4, 1, 0xFF));
     OK(gfx_fill(0, 0, 1024, 768, 0x55));
-    CHECK(*CONS32_BLIT_EDGES <= BAND_EDGES && PIXEL_1024(801, 601) == 0x69);
+    CHECK(*AEVUM_BLIT_EDGES <= BAND_EDGES && PIXEL_1024(801, 601) == 0x69);
     OK(gfx_fill(0, 0, 1024, 768, 0x55));
     OK(gfx_fill(800, 600, 64, 64, 0x0F));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     CHECK(PIXEL_1024(800, 600) == 0x33 && PIXEL_1024(863, 663) == 0x33);
     return 0;
 }
@@ -62,12 +62,12 @@ static int32_t logic_modes(void)
 static int32_t expand(uint32_t bits)
 {
     OK(gfx_fill(560, 100, 400, 300, 77));
-    INVALID(gfx_expand(600, 100, CONS32_GFX_RASTER, 16, 16, 30, 31));
+    INVALID(gfx_expand(600, 100, AEVUM_GFX_RASTER, 16, 16, 30, 31));
     INVALID(gfx_expand(600, 100, bits, 17, 16, 30, 31));
     INVALID(gfx_expand(600, 100, bits, 16, 16, 30, 257));
     OK(gfx_expand(600, 100, bits, 16, 16, 30, 31));
-    CHECK(*CONS32_BLIT_EDGES == 448u && expanded(600, 100, 0, 30, 31));
-    OK(gfx_expand(600, 120, bits, 16, 16, 30, CONS32_GFX_TRANSPARENT));
+    CHECK(*AEVUM_BLIT_EDGES == 448u && expanded(600, 100, 0, 30, 31));
+    OK(gfx_expand(600, 120, bits, 16, 16, 30, AEVUM_GFX_TRANSPARENT));
     CHECK(expanded(600, 120, 0, 30, 77));
 
     /* A clip three columns in needs a source shift, so the CPU draws it. */
@@ -79,10 +79,10 @@ static int32_t expand(uint32_t bits)
     OK(gfx_expand(-3, 300, bits, 16, 16, 50, 51));
     CHECK(expanded(-3, 300, 3, 50, 51));
 
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_expand(600, 160, bits, 16, 16, 0x0F, 0xF0));
     OK(gfx_expand(600, 160, bits, 16, 16, 0x0F, 0xF0));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     CHECK(PIXEL_1024(600, 160) == 77 && PIXEL_1024(615, 175) == 77);
     return 0;
 }
@@ -92,7 +92,7 @@ static int32_t lines(void)
 {
     OK(gfx_fill(700, 500, 40, 20, 0));
     OK(gfx_line(700, 501, 704, 500, 9));
-    CHECK(*CONS32_BLIT_EDGES == 42u);
+    CHECK(*AEVUM_BLIT_EDGES == 42u);
     CHECK(PIXEL_1024(702, 501) == 9 && PIXEL_1024(702, 500) == 0 && PIXEL_1024(704, 500) == 9);
     OK(gfx_clip(0, 0, 1000, 768));
     OK(gfx_line(704, 510, 700, 511, 10));
@@ -103,40 +103,40 @@ static int32_t lines(void)
 
 static int32_t regions(void)
 {
-    Cons32GfxRegion pane = {100, 100, 200, 300, 100, 100, 0, 10};
+    AevumGfxRegion pane = {100, 100, 200, 300, 100, 100, 0, 10};
 
     INVALID(gfx_region_set(16, &pane));
     pane.scroll_y = 0x10000u;
     INVALID(gfx_region_set(1, &pane));
     pane.scroll_y = 10;
     OK(gfx_region_set(1, &pane));
-    CHECK(*CONS32_REGION(1, 0) == CONS32_PACK_XY(100, 100) &&
-          *CONS32_REGION(1, 1) == CONS32_PACK_XY(200, 300) &&
-          *CONS32_REGION(1, 3) == CONS32_PACK_XY(0, 10));
+    CHECK(*AEVUM_REGION(1, 0) == AEVUM_PACK_XY(100, 100) &&
+          *AEVUM_REGION(1, 1) == AEVUM_PACK_XY(200, 300) &&
+          *AEVUM_REGION(1, 3) == AEVUM_PACK_XY(0, 10));
     pane.w = 0;
     OK(gfx_region_set(1, &pane));
-    CHECK(*CONS32_REGION(1, 1) == CONS32_PACK_XY(0, 300));
-    CHECK(*CONS32_REGION(0, 1) == CONS32_PACK_XY(1024, 768));
+    CHECK(*AEVUM_REGION(1, 1) == AEVUM_PACK_XY(0, 300));
+    CHECK(*AEVUM_REGION(0, 1) == AEVUM_PACK_XY(1024, 768));
     return 0;
 }
 
 static int32_t queue_limits(void)
 {
-    Cons32GfxBlit fill = {0, CONS32_GFX_RASTER, 0, 0, 0, 700, 1, 1, 5};
+    AevumGfxBlit fill = {0, AEVUM_GFX_RASTER, 0, 0, 0, 700, 1, 1, 5};
 
-    INVALID(gfx_queue_add(&fill, CONS32_GFX_QUEUE_FILL));
+    INVALID(gfx_queue_add(&fill, AEVUM_GFX_QUEUE_FILL));
     INVALID(gfx_queue_submit(0));
     OK(gfx_queue_begin());
     INVALID(gfx_queue_add(&fill, 6));
     INVALID(gfx_queue_submit(2));
-    for (uint32_t i = 0; i < CONS32_GFX_QUEUE_LIMIT; ++i) {
+    for (uint32_t i = 0; i < AEVUM_GFX_QUEUE_LIMIT; ++i) {
         fill.destination_x = (int32_t)i;
-        OK(gfx_queue_add(&fill, CONS32_GFX_QUEUE_FILL));
+        OK(gfx_queue_add(&fill, AEVUM_GFX_QUEUE_FILL));
     }
-    CHECK(gfx_queue_add(&fill, CONS32_GFX_QUEUE_FILL) == CONS32_DEVICE_NO_SPACE);
+    CHECK(gfx_queue_add(&fill, AEVUM_GFX_QUEUE_FILL) == AEVUM_DEVICE_NO_SPACE);
     OK(gfx_queue_submit(0));
     CHECK(BlitWait() == 0);
-    CHECK(*CONS32_BLIT_QUEUE_STATUS == CONS32_GFX_QUEUE_LIMIT << 16);
+    CHECK(*AEVUM_BLIT_QUEUE_STATUS == AEVUM_GFX_QUEUE_LIMIT << 16);
     CHECK(PIXEL_1024(0, 700) == 5 && PIXEL_1024(255, 700) == 5);
     return 0;
 }
@@ -145,16 +145,16 @@ static int32_t queue_limits(void)
  * session's replace mode, as gfx_fill does. */
 static int32_t bands_after_xor_queue(void)
 {
-    Cons32GfxBlit fill = {0, CONS32_GFX_RASTER, 0, 0, 900, 700, 32, 4, 0x0F};
-    Cons32GfxBand band = {900 << 8, 932 << 8, 0, 0, 704, 4, 0x21};
+    AevumGfxBlit fill = {0, AEVUM_GFX_RASTER, 0, 0, 900, 700, 32, 4, 0x0F};
+    AevumGfxBand band = {900 << 8, 932 << 8, 0, 0, 704, 4, 0x21};
 
     OK(gfx_fill(900, 700, 32, 8, 0x30));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_queue_begin());
-    OK(gfx_queue_add(&fill, CONS32_GFX_QUEUE_FILL));
+    OK(gfx_queue_add(&fill, AEVUM_GFX_QUEUE_FILL));
     OK(gfx_queue_submit(0));
-    CHECK(BlitWait() == 0 && *CONS32_BLIT_MODE == CONS32_GFX_XOR);
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    CHECK(BlitWait() == 0 && *AEVUM_BLIT_MODE == AEVUM_GFX_XOR);
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_buffered_bands(&band, 1));
     OK(gfx_fill(940, 704, 32, 4, 0x21));
     CHECK(PIXEL_1024(900, 700) == 0x3F && PIXEL_1024(931, 703) == 0x3F);
@@ -162,9 +162,9 @@ static int32_t bands_after_xor_queue(void)
     return 0;
 }
 
-static Cons32GfxBlit icon_at(uint32_t icon, uint32_t i)
+static AevumGfxBlit icon_at(uint32_t icon, uint32_t i)
 {
-    Cons32GfxBlit blit = {icon, CONS32_GFX_RASTER, 0, 0, 0, 0, 16, 16, 0};
+    AevumGfxBlit blit = {icon, AEVUM_GFX_RASTER, 0, 0, 0, 0, 16, 16, 0};
     blit.destination_x = 40 + 20 * (int32_t)(i % 10u);
     blit.destination_y = 420 + 20 * (int32_t)(i / 10u);
     return blit;
@@ -176,23 +176,23 @@ static int32_t queued_frame(uint32_t icon)
     OK(gfx_fill(0, 400, 1024, 200, 0));
     OK(gfx_queue_begin());
     for (uint32_t i = 0; i < ICONS; ++i) {
-        Cons32GfxBlit blit = icon_at(icon, i);
-        OK(gfx_queue_add(&blit, CONS32_GFX_QUEUE_COPY));
+        AevumGfxBlit blit = icon_at(icon, i);
+        OK(gfx_queue_add(&blit, AEVUM_GFX_QUEUE_COPY));
     }
     for (uint32_t j = 0; j < LINES; ++j) {
-        Cons32GfxBlit line = {0, CONS32_GFX_RASTER, 500, 440 + 3 * (int32_t)j, 300,
+        AevumGfxBlit line = {0, AEVUM_GFX_RASTER, 500, 440 + 3 * (int32_t)j, 300,
                               420 + 3 * (int32_t)j, 0, 0, 200 + j};
-        OK(gfx_queue_add(&line, CONS32_GFX_QUEUE_LINE));
+        OK(gfx_queue_add(&line, AEVUM_GFX_QUEUE_LINE));
     }
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    OK(gfx_queue_submit(CONS32_GFX_AT_VBLANK));
-    CHECK((*CONS32_BLIT_QUEUE_STATUS & 2u) != 0 || *CONS32_VIDEO_FRAME != frame);
-    CHECK((*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) != 0 || *CONS32_VIDEO_FRAME != frame);
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    OK(gfx_queue_submit(AEVUM_GFX_AT_VBLANK));
+    CHECK((*AEVUM_BLIT_QUEUE_STATUS & 2u) != 0 || *AEVUM_VIDEO_FRAME != frame);
+    CHECK((*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) != 0 || *AEVUM_VIDEO_FRAME != frame);
     CHECK(BlitWait() == 0);
-    CHECK(*CONS32_VIDEO_FRAME != frame);
-    CHECK(*CONS32_BLIT_QUEUE_STATUS == (ICONS + LINES) << 16);
+    CHECK(*AEVUM_VIDEO_FRAME != frame);
+    CHECK(*AEVUM_BLIT_QUEUE_STATUS == (ICONS + LINES) << 16);
     for (uint32_t i = 0; i < ICONS; ++i) {
-        Cons32GfxBlit blit = icon_at(icon, i);
+        AevumGfxBlit blit = icon_at(icon, i);
         CHECK(PIXEL_1024(blit.destination_x, blit.destination_y) == icon_pixels[0] &&
               PIXEL_1024(blit.destination_x + 15, blit.destination_y + 15) == icon_pixels[255]);
     }

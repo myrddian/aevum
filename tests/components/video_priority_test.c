@@ -13,10 +13,10 @@ static void priority_scene(uint8_t *state, uint32_t bg0, uint32_t bg1, uint32_t 
                            uint32_t sprite_5, uint32_t sprite_9, uint8_t sprite_5_pixel,
                            uint8_t expected)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(vwrite(state, 0xf005c018, 77) == CONS32_BUS_READY);
-    assert(vwrite(state, 0xf005c040, bg0) == CONS32_BUS_READY);
-    assert(vwrite(state, 0xf005c060, bg1) == CONS32_BUS_READY);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(vwrite(state, 0xf005c018, 77) == AEVUM_BUS_READY);
+    assert(vwrite(state, 0xf005c040, bg0) == AEVUM_BUS_READY);
+    assert(vwrite(state, 0xf005c060, bg1) == AEVUM_BUS_READY);
     put_map(state, 0, 2, 2, 0x200a);
     put_map(state, 1, 2, 2, 0x200b);
     put_tile_pixel(state, 10, 4, 4, 8);
@@ -28,14 +28,14 @@ static void priority_scene(uint8_t *state, uint32_t bg0, uint32_t bg1, uint32_t 
     assert(put_sprite(state, 5, (uint32_t[16]){0x00140014, 0, 13, sprite_5}));
     assert(put_sprite(state, 9, (uint32_t[16]){0x00140014, 0, 14, sprite_9}));
 
-    assert(vwrite(state, 0xf005c004, 1) == CONS32_BUS_READY);
-    const uint8_t *back = state + CONS32_SCENE_OFFSET + CONS32_SCENE_BYTES;
+    assert(vwrite(state, 0xf005c004, 1) == AEVUM_BUS_READY);
+    const uint8_t *back = state + AEVUM_SCENE_OFFSET + AEVUM_SCENE_BYTES;
     assert(back[20 * 640 + 20] == expected);
 }
 
 void test_video_priority(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
 
     /* Sprite index wins a tie, then the next sprite and then BG0. */

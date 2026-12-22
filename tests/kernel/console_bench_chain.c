@@ -16,7 +16,7 @@
  * the tick lands at every point of the call to within SWEEP_STEP, inside each of its lock spans.
  * The host records each phase's longest span with interrupts off; nothing is checked.
  *
- * - 30 and 31: cons32_puts of 40 characters and a Print line that scrolls, with a plain tick.
+ * - 30 and 31: aevum_puts of 40 characters and a Print line that scrolls, with a plain tick.
  * - 32 and 33: the same with a tick that shows a console, the longest a tick does: before each
  *   call Ctrl+Alt+F1 is pushed while text is shown over the bench task's graphics, so the next
  *   tick shows console 1, which is the bench task's own and the one the calls write.
@@ -32,7 +32,7 @@
  *   show replaced (vcon_show_finish). */
 
 #define SWEEP_STEP 250u    /* clocks between two calls' tick points */
-#define PUTS_SPAN 10000u   /* a 40-character cons32_puts takes about 8,900 clocks */
+#define PUTS_SPAN 10000u   /* a 40-character aevum_puts takes about 8,900 clocks */
 #define PRINT_SPAN 64000u  /* a Print line that scrolls takes about 63,000, its repaint included */
 #define BORROW_SPAN 8000u  /* a borrow without a sleep takes about 6,000 */
 #define PRINT_STEP 1000u   /* each of a Print's spans is longer than this */
@@ -60,9 +60,9 @@ static volatile uint32_t borrow_at;
 /* Waits, interrupts on, until the next tick is clocks away. */
 static void tick_in(uint32_t clocks)
 {
-    while (*CONS32_TIMER_REMAINING(0) <= clocks + REARM_MARGIN) {
+    while (*AEVUM_TIMER_REMAINING(0) <= clocks + REARM_MARGIN) {
     }
-    while (*CONS32_TIMER_REMAINING(0) > clocks) {
+    while (*AEVUM_TIMER_REMAINING(0) > clocks) {
     }
 }
 
@@ -167,7 +167,7 @@ static void bench_borrows(void)
 
 static void find_exports(void)
 {
-    puts_fn = (PutsFn)bench_export("cons32_puts");
+    puts_fn = (PutsFn)bench_export("aevum_puts");
     print_fn = (PrintFn)bench_export("Print");
     acquire_fn = (AcquireFn)bench_export("GraphicsAcquire");
 }

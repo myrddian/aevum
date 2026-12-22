@@ -16,7 +16,7 @@
  * the profile's too, so no earlier shim moves (spec/abi/kernel-v5.md#exports), and BlitWait
  * follows them. The GUI session's calls follow the pipe exports and SeqStopStatus
  * (spec/abi/kernel-v6.md#exports). The order, and so every shim's address, is defined for the
- * profile build, the only one cons32cc makes: as main's, the GUI calls stay outside the profile
+ * profile build, the only one aevumcc makes: as main's, the GUI calls stay outside the profile
  * `#if`, since their code is built in either, and a build without the profile would move them
  * back by the entries the `#if` blocks hold. `PipeOutputAttached` follows `ConRows`
  * (spec/abi/kernel-v8.md#exports), and the kernel v9 exports follow it as entries 109 to 112
@@ -32,11 +32,11 @@
  * program (spec/abi/elf-v1.md#the-c-library). */
 const KExport kernel_exports[] = {
     { "Print", &console_print },
-    { "cons32_print", &console_print },
-    { "cons32_vprint", &console_vprint },
-    { "cons32_putc", &cons32_putc },
-    { "cons32_puts", &cons32_puts },
-    { "cons32_set_attr", &cons32_set_attr },
+    { "aevum_print", &console_print },
+    { "aevum_vprint", &console_vprint },
+    { "aevum_putc", &aevum_putc },
+    { "aevum_puts", &aevum_puts },
+    { "aevum_set_attr", &aevum_set_attr },
     { "TaskSpawnFn", &TaskSpawnFn },
     { "TaskExit", &TaskExit },
     { "TaskKill", &TaskKill },
@@ -86,7 +86,7 @@ const KExport kernel_exports[] = {
     { "TrapTake", &TrapTake },
     { "ProgramLock", &ProgramLock },
     { "ProgramUnlock", &ProgramUnlock },
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #include "profile_exports.h"
 #endif
     { "ConWhere", &ConWhere },
@@ -99,7 +99,7 @@ const KExport kernel_exports[] = {
     { "ConShow", &ConShow },
     { "ConPointer", &ConPointer },
     { "BlitWait", &BlitWait },
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     { "SeqOpen", &SeqOpen },
     { "SeqClose", &SeqClose },
     { "SeqStatus", &SeqStatus },
@@ -118,7 +118,7 @@ const KExport kernel_exports[] = {
     { "TaskRunArgs", &TaskRunArgs },
     { "PipeToFile", &PipeToFile },
     { "PipeOutput", &PipeOutput },
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     { "SeqStopStatus", &SeqStopStatus },
 #endif
     { "DiskFree", &DiskFree },
@@ -134,7 +134,7 @@ const KExport kernel_exports[] = {
     { "SceneLease", &SceneLease },
     { "SceneReturn", &SceneReturn },
     { "SceneLessee", &SceneLessee },
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     { "SeqPrepareGraphics", &SeqPrepareGraphics },
     { "SeqStartGraphics", &SeqStartGraphics },
 #endif

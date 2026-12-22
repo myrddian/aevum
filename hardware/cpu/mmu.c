@@ -72,7 +72,7 @@ bool mmu_fetchable(const Cpu *cpu, uint32_t address)
 {
     const MmuState *mmu = &cpu->mmu;
     return !mmu->present || mmu->user_mode || (address >> MMU_PAGE_SHIFT) < mmu->frame_limit ||
-           address >= CONS32_ROM_BASE;
+           address >= AEVUM_ROM_BASE;
 }
 
 bool mmu_reads_context(const Cpu *cpu, uint32_t selector)
@@ -148,7 +148,7 @@ uint32_t mmu_data_va(const Cpu *cpu, const Microinstruction *ins)
     }
     uint32_t l = unit_read_l(cpu, ins);
     uint32_t m = unit_read_m(cpu, ins);
-    return cons32_alu(ins->alu, l, m, ins->position, ins->width).value;
+    return aevum_alu(ins->alu, l, m, ins->position, ins->width).value;
 }
 
 bool mmu_data_write(const Microinstruction *ins)
@@ -227,15 +227,15 @@ uint64_t mmu_observe(const Cpu *cpu, uint32_t signal)
 {
     const MmuState *mmu = &cpu->mmu;
     switch (signal) {
-    case CONS32_MMU_FRAMES: return mmu->present ? mmu->frame_limit : 0;
-    case CONS32_USER_MODE: return mmu->user_mode;
-    case CONS32_MMU_ROOT: return mmu->root;
-    case CONS32_MMU_CTRL: return mmu->enabled;
-    case CONS32_MMU_STATUS: return mmu->trap_status;
-    case CONS32_MMU_VA: return mmu->trap_va;
-    case CONS32_MMU_PC: return mmu->trap_pc;
-    case CONS32_MMU_NEXT: return mmu->trap_next;
-    case CONS32_MMU_WALK_READS: return mmu->walk_reads;
+    case AEVUM_MMU_FRAMES: return mmu->present ? mmu->frame_limit : 0;
+    case AEVUM_USER_MODE: return mmu->user_mode;
+    case AEVUM_MMU_ROOT: return mmu->root;
+    case AEVUM_MMU_CTRL: return mmu->enabled;
+    case AEVUM_MMU_STATUS: return mmu->trap_status;
+    case AEVUM_MMU_VA: return mmu->trap_va;
+    case AEVUM_MMU_PC: return mmu->trap_pc;
+    case AEVUM_MMU_NEXT: return mmu->trap_next;
+    case AEVUM_MMU_WALK_READS: return mmu->walk_reads;
     default: return 0;
     }
 }

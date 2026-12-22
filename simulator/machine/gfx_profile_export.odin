@@ -9,7 +9,7 @@ package machine
 import "core:encoding/json"
 import "core:fmt"
 import "core:os"
-import "cons32:simulator/hostfile"
+import "aevum:simulator/hostfile"
 
 // One JSON object per captured frame, oldest first. Keep line buffers separate
 // so a long trace doesn't need a second copy for concatenation.

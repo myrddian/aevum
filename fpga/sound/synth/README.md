@@ -14,7 +14,7 @@ oscillators remain available to the standalone equivalence tests.
 
 ## Compact board
 
-The [audio endpoint](../compact/cons32_audio_endpoint.sv) uses the existing
+The [audio endpoint](../compact/aevum_audio_endpoint.sv) uses the existing
 32 MHz CSC bus and the related 64 MHz PLL clock. No processor receives
 a new private interface. Only the GUS uses the sample SDRAM port.
 The GUS produces the 44.1 kHz tick independently of CPU stalls. The endpoint
@@ -40,7 +40,7 @@ fit below excludes GUS, the adapter, the filter and the master.
 From the repository root, run the following with Verilator, Python 3, C17 and C++.
 
 ```sh
-make build/font8x16.bin build/cons32-microasm build/libcons32.a build/TONE.DSP build/ECHO.DSP
+make build/font8x16.bin build/aevum-microasm build/libaevum.a build/TONE.DSP build/ECHO.DSP
 sh fpga/test/synth/test.sh
 sh fpga/test/synth/endpoint.sh
 sh fpga/test/compact/bus.sh

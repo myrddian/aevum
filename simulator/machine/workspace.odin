@@ -8,7 +8,7 @@ package machine
 
 import "core:bytes"
 import "core:encoding/endian"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 WORKSPACE_PATH_BYTES :: 256
 WORKSPACE_READ_BYTES :: 2048
@@ -111,13 +111,13 @@ workspace_request :: proc(system: ^Machine, address: u32, request: Workspace_Req
 	copy(system.ram[path:][:len(request.path)], request.path)
 	system.ram[path + u32(len(request.path))] = 0
 	workspace_word(system, address + 4, u32(Workspace_State.Requested))
-	cpu.cons32_cpu_snoop_ram_write(system.cpu_state, address + 4, WORKSPACE_DATA_OFFSET - 4)
+	cpu.aevum_cpu_snoop_ram_write(system.cpu_state, address + 4, WORKSPACE_DATA_OFFSET - 4)
 }
 
 @(private)
 workspace_acknowledge :: proc(system: ^Machine, address: u32) {
 	workspace_word(system, address + 4, u32(Workspace_State.Idle))
-	cpu.cons32_cpu_snoop_ram_write(system.cpu_state, address + 4, 4)
+	cpu.aevum_cpu_snoop_ram_write(system.cpu_state, address + 4, 4)
 }
 
 // The returned data aliases guest RAM until the machine runs again.
@@ -138,7 +138,7 @@ workspace_stage :: proc(system: ^Machine, address, offset: u32, data: []byte) {
 	start := address + WORKSPACE_UPLOAD_OFFSET + offset
 	copy(system.ram[start:][:len(data)], data)
 	if len(data) != 0 {
-		cpu.cons32_cpu_snoop_ram_write(system.cpu_state, start, u32(len(data)))
+		cpu.aevum_cpu_snoop_ram_write(system.cpu_state, start, u32(len(data)))
 	}
 }
 
@@ -147,7 +147,7 @@ workspace_stage_run :: proc(system: ^Machine, address: u32, cwd: string, argumen
 	copy(system.ram[start:][:len(cwd)], cwd)
 	system.ram[start + u32(len(cwd))] = 0
 	copy(system.ram[start + WORKSPACE_PATH_BYTES:][:len(arguments)], arguments)
-	cpu.cons32_cpu_snoop_ram_write(system.cpu_state, start, WORKSPACE_PATH_BYTES + u32(len(arguments)))
+	cpu.aevum_cpu_snoop_ram_write(system.cpu_state, start, WORKSPACE_PATH_BYTES + u32(len(arguments)))
 }
 
 workspace_has_log :: proc(system: ^Machine, address: u32) -> bool {
@@ -159,7 +159,7 @@ workspace_stage_log :: proc(system: ^Machine, address: u32, path: string, versio
 	copy(system.ram[start:][:len(path)], path)
 	system.ram[start + u32(len(path))] = 0
 	workspace_word(system, start + WORKSPACE_PATH_BYTES, version)
-	cpu.cons32_cpu_snoop_ram_write(system.cpu_state, start, WORKSPACE_PATH_BYTES + 4)
+	cpu.aevum_cpu_snoop_ram_write(system.cpu_state, start, WORKSPACE_PATH_BYTES + 4)
 }
 
 workspace_log_reply :: proc(system: ^Machine, address: u32) -> (Workspace_Log, bool) {

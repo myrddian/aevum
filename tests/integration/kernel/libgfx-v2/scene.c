@@ -9,7 +9,7 @@
 /* Scenes through LIBGFX's public calls (Graphics V2 Stage 7, Task 8), as the boot session of a
  * V1 machine and of a V2 machine with the oracle sizes: the sprite budget as gfx_frame_status
  * reports it and scene admission on both, and on the V2 machine what only its driver has
- * (scene_v2.c). cons32-gfxdiff compares what the scenes draw. */
+ * (scene_v2.c). aevum-gfxdiff compares what the scenes draw. */
 
 int32_t scene_shown(void)
 {
@@ -20,16 +20,16 @@ int32_t scene_shown(void)
     return 0;
 }
 
-static Cons32GfxSprite plain(int32_t x, int32_t y, uint32_t tiles)
+static AevumGfxSprite plain(int32_t x, int32_t y, uint32_t tiles)
 {
-    Cons32GfxSprite sprite = {x, y, 0, 0, 0, tiles, tiles, CONS32_GFX_SPRITE_ENABLE, 0, 0,
+    AevumGfxSprite sprite = {x, y, 0, 0, 0, tiles, tiles, AEVUM_GFX_SPRITE_ENABLE, 0, 0,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     return sprite;
 }
 
 static int32_t budget_is(uint32_t drawn, uint32_t dropped, uint32_t samples)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(scene_shown());
     OK(gfx_frame_status(&frame));
@@ -45,7 +45,7 @@ static int32_t budget_is(uint32_t drawn, uint32_t dropped, uint32_t samples)
  * the affine box of words 8 and 9, and a box that the viewport cuts. */
 static int32_t budget_rule(void)
 {
-    Cons32GfxSprite sprite;
+    AevumGfxSprite sprite;
 
     OK(gfx_scene_size(640, 480, 0));
     for (uint32_t i = 0; i < 127u; i++) {
@@ -66,7 +66,7 @@ static int32_t budget_rule(void)
     sprite.flags = 0;
     OK(gfx_scene_sprite(2, &sprite));
     sprite = plain(10, 10, 2);
-    sprite.flags |= CONS32_GFX_SPRITE_AFFINE;
+    sprite.flags |= AEVUM_GFX_SPRITE_AFFINE;
     sprite.box.x = -4;
     sprite.box.y = -4;
     sprite.box.width = 100;
@@ -85,23 +85,23 @@ static int32_t budget_rule(void)
 static int32_t scene_admission(void)
 {
     uint32_t fence = 0, other = 0x12345678u;
-    Cons32DeviceStatus status = CONS32_DEVICE_PENDING;
+    AevumDeviceStatus status = AEVUM_DEVICE_PENDING;
 
     WaitFrame();
     OK(gfx_scene_submit(&fence));
-    CHECK(gfx_scene_submit(&other) == CONS32_DEVICE_BUSY && other == 0x12345678u);
-    CHECK(gfx_scene_poll(fence) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_scene_poll(fence + 1u) == CONS32_DEVICE_CONFLICT);
-    for (uint32_t i = 0; i < 600u && status == CONS32_DEVICE_PENDING; i++) {
+    CHECK(gfx_scene_submit(&other) == AEVUM_DEVICE_BUSY && other == 0x12345678u);
+    CHECK(gfx_scene_poll(fence) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_scene_poll(fence + 1u) == AEVUM_DEVICE_CONFLICT);
+    for (uint32_t i = 0; i < 600u && status == AEVUM_DEVICE_PENDING; i++) {
         WaitFrame();
         status = gfx_scene_poll(fence);
     }
-    CHECK(status == CONS32_DEVICE_OK);
+    CHECK(status == AEVUM_DEVICE_OK);
     OK(gfx_scene_poll(fence));
     OK(gfx_scene_wait(fence));
 
     OK(gfx_scene_submit(&other));
-    CHECK(other != fence && gfx_scene_poll(fence) == CONS32_DEVICE_CONFLICT);
+    CHECK(other != fence && gfx_scene_poll(fence) == AEVUM_DEVICE_CONFLICT);
     OK(gfx_scene_wait(other));
     OK(gfx_scene_poll(other));
     return 0;
@@ -110,26 +110,26 @@ static int32_t scene_admission(void)
 /* The boot session is started again when it ends, so the probe parks once it has printed. */
 int32_t main(void)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
     int32_t result = 1, test = 0;
 
-    if (gfx_open(CONS32_GFX_BUFFERED_640, 0) == CONS32_DEVICE_OK &&
-        gfx_caps(&caps) == CONS32_DEVICE_OK) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0) == AEVUM_DEVICE_OK &&
+        gfx_caps(&caps) == AEVUM_DEVICE_OK) {
         result = budget_rule();
         if (result == 0) {
             test = 1;
             result = scene_admission();
         }
-        if (result == 0 && caps.driver == CONS32_GFX_DRIVER_V2) {
+        if (result == 0 && caps.driver == AEVUM_GFX_DRIVER_V2) {
             test = 2;
             result = scene_v2();
         } else if (result == 0) {
             uint32_t fence = 0;
-            if (gfx_scene_submit_next(0, &fence) != CONS32_GFX_REFUSED || fence != 0) {
+            if (gfx_scene_submit_next(0, &fence) != AEVUM_GFX_REFUSED || fence != 0) {
                 result = __LINE__;
             }
         }
-        if (result == 0 && gfx_close() != CONS32_DEVICE_OK) {
+        if (result == 0 && gfx_close() != AEVUM_DEVICE_OK) {
             result = __LINE__;
         }
     }

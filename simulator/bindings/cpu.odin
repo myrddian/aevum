@@ -6,10 +6,10 @@
 
 package bindings
 
-when #config(CONS32_PGO_TRAIN, false) {
-	foreign import cons32 "../../build/pgo/libcons32.a"
+when #config(AEVUM_PGO_TRAIN, false) {
+	foreign import aevum "../../build/pgo/libaevum.a"
 } else {
-	foreign import cons32 "../../build/libcons32.a"
+	foreign import aevum "../../build/libaevum.a"
 }
 
 ABI_VERSION :: 23
@@ -125,13 +125,13 @@ Signal :: enum u32 {
 	MMU_Frames, User_Mode, MMU_Root, MMU_Ctrl, MMU_Status, MMU_VA, MMU_PC, MMU_Next, MMU_Walk_Reads,
 }
 Event :: enum u32 {Idle, Advanced, Retired, Trapped}
-// Eight u32 words in the order specified by cons32_machine_step.
+// Eight u32 words in the order specified by aevum_machine_step.
 Machine_Bus_Report :: struct {
 	command:                                                   Bus_Command,
 	address, data, lanes, waited, source, reply_low, reply_high: u32,
 }
 
-// cons32_machine_run_watched (ABI v19): host observation only.
+// aevum_machine_run_watched (ABI v19): host observation only.
 WATCH_MAX_BREAKPOINTS :: 64
 Watch_Result :: enum u32 {Clocks, Retired, Samples, Hit}
 WATCH_RESULT_WORDS :: len(Watch_Result)
@@ -142,90 +142,90 @@ Fault :: enum u32 {
 }
 Bank :: enum u32 {A, M}
 
-foreign cons32 {
-	cons32_cpu_abi_version   :: proc "c" () -> u32 ---
-	cons32_cpu_size          :: proc "c" () -> u32 ---
-	cons32_cpu_alignment     :: proc "c" () -> u32 ---
+foreign aevum {
+	aevum_cpu_abi_version   :: proc "c" () -> u32 ---
+	aevum_cpu_size          :: proc "c" () -> u32 ---
+	aevum_cpu_alignment     :: proc "c" () -> u32 ---
 	// Resets the architectural state and keeps the control store and the bus contract.
-	cons32_cpu_reset         :: proc "c" (state: rawptr) ---
+	aevum_cpu_reset         :: proc "c" (state: rawptr) ---
 	// The bus contract, 8 or 9. Returns 0 for any other value and changes nothing.
-	cons32_cpu_configure     :: proc "c" (state: rawptr, bus_contract: u32) -> u32 ---
+	aevum_cpu_configure     :: proc "c" (state: rawptr, bus_contract: u32) -> u32 ---
 	// ABI v23. Selects the protected profile for ram_bytes of RAM, or removes it with 0.
-	cons32_cpu_configure_mmu :: proc "c" (state: rawptr, ram_bytes: u32) -> u32 ---
-	cons32_cpu_tick_bus      :: proc "c" (state: rawptr, response: u64) -> Event ---
-	cons32_cpu_set_irq       :: proc "c" (state: rawptr, level: u32) ---
-	cons32_machine_run      :: proc "c" (
+	aevum_cpu_configure_mmu :: proc "c" (state: rawptr, ram_bytes: u32) -> u32 ---
+	aevum_cpu_tick_bus      :: proc "c" (state: rawptr, response: u64) -> Event ---
+	aevum_cpu_set_irq       :: proc "c" (state: rawptr, level: u32) ---
+	aevum_machine_run      :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
 		clocks, retired: ^u32,
 	) -> Event ---
-	cons32_machine_step_profile :: proc "c" (
+	aevum_machine_step_profile :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, bus: ^Machine_Bus_Report,
 		profile: rawptr,
 	) -> Event ---
-	cons32_machine_step :: proc "c" (
+	aevum_machine_step :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, bus: ^Machine_Bus_Report,
 	) -> Event ---
-	cons32_machine_bus_request :: proc "c" (state: rawptr, bus: ^Machine_Bus_Report) -> Bus_Command ---
-	cons32_machine_seq_peek :: proc "c" (state: rawptr, devices: ^u8, address: u32, value: ^u32) -> u32 ---
-	cons32_machine_seq_channel :: proc "c" (state: rawptr, devices: ^u8, channel: u32, words: ^u32) -> u32 ---
-	cons32_machine_seq_overlap :: proc "c" (state: rawptr, address, bytes: u32) -> u32 ---
-	cons32_machine_state_valid :: proc "c" (state: rawptr, devices: ^u8, ram_bytes: u32) -> u32 ---
-	cons32_machine_seq_reset :: proc "c" (state: rawptr, devices: ^u8) ---
-	cons32_machine_run_watched_profile :: proc "c" (
+	aevum_machine_bus_request :: proc "c" (state: rawptr, bus: ^Machine_Bus_Report) -> Bus_Command ---
+	aevum_machine_seq_peek :: proc "c" (state: rawptr, devices: ^u8, address: u32, value: ^u32) -> u32 ---
+	aevum_machine_seq_channel :: proc "c" (state: rawptr, devices: ^u8, channel: u32, words: ^u32) -> u32 ---
+	aevum_machine_seq_overlap :: proc "c" (state: rawptr, address, bytes: u32) -> u32 ---
+	aevum_machine_state_valid :: proc "c" (state: rawptr, devices: ^u8, ram_bytes: u32) -> u32 ---
+	aevum_machine_seq_reset :: proc "c" (state: rawptr, devices: ^u8) ---
+	aevum_machine_run_watched_profile :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
 		breakpoints: ^u32, breakpoint_count, sample_period: u32, sample_countdown, samples: ^u32,
 		sample_capacity: u32, results: ^[WATCH_RESULT_WORDS]u32,
 		profile: rawptr,
 	) -> Event ---
-	cons32_machine_run_watched :: proc "c" (
+	aevum_machine_run_watched :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
 		breakpoints: ^u32, breakpoint_count, sample_period: u32, sample_countdown, samples: ^u32,
 		sample_capacity: u32, results: ^[WATCH_RESULT_WORDS]u32,
 	) -> Event ---
-	cons32_machine_vblank_clocks :: proc "c" (devices: ^u8, count: u32) -> u64 ---
-	cons32_cpu_bus_request   :: proc "c" (state: rawptr, address, data, lanes, waited: ^u32) -> Bus_Command ---
-	cons32_memory_cycle      :: proc "c" (ram, rom: ^u8, ram_bytes: u32, command: Bus_Command,
+	aevum_machine_vblank_clocks :: proc "c" (devices: ^u8, count: u32) -> u64 ---
+	aevum_cpu_bus_request   :: proc "c" (state: rawptr, address, data, lanes, waited: ^u32) -> Bus_Command ---
+	aevum_memory_cycle      :: proc "c" (ram, rom: ^u8, ram_bytes: u32, command: Bus_Command,
 	                                     address, data, lanes, waited: u32) -> u64 ---
-	cons32_cpu_snoop_ram_write :: proc "c" (state: rawptr, address, length: u32) ---
-	cons32_cpu_save          :: proc "c" (state: rawptr, words: ^u64) ---
-	cons32_cpu_restore       :: proc "c" (state: rawptr, words: ^u64) -> u32 ---
-	cons32_cpu_load_private_program :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
-	cons32_cpu_load_program  :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
-	cons32_cpu_load_program_profile :: proc "c" (
+	aevum_cpu_snoop_ram_write :: proc "c" (state: rawptr, address, length: u32) ---
+	aevum_cpu_save          :: proc "c" (state: rawptr, words: ^u64) ---
+	aevum_cpu_restore       :: proc "c" (state: rawptr, words: ^u64) -> u32 ---
+	aevum_cpu_load_private_program :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
+	aevum_cpu_load_program  :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
+	aevum_cpu_load_program_profile :: proc "c" (
 		state: rawptr, control: ^u64, dispatch: ^u16, profile: u32,
 	) -> u32 ---
-	cons32_cpu_write_control :: proc "c" (state: rawptr, address: u32, word: u64) -> u32 ---
-	cons32_cpu_read_scratch  :: proc "c" (state: rawptr, bank: Bank, address: u32) -> u32 ---
-	cons32_cpu_observe       :: proc "c" (state: rawptr, signal: Signal) -> u64 ---
-	cons32_cpu_stack_buffer  :: proc "c" (state: rawptr, index: u32, value: ^u32) -> bool ---
-	cons32_devices_reset     :: proc "c" (state: ^u8, ram_bytes: u32) ---
-	cons32_devices_valid     :: proc "c" (state: ^u8) -> u32 ---
-	cons32_disk_service      :: proc "c" (state: ^u8, service: u32) -> u32 ---
-	cons32_disk_request      :: proc "c" (state: ^u8, lba, tag: ^u32, write_sector: ^u8) -> u32 ---
-	cons32_disk_reply        :: proc "c" (state: ^u8, command, lba, tag, success: u32, read_sector: ^u8) -> u32 ---
-	cons32_adapter_mount     :: proc "c" (state: ^u8, target, sectors, flags: u32) -> u32 ---
-	cons32_adapter_request   :: proc "c" (state: ^u8, target, lba, tag: ^u32, write_block: ^u8) -> u32 ---
-	cons32_adapter_reply     :: proc "c" (state: ^u8, target, lba, tag, success: u32, read_block: ^u8) -> u32 ---
-	cons32_adapter_slot      :: proc "c" (state: ^u8, target: u32, sectors, flags: ^u32) -> u32 ---
-	cons32_devices_tick      :: proc "c" (state: ^u8) ---
-	cons32_devices_irq       :: proc "c" (state: ^u8) -> u32 ---
-	cons32_devices_bus       :: proc "c" (state: ^u8, command: Bus_Command, address, data, lanes: u32) -> u64 ---
-	cons32_video_bus         :: proc "c" (state: ^u8, command: Bus_Command,
+	aevum_cpu_write_control :: proc "c" (state: rawptr, address: u32, word: u64) -> u32 ---
+	aevum_cpu_read_scratch  :: proc "c" (state: rawptr, bank: Bank, address: u32) -> u32 ---
+	aevum_cpu_observe       :: proc "c" (state: rawptr, signal: Signal) -> u64 ---
+	aevum_cpu_stack_buffer  :: proc "c" (state: rawptr, index: u32, value: ^u32) -> bool ---
+	aevum_devices_reset     :: proc "c" (state: ^u8, ram_bytes: u32) ---
+	aevum_devices_valid     :: proc "c" (state: ^u8) -> u32 ---
+	aevum_disk_service      :: proc "c" (state: ^u8, service: u32) -> u32 ---
+	aevum_disk_request      :: proc "c" (state: ^u8, lba, tag: ^u32, write_sector: ^u8) -> u32 ---
+	aevum_disk_reply        :: proc "c" (state: ^u8, command, lba, tag, success: u32, read_sector: ^u8) -> u32 ---
+	aevum_adapter_mount     :: proc "c" (state: ^u8, target, sectors, flags: u32) -> u32 ---
+	aevum_adapter_request   :: proc "c" (state: ^u8, target, lba, tag: ^u32, write_block: ^u8) -> u32 ---
+	aevum_adapter_reply     :: proc "c" (state: ^u8, target, lba, tag, success: u32, read_block: ^u8) -> u32 ---
+	aevum_adapter_slot      :: proc "c" (state: ^u8, target: u32, sectors, flags: ^u32) -> u32 ---
+	aevum_devices_tick      :: proc "c" (state: ^u8) ---
+	aevum_devices_irq       :: proc "c" (state: ^u8) -> u32 ---
+	aevum_devices_bus       :: proc "c" (state: ^u8, command: Bus_Command, address, data, lanes: u32) -> u64 ---
+	aevum_video_bus         :: proc "c" (state: ^u8, command: Bus_Command,
 	                                     address, data, lanes, waited: u32) -> u64 ---
-	cons32_devices_bus_profile :: proc "c" (
+	aevum_devices_bus_profile :: proc "c" (
 		state: ^u8, command: Bus_Command, address, data, lanes, profile: u32,
 	) -> u64 ---
-	cons32_video_bus_profile :: proc "c" (
+	aevum_video_bus_profile :: proc "c" (
 		state: ^u8, command: Bus_Command, address, data, lanes, waited, profile: u32,
 	) -> u64 ---
-	cons32_video_peek        :: proc "c" (state: ^u8, offset: u32, value: ^u32) -> u32 ---
-	cons32_video_glyph_reset :: proc "c" (state: ^u8) ---
-	cons32_video_compose     :: proc "c" (state, rgb: ^u8, capacity: u32, width, height: ^u32) -> u32 ---
-	cons32_input_push        :: proc "c" (state: ^u8, event: u32) -> u32 ---
-	cons32_mail_send         :: proc "c" (state: ^u8, word: u32) -> u32 ---
-	cons32_mail_receive      :: proc "c" (state: ^u8, word: ^u32) -> u32 ---
-	cons32_audio_read        :: proc "c" (state: ^u8, frames: ^i16, capacity: u32) -> u32 ---
-	cons32_sound_peek        :: proc "c" (state: ^u8, offset: u32, value: ^u32) -> u32 ---
+	aevum_video_peek        :: proc "c" (state: ^u8, offset: u32, value: ^u32) -> u32 ---
+	aevum_video_glyph_reset :: proc "c" (state: ^u8) ---
+	aevum_video_compose     :: proc "c" (state, rgb: ^u8, capacity: u32, width, height: ^u32) -> u32 ---
+	aevum_input_push        :: proc "c" (state: ^u8, event: u32) -> u32 ---
+	aevum_mail_send         :: proc "c" (state: ^u8, word: u32) -> u32 ---
+	aevum_mail_receive      :: proc "c" (state: ^u8, word: ^u32) -> u32 ---
+	aevum_audio_read        :: proc "c" (state: ^u8, frames: ^i16, capacity: u32) -> u32 ---
+	aevum_sound_peek        :: proc "c" (state: ^u8, offset: u32, value: ^u32) -> u32 ---
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

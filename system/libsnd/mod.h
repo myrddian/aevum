@@ -4,11 +4,11 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_MOD_H
-#define CONS32_SND_MOD_H
+#ifndef AEVUM_SND_MOD_H
+#define AEVUM_SND_MOD_H
 
 #include <stdbool.h>
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 
 #define MOD_HEADER_BYTES 1084u
 #define MOD_ORDERS 128u
@@ -53,10 +53,10 @@ typedef struct ModTrack {
 } ModTrack;
 
 typedef struct ModOutput {
-    Cons32DeviceStatus (*start)(uint32_t, const SndSamplePlay *);
-    Cons32DeviceStatus (*stage)(uint32_t, const SndSamplePlay *);
-    Cons32DeviceStatus (*tune)(uint32_t, uint32_t, uint32_t, uint32_t);
-    Cons32DeviceStatus (*stop)(uint32_t);
+    AevumDeviceStatus (*start)(uint32_t, const SndSamplePlay *);
+    AevumDeviceStatus (*stage)(uint32_t, const SndSamplePlay *);
+    AevumDeviceStatus (*tune)(uint32_t, uint32_t, uint32_t, uint32_t);
+    AevumDeviceStatus (*stop)(uint32_t);
 } ModOutput;
 
 typedef struct ModSong {
@@ -79,7 +79,7 @@ typedef struct ModSong {
     int32_t jump_order;
     int32_t break_row;
     int32_t loop_row;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 } ModSong;
 
 bool mod_parse_header(ModSong *song, const uint8_t *header, uint32_t file_size);

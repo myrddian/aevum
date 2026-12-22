@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 /* TERM's no-spin probe (tests/integration/gui/term_wait.py term_no_spin): prints SAME, then writes the

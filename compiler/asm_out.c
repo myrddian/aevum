@@ -6,7 +6,7 @@
 
 #include "native_pack.h"
 
-/* The -S writer: native assembly, of the image's ISA version, that cons32-native assembles to
+/* The -S writer: native assembly, of the image's ISA version, that aevum-native assembles to
  * the same bytes as image_write_c32n (spec/abi/c-calling-v1.md#assembly-output). */
 
 static const char *const mnemonics[OP_LAST_NATIVE + 1] = {
@@ -100,7 +100,7 @@ void asm_write(const Image *im, Buffer *b)
 {
     int i;
 
-    buf_puts(b, "; cons32cc output (spec/abi/c-calling-v1.md)\n.version 7\n");
+    buf_puts(b, "; aevumcc output (spec/abi/c-calling-v1.md)\n.version 7\n");
     for (i = 0; i < im->count; i++) {
         const Insn *in = &im->code[i];
 

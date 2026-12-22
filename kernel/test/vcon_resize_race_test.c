@@ -48,7 +48,7 @@ static void printer(void)
         }
         line[DIGITS] = '\n';
         line[DIGITS + 1] = '\0';
-        cons32_puts(line);
+        aevum_puts(line);
     }
 }
 

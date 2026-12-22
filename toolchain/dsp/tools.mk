@@ -3,9 +3,9 @@
 
 DSP_TOOL_SOURCES := $(wildcard toolchain/dsp/*.c)
 
-build/cons32-dsp: $(DSP_TOOL_SOURCES) toolchain/dsp/dsp.h | build
+build/aevum-dsp: $(DSP_TOOL_SOURCES) toolchain/dsp/dsp.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) $(DSP_TOOL_SOURCES) -o $@
 
 .PHONY: test-dsp-tools
-test-dsp-tools: build/cons32-dsp
+test-dsp-tools: build/aevum-dsp
 	python3 -B tests/dsp/tools/check.py $<

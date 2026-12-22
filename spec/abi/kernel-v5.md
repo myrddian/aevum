@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v5
+# Ã†VUM kernel ABI v5
 
 Kernel ABI v5 adds virtual consoles ([ADR 0027](../../archive/adr/0027-virtual-consoles.md)) to the
 [native v6 kernel](packed-native-v6.md), `build/kernel.c32n`, which otherwise keeps the
@@ -64,8 +64,8 @@ kernel's own and take no pool pages.
 
 ## Console output
 
-The console exports `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts` and
-`cons32_set_attr`, and the calls `ConGoto`, `ConClear`, `ConPutAt` and `ConSize`, act on the
+The console exports `Print`, `aevum_print`, `aevum_vprint`, `aevum_putc`, `aevum_puts` and
+`aevum_set_attr`, and the calls `ConGoto`, `ConClear`, `ConPutAt` and `ConSize`, act on the
 calling task's console. Their effect on it is what
 [console output v1](kernel-v1.md#console-output) gives on the screen:
 
@@ -73,17 +73,17 @@ calling task's console. Their effect on it is what
   next multiple of eight and backspace move the cursor. Output past the last column wraps, and
   past the last row the grid scrolls up one row and the new bottom row is blanked, a space with
   the current attribute.
-- `cons32_set_attr` sets the console's attribute.
+- `aevum_set_attr` sets the console's attribute.
 - `ConGoto`, `ConClear` and `ConPutAt` take positions on the console's grid. A position off it
   changes nothing.
 - `ConSize` stores the console's width and height, 80 and 30 for the system console.
 
-`Print`, `cons32_print` and `cons32_vprint` format into a buffer of 64 characters and write each
-full buffer, and the rest at the end, as `cons32_puts` writes a string. Interrupts are off only
-around each run of at most 32 characters of output, or around one character of `cons32_putc`,
+`Print`, `aevum_print` and `aevum_vprint` format into a buffer of 64 characters and write each
+full buffer, and the rest at the end, as `aevum_puts` writes a string. Interrupts are off only
+around each run of at most 32 characters of output, or around one character of `aevum_putc`,
 never across a whole call. A run ends after a character that scrolls the grid, so it scrolls at
-most once. A `Print` or a `cons32_puts` string can be interleaved with another task's output to
-the same console between two runs. `cons32_puts` reads each character of its string with
+most once. A `Print` or a `aevum_puts` string can be interleaved with another task's output to
+the same console between two runs. `aevum_puts` reads each character of its string with
 interrupts off, so a fault on a bad string is taken inside the export, and a task that traps
 there leaves no lock behind. `Print` reads its arguments as it formats, with interrupts on, so a
 fault on a bad `%s` string loses the text formatted since the last buffer was written.
@@ -97,7 +97,7 @@ Output from another task between two steps may survive it.
 **Interrupt latency.** No console call keeps interrupts off for longer than one run of 32
 characters, one row of a grid or of the screen, or one step of a clear, plus a constant. `make bench-console` measures
 every console call's clocks and its longest span with interrupts off; at the time of writing the
-longest is a 32-character run of `cons32_puts`, about 8,000 clocks (0.5 ms at 16 MHz).
+longest is a 32-character run of `aevum_puts`, about 8,000 clocks (0.5 ms at 16 MHz).
 
 ### ConWhere
 
@@ -214,7 +214,7 @@ the caller does not own the console. An id that names no console, 0 or out of 1â
   console between two rows can tear the copy, and `ConChanged` has then moved. It is -4, with
   the rows before copied, when the console is freed during the copy.
 - **`ConChanged`** counts the writes to the console: each output character, and each `ConGoto`,
-  `ConClear` and `ConPutAt` on the grid. `cons32_set_attr` and a position off the grid count
+  `ConClear` and `ConPutAt` on the grid. `aevum_set_attr` and a position off the grid count
   nothing. A new console's counter is 1 after its first clear. It wraps modulo 2^32. A program
   that draws the console polls it and copies the cells when it moves. It is 0 for an id that
   names no console, and a live counter can also be 0 after it wraps, so a caller compares
@@ -249,7 +249,7 @@ the caller does not own the console. An id that names no console, 0 or out of 1â
   are true when a read can return a byte or end of input. The reader blocks on an empty stream
   while the writer is open. The writer blocks when the stream is full. If the reader exits early,
   further output to that stream is discarded.
-- `Print`, `cons32_print`, `cons32_vprint`, `cons32_puts` and `cons32_putc` output bytes to an
+- `Print`, `aevum_print`, `aevum_vprint`, `aevum_puts` and `aevum_putc` output bytes to an
   attached stream. Console grid, device graphics, and input/output of separately spawned tasks
   retain their ordinary behavior.
 

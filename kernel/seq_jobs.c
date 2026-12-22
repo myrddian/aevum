@@ -7,7 +7,7 @@
 #include "seq_internal.h"
 #include "machine_profile.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #include <string.h>
 
 SeqJob seq_jobs[SEQ_CHANNELS];
@@ -17,10 +17,10 @@ static uint32_t system_services;
 void seq_init(void)
 {
     /* The old controller ignores bit 8. Probe it without touching an unmapped aperture. */
-    uint32_t enabled = *CONS32_IRQ_ENABLE;
+    uint32_t enabled = *AEVUM_IRQ_ENABLE;
 
-    *CONS32_IRQ_ENABLE = enabled | IRQ_SEQ;
-    available = (*CONS32_IRQ_ENABLE & IRQ_SEQ) != 0;
+    *AEVUM_IRQ_ENABLE = enabled | IRQ_SEQ;
+    available = (*AEVUM_IRQ_ENABLE & IRQ_SEQ) != 0;
     if (available) {
         __builtin_mmio_read32((const volatile uint32_t *)0xf005e018u, &system_services);
     }

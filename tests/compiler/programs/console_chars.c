@@ -13,18 +13,18 @@
 // A tab at column 5 moves to column 8, so "B" follows three spaces. '\r' returns to column 0 and
 // the next character overwrites: "abc\rX" leaves "Xbc". '\b' backs up one column: "ab\bc"
 // leaves "ac".
-#include <cons32.h>
+#include <aevum.h>
 
 int main(void)
 {
     int i;
 
     for (i = 0; i < 85; i++) {
-        cons32_putc('0' + i % 10);
+        aevum_putc('0' + i % 10);
     }
-    cons32_puts("\tB\n");
-    cons32_puts("abc\rX\n");
-    cons32_puts("ab\bc\n");
+    aevum_puts("\tB\n");
+    aevum_puts("abc\rX\n");
+    aevum_puts("ab\bc\n");
     return 0;
 }
 

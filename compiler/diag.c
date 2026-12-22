@@ -85,7 +85,7 @@ static void put_formatted(Line *line, const char *fmt, va_list args)
 static void put_position(Line *line, const char *file, int line_number, int col)
 {
     if (file == NULL || line_number <= 0) {
-        put_string(line, file == NULL ? "cons32cc" : file);
+        put_string(line, file == NULL ? "aevumcc" : file);
         put_string(line, ": ");
         return;
     }
@@ -119,7 +119,7 @@ void diag_verror(const char *file, int line, int col, const char *fmt, va_list a
     sys_diag(out.text);
     error_count++;
     if (error_count >= DIAG_MAX_ERRORS) {
-        sys_diag("cons32cc: error: too many errors, stopping\n");
+        sys_diag("aevumcc: error: too many errors, stopping\n");
         sys_exit(1);
     }
 }

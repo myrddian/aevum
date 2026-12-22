@@ -68,7 +68,7 @@ static void compose_scene_row(const VideoPresentation *presentation, const uint8
     }
 
     uint32_t key = presentation->words[COPPER_PRESENT_KEY];
-    const uint8_t *row = presentation->front + CONS32_SCENE_STRIDE * ((y - scene.top) / scale);
+    const uint8_t *row = presentation->front + AEVUM_SCENE_STRIDE * ((y - scene.top) / scale);
     for (int32_t x = window.left; x < window.right; x++) {
         if (raster[x] == key) {
             uint8_t index = row[(x - scene.left) / scale];
@@ -85,7 +85,7 @@ static VideoPresentation presentation_base(const uint8_t *state)
         presentation.front_size = gfx2_word(state, GFX2_SCENE_SIZE);
     } else {
         presentation.front =
-            state + CONS32_SCENE_OFFSET + CONS32_SCENE_BYTES * video_read(state, VIDEO_FRONT);
+            state + AEVUM_SCENE_OFFSET + AEVUM_SCENE_BYTES * video_read(state, VIDEO_FRONT);
         presentation.front_size = video_read(state, VIDEO_FRONT_SIZE);
     }
     for (uint32_t target = 0; target < COPPER_PRESENT_TARGETS; target++) {
@@ -109,7 +109,7 @@ static void display_begin(const uint8_t *state, VideoDisplayRow *display, uint32
                           uint32_t height)
 {
     display->presentation = presentation_base(state);
-    display->glyph_plane = width == CONS32_HIRES_WIDTH;
+    display->glyph_plane = width == AEVUM_HIRES_WIDTH;
     video_glyph_display_words(state, display->glyph_words);
     display->glyphs_shown = display->glyph_plane &&
                             video_glyph_frame_from(state, display->glyph_words, &display->glyphs);
@@ -167,7 +167,7 @@ static void compose_compact(const uint8_t *state, const uint8_t *raster, uint8_t
 {
     VideoCopperCursor cursor = video_copper_begin(state, true);
     uint8_t palette[VIDEO_PALETTE_BYTES];
-    uint32_t base = cursor.bank ? graphics_layout(state)->copper_palette : CONS32_PALETTE_OFFSET;
+    uint32_t base = cursor.bank ? graphics_layout(state)->copper_palette : AEVUM_PALETTE_OFFSET;
     memcpy(palette, state + base, sizeof palette);
     for (uint32_t y = 0; y < height; y++) {
         uint32_t target, value;
@@ -184,12 +184,12 @@ static void compose_planes(const uint8_t *state, const uint8_t *raster, uint8_t 
     VideoDisplayRow display;
     display_begin(state, &display, width, height);
     VideoCopperCursor cursor = video_copper_begin(state, true);
-    const uint8_t *raster_palette = state + CONS32_PALETTE_OFFSET;
+    const uint8_t *raster_palette = state + AEVUM_PALETTE_OFFSET;
     const GraphicsLayout *layout = graphics_layout(state);
     const uint8_t *scene_palette = state + layout->scene_palette + VIDEO_PALETTE_BYTES;
     uint8_t raster_overrides[VIDEO_PALETTE_BYTES];
     uint8_t scene_overrides[VIDEO_PALETTE_BYTES];
-    uint8_t region_row[CONS32_HIRES_WIDTH];
+    uint8_t region_row[AEVUM_HIRES_WIDTH];
     if (cursor.bank != NULL) {
         memcpy(raster_overrides, state + layout->copper_palette, VIDEO_PALETTE_BYTES);
         memcpy(scene_overrides, scene_palette, VIDEO_PALETTE_BYTES);
@@ -221,13 +221,13 @@ static const uint8_t *front_raster(const uint8_t *state, bool hires)
     return state + video_surface_region(surface).offset;
 }
 
-uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
+uint32_t aevum_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
                               uint32_t *width, uint32_t *height)
 {
     bool console = graphics_is_compact(state) && reg_read(state, MODE) != 0;
     bool hires = !console && (video_read(state, VIDEO_RASTER) & 1) != 0;
-    uint32_t w = hires ? CONS32_HIRES_WIDTH : CONS32_SCREEN_WIDTH;
-    uint32_t h = hires ? CONS32_HIRES_HEIGHT : CONS32_SCREEN_HEIGHT;
+    uint32_t w = hires ? AEVUM_HIRES_WIDTH : AEVUM_SCREEN_WIDTH;
+    uint32_t h = hires ? AEVUM_HIRES_HEIGHT : AEVUM_SCREEN_HEIGHT;
     if (capacity < 3 * w * h) {
         return 0;
     }

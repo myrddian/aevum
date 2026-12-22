@@ -9,8 +9,8 @@ package timing
 import "core:encoding/endian"
 import "core:testing"
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 CLOCK_RATE :: 16_000_000
 FRAME_IRQ :: 1 << 6
@@ -27,7 +27,7 @@ Edge_Race :: enum {
 
 next_race :: proc(system: ^machine.Machine, injected: [Edge_Race]bool) -> Edge_Race {
 	address, data, lanes, waited: u32
-	cmd := cpu.cons32_cpu_bus_request(system.cpu_state, &address, &data, &lanes, &waited)
+	cmd := cpu.aevum_cpu_bus_request(system.cpu_state, &address, &data, &lanes, &waited)
 	if cmd != .Write {
 		return .None
 	}
@@ -50,9 +50,9 @@ next_race :: proc(system: ^machine.Machine, injected: [Edge_Race]bool) -> Edge_R
 force_sound_edge :: proc(t: ^testing.T, system: ^machine.Machine, lane: u32) {
 	base := 0xf005b100 + 64 * lane
 	devices := &system.devices[0]
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, base + 4, 1, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, base + 0x10, 0x10000, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, base + 0x1c, 5, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, base + 4, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, base + 0x10, 0x10000, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, base + 0x1c, 5, 15), cpu.BUS_READY)
 	endian.put_u32(system.devices[SOUND_PHASE:][:4], .Little, CLOCK_RATE - cpu.SAMPLE_RATE)
 }
 

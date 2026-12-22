@@ -37,7 +37,7 @@ static bool lease_busy(void)
     if (lessee != NULL || lend_settling() || hold_pending() != NULL || hold_restoring()) {
         return true;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     return seq_prepared_graphics_active();
 #else
     return false;

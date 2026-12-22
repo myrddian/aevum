@@ -88,25 +88,25 @@ static int32_t waveform(const uint8_t *state, uint32_t index, uint32_t control,
 
 static uint32_t predecessor(uint32_t voice)
 {
-    return (voice + CONS32_SOUND_VOICE_COUNT - 1) % CONS32_SOUND_VOICE_COUNT;
+    return (voice + AEVUM_SOUND_VOICE_COUNT - 1) % AEVUM_SOUND_VOICE_COUNT;
 }
 
 void sound_voice_frame(uint8_t *state, SoundMix *mix)
 {
-    uint32_t control[CONS32_SOUND_VOICE_COUNT];
-    bool rising[CONS32_SOUND_VOICE_COUNT];
-    for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
+    uint32_t control[AEVUM_SOUND_VOICE_COUNT];
+    bool rising[AEVUM_SOUND_VOICE_COUNT];
+    for (uint32_t voice = 0; voice < AEVUM_SOUND_VOICE_COUNT; voice++) {
         uint32_t index = sound_voice_index(voice);
         control[voice] = sound_read(state, index + VOICE_CONTROL);
         rising[voice] = advance_phase(state, index, control[voice]);
     }
     /* Hard sync sees all original rises. Ring modulation uses the resulting phases. */
-    for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
+    for (uint32_t voice = 0; voice < AEVUM_SOUND_VOICE_COUNT; voice++) {
         if ((control[voice] & VOICE_SYNC) && rising[predecessor(voice)]) {
             sound_write(state, sound_voice_index(voice) + VOICE_PHASE, 0);
         }
     }
-    for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
+    for (uint32_t voice = 0; voice < AEVUM_SOUND_VOICE_COUNT; voice++) {
         uint32_t index = sound_voice_index(voice);
         uint32_t previous_index = sound_voice_index(predecessor(voice));
         int32_t wave =
@@ -140,7 +140,7 @@ static bool voice_valid(const uint8_t *state, uint32_t index)
 
 uint32_t sound_voice_valid(const uint8_t *state)
 {
-    for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
+    for (uint32_t voice = 0; voice < AEVUM_SOUND_VOICE_COUNT; voice++) {
         if (!voice_valid(state, sound_voice_index(voice))) {
             return 0;
         }

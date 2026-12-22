@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # AFTERGLOW instruction fetch
 
-[Application results](ipc.md) · [Fetch RTL](../compact/cons32_fetch.sv) · [Cache RTL](../compact/cons32_icache.sv)
+[Application results](ipc.md) · [Fetch RTL](../compact/aevum_fetch.sv) · [Cache RTL](../compact/aevum_icache.sv)
 
 ## Two-way instruction cache and graphics wait
 
@@ -137,7 +137,7 @@ runs a check loop. A pending commit with sleeps enabled calls
 [gfx_wait](../../../system/libg2/host.c#L38), which uses
 [TaskYield](../../../kernel/sched.c#L354). The [scheduler](../../../kernel/sched.c#L189)
 can enqueue the running task and select it again. The driver comment assumes
-a bounded copy window. The [command processor](../../graphic/compact/cons32_cp.sv#L15)
+a bounded copy window. The [command processor](../../graphic/compact/aevum_cp.sv#L15)
 also waits for the previous run to finish before it can start checking a
 new list. The CPU trace does not distinguish the individual hardware
 reasons for a pending status.

@@ -30,7 +30,7 @@ static uint64_t eligible_delay(const ListChannel *channel, const ListDeviceView 
     }
     /* The target sample is the first edge at or beyond distance accumulator wraps. */
     uint64_t increments = (uint64_t)distance * SOUND_CLOCK_RATE - now->sound_phase;
-    uint64_t sample_delay = (increments + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE;
+    uint64_t sample_delay = (increments + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE;
     return sample_delay > TIMED_SERVICE_EDGES ? sample_delay - TIMED_SERVICE_EDGES : 0;
 }
 

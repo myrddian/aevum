@@ -48,16 +48,16 @@ const GraphicsDisplay *graphics_console_display(void)
 
 void graphics_capture(GraphicsDisplay *d)
 {
-    d->mode = *CONS32_MODE;
-    d->raster = *CONS32_VIDEO_RASTER;
+    d->mode = *AEVUM_MODE;
+    d->raster = *AEVUM_VIDEO_RASTER;
     if (machine_compact) {
         return;
     }
-    d->present_control = *CONS32_PRESENT_CONTROL;
-    d->present_origin = *CONS32_PRESENT_ORIGIN;
-    d->clip_origin = *CONS32_PRESENT_CLIP_ORIGIN;
-    d->clip_size = *CONS32_PRESENT_CLIP_SIZE;
-    d->key = *CONS32_PRESENT_KEY;
+    d->present_control = *AEVUM_PRESENT_CONTROL;
+    d->present_origin = *AEVUM_PRESENT_ORIGIN;
+    d->clip_origin = *AEVUM_PRESENT_CLIP_ORIGIN;
+    d->clip_size = *AEVUM_PRESENT_CLIP_SIZE;
+    d->key = *AEVUM_PRESENT_KEY;
 }
 
 int32_t GraphicsAcquire(void)
@@ -72,14 +72,14 @@ int32_t GraphicsAcquire(void)
     } else if (owner == NULL && lend_handover_pending()) {
         result = KERR_BUSY; /* a V2 borrower's return is under way (ruling E5) */
     } else if (owner == NULL) {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         if (seq_graphics_draining()) {
             kernel_unlock();
             return KERR_BUSY;
         }
 #endif
         /* Text rendering relinquishes the current row before graphics can change mode. */
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         vcon_seq_cancel();
 #endif
         graphics_capture(&saved);
@@ -108,13 +108,13 @@ int32_t PaletteSet(int32_t index, uint32_t rgb)
     if (index < 16 && owner != sched_current()) {
         result = KERR_NOT_FOUND;
     } else if (!console_switch_palette(index, rgb)) {
-        CONS32_PALETTE[index] = rgb;
+        AEVUM_PALETTE[index] = rgb;
     }
     kernel_unlock();
     return result;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool graphics_owned(const Task *task)
 {
     return owner == task;
@@ -134,37 +134,37 @@ void graphics_reset_regions(void)
     if (machine_compact) {
         return;
     }
-    volatile uint32_t *table = CONS32_REGION(0, 0);
-    uint32_t words = 4u * CONS32_REGION_COUNT;
+    volatile uint32_t *table = AEVUM_REGION(0, 0);
+    uint32_t words = 4u * AEVUM_REGION_COUNT;
     uint32_t left = kernel_fill_words(table, 0, words);
 
     for (uint32_t i = words - left; i < words; i++) {
         table[i] = 0;
     }
-    *CONS32_REGION(0, 1) = CONS32_PACK_XY(1024, 768);
+    *AEVUM_REGION(0, 1) = AEVUM_PACK_XY(1024, 768);
 }
 
 /* The release toward display d, whose registers both devices keep. Uses no guest-owned data. */
 void graphics_release(const GraphicsDisplay *d)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     vcon_seq_cancel();
 #endif
     gfx_device_release();
     if (machine_compact) {
-        *CONS32_MODE = d->mode;
-        *CONS32_VIDEO_RASTER = d->raster;
+        *AEVUM_MODE = d->mode;
+        *AEVUM_VIDEO_RASTER = d->raster;
         return;
     }
-    *CONS32_PRESENT_CONTROL = d->present_control;
-    *CONS32_PRESENT_ORIGIN = d->present_origin;
-    *CONS32_PRESENT_CLIP_ORIGIN = d->clip_origin;
-    *CONS32_PRESENT_CLIP_SIZE = d->clip_size;
-    *CONS32_PRESENT_KEY = d->key;
-    *CONS32_GLYPH_CONTROL = 0; /* the next owner finds the plane off; the map keeps its bytes */
+    *AEVUM_PRESENT_CONTROL = d->present_control;
+    *AEVUM_PRESENT_ORIGIN = d->present_origin;
+    *AEVUM_PRESENT_CLIP_ORIGIN = d->clip_origin;
+    *AEVUM_PRESENT_CLIP_SIZE = d->clip_size;
+    *AEVUM_PRESENT_KEY = d->key;
+    *AEVUM_GLYPH_CONTROL = 0; /* the next owner finds the plane off; the map keeps its bytes */
     graphics_reset_regions();
-    *CONS32_MODE = d->mode;
-    *CONS32_VIDEO_RASTER = d->raster;
+    *AEVUM_MODE = d->mode;
+    *AEVUM_VIDEO_RASTER = d->raster;
 }
 
 /* Task release holds the kernel lock. A scene lease the task holds or gave returns

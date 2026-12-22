@@ -6,13 +6,13 @@
 
 #include "vcon.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #include "seq_internal.h"
 #include "seq_policy.h"
 
 #include <string.h>
 
-#define ROW_BYTES (CONS32_TEXT_COLUMNS * VCON_CELL_BYTES)
+#define ROW_BYTES (AEVUM_TEXT_COLUMNS * VCON_CELL_BYTES)
 #define SEQ_DONE 9u
 #define ROW_EVENTS (SEQ_EVENT_DONE | SEQ_EVENT_ERROR | SEQ_EVENT_CANCELLED)
 #define ROW_WAIT_MS 20u
@@ -26,7 +26,7 @@ static Task *row_owner;
 bool vcon_seq_available(void)
 {
     /* A trap can print while all interrupt sources are masked. Keep that repaint synchronous. */
-    return seq_console_preferred() && (*CONS32_IRQ_ENABLE & IRQ_SEQ) != 0 &&
+    return seq_console_preferred() && (*AEVUM_IRQ_ENABLE & IRQ_SEQ) != 0 &&
            seq_system_available(SEQ_AUTH_CONSOLE) && sched_trap_recoverable();
 }
 
@@ -40,7 +40,7 @@ static void clear_row(void)
 
 static void finish_row(bool copied)
 {
-    volatile uint32_t *screen = (volatile uint32_t *)CONS32_TEXT_RAM +
+    volatile uint32_t *screen = (volatile uint32_t *)AEVUM_TEXT_RAM +
                                 (ROW_BYTES / 4) * vcon_repaint_row;
     if (copied || __builtin_movew(screen, row_source, ROW_BYTES / 4) == 0) {
         vcon_repaint_row++;
@@ -90,12 +90,12 @@ void vcon_seq_panic_stop(void)
  * console grid to DMA. The waiter completes or recopies exactly the same current row. */
 bool vcon_seq_start(const VConsole *console, int32_t row)
 {
-    if (row >= CONS32_TEXT_ROWS || row + vcon_view_top >= console->height ||
-        console->width < CONS32_TEXT_COLUMNS || graphics_claimed() || *CONS32_MODE == 0) {
+    if (row >= AEVUM_TEXT_ROWS || row + vcon_view_top >= console->height ||
+        console->width < AEVUM_TEXT_COLUMNS || graphics_claimed() || *AEVUM_MODE == 0) {
         return false;
     }
     memcpy(row_source, vcon_row(console, row + vcon_view_top), ROW_BYTES);
-    uint32_t target = (uint32_t)CONS32_TEXT_RAM + ROW_BYTES * (uint32_t)row;
+    uint32_t target = (uint32_t)AEVUM_TEXT_RAM + ROW_BYTES * (uint32_t)row;
     int32_t handle = seq_system_open(SEQ_AUTH_CONSOLE, target, (uint32_t)row_source, ROW_BYTES);
     if (handle <= 0) {
         return false;

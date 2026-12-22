@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private)
 Video_Bus_Trace :: struct {
@@ -100,24 +100,24 @@ video_loop :: proc(system: ^Machine) -> bool {
 @(private = "file")
 submit_video_replay :: proc(t: ^testing.T, system: ^Machine) {
 	devices := &system.devices[0]
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x040, 1, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x080, 1, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_video_bus(devices, .Write, 0xf0200000, 0x55555555, 15, 1), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x040, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x080, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_video_bus(devices, .Write, 0xf0200000, 0x55555555, 15, 1), cpu.BUS_READY)
 	for row in 0..<8 {
-		reply := cpu.cons32_video_bus(devices, .Write, 0xf0200040 + u32(4 * row), 0x22222222, 15, 1)
+		reply := cpu.aevum_video_bus(devices, .Write, 0xf0200040 + u32(4 * row), 0x22222222, 15, 1)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	// A 90-degree inverse transform with a distinct tile from BG0.
 	sprite := [?]u32{0x00320064, 0x00040004, 2, 0x203, 0, 0xffff0000, 0x10000, 0, 0xfffcfffc, 0x00070007}
 	for word, index in sprite {
-		reply := cpu.cons32_video_bus(devices, .Write, 0xf0250000 + u32(4 * index), word, 15, 1)
+		reply := cpu.aevum_video_bus(devices, .Write, 0xf0250000 + u32(4 * index), word, 15, 1)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	// Row zero changes the backdrop to index 6, visible on the tiles' transparent rows.
-	testing.expect_value(t, cpu.cons32_video_bus(devices, .Write, cpu.COPPER_BANK_BASE, 0x80000000, 15, 1), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_video_bus(devices, .Write, cpu.COPPER_BANK_BASE + 4, 6, 15, 1), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x094, 1, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x004, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_video_bus(devices, .Write, cpu.COPPER_BANK_BASE, 0x80000000, 15, 1), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_video_bus(devices, .Write, cpu.COPPER_BANK_BASE + 4, 6, 15, 1), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x094, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + 0x004, 1, 15), cpu.BUS_READY)
 }
 
 @(private = "file")
@@ -129,7 +129,7 @@ replay_publish_edge :: proc(system: ^Machine) -> u64 {
 		}
 		published, _ := video_peek(system, VIDEO_PUBLISHED_OFFSET)
 		if published == 1 {
-			return cpu.cons32_cpu_observe(system.cpu_state, .Clocks)
+			return cpu.aevum_cpu_observe(system.cpu_state, .Clocks)
 		}
 	}
 	return 0

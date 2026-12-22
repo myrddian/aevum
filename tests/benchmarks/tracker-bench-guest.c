@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #define RESULT ((volatile uint32_t *)0x1100u)
@@ -21,13 +21,13 @@ static bool prepare(void)
     uint32_t omitted;
     CHECK(snd_mod_load_begin("/MUSIC/TRACKER.MOD") == 0);
     for (uint32_t step = 0; step < 512; step++) {
-        Cons32DeviceStatus status = snd_mod_load_step(&omitted);
-        if (status == CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = snd_mod_load_step(&omitted);
+        if (status == AEVUM_DEVICE_OK) {
             RESULT[LOAD_EDGES] = TimeEdges() - start;
             CHECK(omitted == 0);
             return true;
         }
-        CHECK(status == CONS32_DEVICE_PENDING);
+        CHECK(status == AEVUM_DEVICE_PENDING);
     }
     CHECK(false);
     return false;
@@ -38,11 +38,11 @@ static bool drive(void)
     CHECK(snd_mod_play() == 0);
     for (;;) {
         SndEdge deadline;
-        Cons32DeviceStatus status = snd_next_deadline(&deadline);
-        if (status == CONS32_DEVICE_PENDING) {
+        AevumDeviceStatus status = snd_next_deadline(&deadline);
+        if (status == AEVUM_DEVICE_PENDING) {
             break;
         }
-        CHECK(status == CONS32_DEVICE_OK && snd_wait(&deadline) == 0);
+        CHECK(status == AEVUM_DEVICE_OK && snd_wait(&deadline) == 0);
         RESULT[DEADLINE_LO] = deadline.low;
         RESULT[DEADLINE_HI] = deadline.high;
         RESULT[UPDATE]++;
@@ -63,9 +63,9 @@ int main(void)
     if (prepare()) {
         RESULT[READY_EDGE] = TimeEdges();
         RESULT[PHASE] = READY;
-        while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+        while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
         }
-        uint32_t end = *CONS32_MAILBOX_RECEIVE;
+        uint32_t end = *AEVUM_MAILBOX_RECEIVE;
         RESULT[PHASE] = RUNNING;
         if (drive()) {
             SndEdge deadline = {end + 160000, 0};

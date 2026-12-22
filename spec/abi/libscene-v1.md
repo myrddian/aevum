@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBSCENE guest ABI, version 1
 
 LIBSCENE is an optional guest library for native V2 programs. Include
-[`cons32_scene.h`](../../compiler/runtime/include/cons32_scene.h) and link
+[`aevum_scene.h`](../../compiler/runtime/include/aevum_scene.h) and link
 `LIBSCENE.O` then `LIBG2.O`. The V2 system image installs both under `/SYS/LIB`.
 The [guest benchmark](../../tests/benchmarks/libscene/main.c) is a complete example.
 
@@ -33,11 +33,11 @@ alignment and keep each input stable during its call.
 
 | Record | Fields in order |
 | --- | --- |
-| `Cons32Scene` | `mode`, `tiles`, `tile_count`, `layer_count`, `sprite_count`, `backdrop`, `layers[2]` |
-| `Cons32SceneLayer` | `cells`, `width`, `height`, `block`, `flags` |
-| `Cons32SceneSprite` | signed `x` and `y`, then `tile`, `width`, `height`, `bank`, `flags` |
+| `AevumScene` | `mode`, `tiles`, `tile_count`, `layer_count`, `sprite_count`, `backdrop`, `layers[2]` |
+| `AevumSceneLayer` | `cells`, `width`, `height`, `block`, `flags` |
+| `AevumSceneSprite` | signed `x` and `y`, then `tile`, `width`, `height`, `bank`, `flags` |
 
-- Mode is `CONS32_G2_640` (640 × 480) or `CONS32_G2_1024` (1024 × 768).
+- Mode is `AEVUM_G2_640` (640 × 480) or `AEVUM_G2_1024` (1024 × 768).
   The backdrop is a raster palette index from 0 to 255.
 - `tiles` points to 1–4,096 contiguous 8 × 8 tiles. Each takes 32 bytes, low nibble
   first. All tiles must fit in input TRAM. The minimum configuration holds 2,048 tiles.
@@ -46,32 +46,32 @@ alignment and keep each input stable during its call.
   tiles. All maps together must fit in map RAM (16 KiB minimum). Bits 0–9 select
   a tile relative to `1024 * block`, bits 10 and 11 flip X and Y, and bits 12–15
   select the bank. The block must start inside the atlas. Out-of-range tile samples
-  give zero. `CONS32_SCENE_OPAQUE` writes zeros, allowing the compiler to omit all
+  give zero. `AEVUM_SCENE_OPAQUE` writes zeros, allowing the compiler to omit all
   lower draws. With zero flags, index zero leaves the previous pixel intact.
 - Zero to 128 sprite slots draw in ascending order above the layers. The last
   enabled slot is on top. Coordinates are signed 16-bit pixels at the top left,
   clipped to the raster. The rectangle uses 1–64 tiles per dimension in row-major
   order from `tile` and must fit the atlas. The bank is 0–15. Flags may combine
-  `CONS32_SCENE_FLIP_X` and `CONS32_SCENE_FLIP_Y`. Texel zero is transparent.
+  `AEVUM_SCENE_FLIP_X` and `AEVUM_SCENE_FLIP_Y`. Texel zero is transparent.
   Each reserved slot costs a DRAWD per band even when hidden.
 
 ## Calls
 
-All return `Cons32DeviceStatus`. Use the opening task throughout. Set the raster
+All return `AevumDeviceStatus`. Use the opening task throughout. Set the raster
 palette with `g2_palette_set`. LIBSCENE owns the working set and TRAM. Leave raw
 calls and the LIBG2 session lifecycle to the library.
 
 | Call | Effect |
 | --- | --- |
-| `scene_open(const Cons32Scene *config)` | Claims the display, loads assets and compiles. Scroll starts at zero and all slots start hidden. |
+| `scene_open(const AevumScene *config)` | Claims the display, loads assets and compiles. Scroll starts at zero and all slots start hidden. |
 | `scene_scroll(uint32_t layer, int32_t x, int32_t y)` | Adds these offsets to screen coordinates when sampling the map. Offsets wrap at the map dimensions. |
-| `scene_sprite(uint32_t slot, const Cons32SceneSprite *sprite)` | Replaces a descriptor, including its position. NULL disables it. |
+| `scene_sprite(uint32_t slot, const AevumSceneSprite *sprite)` | Replaces a descriptor, including its position. NULL disables it. |
 | `scene_move(uint32_t slot, int32_t x, int32_t y)` | Sets absolute position without changing visibility or art. |
 | `scene_move_many(uint32_t first, const uint32_t *xy, uint32_t count)` | Moves consecutive slots from packed positions without changing visibility or art. |
 | `scene_submit(uint32_t *fence)` | Applies pending position edits and commits a single raster flip. The output is a LIBG2 fence. |
 | `scene_close(void)` | Ends the LIBG2 session. The graphics claim stays with the task until it exits. |
 
-Use `CONS32_SCENE_XY(x, y)` for each bulk position. It packs the low 16 bits
+Use `AEVUM_SCENE_XY(x, y)` for each bulk position. It packs the low 16 bits
 of X and Y into the low and high halves of one word. Supply signed 16-bit
 coordinates. Values outside that range truncate during packing. The scalar
 `scene_move` checks the range of its 32-bit arguments.
@@ -79,8 +79,8 @@ coordinates. Values outside that range truncate during packing. The scalar
 For example, this moves sprite 3 partly off the left edge and sprite 4 near it.
 
 ```c
-uint32_t pair[2] = {CONS32_SCENE_XY(-4, 60), CONS32_SCENE_XY(12, 60)};
-Cons32DeviceStatus status = scene_move_many(3, pair, 2);
+uint32_t pair[2] = {AEVUM_SCENE_XY(-4, 60), AEVUM_SCENE_XY(12, 60)};
+AevumDeviceStatus status = scene_move_many(3, pair, 2);
 ```
 
 The call validates the complete range and word-aligned RAM buffer before editing
@@ -89,8 +89,8 @@ The input can be reused immediately. Bulk and scalar moves can overlap.
 Repeated moves and scrolls coalesce by slot, with the last edit winning.
 A replacement supersedes an earlier move. An unchanged submission writes no position words. Every submission still
 commits and renders the full picture. To pipeline, wait for
-`g2_frame_wait(fence, CONS32_G2_STARTED, timeout)` before submitting the next
-frame. To observe the new pixels, wait for `CONS32_G2_PUBLISHED`.
+`g2_frame_wait(fence, AEVUM_G2_STARTED, timeout)` before submitting the next
+frame. To observe the new pixels, wait for `AEVUM_G2_PUBLISHED`.
 
 Invalid records or indices return INVALID. An oversized resident set returns NO_SPACE.
 LIBG2 ownership, commit and wait errors propagate. A second open returns BUSY.

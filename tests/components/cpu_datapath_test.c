@@ -14,31 +14,31 @@ void test_alu_v1(void)
         enum alu_operation op;
         uint32_t l, m, value, flags;
     } cases[] = {
-        {ALU_PASS_L, 0, UINT32_MAX, 0, CONS32_ZERO},
-        {ALU_PASS_M, 0, UINT32_MAX, UINT32_MAX, CONS32_NEGATIVE},
-        {ALU_ADD, UINT32_MAX, 1, 0, CONS32_ZERO | CONS32_CARRY},
-        {ALU_ADD, 0x7fffffffu, 1, 0x80000000u, CONS32_NEGATIVE},
-        {ALU_SUB, 1, 1, 0, CONS32_ZERO | CONS32_CARRY},
-        {ALU_SUB, 0, 1, UINT32_MAX, CONS32_NEGATIVE},
+        {ALU_PASS_L, 0, UINT32_MAX, 0, AEVUM_ZERO},
+        {ALU_PASS_M, 0, UINT32_MAX, UINT32_MAX, AEVUM_NEGATIVE},
+        {ALU_ADD, UINT32_MAX, 1, 0, AEVUM_ZERO | AEVUM_CARRY},
+        {ALU_ADD, 0x7fffffffu, 1, 0x80000000u, AEVUM_NEGATIVE},
+        {ALU_SUB, 1, 1, 0, AEVUM_ZERO | AEVUM_CARRY},
+        {ALU_SUB, 0, 1, UINT32_MAX, AEVUM_NEGATIVE},
         {ALU_AND, 0xf0u, 0x5au, 0x50u, 0},
         {ALU_OR, 0xf0u, 0x5au, 0xfau, 0},
         {ALU_XOR, 0xf0u, 0x5au, 0xaau, 0},
-        {ALU_NOT, UINT32_MAX, 1, 0, CONS32_ZERO},
-        {ALU_SHL, 1, 31, 0x80000000u, CONS32_NEGATIVE},
+        {ALU_NOT, UINT32_MAX, 1, 0, AEVUM_ZERO},
+        {ALU_SHL, 1, 31, 0x80000000u, AEVUM_NEGATIVE},
         {ALU_SHR, 0x80000000u, 31, 1, 0},
-        {ALU_SAR, 0x80000000u, 4, 0xf8000000u, CONS32_NEGATIVE},
+        {ALU_SAR, 0x80000000u, 4, 0xf8000000u, AEVUM_NEGATIVE},
         {ALU_SHL, 1, 33, 2, 0},
-        {ALU_MUL, 0x10000u, 0x10000u, 0, CONS32_ZERO},
+        {ALU_MUL, 0x10000u, 0x10000u, 0, AEVUM_ZERO},
         {ALU_MUL, 7, 6, 42, 0},
         {ALU_MULH, 0x80000000u, 0x80000000u, 0x40000000u, 0},
-        {ALU_MULH, 0x80000000u, 2, UINT32_MAX, CONS32_NEGATIVE},
-        {ALU_MULH, UINT32_MAX, UINT32_MAX, 0, CONS32_ZERO},
-        {ALU_MULQ16, UINT32_MAX, 1, UINT32_MAX, CONS32_NEGATIVE},
-        {ALU_MULQ16, 0xfffe8000u, 0x28000u, 0xfffc4000u, CONS32_NEGATIVE},
-        {ALU_MULQ16, 0x80000000u, 0x80000000u, 0, CONS32_ZERO},
+        {ALU_MULH, 0x80000000u, 2, UINT32_MAX, AEVUM_NEGATIVE},
+        {ALU_MULH, UINT32_MAX, UINT32_MAX, 0, AEVUM_ZERO},
+        {ALU_MULQ16, UINT32_MAX, 1, UINT32_MAX, AEVUM_NEGATIVE},
+        {ALU_MULQ16, 0xfffe8000u, 0x28000u, 0xfffc4000u, AEVUM_NEGATIVE},
+        {ALU_MULQ16, 0x80000000u, 0x80000000u, 0, AEVUM_ZERO},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        DatapathResult result = cons32_alu(cases[i].op, cases[i].l, cases[i].m, 0, 1);
+        DatapathResult result = aevum_alu(cases[i].op, cases[i].l, cases[i].m, 0, 1);
         assert(result.value == cases[i].value);
         assert(result.flags == cases[i].flags);
     }
@@ -56,29 +56,29 @@ void test_alu_v1(void)
                     deposited &= ~selected;
                 }
             }
-            DatapathResult extract = cons32_alu(ALU_EXTRACT, l, m, position, width);
-            DatapathResult deposit = cons32_alu(ALU_DEPOSIT, l, m, position, width);
+            DatapathResult extract = aevum_alu(ALU_EXTRACT, l, m, position, width);
+            DatapathResult deposit = aevum_alu(ALU_DEPOSIT, l, m, position, width);
             assert(extract.value == extracted);
             assert(deposit.value == deposited);
-            assert(extract.flags == (extracted == 0    ? CONS32_ZERO
-                                     : extracted >> 31 ? CONS32_NEGATIVE
+            assert(extract.flags == (extracted == 0    ? AEVUM_ZERO
+                                     : extracted >> 31 ? AEVUM_NEGATIVE
                                                        : 0));
-            assert(deposit.flags == (deposited >> 31 ? CONS32_NEGATIVE : 0));
+            assert(deposit.flags == (deposited >> 31 ? AEVUM_NEGATIVE : 0));
         }
     }
-    assert(cons32_alu(ALU_DEPOSIT, l, 0, 0, 32).flags == CONS32_ZERO);
+    assert(aevum_alu(ALU_DEPOSIT, l, 0, 0, 32).flags == AEVUM_ZERO);
 }
 
 static void reject(Microinstruction ins)
 {
     Microinstruction out;
-    assert(!cons32_decode(mw(ins), &out));
+    assert(!aevum_decode(mw(ins), &out));
 }
 
 static void accept(Microinstruction ins)
 {
     Microinstruction out;
-    assert(cons32_decode(mw(ins), &out));
+    assert(aevum_decode(mw(ins), &out));
 }
 
 static void test_decode_rules(void)
@@ -187,24 +187,24 @@ static void test_decode_deep_rules(void)
 
     Microinstruction out;
     Microinstruction fixed = {.l = L_DEEP, .a = 9, .dest_kind = DEST_M_SPACE, .dest = DEST_TOS};
-    assert(cons32_decode(mw(fixed), &out));
+    assert(aevum_decode(mw(fixed), &out));
     assert(out.stack_depth == 10 && out.stack_buffer_depth == 10 && out.deep == DEEP_READS);
     fixed.a = OPERAND;
-    assert(cons32_decode(mw(fixed), &out));
+    assert(aevum_decode(mw(fixed), &out));
     assert(out.stack_depth == 1 && out.deep == (DEEP_READS | DEEP_FROM_OPERAND));
 }
 
 void test_decode_v1(void)
 {
     Microinstruction out;
-    assert(cons32_decode(UINT64_C(0x6000000000000000), &out));
+    assert(aevum_decode(UINT64_C(0x6000000000000000), &out));
     assert(out.seq == SEQ_HALT);
-    assert(!cons32_decode(UINT64_C(0x6000000000000001), &out));
+    assert(!aevum_decode(UINT64_C(0x6000000000000001), &out));
 
     uint64_t add = UINT64_C(4) << 60 | UINT64_C(2) << 41 | UINT64_C(2) << 39 |
                    UINT64_C(19) << 26 | UINT64_C(2) << 24 | UINT64_C(16) << 16 |
                    UINT64_C(2) << 14;
-    assert(cons32_decode(add, &out));
+    assert(aevum_decode(add, &out));
     assert(out.alu == 2 && out.l == 2 && out.m == 19 && out.dest_kind == 2 && out.dest == 16);
     assert(out.stack == 2 && out.seq == 4);
     assert(out.cond == 0 && out.target == 0 && out.mem == 0 && out.flags == 0);
@@ -214,14 +214,14 @@ void test_decode_v1(void)
     test_decode_transaction_rules();
     test_decode_deep_rules();
 
-    assert(cons32_condition(COND_ALWAYS, 0));
-    assert(cons32_condition(COND_Z, CONS32_ZERO) && !cons32_condition(COND_Z, 0));
-    assert(cons32_condition(COND_NZ, 0) && !cons32_condition(COND_NZ, CONS32_ZERO));
-    assert(cons32_condition(COND_N, CONS32_NEGATIVE) && !cons32_condition(COND_N, 0));
-    assert(cons32_condition(COND_NN, 0) && !cons32_condition(COND_NN, CONS32_NEGATIVE));
-    assert(cons32_condition(COND_C, CONS32_CARRY) && !cons32_condition(COND_C, 0));
-    assert(cons32_condition(COND_NC, 0) && !cons32_condition(COND_NC, CONS32_CARRY));
-    assert(!cons32_condition((enum cond)7, 7));
+    assert(aevum_condition(COND_ALWAYS, 0));
+    assert(aevum_condition(COND_Z, AEVUM_ZERO) && !aevum_condition(COND_Z, 0));
+    assert(aevum_condition(COND_NZ, 0) && !aevum_condition(COND_NZ, AEVUM_ZERO));
+    assert(aevum_condition(COND_N, AEVUM_NEGATIVE) && !aevum_condition(COND_N, 0));
+    assert(aevum_condition(COND_NN, 0) && !aevum_condition(COND_NN, AEVUM_NEGATIVE));
+    assert(aevum_condition(COND_C, AEVUM_CARRY) && !aevum_condition(COND_C, 0));
+    assert(aevum_condition(COND_NC, 0) && !aevum_condition(COND_NC, AEVUM_CARRY));
+    assert(!aevum_condition((enum cond)7, 7));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -24,9 +24,9 @@ def output_fixtures(folder, disk, world):
     (folder / "GAME.LSP").write_text(";; filler\n" * 8 + "(foo (\n")
     (folder / "WORLD.DAT").write_bytes(world)
     for project, names in (("FOREIGN", ("GAME.C", "LIBC.O", "WORLD.DAT")), ("LISPBAD", ("GAME.LSP", "WORLD.DAT"))):
-        subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/" + project], check=True)
+        subprocess.run(["build/aevum-disk", disk, "mkdir", "/WORK/" + project], check=True)
         for name in names:
-            subprocess.run(["build/cons32-disk", disk, "put", folder / name, "/WORK/%s/%s" % (project, name)],
+            subprocess.run(["build/aevum-disk", disk, "put", folder / name, "/WORK/%s/%s" % (project, name)],
                            check=True)
 
 

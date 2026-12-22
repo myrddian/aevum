@@ -7,8 +7,8 @@
 #ifndef SCENE_BENCH_H
 #define SCENE_BENCH_H
 
-#include <cons32.h>
-#include <cons32_scene.h>
+#include <aevum.h>
+#include <aevum_scene.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -21,7 +21,7 @@
             return 1;                                                                              \
         }                                                                                          \
     } while (0)
-#define OK(call) REQUIRE((call) == CONS32_DEVICE_OK)
+#define OK(call) REQUIRE((call) == AEVUM_DEVICE_OK)
 
 typedef struct {
     uint8_t tiles[8][32];

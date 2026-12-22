@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Compact PP instruction timing, build 47
 
 Build 47 changes only the instruction schedule in
-[cons32_pp.sv](../../fpga/graphic/compact/cons32_pp.sv) relative to
+[aevum_pp.sv](../../fpga/graphic/compact/aevum_pp.sv) relative to
 [build 46a](compact-v2-input-cache.md). The four SIMD lanes, program
 format, cache, CP interface and memory ports stay the same. The engine
 still reads the destination band and runs the normal backdrop and face

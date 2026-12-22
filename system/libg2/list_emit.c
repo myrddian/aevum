@@ -50,7 +50,7 @@ bool g2_box_empty(const GfxBox *box)
 
 void g2_emit_begin(G2Clip *clip)
 {
-    bool high = g2_state.mode == CONS32_G2_1024;
+    bool high = g2_state.mode == AEVUM_G2_1024;
 
     g2_box_set(&clip->page, 0, 0, high ? 1024 : 640, high ? 768 : 480);
     clip->clip = clip->page;
@@ -85,13 +85,13 @@ void g2_operand_window(G2Operand *operand, const G2Clip *clip)
     operand->word3 = GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK);
 }
 
-/* A source surface: the front page for CONS32_G2_FRONT, else a live asset that has a surface of
+/* A source surface: the front page for AEVUM_G2_FRONT, else a live asset that has a surface of
  * `format`. Its BASE is the asset's start (internal.h, the assets' note). A lost asset draws
  * whatever VRAM holds (spec/abi/libg2-v1.md#assets), so no epoch is read here. */
-static bool source(G2Operand *operand, const Cons32G2Cmd *cmd, const G2Clip *clip,
+static bool source(G2Operand *operand, const AevumG2Cmd *cmd, const G2Clip *clip,
                    uint32_t format)
 {
-    if (cmd->source == CONS32_G2_FRONT && format == CONS32_G2_8BPP) {
+    if (cmd->source == AEVUM_G2_FRONT && format == AEVUM_G2_8BPP) {
         g2_operand_fixed(operand, GFX2_SLOT_RASTER_FRONT);
         operand->width = (uint32_t)clip->page.right;
         operand->height = (uint32_t)clip->page.bottom;
@@ -107,7 +107,7 @@ static bool source(G2Operand *operand, const Cons32G2Cmd *cmd, const G2Clip *cli
     operand->height = asset->height;
     operand->stride = asset->stride;
     operand->word3 =
-        GFX2_SURFACE_WORD3(format == CONS32_G2_1BPP ? GFX2_FORMAT_1BPP : GFX2_FORMAT_8BPP, 0);
+        GFX2_SURFACE_WORD3(format == AEVUM_G2_1BPP ? GFX2_FORMAT_1BPP : GFX2_FORMAT_8BPP, 0);
     return true;
 }
 
@@ -142,7 +142,7 @@ void g2_emit_done(G2Emit *out)
     out->count++;
 }
 
-static void fill(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
+static void fill(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 {
     GfxBox box;
 
@@ -152,8 +152,8 @@ static void fill(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
         return;
     }
     Gfx2Transfer *t = g2_emit_next(out, GFX2_OP_FILL, cmd->color, cmd->mode & LOGIC_MASK);
-    t->dst_xy = CONS32_PACK_XY(box.left, box.top);
-    t->size = CONS32_PACK_XY(box.right - box.left, box.bottom - box.top);
+    t->dst_xy = AEVUM_PACK_XY(box.left, box.top);
+    t->size = AEVUM_PACK_XY(box.right - box.left, box.bottom - box.top);
     g2_operand_fixed(&out->source[out->count], 0);
     g2_operand_fixed(&out->destination[out->count], GFX2_SLOT_RASTER);
     g2_emit_done(out);
@@ -161,15 +161,15 @@ static void fill(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 
 /* As gfx_blit_clip: the box is kept inside the clip and inside the source placed at the
  * destination, and the source point follows the box's corner. */
-static void copy(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
+static void copy(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 {
     G2Operand *from = &out->source[out->count];
-    bool keyed = cmd->op == CONS32_G2_OP_KEY;
+    bool keyed = cmd->op == AEVUM_G2_OP_KEY;
     GfxBox box, peer;
 
     g2_box_set(&box, cmd->x, cmd->y, cmd->w, cmd->h);
     g2_box_clip(&box, &clip->clip);
-    if (source(from, cmd, clip, CONS32_G2_8BPP)) {
+    if (source(from, cmd, clip, AEVUM_G2_8BPP)) {
         g2_box_set(&peer, cmd->x - cmd->sx, cmd->y - cmd->sy, (int32_t)from->width,
                 (int32_t)from->height);
         g2_box_clip(&box, &peer);
@@ -181,9 +181,9 @@ static void copy(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
     }
     Gfx2Transfer *t = g2_emit_next(out, keyed ? GFX2_OP_KEY : GFX2_OP_COPY, keyed ? cmd->color : 0u,
                            cmd->mode & LOGIC_MASK);
-    t->src_xy = CONS32_PACK_XY(cmd->sx + box.left - cmd->x, cmd->sy + box.top - cmd->y);
-    t->dst_xy = CONS32_PACK_XY(box.left, box.top);
-    t->size = CONS32_PACK_XY(box.right - box.left, box.bottom - box.top);
+    t->src_xy = AEVUM_PACK_XY(cmd->sx + box.left - cmd->x, cmd->sy + box.top - cmd->y);
+    t->dst_xy = AEVUM_PACK_XY(box.left, box.top);
+    t->size = AEVUM_PACK_XY(box.right - box.left, box.bottom - box.top);
     g2_operand_fixed(&out->destination[out->count], GFX2_SLOT_RASTER);
     g2_emit_done(out);
 }
@@ -191,7 +191,7 @@ static void copy(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 /* The device clips an expand to the window. An origin left of or above the clip moves with its
  * source point to the clip's edge first, which draws the same pixels and keeps the window-relative
  * origin inside 16 bits. */
-static void expand(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
+static void expand(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 {
     G2Operand *from = &out->source[out->count];
     const GfxBox *c = &clip->clip;
@@ -199,7 +199,7 @@ static void expand(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 
     g2_box_set(&box, cmd->x, cmd->y, cmd->w, cmd->h);
     g2_box_clip(&box, c);
-    if (source(from, cmd, clip, CONS32_G2_1BPP)) {
+    if (source(from, cmd, clip, AEVUM_G2_1BPP)) {
         g2_box_set(&peer, cmd->x - cmd->sx, cmd->y - cmd->sy, (int32_t)from->width,
                 (int32_t)from->height);
         g2_box_clip(&box, &peer);
@@ -212,19 +212,19 @@ static void expand(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
     int32_t dx = cmd->x < c->left ? c->left - cmd->x : 0;
     int32_t dy = cmd->y < c->top ? c->top - cmd->y : 0;
     uint32_t bg = (cmd->color >> 8) & COLOR_MAX;
-    uint32_t mode = (cmd->mode & LOGIC_MASK) | CONS32_BLIT_BACKGROUND(bg) |
-                    ((cmd->color & CONS32_G2_OPAQUE) != 0 ? 0u : CONS32_BLIT_TRANSPARENT);
+    uint32_t mode = (cmd->mode & LOGIC_MASK) | AEVUM_BLIT_BACKGROUND(bg) |
+                    ((cmd->color & AEVUM_G2_OPAQUE) != 0 ? 0u : AEVUM_BLIT_TRANSPARENT);
     Gfx2Transfer *t = g2_emit_next(out, GFX2_OP_EXPAND, cmd->color & COLOR_MAX, mode);
-    t->src_xy = CONS32_PACK_XY(cmd->sx + dx, cmd->sy + dy);
-    t->dst_xy = CONS32_PACK_XY(cmd->x + dx - c->left, cmd->y + dy - c->top);
-    t->size = CONS32_PACK_XY(cmd->w - dx, cmd->h - dy);
+    t->src_xy = AEVUM_PACK_XY(cmd->sx + dx, cmd->sy + dy);
+    t->dst_xy = AEVUM_PACK_XY(cmd->x + dx - c->left, cmd->y + dy - c->top);
+    t->size = AEVUM_PACK_XY(cmd->w - dx, cmd->h - dy);
     g2_operand_window(&out->destination[out->count], clip);
     g2_emit_done(out);
 }
 
 /* A line from (x, y) to (w, h), relative to the window of the clip. One wholly outside the clip
  * takes no transfer. */
-static void line(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
+static void line(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 {
     const GfxBox *c = &clip->clip;
     GfxBox box;
@@ -238,8 +238,8 @@ static void line(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
         return;
     }
     Gfx2Transfer *t = g2_emit_next(out, GFX2_OP_LINE, cmd->color, cmd->mode & LOGIC_MASK);
-    t->dst_xy = CONS32_PACK_XY(cmd->x - c->left, cmd->y - c->top);
-    t->end_xy = CONS32_PACK_XY(cmd->w - c->left, cmd->h - c->top);
+    t->dst_xy = AEVUM_PACK_XY(cmd->x - c->left, cmd->y - c->top);
+    t->end_xy = AEVUM_PACK_XY(cmd->w - c->left, cmd->h - c->top);
     g2_operand_fixed(&out->source[out->count], 0);
     g2_operand_window(&out->destination[out->count], clip);
     g2_emit_done(out);
@@ -258,7 +258,7 @@ static void unknown(G2Emit *out)
 
 /* A CLIP keeps what of its rectangle lies on the page; an empty one removes every command after
  * it until the next CLIP. */
-static void clip_set(const Cons32G2Cmd *cmd, G2Clip *clip)
+static void clip_set(const AevumG2Cmd *cmd, G2Clip *clip)
 {
     g2_box_set(&clip->clip, cmd->x, cmd->y, cmd->w, cmd->h);
     g2_box_clip(&clip->clip, &clip->page);
@@ -266,18 +266,18 @@ static void clip_set(const Cons32G2Cmd *cmd, G2Clip *clip)
 
 /* The most common command, a FILL wholly inside the clip, as fill() would emit it but without
  * the boxes: the operands need only their slot and word 3. */
-static bool fill_inside(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
+static bool fill_inside(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 {
     const GfxBox *c = &clip->clip;
     int32_t x = cmd->x, y = cmd->y, w = cmd->w, h = cmd->h;
 
-    if (cmd->op != CONS32_G2_OP_FILL || w <= 0 || h <= 0 || x < c->left || y < c->top ||
+    if (cmd->op != AEVUM_G2_OP_FILL || w <= 0 || h <= 0 || x < c->left || y < c->top ||
         x + w > c->right || y + h > c->bottom) {
         return false;
     }
     Gfx2Transfer *t = g2_emit_next(out, GFX2_OP_FILL, cmd->color, cmd->mode & LOGIC_MASK);
-    t->dst_xy = CONS32_PACK_XY(x, y);
-    t->size = CONS32_PACK_XY(w, h);
+    t->dst_xy = AEVUM_PACK_XY(x, y);
+    t->size = AEVUM_PACK_XY(w, h);
     out->source[0].slot = 0;
     out->source[0].word3 = 0;
     out->destination[0].slot = GFX2_SLOT_RASTER;
@@ -288,36 +288,36 @@ static bool fill_inside(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out)
 
 /* OK with the command's transfers in `out`, none for a hidden command, a CLIP or one the clip
  * removes; a TEXT command's own results (list_text.c). */
-Cons32DeviceStatus g2_emit(const Cons32G2Cmd *cmd, G2Clip *clip, G2Emit *out)
+AevumDeviceStatus g2_emit(const AevumG2Cmd *cmd, G2Clip *clip, G2Emit *out)
 {
     out->count = 0;
-    if ((cmd->mode & CONS32_G2_HIDE) != 0 || fill_inside(cmd, clip, out)) {
-        return CONS32_DEVICE_OK;
+    if ((cmd->mode & AEVUM_G2_HIDE) != 0 || fill_inside(cmd, clip, out)) {
+        return AEVUM_DEVICE_OK;
     }
     switch (cmd->op) {
-    case CONS32_G2_OP_CLIP:
+    case AEVUM_G2_OP_CLIP:
         clip_set(cmd, clip);
         break;
-    case CONS32_G2_OP_FILL:
+    case AEVUM_G2_OP_FILL:
         fill(cmd, clip, out);
         break;
-    case CONS32_G2_OP_COPY:
-    case CONS32_G2_OP_KEY:
+    case AEVUM_G2_OP_COPY:
+    case AEVUM_G2_OP_KEY:
         copy(cmd, clip, out);
         break;
-    case CONS32_G2_OP_EXPAND:
+    case AEVUM_G2_OP_EXPAND:
         expand(cmd, clip, out);
         break;
-    case CONS32_G2_OP_LINE:
+    case AEVUM_G2_OP_LINE:
         line(cmd, clip, out);
         break;
-    case CONS32_G2_OP_TEXT:
+    case AEVUM_G2_OP_TEXT:
         return g2_text_emit(cmd, clip, out);
     default:
         unknown(out);
         break;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

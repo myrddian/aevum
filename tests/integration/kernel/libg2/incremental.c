@@ -77,16 +77,16 @@ static Diff diff(void)
 static int32_t submitted(uint32_t flags, Diff *d)
 {
     snapshot(before);
-    OK(g2_submit(&list, flags | CONS32_G2_FLIP, &last_fence));
+    OK(g2_submit(&list, flags | AEVUM_G2_FLIP, &last_fence));
     snapshot(after);
     *d = diff();
-    CHECK((flags & CONS32_G2_REBUILD) != 0 || bank_words() == d->count);
+    CHECK((flags & AEVUM_G2_REBUILD) != 0 || bank_words() == d->count);
     return 0;
 }
 
 static int32_t assets_free(uint32_t count)
 {
-    OK(g2_frame_wait(last_fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(last_fence, AEVUM_G2_PUBLISHED, FOREVER));
     for (uint32_t i = 0; i < count; i++) {
         OK(g2_asset_free(assets[i]));
     }
@@ -98,11 +98,11 @@ static int32_t copies_then_fills(uint32_t count)
 {
     for (uint32_t i = 0; i < 14u; i++) {
         OK(g2_asset_alloc(64u, 0, &assets[i]));
-        OK(g2_asset_surface(assets[i], 8u, 8u, 8u, CONS32_G2_8BPP));
+        OK(g2_asset_surface(assets[i], 8u, 8u, 8u, AEVUM_G2_8BPP));
     }
     fills(100u, 8);
     for (uint32_t i = 0; i < count; i++) {
-        pool[i].op = CONS32_G2_OP_COPY;
+        pool[i].op = AEVUM_G2_OP_COPY;
         pool[i].source = assets[i];
     }
     return 0;
@@ -117,7 +117,7 @@ int32_t incremental(void)
     Diff d;
 
     CHECK(copies_then_fills(13u) == 0);
-    CHECK(submitted(CONS32_G2_REBUILD, &d) == 0);
+    CHECK(submitted(AEVUM_G2_REBUILD, &d) == 0);
     CHECK(submitted(0, &d) == 0 && d.count == 0);
     pool[50].x = (int16_t)(pool[50].x + 1);
     CHECK(submitted(0, &d) == 0 && d.count == 1u && d.transfer == 50u);
@@ -128,11 +128,11 @@ int32_t incremental(void)
     CHECK(submitted(0, &d) == 0 && d.transfer == 60u);
     pool[5].source = assets[13];
     CHECK(submitted(0, &d) == 0 && d.count != 0 && d.surface == 5u && d.transfer == ~0u);
-    pool[12].mode = CONS32_G2_HIDE; /* the last surface is withdrawn, then named again */
+    pool[12].mode = AEVUM_G2_HIDE; /* the last surface is withdrawn, then named again */
     CHECK(submitted(0, &d) == 0 && SLOT(15)[3] == 0 && d.surface == 12u);
     pool[12].mode = 0;
     CHECK(submitted(0, &d) == 0 && SLOT(15)[3] != 0 && d.surface == 12u);
-    CHECK(submitted(CONS32_G2_REBUILD, &d) == 0);
+    CHECK(submitted(AEVUM_G2_REBUILD, &d) == 0);
     CHECK(bank_words() == 100u * 16u + 101u + 13u * 16u);
     return assets_free(14u);
 }
@@ -150,13 +150,13 @@ static void history_pool(void)
     for (uint32_t i = 0; i < HISTORY; i++) {
         uint32_t kind = i % 8u;
         if (kind == 1u || kind == 5u) {
-            pool[i].op = kind == 1u ? CONS32_G2_OP_COPY : CONS32_G2_OP_KEY;
+            pool[i].op = kind == 1u ? AEVUM_G2_OP_COPY : AEVUM_G2_OP_KEY;
             pool[i].source = assets[(i / 4u) % HISTORY_ASSETS];
             pool[i].color &= 255u;
         } else if (kind == 3u) {
-            pool[i].op = CONS32_G2_OP_LINE;
+            pool[i].op = AEVUM_G2_OP_LINE;
         } else if (kind == 7u) {
-            pool[i].op = CONS32_G2_OP_CLIP;
+            pool[i].op = AEVUM_G2_OP_CLIP;
             pool[i].w = 600;
             pool[i].h = 500;
         }
@@ -165,10 +165,10 @@ static void history_pool(void)
 
 /* One random edit: a move, a relink (two nodes swapped in the chain), a removal or a return,
  * a colour or a copy's source, a logic mode, or the hidden bit. */
-static void edit(Cons32G2Cmd **order, bool *in)
+static void edit(AevumG2Cmd **order, bool *in)
 {
     uint32_t a = random_below(HISTORY), b = random_below(HISTORY);
-    Cons32G2Cmd *cmd = order[a];
+    AevumG2Cmd *cmd = order[a];
 
     switch (random_below(6u)) {
     case 0:
@@ -183,19 +183,19 @@ static void edit(Cons32G2Cmd **order, bool *in)
         in[a] = !in[a];
         break;
     case 3:
-        if (cmd->op == CONS32_G2_OP_COPY || cmd->op == CONS32_G2_OP_KEY) {
+        if (cmd->op == AEVUM_G2_OP_COPY || cmd->op == AEVUM_G2_OP_KEY) {
             cmd->source = assets[random_below(HISTORY_ASSETS)];
         }
         cmd->color = random_below(256u);
         break;
     case 4:
-        cmd->mode = (uint8_t)((cmd->mode & CONS32_G2_HIDE) | random_below(4u));
+        cmd->mode = (uint8_t)((cmd->mode & AEVUM_G2_HIDE) | random_below(4u));
         break;
     default:
-        cmd->mode ^= CONS32_G2_HIDE;
+        cmd->mode ^= AEVUM_G2_HIDE;
         break;
     }
-    Cons32G2Cmd **link_to = &list.first;
+    AevumG2Cmd **link_to = &list.first;
     for (uint32_t i = 0; i < HISTORY; i++) {
         if (in[i]) {
             *link_to = order[i];
@@ -210,10 +210,10 @@ static void edit(Cons32G2Cmd **order, bool *in)
  * are left out: they hold whatever earlier tests left. */
 static uint32_t part_sum(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t sum = 2166136261u;
 
-    if (g2_frame_status(&frame) != CONS32_DEVICE_OK) {
+    if (g2_frame_status(&frame) != AEVUM_DEVICE_OK) {
         return 0;
     }
     for (uint32_t s = 0; s < 13u; s++) {
@@ -255,7 +255,7 @@ static uint32_t renamed(uint8_t *state)
  * checksum of each submit's part in `sums` and the withdraw-then-rename events in `*renames`. */
 static int32_t history_run(uint32_t flags, uint32_t *sums, uint32_t *renames)
 {
-    static Cons32G2Cmd *order[HISTORY];
+    static AevumG2Cmd *order[HISTORY];
     static bool in[HISTORY];
     uint8_t state[13] = {0};
 
@@ -268,8 +268,8 @@ static int32_t history_run(uint32_t flags, uint32_t *sums, uint32_t *renames)
     *renames = 0;
     for (uint32_t e = 0; e < EDITS; e++) {
         edit(order, in);
-        Cons32DeviceStatus status = g2_submit(&list, flags | CONS32_G2_FLIP, &last_fence);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = g2_submit(&list, flags | AEVUM_G2_FLIP, &last_fence);
+        if (status != AEVUM_DEVICE_OK) {
             /* a part the device refused shows here, as a discarded commit */
             Print("history_free: flags %u, edit %u: submit %d\n", flags, e, status);
             return __LINE__;
@@ -291,10 +291,10 @@ int32_t history_free(void)
 
     for (uint32_t i = 0; i < HISTORY_ASSETS; i++) {
         OK(g2_asset_alloc(256u, 0, &assets[i]));
-        OK(g2_asset_surface(assets[i], 16u, 16u, 16u, CONS32_G2_8BPP));
+        OK(g2_asset_surface(assets[i], 16u, 16u, 16u, AEVUM_G2_8BPP));
     }
     CHECK(history_run(0, incremental_sums, &renames) == 0);
-    CHECK(history_run(CONS32_G2_REBUILD, rebuilt_sums, &rebuilt_renames) == 0);
+    CHECK(history_run(AEVUM_G2_REBUILD, rebuilt_sums, &rebuilt_renames) == 0);
     for (uint32_t e = 0; e < EDITS; e++) {
         if (incremental_sums[e] != rebuilt_sums[e]) {
             Print("history_free: the part after edit %u differs\n", e);
@@ -311,7 +311,7 @@ int32_t history_free(void)
 /* A submit of `count` fills that writes every word. */
 static int32_t whole(uint32_t count)
 {
-    OK(g2_submit(&list, CONS32_G2_FLIP, &last_fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &last_fence));
     CHECK(bank_words() == count * 16u + count + 1u);
     return 0;
 }
@@ -325,13 +325,13 @@ int32_t shadow_invalidated(void)
     Diff d;
 
     fills(30u, 8);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     CHECK(submitted(0, &d) == 0 && d.count == 0);
     OK(g2_raw_begin());
     OK(g2_raw_end());
     CHECK(whole(30u) == 0);
     fills(230u, 2);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     fills(30u, 8);
     CHECK(whole(30u) == 0);
     for (uint32_t i = 0; i < 30u; i++) {
@@ -339,9 +339,9 @@ int32_t shadow_invalidated(void)
     }
     uint32_t sequence = *COMMIT_SEQ;
     g2_probe_fail_from(10u);
-    Cons32DeviceStatus failed = g2_submit(&list, CONS32_G2_FLIP, &fence);
+    AevumDeviceStatus failed = g2_submit(&list, AEVUM_G2_FLIP, &fence);
     g2_probe_fail_from(0);
-    CHECK(failed == CONS32_DEVICE_CONFLICT && *COMMIT_SEQ == sequence);
+    CHECK(failed == AEVUM_DEVICE_CONFLICT && *COMMIT_SEQ == sequence);
     return whole(30u);
 }
 

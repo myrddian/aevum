@@ -78,7 +78,7 @@ second notion of "back page". A raster page in VRAM needs none of it.
    from it in validation, composition and the display mask, accepts the two relaxed numerical
    band rules and reports the capability. The emulator's composed picture is the front page's
    words, which is exactly the buffer the scaler shows.
-9. **Software.** LIBG2 opens a true-colour session with `CONS32_G2_TRUECOLOUR` and draws in raw
+9. **Software.** LIBG2 opens a true-colour session with `AEVUM_G2_TRUECOLOUR` and draws in raw
    list mode with `g2_tc_fill` and `g2_tc_blit`, each one word band over its own rectangle so a
    single `DRAW` covers the band. A gradient is a blit that repeats one row of words, and text
    is drawn by the program into a 32-bit asset from the console font and blitted. A demo,
@@ -93,7 +93,7 @@ true-colour mode. The seed 6 refit records the measured change.
 
 Measured at seed 6 against the MMU build: 37,788 ALMs against 37,970 and 34,590 registers
 against 34,508, so the change is inside placement noise. Memory and DSP use are unchanged. Every
-CONS-32 clock meets timing, and the device isolation rows are the same 32. Two one-endpoint
+ÆVUM clock meets timing, and the device isolation rows are the same 32. Two one-endpoint
 setup paths inside the MiSTer scaler on the HDMI clock miss by 0.062 and 0.022 ns. The MMU
 build met timing at seed 6 but missed the same scaler path by 0.058 ns at seed 5.
 

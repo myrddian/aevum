@@ -17,7 +17,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - a read-only `fsck`.
 
 **Architecture:**
-- **One program per tool.** Each tool is a HolyC32 program, compiled by `cons32cc` and linked by `ld` with the C library, like the shell's own programs.
+- **One program per tool.** Each tool is a HolyC32 program, compiled by `aevumcc` and linked by `ld` with the C library, like the shell's own programs.
 - **Shared helpers.** Argument checks, error lines, directory listing with retry, and whole-file reading live in one header-style source, `system/tools/tool.HC`, which each tool `#include`s. Every helper is `static`.
 - **One kernel addition.** `fsck` needs the disk itself, so the kernel gains a read-only `DiskRead`, serialised with the file calls.
 
@@ -186,7 +186,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 - **Kernel:** `kernel/` (a new `DiskRead` in the file layer, under the file lock); `kernel/exports.c`, appended at the end of the order; `kernel/include/kernel.h`.
 - **Spec:** `spec/abi/kernel-v2.md`.
 - **The tool:** `system/tools/fsck.HC`.
-- **Tests:** a test that builds damaged images with `cons32-disk` plus raw byte edits (`dd`/`printf` at computed offsets), in `test-slow` if it is over 60 s.
+- **Tests:** a test that builds damaged images with `aevum-disk` plus raw byte edits (`dd`/`printf` at computed offsets), in `test-slow` if it is over 60 s.
 
 **Interfaces:**
 - **Produces:**

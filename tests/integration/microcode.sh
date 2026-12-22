@@ -72,10 +72,10 @@ reject_image() {
 }
 
 printf 'C32U' > "$scratch/bad.c32u"
-reject_image 'invalid CONS-32 image'
+reject_image 'invalid AEVUM image'
 cp "$example" "$scratch/bad.c32u"
 printf '\003' | dd of="$scratch/bad.c32u" bs=1 seek=4 conv=notrunc 2>/dev/null
-reject_image 'invalid CONS-32 image'
+reject_image 'invalid AEVUM image'
 cp "$example" "$scratch/bad.c32u"
 printf '\377' | dd of="$scratch/bad.c32u" bs=1 seek=15 conv=notrunc 2>/dev/null
 reject_image 'invalid control word'

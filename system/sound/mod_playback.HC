@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #include "mod_input.h"
@@ -33,10 +33,10 @@ static I32 ModLoadFile(const char *path, U32 *omitted)
     do {
         if (ModInterrupted()) {
             snd_mod_load_cancel();
-            return CONS32_DEVICE_PENDING;
+            return AEVUM_DEVICE_PENDING;
         }
         status = snd_mod_load_step(omitted);
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
@@ -47,7 +47,7 @@ static I32 ModPlaySong()
 
     while (status == 0 && !ModInterrupted()) {
         status = snd_update();
-        if (status == CONS32_DEVICE_PENDING) {
+        if (status == AEVUM_DEVICE_PENDING) {
             status = 0;
             continue;
         }
@@ -55,7 +55,7 @@ static I32 ModPlaySong()
             break;
         }
         status = mod_wait_with_input(&deadline);
-        if (status == CONS32_DEVICE_PENDING) {
+        if (status == AEVUM_DEVICE_PENDING) {
             status = 0;
         }
     }

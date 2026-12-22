@@ -15,21 +15,21 @@ cd "$work"
 mv gfx/v2_review_pkg.sv .
 sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
 if [ -n "${SCALAR72:-}" ]; then
-    sed -i 's/localparam LAST_CLEAR = .*/localparam LAST_CLEAR = 1023;/' core/memory/cons32_sdram.sv
+    sed -i 's/localparam LAST_CLEAR = .*/localparam LAST_CLEAR = 1023;/' core/memory/aevum_sdram.sv
     sed 's/`ifdef TEST_BANDS/`ifdef TEST_COPY\n    `include "copy.svh"\n`elsif TEST_BANDS/' \
         "$SCALAR72/fpga/test/compact/compact_test.sv" >replay.sv
     set -- -DSCALAR72
 else
-    sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/cons32_psx_port.sv
+    sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/aevum_psx_port.sv
     # Only the test copy accepts a synthetic reader on the idle PCM port.
     pcm_from='\.aux_valid(pcm_valid),\.aux_write(pcm_write),\.aux_word(pcm_word)'
     pcm_to='.aux_valid(pcm_valid || compact_test.pcm_inject),'
     pcm_to="$pcm_to"'.aux_write(compact_test.pcm_inject ? 0 : pcm_write),'
     pcm_to="$pcm_to"'.aux_word(compact_test.pcm_inject ? 0 : pcm_word)'
-    sed -i "s/$pcm_from/$pcm_to/" core/mister/cons32_machine.sv
+    sed -i "s/$pcm_from/$pcm_to/" core/mister/aevum_machine.sv
     cp "$tests/compact_test.sv" replay.sv
     verilator --binary --timing --assert --top-module psx_copy_test -j 2 -Wno-WIDTH \
-        -Wno-TIMESCALEMOD -Werror-UNOPTFLAT --Mdir direct core/memory/cons32_psx96.sv \
+        -Wno-TIMESCALEMOD -Werror-UNOPTFLAT --Mdir direct core/memory/aevum_psx96.sv \
         "$tests/../sdram_chip.sv" "$tests/psx_copy_test.sv"
     direct/Vpsx_copy_test
     set --
@@ -37,7 +37,7 @@ fi
 verilator --binary --timing --assert --top-module compact_test -j 4 -Wno-fatal -Werror-UNOPTFLAT \
     -I"$tests" -Igfx -Icore/sound -Wno-TIMESCALEMOD -Wno-WIDTH -DTEST_COPY "$@" \
     v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv \
-    core/memory/*.sv core/mister/cons32_machine.sv core/mister/cons32_download.sv \
+    core/memory/*.sv core/mister/aevum_machine.sv core/mister/aevum_download.sv \
     "$tests/../sdram_chip.sv" ./replay.sv
 for b in 0 1 2; do
     python3 - "$b" <<'PY'

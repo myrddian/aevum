@@ -17,7 +17,7 @@ static GfxBitmap *bitmap(uint32_t handle)
 
 bool gfx_surface(uint32_t handle, GfxSurface *surface)
 {
-    if (handle == CONS32_GFX_RASTER) {
+    if (handle == AEVUM_GFX_RASTER) {
         *surface = gfx_raster_surface();
         return true;
     }
@@ -27,7 +27,7 @@ bool gfx_surface(uint32_t handle, GfxSurface *surface)
     }
     /* A pane session's bitmap is a heap block, whose address the entry keeps as its offset, and
      * the V2 driver's is an extent of VRAM, kept by its VRAM address. */
-    surface->base = (gfx_state.detached ? 0u : (uint32_t)CONS32_BLIT_SCRATCH) + entry->offset;
+    surface->base = (gfx_state.detached ? 0u : (uint32_t)AEVUM_BLIT_SCRATCH) + entry->offset;
     surface->stride = entry->stride;
     surface->width = entry->width;
     surface->height = entry->height;
@@ -56,14 +56,14 @@ static uint32_t first_fit(uint32_t size, uint32_t start, uint32_t end)
     return 0;
 }
 
-Cons32DeviceStatus gfx_bitmap_alloc(uint32_t width, uint32_t height, uint32_t *handle)
+AevumDeviceStatus gfx_bitmap_alloc(uint32_t width, uint32_t height, uint32_t *handle)
 {
     if (!gfx_word_pointer(handle) || width == 0 || width > 1024u ||
         height == 0 || height > 768u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -72,7 +72,7 @@ Cons32DeviceStatus gfx_bitmap_alloc(uint32_t width, uint32_t height, uint32_t *h
         ++slot;
     }
     if (slot == GFX_BITMAP_LIMIT || gfx_state.bitmap_generation == HANDLE_GENERATION_MAX) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     uint32_t stride = (width + 3u) & ~3u;
     uint32_t size = stride * height;
@@ -85,7 +85,7 @@ Cons32DeviceStatus gfx_bitmap_alloc(uint32_t width, uint32_t height, uint32_t *h
         start = first_fit(size, gfx2_heap_base(), gfx2_heap_base() + gfx2_heap_bytes());
     }
     if (start == 0) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
 
     uint32_t name = (++gfx_state.bitmap_generation << HANDLE_SLOT_BITS) | slot;
@@ -97,27 +97,27 @@ Cons32DeviceStatus gfx_bitmap_alloc(uint32_t width, uint32_t height, uint32_t *h
     entry->stride = stride;
     entry->handle = name;
     *handle = name;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_bitmap_free(uint32_t handle)
+AevumDeviceStatus gfx_bitmap_free(uint32_t handle)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GfxBitmap *entry = bitmap(handle);
     if (!entry) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_state.detached) {
         if (gfx_state.pane) {
             gfx_pane_release(entry);
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         /* The V2 driver waits for the batch and the frames that name the bitmap. */
         status = gfx2_bitmap_idle(entry->offset);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             entry->handle = 0;
         }
         return status;
@@ -128,14 +128,14 @@ Cons32DeviceStatus gfx_bitmap_free(uint32_t handle)
         entry->handle = 0;
     }
     gfx_irq_restore(enabled);
-    return busy ? CONS32_DEVICE_BUSY : CONS32_DEVICE_OK;
+    return busy ? AEVUM_DEVICE_BUSY : AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, uint32_t stride,
+static AevumDeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, uint32_t stride,
                                               bool sleeps)
 {
-    Cons32DeviceStatus status = gfx_admit(sleeps);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_admit(sleeps);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     const GfxBitmap *entry = bitmap(handle);
@@ -144,7 +144,7 @@ static Cons32DeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, 
     if (!entry || stride < entry->width || length < entry->width ||
         ((stride != entry->stride || length < entry->size) &&
          entry->height - 1u > (length - entry->width) / stride)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     /* A synchronous V2 upload reads only destination and stride.
      * It never publishes a resumable job. */
@@ -153,10 +153,10 @@ static Cons32DeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, 
     }
     gfx_surface(handle, &gfx_state.job.destination);
     gfx_state.job.stride = stride;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_bitmap_upload_begin(uint32_t handle, uint32_t length, uint32_t stride)
+AevumDeviceStatus gfx_bitmap_upload_begin(uint32_t handle, uint32_t length, uint32_t stride)
 {
     return begin_bitmap_upload(handle, length, stride, false);
 }
@@ -173,7 +173,7 @@ uint32_t gfx_upload_offset(void)
     return gfx_state.job.row * gfx_state.job.stride + gfx_state.job.column;
 }
 
-#if !__CONS32_PROFILE__
+#if !__AEVUM_PROFILE__
 static void upload_row(uint32_t address, const uint8_t *slice, uint32_t length)
 {
     while (length && (address & 3u)) {
@@ -196,17 +196,17 @@ static void upload_row(uint32_t address, const uint8_t *slice, uint32_t length)
 
 #endif
 
-Cons32DeviceStatus gfx_upload_step(const uint8_t *slice)
+AevumDeviceStatus gfx_upload_step(const uint8_t *slice)
 {
     uint32_t enabled = gfx_irq_save();
-    Cons32DeviceStatus status = gfx_guard(false);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_guard(false);
+    if (status == AEVUM_DEVICE_OK) {
         GfxJob *job = &gfx_state.job;
         uint32_t length = gfx_upload_length();
         uint32_t address = job->destination.base + job->row * job->destination.stride + job->column;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         status = gfx_copy_bytes((volatile uint8_t *)address, slice, length);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             gfx_irq_restore(enabled);
             return status;
         }
@@ -218,7 +218,7 @@ Cons32DeviceStatus gfx_upload_step(const uint8_t *slice)
             job->column = 0;
             ++job->row;
         }
-        status = job->row == job->destination.height ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+        status = job->row == job->destination.height ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
         gfx_irq_restore(enabled);
         return status;
     }
@@ -227,14 +227,14 @@ Cons32DeviceStatus gfx_upload_step(const uint8_t *slice)
     return status == GFX_GUARD_UPLOAD2 ? gfx2_bitmap_upload_step(slice) : status;
 }
 
-Cons32DeviceStatus gfx_bitmap_upload(uint32_t handle, const uint8_t *bytes,
+AevumDeviceStatus gfx_bitmap_upload(uint32_t handle, const uint8_t *bytes,
                                      uint32_t length, uint32_t stride)
 {
     if (!gfx_input_pointer(bytes, length)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = begin_bitmap_upload(handle, length, stride, true);
-    if (status != CONS32_DEVICE_PENDING) {
+    AevumDeviceStatus status = begin_bitmap_upload(handle, length, stride, true);
+    if (status != AEVUM_DEVICE_PENDING) {
         return status;
     }
     /* The V2 driver uploads in chunks of its own, not in the slices of a stepped upload. */

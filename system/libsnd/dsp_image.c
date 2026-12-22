@@ -157,7 +157,7 @@ static bool payload(const uint32_t *code, uint32_t shape, bool ext)
     return true;
 }
 
-Cons32DeviceStatus snd_dsp_validate(const void *file, uint32_t bytes)
+AevumDeviceStatus snd_dsp_validate(const void *file, uint32_t bytes)
 {
     const uint32_t *h = file;
     bool ext = bytes == SND_DSP_V2_BYTES;
@@ -166,7 +166,7 @@ Cons32DeviceStatus snd_dsp_validate(const void *file, uint32_t bytes)
         h[0] != 0x44323343u || h[1] != (ext ? 0x00020002u : 0x00010001u) ||
         !h[2] || h[4] != 44100 || h[5] != (bytes - 32) / 4 || h[6] != 0 ||
         h[7] != checksum(file, bytes) || !payload(h+8, h[3], ext)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }

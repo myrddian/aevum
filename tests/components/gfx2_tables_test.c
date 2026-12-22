@@ -50,13 +50,13 @@ static uint32_t commit_list(const uint32_t *list, uint32_t words, uint32_t *cost
 /* Walks the list on a set with the two surfaces, leaving the CP in *cp. */
 static uint32_t walk_list(const uint32_t *list, uint32_t words, Gfx2Cp *cp)
 {
-    static uint8_t set[CONS32_V2_SET_BYTES];
+    static uint8_t set[AEVUM_V2_SET_BYTES];
     memset(set, 0, sizeof set);
     for (uint32_t i = 0; i < words; i++) {
         gfx2_le_put(set + 4 * i, list[i]);
     }
     for (uint32_t slot = 4; slot <= 5; slot++) {
-        uint8_t *words = set + CONS32_V2_LIST_BYTES + 64 * slot;
+        uint8_t *words = set + AEVUM_V2_LIST_BYTES + 64 * slot;
         gfx2_le_put(words + 4, 0x00040004);
         gfx2_le_put(words + 8, 4);
         gfx2_le_put(words + 12, slot == 4 ? 0x80000013 : 0x80000023);
@@ -154,9 +154,9 @@ static void rtab_bind(void)
 /* A program holding REMAP R0, R0, T1 passes the draw's binding check only once T1 is bound. */
 static void remap_needs_table(void)
 {
-    static uint8_t set[CONS32_V2_SET_BYTES];
+    static uint8_t set[AEVUM_V2_SET_BYTES];
     memset(set, 0, sizeof set);
-    gfx2_le_put(set + CONS32_V2_LIST_BYTES + 64 * 32 + 4, GFX2_ALUI(GFX2_AOP_REMAP, 0, 0, 1));
+    gfx2_le_put(set + AEVUM_V2_LIST_BYTES + 64 * 32 + 4, GFX2_ALUI(GFX2_AOP_REMAP, 0, 0, 1));
     Gfx2Cp cp;
     gfx2_cp_reset(&cp, set);
     cp.program = (Gfx2Program){32, 1, 1};

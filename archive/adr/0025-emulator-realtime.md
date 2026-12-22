@@ -31,7 +31,7 @@ defines the architectural wait state used by the kernel idle task.
 `make test-emulator-performance` runs the fixed headless duel and panel. It reports
 edges per second and p99 work per vblank and checks that each workload produced its
 expected output. On a dedicated reference host, run it separately from parallel tests
-and use `CONS32_EMULATOR_MIN_MHZ=16` to fail below the headless throughput floor. Use the
+and use `AEVUM_EMULATOR_MIN_MHZ=16` to fail below the headless throughput floor. Use the
 desktop run for the wall-clock acceptance criteria above.
 
 ## Mac Studio measurement

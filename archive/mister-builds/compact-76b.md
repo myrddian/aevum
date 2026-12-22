@@ -27,7 +27,7 @@ See the [control ABI and microcode build](../../fpga/processor/split/mmu.md).
 | Pins | 145 | 145 | 314 | 169 |
 
 76b numbers are estimates from placement preparation. Use the Fitter
-Resource Usage Summary in CONS32.fit.rpt. The failed fit's short summary
+Resource Usage Summary in AEVUM.fit.rpt. The failed fit's short summary
 shows zero RAM blocks even though the detailed report has 489 M10Ks.
 The LAB shortfall and ALM estimate describe the same packing problem.
 Recovering 4,957 ALMs alone would leave no margin for packing or routing.

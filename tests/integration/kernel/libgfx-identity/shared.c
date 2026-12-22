@@ -4,9 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_copper_blitter.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_copper_blitter.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #if defined(GFXID_UNIFORM) || defined(GFXID_RANGE)
@@ -16,7 +16,7 @@
 
 /* The first identity program (Graphics V2 Stage 7, Task 2): calls of the shared code and of a
  * 1024 x 768 direct session (the glyph plane needs a 1024 mode), with four checkpoints that
- * cons32-gfxdiff compares between two machines. It draws a palette, a direct fill, a glyph row,
+ * aevum-gfxdiff compares between two machines. It draws a palette, a direct fill, a glyph row,
  * a raster region and a Display Copper list. Each checkpoint follows a gfx_present: under the V2
  * driver a direct session's drawing shows at a flush point (LIBGFX v3 ruling G3).
  *
@@ -31,7 +31,7 @@
  * GFXID_RANGE posts uniform checkpoint 32,767, which has no word of its own: the harness must
  * stop at the word posted in its place. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #ifdef GFXID_EARLY
 #define SHOW() gfx_flush(0, NULL)
 #else
@@ -72,7 +72,7 @@ static int32_t draw_fills(int32_t skew)
 static int32_t draw_glyphs(void)
 {
     static const uint8_t text[12] = {'L', 'I', 'B', 'G', 'F', 'X', ' ', 'V', '1', '/', 'V', '2'};
-    Cons32GfxGlyphs config = {1, CONS32_GFX_GLYPH_8X16, 0, 0, 0};
+    AevumGfxGlyphs config = {1, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
     uint32_t clear[128];
     uint32_t row[12];
 
@@ -94,13 +94,13 @@ static int32_t draw_glyphs(void)
  * Copper ramps raster colour 3 from line 200 to line 263. */
 static int32_t draw_region_and_copper(void)
 {
-    Cons32GfxRegion region = {400, 20, 160, 90, 0, 0, 2, 3};
+    AevumGfxRegion region = {400, 20, 160, 90, 0, 0, 2, 3};
 
     OK(gfx_region_set(1, &region));
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY));
     for (uint32_t line = 200; line < 264u; line++) {
         uint32_t level = (line - 200u) * 4u;
-        OK(gfx_copper_move(line, CONS32_COPPER_RASTER_RGB(3), level << 16 | (255u - level)));
+        OK(gfx_copper_move(line, AEVUM_COPPER_RASTER_RGB(3), level << 16 | (255u - level)));
     }
     OK(gfx_fill(0, 190, 1024, 90, 3));
     OK(gfx_copper_commit(0));
@@ -165,8 +165,8 @@ int32_t main(void)
 {
     /* The harness prints the console of a machine that misses a checkpoint, so a refused open
      * (ruling L12, until the V2 driver opens) is named there. */
-    int32_t status = gfx_open(CONS32_GFX_DIRECT_1024, 0);
-    if (status != CONS32_DEVICE_OK) {
+    int32_t status = gfx_open(AEVUM_GFX_DIRECT_1024, 0);
+    if (status != AEVUM_DEVICE_OK) {
         Print("GFXID shared: gfx_open refused with status %d\n", status);
         return 1;
     }

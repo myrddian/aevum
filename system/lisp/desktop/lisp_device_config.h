@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_DESKTOP_CONFIG_H
-#define CONS32_LISP_DESKTOP_CONFIG_H
+#ifndef AEVUM_LISP_DESKTOP_CONFIG_H
+#define AEVUM_LISP_DESKTOP_CONFIG_H
 
 #include "../device/lisp_device_config.h"
 #define LISP_DESKTOP 1

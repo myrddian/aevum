@@ -10,7 +10,7 @@
 # /SRC/CC, whose MAKEFILE builds the compiler from its own sources with /BIN/CC and /BIN/LD, and
 # halts with TOS 600D only when make exits 0. Every object the machine wrote, and the linked
 # /SRC/CC/CC, must equal byte for byte the host's per-file build of the same sources: OBJECT... and
-# CC-PROGRAM, which cons32cc compiled one file at a time and cons32-ld linked. The machine-built
+# CC-PROGRAM, which aevumcc compiled one file at a time and aevum-ld linked. The machine-built
 # compiler then replaces /BIN/CC, and the ordinary kernel boots that disk with CCBUILD as its
 # session, which compiles, links and runs /SRC/T/hello.c with it, as kernel/cc_ld.sh does. Any
 # step that fails, runs out of clocks or differs fails the test and names the step. OUT-IMG keeps
@@ -77,7 +77,7 @@ run_chunk() {
     return 1
 }
 
-# Step 1: make on CONS-32. The kernel halts once make ends, with 600D only when it exited 0, and
+# Step 1: make on AEVUM. The kernel halts once make ends, with 600D only when it exited 0, and
 # prints its exit code first. Only a run from an image prints the TOS, so the line decides.
 started=$(date +%s)
 chunk=1
@@ -120,7 +120,7 @@ grep -q '^Clock budget exhausted after ' "$scratch/ccbuild.err" ||
     fail "the CCBUILD run did not end at its clock budget: $(cat "$scratch/ccbuild.err")"
 grep -q '^CCBUILD done *$' "$scratch/ccbuild.txt" ||
     fail "the machine-built CC did not build and run HELLO: $(cat "$scratch/ccbuild.txt")"
-grep -q '^Hello from /SRC/T/HELLO, linked on CONS-32 *$' "$scratch/ccbuild.txt" ||
+grep -q '^Hello from /SRC/T/HELLO, linked on AEVUM *$' "$scratch/ccbuild.txt" ||
     fail "HELLO did not print its greeting: $(cat "$scratch/ccbuild.txt")"
 
 # OUT-IMG boots to the shell again, as the system disk does, with the machine-built /BIN/CC.

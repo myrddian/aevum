@@ -190,7 +190,7 @@ int32_t ConCreatePixels(int32_t w, int32_t h)
     if (w < 4 || w > VCON_SURFACE_MAX_W || w % 4 != 0 || h < 1 || h > VCON_SURFACE_MAX_H) {
         return KERR_INVALID;
     }
-    return vcon_create(CONS32_TEXT_COLUMNS, CONS32_TEXT_ROWS, w, h);
+    return vcon_create(AEVUM_TEXT_COLUMNS, AEVUM_TEXT_ROWS, w, h);
 }
 
 /* Stores console id's surface at pixels and its size at w and h, each skipped when NULL. Returns

@@ -7,11 +7,11 @@
 #include "internal.h"
 
 #include <stddef.h>
-#include <cons32_compact.h>
+#include <aevum_compact.h>
 
 static uint32_t sample_capacity(void)
 {
-    return snd_session.compact ? CONS32_COMPACT_SAMPLE_BYTES : SND_SAMPLE_BYTES;
+    return snd_session.compact ? AEVUM_COMPACT_SAMPLE_BYTES : SND_SAMPLE_BYTES;
 }
 
 static uint32_t sample_extent(uint32_t bytes)
@@ -58,22 +58,22 @@ static SndSample *find_sample(uint32_t handle)
     return NULL;
 }
 
-Cons32DeviceStatus snd_sample_begin(uint32_t byte_count, uint32_t format, uint32_t *out)
+AevumDeviceStatus snd_sample_begin(uint32_t byte_count, uint32_t format, uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     uint32_t address;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_session.music_count != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (byte_count == 0 || byte_count > sample_capacity() ||
         (format != SND_SAMPLE_S8 && format != SND_SAMPLE_S16) ||
         (format == SND_SAMPLE_S16 && (byte_count & 1u) != 0) ||
         !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
     for (uint32_t index = 0; index < SND_SAMPLE_SLOTS; index++) {
@@ -90,23 +90,23 @@ Cons32DeviceStatus snd_sample_begin(uint32_t byte_count, uint32_t format, uint32
             sample->format = format;
             sample->state = SND_SLOT_STAGED;
             *out = snd_handle(SND_HANDLE_SAMPLE, index, sample->generation);
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
     }
-    return CONS32_DEVICE_NO_SPACE;
+    return AEVUM_DEVICE_NO_SPACE;
 }
 
-Cons32DeviceStatus snd_sample_write(uint32_t handle, uint32_t offset, const uint8_t *data,
+AevumDeviceStatus snd_sample_write(uint32_t handle, uint32_t offset, const uint8_t *data,
                                    uint32_t byte_count)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     SndSample *sample;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_session.music_count != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     sample = find_sample(handle);
     if (sample == NULL || sample->state != SND_SLOT_STAGED || offset != sample->written ||
@@ -114,76 +114,76 @@ Cons32DeviceStatus snd_sample_write(uint32_t handle, uint32_t offset, const uint
         byte_count > sample->bytes - offset ||
         ((byte_count & 3u) != 0 && byte_count != sample->bytes - offset) ||
         !snd_buffer(data, byte_count, 1)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     status = snd_backend_upload(sample->address + offset, data, byte_count);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 #else
     snd_backend_upload(sample->address + offset, data, byte_count);
 #endif
     sample->written += byte_count;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_sample_commit(uint32_t handle)
+AevumDeviceStatus snd_sample_commit(uint32_t handle)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     SndSample *sample;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     sample = find_sample(handle);
     if (sample == NULL || sample->state != SND_SLOT_STAGED || sample->written != sample->bytes) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     sample->state = SND_SLOT_READY;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_sample_free(uint32_t handle)
+AevumDeviceStatus snd_sample_free(uint32_t handle)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     SndSample *sample;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     sample = find_sample(handle);
     if (sample == NULL) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_reap_channels();
     if (snd_sample_pinned(handle & 63u) || snd_session.pending_sample_refs[handle & 63u] != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     sample->state = SND_SLOT_FREE;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_sample_upload(const uint8_t *data, uint32_t byte_count, uint32_t format,
+AevumDeviceStatus snd_sample_upload(const uint8_t *data, uint32_t byte_count, uint32_t format,
                                     uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
     uint32_t handle;
     uint32_t sent = 0;
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(data, byte_count, 1) || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = snd_sample_begin(byte_count, format, &handle);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
-    while (sent < byte_count && status == CONS32_DEVICE_OK) {
+    while (sent < byte_count && status == AEVUM_DEVICE_OK) {
         uint32_t count = byte_count - sent;
 
         if (count > SND_UPLOAD_LIMIT) {
@@ -192,18 +192,18 @@ Cons32DeviceStatus snd_sample_upload(const uint8_t *data, uint32_t byte_count, u
         status = snd_sample_write(handle, sent, data + sent, count);
         sent += count;
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = snd_sample_commit(handle);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         snd_sample_free(handle);
         return status;
     }
     *out = handle;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetup *setup)
+AevumDeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetup *setup)
 {
     SndSample *sample;
     uint32_t points;
@@ -211,27 +211,27 @@ Cons32DeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetu
     if (!snd_buffer(play, sizeof(*play), 4) ||
         !snd_channel_settings(play->rate, play->volume, play->pan) ||
         (play->flags & ~(SND_SAMPLE_IRQ | SND_SAMPLE_FILTER)) != 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     sample = find_sample(play->sample);
     if (sample == NULL || sample->state != SND_SLOT_READY) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     points = sample->bytes / sample->format;
     if (play->offset >= points || play->length == 0 || play->length > points - play->offset ||
         play->loop_start > play->length ||
         (play->loop_length != 0 &&
          (play->loop_length < 8 || play->loop_length > play->length - play->loop_start))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
     setup->sample_slot = play->sample & 63u;
     setup->address = sample->address + play->offset * sample->format;
     setup->control = play->flags | (sample->format == SND_SAMPLE_S16 ? 2u : 0u);
     if (snd_session.compact && play->loop_length != 0) {
-        setup->control |= CONS32_COMPACT_LOOP;
+        setup->control |= AEVUM_COMPACT_LOOP;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

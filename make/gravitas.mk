@@ -7,9 +7,9 @@ GRAV_SRC = $(GRAV)/main.c $(GRAV)/gravity.c $(GRAV)/sky.c $(GRAV)/sound.c \
            $(GRAV)/kernels.c $(GRAV)/reference.c $(GRAV)/lights.c
 
 build/gravitas: $(GRAV_SRC) $(GRAV)/gravitas.h $(GRAV_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
-                build/cons32cc build/cons32-ld build/libc.o make/gravitas.mk
-	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I $(GRAV) -o $@.o $(GRAV_SRC)
-	build/cons32-ld --libc build/libc.o -o $@ $@.o $(GRAV_LIBS)
+                build/aevumcc build/aevum-ld build/libc.o make/gravitas.mk
+	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I $(GRAV) -o $@.o $(GRAV_SRC)
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $(GRAV_LIBS)
 
 build/GRAV.DAT: $(GRAV)/atlas.py build/font8x16.bin
 	python3 -B $< $@ build/font8x16.bin
@@ -19,14 +19,14 @@ build/gravitas.img: build/ppcheck.img
 	mv $@.tmp $@
 
 .PHONY: test-gravitas demo-gravitas
-test-gravitas: build/shell.img build/gravitas-demo.img build/kernel.c32n build/cons32-mcp
+test-gravitas: build/shell.img build/gravitas-demo.img build/kernel.c32n build/aevum-mcp
 	PYTHONPATH=tests/integration python3 -B tests/benchmarks/gravitas/run.py
 
-build/gravitas-demo.img: build/gravitas.img build/cons32-disk
+build/gravitas-demo.img: build/gravitas.img build/aevum-disk
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/GRAVITAS\n' > $@.cfg
-	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	mv $@.tmp $@
 
-demo-gravitas: build/gravitas-demo.img build/kernel.c32n build/cons32-desktop
-	build/cons32-desktop --graphics v2 --disk build/gravitas-demo.img --disk-volatile build/kernel.c32n
+demo-gravitas: build/gravitas-demo.img build/kernel.c32n build/aevum-desktop
+	build/aevum-desktop --graphics v2 --disk build/gravitas-demo.img --disk-volatile build/kernel.c32n

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MAZE_CUTE_SCENE_H
-#define CONS32_MAZE_CUTE_SCENE_H
+#ifndef AEVUM_MAZE_CUTE_SCENE_H
+#define AEVUM_MAZE_CUTE_SCENE_H
 
 #include "lisp.h"
 

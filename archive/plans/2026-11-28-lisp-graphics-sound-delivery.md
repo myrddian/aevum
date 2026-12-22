@@ -86,7 +86,7 @@ returns to independent review before the node is marked **Finished**.
 
 Phase 5e merged into GitHub `main` at `ec51a9a` after independent review and the bounded full
 suite. The merged baseline retains the U3 disk-read export and tools and covers Lisp in the
-guest help index. [Phase 5e PR](https://github.com/myrddian/fantasy-os/pull/17)
+guest help index. [Phase 5e PR](https://github.com/myrddian/aevum/pull/17)
 
 The owner selected the v5.1 profile with v5.0 compatibility, buffered 1024 × 768 as the graphics
 default, and one cooperative sound owner with in-memory effects. The individual specs record
@@ -118,7 +118,7 @@ these decisions and their remaining review questions.
 
 ### GitHub main integration
 
-While the AV release tests ran, [U4](https://github.com/myrddian/fantasy-os/pull/18) merged at
+While the AV release tests ran, [U4](https://github.com/myrddian/aevum/pull/18) merged at
 `d5126bc`. `u4_integration_implementer` resolved the merge and restored the documented NULL
 returns for `calloc` and `realloc` when a program supplies its own libc startup. The v5.0 and
 v5.1 kernels retain the U4 heap-lock exports in the same shim slots, followed by the v5.1

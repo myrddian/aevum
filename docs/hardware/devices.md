@@ -78,7 +78,7 @@ What the CPU does with a refusal depends on one control bit per task. See the pr
 | `RDCTX 14` / `WRCTX 14` | Strict control, bit 0 |
 | `RDCTX 18` | Kind of the latest explicit access, 0 for success |
 
-Reset sets strict. The kernel saves the refusal context with each task, starts tasks in flagged mode, and lets a task change mode with `DeviceFaultStrict(0 or 1)`. Device libraries report a flagged refusal as `CONS32_DEVICE_REFUSED` (−33). Instruction fetches treat a refusal as ERROR. The details are in [native ISA v5.1](../../spec/isa/native-v5.1.md#device-refusal-context) and [guest device v1](../../spec/abi/guest-device-v1.md#status-words).
+Reset sets strict. The kernel saves the refusal context with each task, starts tasks in flagged mode, and lets a task change mode with `DeviceFaultStrict(0 or 1)`. Device libraries report a flagged refusal as `AEVUM_DEVICE_REFUSED` (−33). Instruction fetches treat a refusal as ERROR. The details are in [native ISA v5.1](../../spec/isa/native-v5.1.md#device-refusal-context) and [guest device v1](../../spec/abi/guest-device-v1.md#status-words).
 
 ## Interrupt controller
 
@@ -187,7 +187,7 @@ A few read-only registers tell software what machine it runs on. Software probes
 
 1. Write ENABLE with bit 8 set and read it back. The bit sticks only on a machine with list engines.
 2. If it stuck, read `SYSTEM_FEATURES` with the checked `__builtin_mmio_read32`, which returns a status instead of trapping.
-3. Treat the machine as the V2 board profile only when `SYSTEM_FEATURES` is exactly 24 and GFX_STATUS bit 10 is set. `CONS32_COMPACT_PROFILE(features)` in `cons32_compact.h` performs this test. Bit 3 alone is not enough, and a program built against the old value 8 no longer finds the profile.
+3. Treat the machine as the V2 board profile only when `SYSTEM_FEATURES` is exactly 24 and GFX_STATUS bit 10 is set. `AEVUM_COMPACT_PROFILE(features)` in `aevum_compact.h` performs this test. Bit 3 alone is not enough, and a program built against the old value 8 no longer finds the profile.
 
 The graphics memory sizes (`TRAM_INPUT_SIZE` and the rest) are probed the same way; see [graphics](graphics.md).
 
@@ -232,7 +232,7 @@ Storage is a SCSI-2-style host adapter on the block medium page. It serves ten d
 | --- | --- | --- |
 | `00` | TEST UNIT READY | GOOD when the target is ready |
 | `03` | REQUEST SENSE | 18 bytes of fixed-format sense, then clears it |
-| `12` | INQUIRY | 36 bytes: a removable direct-access disk, vendor `CONS-32 `, product `DISK` |
+| `12` | INQUIRY | 36 bytes: a removable direct-access disk, vendor `AEVUM` padded to eight bytes, product `DISK` |
 | `25` | READ CAPACITY(10) | The last LBA and the block length 512, big-endian |
 | `28` | READ(10) | Reads 1–32 blocks from a 32-bit LBA |
 | `2A` | WRITE(10) | Writes 1–32 blocks to a 32-bit LBA |
@@ -294,7 +294,7 @@ At boot the kernel reads the capacity of every target. Target 1 is the root volu
 
 The file system is FAT-simple version 3, a small FAT-like format with one-sector clusters and 16-bit table entries. Each disk target carries one volume. Its geometry is recorded in the boot block, and readers check it against the medium before use. Because table entries are 16 bits, a volume holds at most 65,536 sectors, 32 MiB, and the kernel refuses a larger total. A smaller volume is valid when its geometry fits. See [FAT-simple file system](../decisions.md#fat-simple-file-system) and the full contract in [FAT v3](../../spec/disk/fat-v3.md).
 
-The layout of a full-size volume, which `cons32-disk format` writes:
+The layout of a full-size volume, which `aevum-disk format` writes:
 
 | Sectors | Count | Use |
 | --- | ---: | --- |
@@ -312,7 +312,7 @@ The layout of a full-size volume, which `cons32-disk format` writes:
 
 **Checks.** On mount the kernel compares each geometry field with the medium's size and refuses a mismatch with error −8, naming the field (for example `disk: not mounted, error -8: total sectors`). It accepts only version 3. A chain that reaches a free or reserved entry, leaves the data clusters or runs too long is corrupt.
 
-**Two implementations.** The host tool `cons32-disk` (in `toolchain/disk/`) builds and edits images, and `kernel/fat.c` implements the same format on the machine. Both must produce byte-identical images, stamps and counter included, for the same operations. `cons32-disk IMAGE upgrade` converts v1 and v2 images; `fsck` checks an image on the machine.
+**Two implementations.** The host tool `aevum-disk` (in `toolchain/disk/`) builds and edits images, and `kernel/fat.c` implements the same format on the machine. Both must produce byte-identical images, stamps and counter included, for the same operations. `aevum-disk IMAGE upgrade` converts v1 and v2 images; `fsck` checks an image on the machine.
 
 ## Input
 
@@ -375,11 +375,11 @@ No change to the system devices is approved. The hardware specification freezes 
 | Bus map and refusals | [spec/bus/memory-v9.md](../../spec/bus/memory-v9.md), [spec/bus/memory-v6.md](../../spec/bus/memory-v6.md) |
 | Interrupt entry | [spec/microarchitecture/processor-v1.md](../../spec/microarchitecture/processor-v1.md), [spec/microcode/format-v4.md](../../spec/microcode/format-v4.md) |
 | File system | [spec/disk/fat-v3.md](../../spec/disk/fat-v3.md) |
-| C model | [hardware/devices/bus.c](../../hardware/devices/bus.c), [irq.c](../../hardware/devices/irq.c), [devices.c](../../hardware/devices/devices.c), [disk.c](../../hardware/devices/disk.c), [disk_media.c](../../hardware/devices/disk_media.c), [adapter.c](../../hardware/devices/adapter.c), [adapter_command.c](../../hardware/devices/adapter_command.c), [adapter_media.c](../../hardware/devices/adapter_media.c), [ram_size.c](../../hardware/devices/ram_size.c), [text.c](../../hardware/devices/text.c), [hardware/include/cons32_devices.h](../../hardware/include/cons32_devices.h) |
-| Board RTL | [fpga/io/compact/cons32_csc_system.sv](../../fpga/io/compact/cons32_csc_system.sv), [cons32_irq.sv](../../fpga/io/compact/cons32_irq.sv), [fpga/io/cons32_timer.sv](../../fpga/io/cons32_timer.sv), [cons32_disk.sv](../../fpga/io/cons32_disk.sv), [cons32_adapter.sv](../../fpga/io/cons32_adapter.sv), [cons32_adapter_decode.sv](../../fpga/io/cons32_adapter_decode.sv), [cons32_disk_host.sv](../../fpga/io/cons32_disk_host.sv), [cons32_disk_slots.sv](../../fpga/io/cons32_disk_slots.sv), [cons32_sector_buffer.sv](../../fpga/io/cons32_sector_buffer.sv), [cons32_input_fifo.sv](../../fpga/io/cons32_input_fifo.sv), [cons32_keyboard.sv](../../fpga/io/cons32_keyboard.sv), [cons32_mouse.sv](../../fpga/io/cons32_mouse.sv), [cons32_gamepads.sv](../../fpga/io/cons32_gamepads.sv) |
+| C model | [hardware/devices/bus.c](../../hardware/devices/bus.c), [irq.c](../../hardware/devices/irq.c), [devices.c](../../hardware/devices/devices.c), [disk.c](../../hardware/devices/disk.c), [disk_media.c](../../hardware/devices/disk_media.c), [adapter.c](../../hardware/devices/adapter.c), [adapter_command.c](../../hardware/devices/adapter_command.c), [adapter_media.c](../../hardware/devices/adapter_media.c), [ram_size.c](../../hardware/devices/ram_size.c), [text.c](../../hardware/devices/text.c), [hardware/include/aevum_devices.h](../../hardware/include/aevum_devices.h) |
+| Board RTL | [fpga/io/compact/aevum_csc_system.sv](../../fpga/io/compact/aevum_csc_system.sv), [aevum_irq.sv](../../fpga/io/compact/aevum_irq.sv), [fpga/io/aevum_timer.sv](../../fpga/io/aevum_timer.sv), [aevum_disk.sv](../../fpga/io/aevum_disk.sv), [aevum_adapter.sv](../../fpga/io/aevum_adapter.sv), [aevum_adapter_decode.sv](../../fpga/io/aevum_adapter_decode.sv), [aevum_disk_host.sv](../../fpga/io/aevum_disk_host.sv), [aevum_disk_slots.sv](../../fpga/io/aevum_disk_slots.sv), [aevum_sector_buffer.sv](../../fpga/io/aevum_sector_buffer.sv), [aevum_input_fifo.sv](../../fpga/io/aevum_input_fifo.sv), [aevum_keyboard.sv](../../fpga/io/aevum_keyboard.sv), [aevum_mouse.sv](../../fpga/io/aevum_mouse.sv), [aevum_gamepads.sv](../../fpga/io/aevum_gamepads.sv) |
 | Board wiring and decode | [fpga/mister/compact/emu.sv](../../fpga/mister/compact/emu.sv), [fpga/mister/csc-map.md](../../fpga/mister/csc-map.md) |
 | Host | [simulator/machine/devices.odin](../../simulator/machine/devices.odin), [disk_session.odin](../../simulator/machine/disk_session.odin), [disk_file.odin](../../simulator/machine/disk_file.odin), [disk_slots.odin](../../simulator/machine/disk_slots.odin), [simulator/desktop/input.odin](../../simulator/desktop/input.odin), [mcp/console.odin](../../mcp/console.odin) |
 | Kernel | [kernel/sched.c](../../kernel/sched.c), [kernel/timing/timer.c](../../kernel/timing/timer.c), [kernel/disk.c](../../kernel/disk.c), [kernel/scsi.c](../../kernel/scsi.c), [kernel/volume.c](../../kernel/volume.c), [kernel/fat.c](../../kernel/fat.c), [kernel/geometry.c](../../kernel/geometry.c), [kernel/input.c](../../kernel/input.c), [kernel/input_drain.c](../../kernel/input_drain.c), [kernel/info.c](../../kernel/info.c), [kernel/trap_guard.c](../../kernel/trap_guard.c), [kernel/gfx_device.c](../../kernel/gfx_device.c) |
-| Guest headers | [compiler/runtime/include/cons32.h](../../compiler/runtime/include/cons32.h), [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) |
+| Guest headers | [compiler/runtime/include/aevum.h](../../compiler/runtime/include/aevum.h), [aevum_compact.h](../../compiler/runtime/include/aevum_compact.h) |
 | Disk tool | [toolchain/disk/](../../toolchain/disk/) |
 | Tests | [tests/components/test_devices.c](../../tests/components/test_devices.c), [test_devices_disk.c](../../tests/components/test_devices_disk.c), [test_devices_adapter.c](../../tests/components/test_devices_adapter.c), [kernel/test/scsi_test.c](../../kernel/test/scsi_test.c), [tests/integration/kernel/volumes.sh](../../tests/integration/kernel/volumes.sh), [fpga/test/adapter_test.sv](../../fpga/test/adapter_test.sv), [cpu_irq_test.c](../../tests/components/cpu_irq_test.c), [cpu_device_refusal_test.c](../../tests/components/cpu_device_refusal_test.c), [kernel/test/fat_test.c](../../kernel/test/fat_test.c), [toolchain/disk/fat_test.odin](../../toolchain/disk/fat_test.odin), [tests/integration/disk.sh](../../tests/integration/disk.sh), [tests/integration/disk_irq/](../../tests/integration/disk_irq/), [simulator/desktop/input_test.odin](../../simulator/desktop/input_test.odin), [fpga/test/io_test.sv](../../fpga/test/io_test.sv), [fpga/test/input_adapters_test.sv](../../fpga/test/input_adapters_test.sv) |

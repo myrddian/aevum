@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_block.h>
+#include <aevum_block.h>
 
 /* The glyph plane (spec/abi/libgfx-v1.md#glyph-plane, ADR 0030): plain C over the registers,
  * the map and glyph RAM. Neither memory is locked by the Blitter or by routing, so the calls
@@ -18,39 +18,39 @@
 
 /* An open session in a 1024 mode that is not closing. A pane or scene session refuses the
  * plane. */
-static Cons32DeviceStatus glyph_session(void)
+static AevumDeviceStatus glyph_session(void)
 {
-    if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened || gfx_state.job.kind == GFX_CLOSE) {
-        return CONS32_DEVICE_INVALID;
+    if (gfx_access() != AEVUM_DEVICE_OK || !gfx_state.opened || gfx_state.job.kind == GFX_CLOSE) {
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_single_raster()) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     if (gfx_state.pane || gfx_state.scene) {
-        return CONS32_GFX_REFUSED;
+        return AEVUM_GFX_REFUSED;
     }
-    return gfx_state.raster == 1u ? CONS32_DEVICE_OK : CONS32_DEVICE_INVALID;
+    return gfx_state.raster == 1u ? AEVUM_DEVICE_OK : AEVUM_DEVICE_INVALID;
 }
 
 /* Native block moves in batches that gfx_copy_bytes can stage from data-stack homes. */
-static Cons32DeviceStatus copy_in(volatile uint8_t *target, const uint8_t *source, uint32_t length)
+static AevumDeviceStatus copy_in(volatile uint8_t *target, const uint8_t *source, uint32_t length)
 {
     if (length && length <= 1024u && !(((uint32_t)target | length) & 3u) &&
         program_limit() == 0xF0000000u && gfx2_upload_direct(source, length)) {
         return __builtin_movew((volatile uint32_t *)target, (const uint32_t *)source, length / 4u) ?
-               CONS32_DEVICE_REFUSED : CONS32_DEVICE_OK;
+               AEVUM_DEVICE_REFUSED : AEVUM_DEVICE_OK;
     }
     while (length != 0) {
         uint32_t count = length < GLYPH_COPY_BATCH ? length : GLYPH_COPY_BATCH;
-        Cons32DeviceStatus status = gfx_copy_bytes(target, source, count);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = gfx_copy_bytes(target, source, count);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         target += count;
         source += count;
         length -= count;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 uint32_t gfx_glyph_cell(uint32_t glyph, uint32_t fg, uint32_t bg, uint32_t transparent)
@@ -59,37 +59,37 @@ uint32_t gfx_glyph_cell(uint32_t glyph, uint32_t fg, uint32_t bg, uint32_t trans
            (transparent != 0 ? 1u << 28 : 0u);
 }
 
-Cons32DeviceStatus gfx_glyphs(const Cons32GfxGlyphs *config)
+AevumDeviceStatus gfx_glyphs(const AevumGfxGlyphs *config)
 {
-    Cons32DeviceStatus session = glyph_session();
-    if (session != CONS32_DEVICE_OK) {
+    AevumDeviceStatus session = glyph_session();
+    if (session != AEVUM_DEVICE_OK) {
         return session;
     }
     if (!gfx_word_buffer(config, sizeof(*config)) || config->enabled > 1u ||
-        config->cell > CONS32_GFX_GLYPH_16X16 || config->font > GLYPH_FONT_LIMIT ||
+        config->cell > AEVUM_GFX_GLYPH_16X16 || config->font > GLYPH_FONT_LIMIT ||
         !gfx_coordinates(config->origin_x, config->origin_y)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (GFX_PREPARED_BANK_BUSY) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
-    *CONS32_GLYPH_FONT = config->font;
-    *CONS32_GLYPH_ORIGIN = CONS32_PACK_XY(config->origin_x, config->origin_y);
-    *CONS32_GLYPH_CONTROL = config->enabled | (config->cell << 1);
-    return CONS32_DEVICE_OK;
+    *AEVUM_GLYPH_FONT = config->font;
+    *AEVUM_GLYPH_ORIGIN = AEVUM_PACK_XY(config->origin_x, config->origin_y);
+    *AEVUM_GLYPH_CONTROL = config->enabled | (config->cell << 1);
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)
+AevumDeviceStatus gfx_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)
 {
-    Cons32DeviceStatus session = glyph_session();
-    if (session != CONS32_DEVICE_OK) {
+    AevumDeviceStatus session = glyph_session();
+    if (session != AEVUM_DEVICE_OK) {
         return session;
     }
-    if (x >= CONS32_GLYPH_COLUMNS || y >= CONS32_GLYPH_ROWS || count > CONS32_GLYPH_COLUMNS - x ||
+    if (x >= AEVUM_GLYPH_COLUMNS || y >= AEVUM_GLYPH_ROWS || count > AEVUM_GLYPH_COLUMNS - x ||
         !gfx_word_buffer(cells, count * 4u)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    volatile uint32_t *target = CONS32_GLYPH_MAP + y * CONS32_GLYPH_COLUMNS + x;
+    volatile uint32_t *target = AEVUM_GLYPH_MAP + y * AEVUM_GLYPH_COLUMNS + x;
     return copy_in((volatile uint8_t *)target, (const uint8_t *)cells, count * 4u);
 }
 
@@ -106,41 +106,41 @@ static bool meets_stack_homes(uint32_t address, uint32_t length)
 /* Copies rows x count cells, row r from cells + r x stride, into the map from (x, y), with one
  * MOVER, RAM to map, instead of a call a row (spec/abi/libgfx-v2.md#writing-glyph-rows). A source
  * that meets the data-stack homes goes a row at a time through gfx_glyph_cells's staging. */
-Cons32DeviceStatus gfx_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t stride,
+AevumDeviceStatus gfx_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t stride,
                                   uint32_t count, uint32_t rows)
 {
-    Cons32DeviceStatus session = glyph_session();
-    if (session != CONS32_DEVICE_OK) {
+    AevumDeviceStatus session = glyph_session();
+    if (session != AEVUM_DEVICE_OK) {
         return session;
     }
-    if (x >= CONS32_GLYPH_COLUMNS || y >= CONS32_GLYPH_ROWS || count > CONS32_GLYPH_COLUMNS - x ||
-        rows > CONS32_GLYPH_ROWS - y || stride < count || stride > GLYPH_STRIDE_LIMIT) {
-        return CONS32_DEVICE_INVALID;
+    if (x >= AEVUM_GLYPH_COLUMNS || y >= AEVUM_GLYPH_ROWS || count > AEVUM_GLYPH_COLUMNS - x ||
+        rows > AEVUM_GLYPH_ROWS - y || stride < count || stride > GLYPH_STRIDE_LIMIT) {
+        return AEVUM_DEVICE_INVALID;
     }
     if (count == 0 || rows == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     uint32_t span = ((rows - 1u) * stride + count) * 4u;
     if (!gfx_word_buffer(cells, span)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    volatile uint32_t *target = CONS32_GLYPH_MAP + y * CONS32_GLYPH_COLUMNS + x;
+    volatile uint32_t *target = AEVUM_GLYPH_MAP + y * AEVUM_GLYPH_COLUMNS + x;
     if (meets_stack_homes((uint32_t)cells, span)) {
         for (; rows > 0; rows--) {
-            Cons32DeviceStatus status =
+            AevumDeviceStatus status =
                 copy_in((volatile uint8_t *)target, (const uint8_t *)cells, count * 4u);
-            if (status != CONS32_DEVICE_OK) {
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
-            target += CONS32_GLYPH_COLUMNS;
+            target += AEVUM_GLYPH_COLUMNS;
             cells += stride;
         }
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    Cons32Rect rect;
-    cons32_rect_set(&rect, (void *)target, cells, CONS32_GLYPH_COLUMNS * 4u, stride * 4u, count * 4u,
+    AevumRect rect;
+    aevum_rect_set(&rect, (void *)target, cells, AEVUM_GLYPH_COLUMNS * 4u, stride * 4u, count * 4u,
                     rows);
-    return cons32_copy_rect(&rect) == 0 ? CONS32_DEVICE_OK : CONS32_DEVICE_REFUSED;
+    return aevum_copy_rect(&rect) == 0 ? AEVUM_DEVICE_OK : AEVUM_DEVICE_REFUSED;
 }
 
 /* Moves a w x h rectangle of map cells from (sx, sy) to (dx, dy), a MOVEW a row, map to map. Rows
@@ -148,53 +148,53 @@ Cons32DeviceStatus gfx_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,
  * rectangle moves up, bottom up when it moves down. A move within one row is refused when the
  * two ranges overlap, since one MOVEW runs upward. A scroll of a text pane moves its kept rows so
  * instead of writing them again from RAM (spec/abi/libgfx-v2.md#moving-glyph-cells). */
-Cons32DeviceStatus gfx_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy, uint32_t w,
+AevumDeviceStatus gfx_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy, uint32_t w,
                                   uint32_t h)
 {
-    Cons32DeviceStatus session = glyph_session();
-    if (session != CONS32_DEVICE_OK) {
+    AevumDeviceStatus session = glyph_session();
+    if (session != AEVUM_DEVICE_OK) {
         return session;
     }
-    if (dx >= CONS32_GLYPH_COLUMNS || sx >= CONS32_GLYPH_COLUMNS || w > CONS32_GLYPH_COLUMNS - dx ||
-        w > CONS32_GLYPH_COLUMNS - sx || dy >= CONS32_GLYPH_ROWS || sy >= CONS32_GLYPH_ROWS ||
-        h > CONS32_GLYPH_ROWS - dy || h > CONS32_GLYPH_ROWS - sy) {
-        return CONS32_DEVICE_INVALID;
+    if (dx >= AEVUM_GLYPH_COLUMNS || sx >= AEVUM_GLYPH_COLUMNS || w > AEVUM_GLYPH_COLUMNS - dx ||
+        w > AEVUM_GLYPH_COLUMNS - sx || dy >= AEVUM_GLYPH_ROWS || sy >= AEVUM_GLYPH_ROWS ||
+        h > AEVUM_GLYPH_ROWS - dy || h > AEVUM_GLYPH_ROWS - sy) {
+        return AEVUM_DEVICE_INVALID;
     }
     if (dy == sy && dx != sx && (dx > sx ? dx - sx : sx - dx) < w) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (w == 0 || h == 0 || (dx == sx && dy == sy)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    int32_t step = dy > sy ? -(int32_t)CONS32_GLYPH_COLUMNS : (int32_t)CONS32_GLYPH_COLUMNS;
+    int32_t step = dy > sy ? -(int32_t)AEVUM_GLYPH_COLUMNS : (int32_t)AEVUM_GLYPH_COLUMNS;
     uint32_t first = dy > sy ? h - 1u : 0u;
-    volatile uint32_t *to = CONS32_GLYPH_MAP + (dy + first) * CONS32_GLYPH_COLUMNS + dx;
-    volatile uint32_t *from = CONS32_GLYPH_MAP + (sy + first) * CONS32_GLYPH_COLUMNS + sx;
+    volatile uint32_t *to = AEVUM_GLYPH_MAP + (dy + first) * AEVUM_GLYPH_COLUMNS + dx;
+    volatile uint32_t *from = AEVUM_GLYPH_MAP + (sy + first) * AEVUM_GLYPH_COLUMNS + sx;
     for (; h > 0; h--) {
         if (__builtin_movew(to, (const uint32_t *)from, w) != 0) {
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         }
         to += step;
         from += step;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* first counts glyphs of the cell size that GLYPH_CONTROL holds, as GLYPH_FONT does. */
-Cons32DeviceStatus gfx_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes)
+AevumDeviceStatus gfx_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes)
 {
     static const uint32_t glyph_bytes[4] = {16u, 8u, 32u, 16u}; /* 3 is refused by the device */
 
-    Cons32DeviceStatus session = glyph_session();
-    if (session != CONS32_DEVICE_OK) {
+    AevumDeviceStatus session = glyph_session();
+    if (session != AEVUM_DEVICE_OK) {
         return session;
     }
-    uint32_t size = glyph_bytes[(*CONS32_GLYPH_CONTROL >> 1) & 3u];
-    if (first >= CONS32_GLYPH_RAM_BYTES / size || bytes > CONS32_GLYPH_RAM_BYTES - first * size ||
+    uint32_t size = glyph_bytes[(*AEVUM_GLYPH_CONTROL >> 1) & 3u];
+    if (first >= AEVUM_GLYPH_RAM_BYTES / size || bytes > AEVUM_GLYPH_RAM_BYTES - first * size ||
         !gfx_input_pointer(bits, bytes)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return copy_in(CONS32_GLYPH_RAM + first * size, bits, bytes);
+    return copy_in(AEVUM_GLYPH_RAM + first * size, bits, bytes);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

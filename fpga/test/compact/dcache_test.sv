@@ -9,7 +9,7 @@ module dcache_test #(parameter integer RAM_BITS=24);
 	wire [RAM_BITS-12:0] victim_tag;
 	wire [3:0] probe_mask;
 	wire [127:0] probe_data;
-	cons32_dcache #(.RAM_BITS(RAM_BITS)) dut(.*);
+	aevum_dcache #(.RAM_BITS(RAM_BITS)) dut(.*);
 	always #5 clk=!clk;
 
 	bit [511:0] valid, modified;

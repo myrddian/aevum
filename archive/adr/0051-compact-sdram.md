@@ -23,7 +23,7 @@ partial writes invalidate the indexed entry. Cold initialization clears
 validity. Warm reset preserves completed writes. ROM, PCM and MMIO
 neither allocate nor return entries. The cache does not bound miss latency.
 
-The [port inventory](../../fpga/mister/compact-ports.md) for `cons32_sdram`
+The [port inventory](../../fpga/mister/compact-ports.md) for `aevum_sdram`
 stays at 132 inputs, 92 outputs and 16 bidirectional pins. No added
 board pins. The machine owns guest arbitration, the loader and resets.
 The controller owns the divide-by-eight CPU clock, the pending request,

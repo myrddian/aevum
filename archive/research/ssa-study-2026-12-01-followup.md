@@ -12,11 +12,11 @@ review-driven tasks R0 to R5. It compares the SSA path with the normal path now,
 and with each prediction of the review (`.superpowers/sdd/2026-11-30-compiler-ssa/fable-review.md`).
 Nothing in the compiler, the ISA or the microcode was changed.
 
-- **SSA** is a build with `CONS32CC_SSA=1`. Since the study it has gained bounds checks and one
+- **SSA** is a build with `AEVUMCC_SSA=1`. Since the study it has gained bounds checks and one
   schedule per block (R0), operand order and the function peephole before the lift (R1), the
   repriced call charge (R2), tree-order emission (R3), sinking and coalescing (R4), and half-word
   order with pads off the loop path (R5).
-- **Normal** is the same sources built with `CONS32CC_SSA=0`. R5's half-word order applies to it
+- **Normal** is the same sources built with `AEVUMCC_SSA=0`. R5's half-word order applies to it
   too.
 
 ## Summary
@@ -230,7 +230,7 @@ Exact per-function clocks, SSA minus normal (`r6/fdiff.py`, raw in `r6/out/*/W.f
 | Boot | `walk` +68 K, `memcpy` +43 K, `check_symbols` +5 K | `memset` −181 K, `elf_text_long` −30 K, `signed_byte` −28 K, `check_relocations` −21 K |
 | `elf_parse` | `walk` +65 K, `check_symbols` +9 K, `elf_text_start` +5 K | `elf_text_long` −77 K, `signed_byte` −34 K, `text_relocation` −16 K |
 | REPL | `shade_region` +165 K, `quantum` +140 K, `lisp_list_scan_step` +69 K | `lisp_gc_shade` −743 K, `lisp_object_record` −166 K, `lisp_frame_begin` −123 K, `lisp_pair` −119 K |
-| Guest CC | kernel `walk` +424 K, `lx_peek_at` +116 K, `forward` +62 K, `check_relocations` +58 K | `lx_peek` −250 K, `reserve` −192 K, `cons32_scalar_copy` −186 K, `matches` −162 K |
+| Guest CC | kernel `walk` +424 K, `lx_peek_at` +116 K, `forward` +62 K, `check_relocations` +58 K | `lx_peek` −250 K, `reserve` −192 K, `aevum_scalar_copy` −186 K, `matches` −162 K |
 | Console run | `next_tick` +11.3 M (poll), `save_copy` +8.9 M, `tick_in` +0.3 M, `vcon_write` +0.3 M | `TimeMs` −10.8 M, `step` −1.4 M, `info_block` −0.3 M, `bench_put_at` −0.3 M |
 
 - Several of the study's worst functions are now gains: `lisp_frame_begin` (+90 K then),
@@ -375,7 +375,7 @@ the stack and R3 pushes leaves early. The REPL is still below the normal path.
     under the call to `Schedule` against two on the normal path. Those words are dead at the call.
   - `save_copy` and `step` hold fewer words on SSA, `save_copy` because its values live in the
     frame instead.
-  - In the console bench window, the extra entries are held by `cons32_putc` (39 to 65),
+  - In the console bench window, the extra entries are held by `aevum_putc` (39 to 65),
     `bench_resizes` (26 to 45), `printer` (1 to 16) and `Schedule` (58 to 67).
   - The window is 60 M clocks, not a fixed amount of work. The SSA build reaches 34 switches in it
     against 29, 8.5 entries a switch against 7.0. In the console run, a fixed amount of work, it

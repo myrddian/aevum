@@ -8,8 +8,8 @@ package machine
 
 import "core:bytes"
 import "core:testing"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 @(test)
 v5_1_block_interrupt_can_switch_stacks :: proc(t: ^testing.T) {

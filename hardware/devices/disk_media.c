@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-uint32_t cons32_disk_service(uint8_t *state, uint32_t service)
+uint32_t aevum_disk_service(uint8_t *state, uint32_t service)
 {
     if (reg_read(state, DISK_STATUS) != DISK_IDLE) {
         return 0;
@@ -20,11 +20,11 @@ uint32_t cons32_disk_service(uint8_t *state, uint32_t service)
 
 static bool awaiting_reply(const uint8_t *state)
 {
-    return reg_read(state, DISK_SERVICE) == CONS32_DISK_EXTERNAL &&
+    return reg_read(state, DISK_SERVICE) == AEVUM_DISK_EXTERNAL &&
            reg_read(state, DISK_STATUS) == DISK_BUSY && reg_read(state, DISK_WAIT) == 0;
 }
 
-uint32_t cons32_disk_request(const uint8_t *state, uint32_t *lba, uint32_t *tag,
+uint32_t aevum_disk_request(const uint8_t *state, uint32_t *lba, uint32_t *tag,
                              uint8_t *write_sector)
 {
     if (!awaiting_reply(state)) {
@@ -34,12 +34,12 @@ uint32_t cons32_disk_request(const uint8_t *state, uint32_t *lba, uint32_t *tag,
     *lba = reg_read(state, DISK_LBA);
     *tag = reg_read(state, DISK_TAG);
     if (command == DISK_WRITE && write_sector != NULL) {
-        memcpy(write_sector, state + SECTOR_OFFSET, CONS32_SECTOR_BYTES);
+        memcpy(write_sector, state + SECTOR_OFFSET, AEVUM_SECTOR_BYTES);
     }
     return command;
 }
 
-uint32_t cons32_disk_reply(uint8_t *state, uint32_t command, uint32_t lba, uint32_t tag,
+uint32_t aevum_disk_reply(uint8_t *state, uint32_t command, uint32_t lba, uint32_t tag,
                            uint32_t success, const uint8_t *read_sector)
 {
     if (!awaiting_reply(state) || command != reg_read(state, DISK_COMMAND) ||
@@ -48,7 +48,7 @@ uint32_t cons32_disk_reply(uint8_t *state, uint32_t command, uint32_t lba, uint3
         return 0;
     }
     if (success && command == DISK_READ) {
-        memcpy(state + SECTOR_OFFSET, read_sector, CONS32_SECTOR_BYTES);
+        memcpy(state + SECTOR_OFFSET, read_sector, AEVUM_SECTOR_BYTES);
     }
     reg_write(state, DISK_REPLY_ERROR, !success);
     reg_write(state, DISK_WAIT, 1);
@@ -68,10 +68,10 @@ bool disk_state_valid(const uint8_t *state)
     if (status != DISK_BUSY) {
         return wait == 0 && error == 0;
     }
-    if (command == DISK_ACKNOWLEDGE || reg_read(state, DISK_LBA) >= CONS32_SECTOR_COUNT) {
+    if (command == DISK_ACKNOWLEDGE || reg_read(state, DISK_LBA) >= AEVUM_SECTOR_COUNT) {
         return false;
     }
-    if (service == CONS32_DISK_EXTERNAL) {
+    if (service == AEVUM_DISK_EXTERNAL) {
         return reg_read(state, DISK_TAG) != 0 && wait <= 1 && (!error || wait == 1);
     }
     /* Old snapshots carry the outstanding portion of their 32-edge image reply. */
@@ -93,12 +93,12 @@ void disk_tick(uint8_t *state)
         reg_write(state, DISK_STATUS, DISK_IO_ERROR);
     } else {
         uint8_t *sector = state + SECTOR_OFFSET;
-        uint8_t *image = state + CONS32_DISK_OFFSET + CONS32_SECTOR_BYTES * reg_read(state, DISK_LBA);
-        bool resident = reg_read(state, DISK_SERVICE) != CONS32_DISK_EXTERNAL;
+        uint8_t *image = state + AEVUM_DISK_OFFSET + AEVUM_SECTOR_BYTES * reg_read(state, DISK_LBA);
+        bool resident = reg_read(state, DISK_SERVICE) != AEVUM_DISK_EXTERNAL;
         if (resident && reg_read(state, DISK_COMMAND) == DISK_READ) {
-            memcpy(sector, image, CONS32_SECTOR_BYTES);
+            memcpy(sector, image, AEVUM_SECTOR_BYTES);
         } else {
-            memcpy(image, sector, CONS32_SECTOR_BYTES);
+            memcpy(image, sector, AEVUM_SECTOR_BYTES);
         }
         reg_write(state, DISK_STATUS, DISK_COMPLETE);
     }

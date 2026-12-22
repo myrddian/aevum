@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Phase 5e delivery graph and approval ledger
+# ÆVUM Phase 5e delivery graph and approval ledger
 
 [Implementation plan](2026-11-27-lisp-world.md) · [Technical design](../designs/2026-11-27-lisp-world-design.md) · [ADR 0018](../adr/0018-lisp-world.md)
 
@@ -77,7 +77,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | LE00 | Finished | `lisp_baseline_implementer` | `lisp_baseline_reviewer` | Approved at `0dd2e77fcd6dc635a3c32bcf66ab61d69d1f2029`. The reviewer booted kernel v2 to the shell, checked native v4 and FAT v2 headers, and independently assembled the 370 non-HALT words and 89 dispatch entries. Stage 0 logs cover the pinned base. |
 | LE01 | Finished | `lisp_bootstrap_implementer` | `lisp_bootstrap_reviewer` | The reviewer approved the revised candidate on the LE00 base. The coordinator matched all 14 reviewed files to the workspace and passed `make test`. [Review history](#le01-review-history) |
-| LE02 | Finished | `lisp_m2_implementer` | `lisp_m2_reviewer` | Approved on M2 `1b707d3`. The coordinator fast-forwarded the Phase 5e branch and matched all 22 approved files. `make test` passed on the candidate. [Review evidence](#le02-review-evidence) · [M2 PR](https://github.com/myrddian/fantasy-os/pull/15) |
+| LE02 | Finished | `lisp_m2_implementer` | `lisp_m2_reviewer` | Approved on M2 `1b707d3`. The coordinator fast-forwarded the Phase 5e branch and matched all 22 approved files. `make test` passed on the candidate. [Review evidence](#le02-review-evidence) · [M2 PR](https://github.com/myrddian/aevum/pull/15) |
 | LE03 | Finished | `lisp_seed_implementer` | `lisp_seed_reviewer` | The 24 approved seed files and the independently approved FAT fixture amendment match the workspace. The integrated `make test` passed. [Review history](#le03-review-history) |
 | LE04 | Finished | `lisp_process_implementer` | `lisp_process_reviewer` | The scheduler and its `COND` correction were independently approved and match the workspace. [Review history](#le04-review-history) |
 | LE05 | Finished | `lisp_gc_implementer` | `lisp_gc_reviewer` | The reviewer approved revised manifest `cb64575e29e365e8702553e72d6d7e0996504126339e3ee6526f4a572ac30e66`. The 36 files match the workspace. [Review history](#le05-review-history) |
@@ -107,7 +107,7 @@ The candidate scope is `Makefile`, `README.md`, `system/lisp/`, `tests/integrati
 ### LE02 integration handoff
 
 - Start from GitHub `main` containing M2. Reconcile the bootstrap edits to `Makefile`, `README.md`
-  and `tests/integration/kernel/shell.sh`. Build `LISP.o` with `cons32cc`, use the existing
+  and `tests/integration/kernel/shell.sh`. Build `LISP.o` with `aevumcc`, use the existing
   `SYSTEM_PROGRAMS` link rule with `build/libc.o`, and put the resulting ELF at `/BIN/LISP`.
 - Reconcile the proposed kernel v3 contracts with M2's program-owned page runs and task-local pair
   tuples and trap guards. Check release of runs pinned by a thread's pair binding and lifetime

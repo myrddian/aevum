@@ -6,7 +6,7 @@
 
 #include "protected.h"
 #include "../timing.h"
-#include <cons32_dsp.h>
+#include <aevum_dsp.h>
 
 /* The drivers of trapped devices (vxd.c, spec/abi/kernel-v17.md#trapped-devices). Each owns a range of
  * device addresses and performs a word access there for a protected process, or refuses it. */
@@ -21,8 +21,8 @@ static bool sound_load(PProcess *process, uint32_t va, uint32_t *value)
 {
     /* DSP INFO can inspect an installed patch before snd_init. Only the
      * non-consuming metadata registers are public, never patch RAM. */
-    bool info = (va >= (uint32_t)CONS32_DSP_STATUS && va <= (uint32_t)CONS32_DSP_SHAPE) ||
-                (va >= (uint32_t)CONS32_DSP_COST && va <= (uint32_t)CONS32_DSP_PATCH);
+    bool info = (va >= (uint32_t)AEVUM_DSP_STATUS && va <= (uint32_t)AEVUM_DSP_SHAPE) ||
+                (va >= (uint32_t)AEVUM_DSP_COST && va <= (uint32_t)AEVUM_DSP_PATCH);
 
     return (info || sound_owned(process->task)) && __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
 }

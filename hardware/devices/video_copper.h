@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_COPPER_H
-#define CONS32_VIDEO_COPPER_H
+#ifndef AEVUM_VIDEO_COPPER_H
+#define AEVUM_VIDEO_COPPER_H
 
 #include "video_extension_internal.h"
 
-#define VIDEO_COPPER_ENTRIES (CONS32_COPPER_BANK_BYTES / 8)
+#define VIDEO_COPPER_ENTRIES (AEVUM_COPPER_BANK_BYTES / 8)
 #define VIDEO_COPPER_MAX_SCENE_EDGES (2 * VIDEO_COPPER_ENTRIES - 1)
 /* Display targets 005-007 are GLYPH_CONTROL, GLYPH_FONT and GLYPH_ORIGIN, and 040-07F are the
  * raster region words, region i word j at 040 + 4i + j (peripherals v11). */

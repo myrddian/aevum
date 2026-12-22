@@ -16,7 +16,7 @@
 
 #define ATTR 0x07
 #define UNMAPPED 0x01000000u
-#define ROW_BYTES (CONS32_TEXT_COLUMNS * VCON_CELL_BYTES)
+#define ROW_BYTES (AEVUM_TEXT_COLUMNS * VCON_CELL_BYTES)
 
 typedef void (*PutsFn)(const char *);
 typedef int32_t (*WhereFn)(int32_t *, int32_t *);
@@ -44,12 +44,12 @@ bool vcon_test_screen_now(const VConsole *c)
 
     kernel_lock();
     same = !VCON_REPAINT_PENDING();
-    for (y = 0; y < CONS32_TEXT_ROWS; y++) {
-        same = same && memcmp((const uint8_t *)CONS32_TEXT_RAM + ROW_BYTES * y, vcon_row(c, y),
+    for (y = 0; y < AEVUM_TEXT_ROWS; y++) {
+        same = same && memcmp((const uint8_t *)AEVUM_TEXT_RAM + ROW_BYTES * y, vcon_row(c, y),
                               ROW_BYTES) == 0;
     }
     kernel_unlock();
-    return same && *CONS32_CURSOR == cursor;
+    return same && *AEVUM_CURSOR == cursor;
 }
 
 /* The same once any pending repaint is done, for a test that shows a console with the kernel's
@@ -68,7 +68,7 @@ static bool screen_matches(const VConsole *c)
 static void write_child(void)
 {
     child_console = sched_current()->vcon->id;
-    cons32_puts("CD");
+    aevum_puts("CD");
 }
 
 /* Writes "AB\n" through the export, then starts a child that writes "CD" after it. */
@@ -81,7 +81,7 @@ static void write_parent(void)
     ((WhereFn)SymLookup("ConWhere"))(&x, &y);
     start_x = x;
     start_y = y;
-    ((PutsFn)SymLookup("cons32_puts"))("AB\n");
+    ((PutsFn)SymLookup("aevum_puts"))("AB\n");
     ConWhere(&x, &y);
     after_y = y;
     TaskWait(TaskSpawnFn(&write_child, "vchild", TASK_SYSTEM, 1));
@@ -140,10 +140,10 @@ bool test_vcon_scroll(void)
 
     ConGoto(0, last);
     changes = c->changes;
-    cons32_set_attr(0x1E);
-    cons32_puts("S");
-    cons32_set_attr(ATTR);
-    cons32_puts("\n");
+    aevum_set_attr(0x1E);
+    aevum_puts("S");
+    aevum_set_attr(ATTR);
+    aevum_puts("\n");
     CHECK(c->changes == changes + 2 && cell_is(c, 0, last - 1, 'S', 0x1E));
     for (x = 0; x < c->width; x++) {
         CHECK(cell_is(c, x, last, ' ', ATTR));
@@ -208,15 +208,15 @@ bool test_vcon_fallback(void)
     CHECK(vcon_get(VCON_CAPACITY) == NULL && vcon_of_task(NULL) == c && id > VCON_SYSTEM);
     self->vcon = vcon_get(id);
     CHECK(ConFree(id) == 0 && self->vcon == c);
-    cons32_puts("F");
+    aevum_puts("F");
     CHECK(cell_is(c, x, y, 'F', ATTR) && c->cursor_x == x + 1);
     ConPutAt(x, y, ' ', ATTR);
     ConGoto(x, y);
     return screen_matches(c);
 }
 
-/* cons32_puts writes its string in runs of at most 16 characters, each ending early after a
- * scroll, and leaves the same cells and cursor as cons32_putc a character at a time: on two 7 x 3
+/* aevum_puts writes its string in runs of at most 16 characters, each ending early after a
+ * scroll, and leaves the same cells and cursor as aevum_putc a character at a time: on two 7 x 3
  * consoles, 85 characters with tabs, newlines, wraps, a backspace and a carriage return, which
  * scroll 13 times and leave "?abcdef" and "ghijklm" above a blank row. */
 #define RUN_TEXT "ab\tcdefghij\n\n\nklmnopqrstuvwxyz0123456789\tABCDEFGHIJ\nKLMNOPQRSTUVWXYZ\b!\r?abcdefghijklm"
@@ -232,10 +232,10 @@ static int32_t written_on(int32_t id, bool by_puts, uint8_t *cells)
 
     self->vcon = vcon_get(id);
     if (by_puts) {
-        cons32_puts(RUN_TEXT);
+        aevum_puts(RUN_TEXT);
     } else {
         for (s = RUN_TEXT; *s != '\0'; s++) {
-            cons32_putc(*s);
+            aevum_putc(*s);
         }
     }
     ConWhere(&x, &y);

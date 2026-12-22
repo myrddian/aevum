@@ -7,9 +7,9 @@
 package desktop
 
 import "core:unicode/utf8"
-import "cons32:simulator/debugui"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugui"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 Controllers :: [4]^sdl.GameController

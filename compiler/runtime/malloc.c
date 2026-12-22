@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* First-fit allocator with immediate coalescing, on a heap [start, end). Every block starts
  * with an 8-byte header and a payload that is a multiple of 8, so payloads are 8-aligned.
@@ -36,11 +36,11 @@ typedef struct Block {
 #define MIN_BLOCK 16u
 #define IN_USE 1u
 
-/* Every heap's state is a Cons32Heap (cons32.h), so one allocator serves any number of heaps:
+/* Every heap's state is a AevumHeap (aevum.h), so one allocator serves any number of heaps:
  * the program's own heap, which malloc and the other standard calls use, and the kernel's task
  * heaps. In a heap, search_start is an address below which no block is free, and last_block
  * the block that ends at top, or NULL. */
-static Cons32Heap program_heap;
+static AevumHeap program_heap;
 
 static uint32_t block_size(const Block *b)
 {
@@ -57,7 +57,7 @@ static Block *block_prev(Block *b)
     return b->prev == 0 ? NULL : (Block *)((char *)b - b->prev);
 }
 
-void cons32_heap_create(Cons32Heap *heap, void *start, void *end)
+void aevum_heap_create(AevumHeap *heap, void *start, void *end)
 {
     heap->start = (char *)(((uintptr_t)start + 7u) & ~7u);
     heap->top = heap->start;
@@ -66,13 +66,13 @@ void cons32_heap_create(Cons32Heap *heap, void *start, void *end)
     heap->last_block = NULL;
 }
 
-void cons32_heap_init(void *start, void *end)
+void aevum_heap_init(void *start, void *end)
 {
-    cons32_heap_create(&program_heap, start, end);
+    aevum_heap_create(&program_heap, start, end);
 }
 
 /* Sets the size of a block and the prev field of the block above it, when there is one. */
-static void set_block(Cons32Heap *heap, Block *b, uint32_t size, uint32_t flag)
+static void set_block(AevumHeap *heap, Block *b, uint32_t size, uint32_t flag)
 {
     b->size = size | flag;
     if ((char *)b + size < heap->top) {
@@ -81,7 +81,7 @@ static void set_block(Cons32Heap *heap, Block *b, uint32_t size, uint32_t flag)
 }
 
 /* Marks the first part of a free block as used, and frees the remainder as a separate block. */
-static void take(Cons32Heap *heap, Block *b, uint32_t need)
+static void take(AevumHeap *heap, Block *b, uint32_t need)
 {
     uint32_t total = block_size(b);
 
@@ -99,7 +99,7 @@ static void take(Cons32Heap *heap, Block *b, uint32_t need)
 /* First fit from search_start, below which no block is free. The walk is written out without
  * helper calls, because the compiler does not inline and a call costs about 70 clocks. While
  * every block passed so far is in use, search_start moves up past it. */
-static Block *find_fit(Cons32Heap *heap, uint32_t need)
+static Block *find_fit(AevumHeap *heap, uint32_t need)
 {
     char *p = heap->search_start;
     char *top = heap->top;
@@ -122,7 +122,7 @@ static Block *find_fit(Cons32Heap *heap, uint32_t need)
 }
 
 /* A new block, or a free last block grown, out of the untouched memory. */
-static Block *extend(Cons32Heap *heap, uint32_t need)
+static Block *extend(AevumHeap *heap, uint32_t need)
 {
     Block *last = (Block *)heap->last_block;
     uint32_t grow = need;
@@ -148,7 +148,7 @@ static Block *extend(Cons32Heap *heap, uint32_t need)
 }
 
 /* The block size for a payload, or 0 when no heap could hold it. */
-static uint32_t block_need(const Cons32Heap *heap, size_t size)
+static uint32_t block_need(const AevumHeap *heap, size_t size)
 {
     uint32_t need;
 
@@ -159,7 +159,7 @@ static uint32_t block_need(const Cons32Heap *heap, size_t size)
     return need < MIN_BLOCK ? MIN_BLOCK : need;
 }
 
-void *cons32_heap_alloc(Cons32Heap *heap, size_t size)
+void *aevum_heap_alloc(AevumHeap *heap, size_t size)
 {
     uint32_t need = block_need(heap, size);
     Block *b;
@@ -178,7 +178,7 @@ void *cons32_heap_alloc(Cons32Heap *heap, size_t size)
     return (char *)b + HEADER;
 }
 
-void cons32_heap_free(Cons32Heap *heap, void *ptr)
+void aevum_heap_free(AevumHeap *heap, void *ptr)
 {
     Block *b;
     Block *other;
@@ -208,31 +208,31 @@ void cons32_heap_free(Cons32Heap *heap, void *ptr)
     }
 }
 
-void *cons32_heap_calloc(Cons32Heap *heap, size_t count, size_t size)
+void *aevum_heap_calloc(AevumHeap *heap, size_t count, size_t size)
 {
     void *p;
 
     if (size != 0 && count > 0xFFFFFFFFu / size) {
         return NULL;
     }
-    p = cons32_heap_alloc(heap, count * size);
+    p = aevum_heap_alloc(heap, count * size);
     if (p != NULL) {
         memset(p, 0, count * size);
     }
     return p;
 }
 
-void *cons32_heap_realloc(Cons32Heap *heap, void *ptr, size_t size)
+void *aevum_heap_realloc(AevumHeap *heap, void *ptr, size_t size)
 {
     Block *b;
     void *fresh;
     uint32_t have;
 
     if (ptr == NULL) {
-        return cons32_heap_alloc(heap, size);
+        return aevum_heap_alloc(heap, size);
     }
     if (size == 0) {
-        cons32_heap_free(heap, ptr);
+        aevum_heap_free(heap, ptr);
         return NULL;
     }
     b = (Block *)((char *)ptr - HEADER);
@@ -240,16 +240,16 @@ void *cons32_heap_realloc(Cons32Heap *heap, void *ptr, size_t size)
     if (size <= have) {
         return ptr;
     }
-    fresh = cons32_heap_alloc(heap, size);
+    fresh = aevum_heap_alloc(heap, size);
     if (fresh != NULL) {
         memcpy(fresh, ptr, have);
-        cons32_heap_free(heap, ptr);
+        aevum_heap_free(heap, ptr);
     }
     return fresh;
 }
 
 /* The walk covers [start, top), where the blocks tile the heap. */
-void cons32_heap_usage(const Cons32Heap *heap, uint32_t *total, uint32_t *used)
+void aevum_heap_usage(const AevumHeap *heap, uint32_t *total, uint32_t *used)
 {
     const char *p;
     uint32_t in_use = 0;
@@ -270,22 +270,22 @@ void cons32_heap_usage(const Cons32Heap *heap, uint32_t *total, uint32_t *used)
 
 void *malloc(size_t size)
 {
-    return cons32_heap_alloc(&program_heap, size);
+    return aevum_heap_alloc(&program_heap, size);
 }
 
 void free(void *ptr)
 {
-    cons32_heap_free(&program_heap, ptr);
+    aevum_heap_free(&program_heap, ptr);
 }
 
 void *calloc(size_t count, size_t size)
 {
-    return cons32_heap_calloc(&program_heap, count, size);
+    return aevum_heap_calloc(&program_heap, count, size);
 }
 
 void *realloc(void *ptr, size_t size)
 {
-    return cons32_heap_realloc(&program_heap, ptr, size);
+    return aevum_heap_realloc(&program_heap, ptr, size);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

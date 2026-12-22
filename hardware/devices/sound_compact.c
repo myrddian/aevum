@@ -23,7 +23,7 @@ enum compact_swap { ONCE = 1, RESTART = 2, SILENCE = 3 };
 #define ROW_BASE ((SOUND_RAM_OFFSET + COMPACT_ROW_OFFSET - SOUND_STATE_OFFSET) / 4)
 #define REVERSE UINT32_C(0x10000)
 
-_Static_assert(COMPACT_ROW_OFFSET + 4 * ROW_WORDS * COMPACT_PCM_CHANNELS <= CONS32_SOUND_RAM_BYTES,
+_Static_assert(COMPACT_ROW_OFFSET + 4 * ROW_WORDS * COMPACT_PCM_CHANNELS <= AEVUM_SOUND_RAM_BYTES,
                "Compact PCM state fits the sound allocation");
 
 static uint32_t row_index(uint32_t channel)

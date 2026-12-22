@@ -206,7 +206,7 @@ run 10000000
 if [ "$mode" = cache ]; then
     type_text 'run lisp'
     await_prompt 6 'LISP>'
-    printf '%s\n' "$transcript" | grep -qx 'CONS-32 Lisp native REPL. Type :quit to leave.' || fail "$screen"
+    printf '%s\n' "$transcript" | grep -qx 'AEVUM Lisp native REPL. Type :quit to leave.' || fail "$screen"
     if printf '%s\n' "$transcript" | grep -q '^Lisp compiler'; then
         fail "the packaged compiler rebuilt from source: $screen"
     fi
@@ -246,7 +246,7 @@ else
     printf '%s\n' "$screen" | grep -q '^Lisp compiler B1: ' || fail "$screen"
     printf '%s\n' "$screen" | grep -qx 'Lisp compiler B2: matched B1 at distinct code addresses' || fail "$screen"
     printf '%s\n' "$screen" | grep '^Lisp '
-    printf '%s\n' "$screen" | grep -qx 'CONS-32 Lisp native REPL. Type :quit to leave.' || fail "$screen"
+    printf '%s\n' "$screen" | grep -qx 'AEVUM Lisp native REPL. Type :quit to leave.' || fail "$screen"
     echo "B2 and REPL after a further $((clocks - b1_clock)) guest clocks and $((duration - b1_host)) host seconds"
     type_text ':quit'
     await_prompt 5 '/>'
@@ -254,7 +254,7 @@ else
     # The semantic probes assert error returns without selecting interactive restarts.
     type_text 'run lisp --no-debugger'
     await_prompt 400 'LISP>'
-    printf '%s\n' "$transcript" | grep -qx 'CONS-32 Lisp native REPL. Type :quit to leave.' || fail "$screen"
+    printf '%s\n' "$transcript" | grep -qx 'AEVUM Lisp native REPL. Type :quit to leave.' || fail "$screen"
     if printf '%s\n' "$transcript" | grep -q '^Lisp compiler'; then
         fail "rebuild on second launch: $screen"
     fi

@@ -4,16 +4,16 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 /* Read the static panel's only presentation, leaving the interactive demo unchanged. */
 static I32 sample_panel(U32 *fence)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     I32 status = gfx_present(fence);
-    if (status == CONS32_DEVICE_OK && gfx_frame_status(&frame) == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK && gfx_frame_status(&frame) == AEVUM_DEVICE_OK) {
         Print("gb panel %u\n", frame.cost);
         Print("gb end 0\n");
     }

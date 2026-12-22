@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPONENTS_H
-#define CONS32_COMPONENTS_H
+#ifndef AEVUM_COMPONENTS_H
+#define AEVUM_COMPONENTS_H
 
-#include "cons32.h"
+#include "aevum.h"
 #include <stdbool.h>
 
 enum seq {
@@ -90,13 +90,13 @@ typedef struct {
 } Microinstruction;
 
 /* EXTRACT and DEPOSIT need position + width <= 32. Other operations ignore both. */
-DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, uint32_t position,
+DatapathResult aevum_alu(enum alu_operation operation, uint32_t l, uint32_t m, uint32_t position,
                           uint32_t width);
-bool cons32_decode(uint64_t word, Microinstruction *out);
+bool aevum_decode(uint64_t word, Microinstruction *out);
 bool decode_control(uint64_t word, Microinstruction *out, bool private_operands);
 /* mmu also accepts the protected-profile context selectors (hardware/cpu/mmu.h). */
 bool decode_profile(uint64_t word, Microinstruction *out, bool private_operands, bool mmu);
-bool cons32_condition(enum cond condition, uint32_t flags);
+bool aevum_condition(enum cond condition, uint32_t flags);
 
 #endif
 

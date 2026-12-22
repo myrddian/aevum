@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STDDEF_H
-#define CONS32_STDDEF_H
+#ifndef AEVUM_STDDEF_H
+#define AEVUM_STDDEF_H
 
 typedef unsigned size_t;
 typedef int ptrdiff_t;

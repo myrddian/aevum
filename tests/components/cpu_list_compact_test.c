@@ -13,15 +13,15 @@
 
 static void configure(Bench *bench)
 {
-    assert(cons32_cpu_configure(bench->cpu, 9) == 1);
-    uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
+    assert(aevum_cpu_configure(bench->cpu, 9) == 1);
+    uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_COMPACT, 65536, 16384, 32768, 16777216);
     free(bench->devices);
     bench->devices = calloc(bytes, 1);
     assert(bench->devices != NULL);
-    assert(cons32_devices_configure(bench->devices, bytes, CONS32_GRAPHICS_COMPACT, 65536, 16384,
+    assert(aevum_devices_configure(bench->devices, bytes, AEVUM_GRAPHICS_COMPACT, 65536, 16384,
                                     32768, 16777216) == bytes);
-    cons32_devices_reset(bench->devices, CONS32_RAM_BYTES);
-    cons32_machine_seq_reset(bench->cpu, bench->devices);
+    aevum_devices_reset(bench->devices, AEVUM_RAM_BYTES);
+    aevum_machine_seq_reset(bench->cpu, bench->devices);
 }
 
 static void setup(Bench *bench)
@@ -45,10 +45,10 @@ static void feature_reads(void)
         cpu->list_bus.enabled = enabled;
         cpu->exec.a[0] = FEATURES;
         uint32_t port[8];
-        assert(list_bench_step(&bench, port) == CONS32_ADVANCED);
-        assert(list_bench_step(&bench, port) == CONS32_ADVANCED);
+        assert(list_bench_step(&bench, port) == AEVUM_ADVANCED);
+        assert(list_bench_step(&bench, port) == AEVUM_ADVANCED);
         list_bench_step(&bench, port);
-        assert(port[0] == CONS32_BUS_READ && port[1] == FEATURES && port[5] == 1);
+        assert(port[0] == AEVUM_BUS_READ && port[1] == FEATURES && port[5] == 1);
         assert(port[4] == 0 && port[6] == 24 && port[7] == 1);
         bench_free(&bench);
     }
@@ -57,13 +57,13 @@ static void feature_reads(void)
 static uint32_t peek(Bench *bench, uint32_t address)
 {
     uint32_t value;
-    assert(cons32_machine_seq_peek(bench->cpu, bench->devices, address, &value));
+    assert(aevum_machine_seq_peek(bench->cpu, bench->devices, address, &value));
     return value;
 }
 
 static void put(Bench *bench, uint32_t address, uint32_t value)
 {
-    assert(video_list_cpu_write(bench, address, value) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(bench, address, value) == AEVUM_BUS_READY);
 }
 
 static void start(Bench *bench, uint32_t bank, const uint32_t *words, uint32_t pairs)
@@ -82,7 +82,7 @@ static void start(Bench *bench, uint32_t bank, const uint32_t *words, uint32_t p
 static void advance(Bench *bench)
 {
     uint32_t clocks, retired;
-    cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                        bench->devices, 128, 1, &clocks, &retired);
     assert(clocks == 128);
 }
@@ -95,19 +95,19 @@ static void registers(void)
     uint32_t value, words[20];
     cpu->list_bus.enabled = false;
     assert(peek(&bench, FEATURES) == 24);
-    assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_A, &value));
+    assert(!aevum_machine_seq_peek(cpu, bench.devices, CHANNEL_A, &value));
     cpu->list_bus.enabled = true;
     assert(peek(&bench, FEATURES) == 24);
-    assert(!cons32_machine_seq_peek(cpu, bench.devices, LIST_CONTROL_BASE, &value));
-    assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_A + 0x2c, &value));
-    assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_B + 0x80, &value));
-    assert(cons32_machine_seq_channel(cpu, bench.devices, 1, words));
-    assert(!cons32_machine_seq_channel(cpu, bench.devices, 2, words));
-    assert(compact_list_access(&cpu->list, bench.devices, CONS32_BUS_READ, CHANNEL_A + 0x10,
+    assert(!aevum_machine_seq_peek(cpu, bench.devices, LIST_CONTROL_BASE, &value));
+    assert(!aevum_machine_seq_peek(cpu, bench.devices, CHANNEL_A + 0x2c, &value));
+    assert(!aevum_machine_seq_peek(cpu, bench.devices, CHANNEL_B + 0x80, &value));
+    assert(aevum_machine_seq_channel(cpu, bench.devices, 1, words));
+    assert(!aevum_machine_seq_channel(cpu, bench.devices, 2, words));
+    assert(compact_list_access(&cpu->list, bench.devices, AEVUM_BUS_READ, CHANNEL_A + 0x10,
                                0, 1) == BUS_FAILURE);
-    assert(compact_list_access(&cpu->list, bench.devices, CONS32_BUS_READ, CHANNEL_A,
+    assert(compact_list_access(&cpu->list, bench.devices, AEVUM_BUS_READ, CHANNEL_A,
                                0, 4) == (BUS_REFUSAL(WIDTH) | 0xff0000));
-    assert(compact_list_access(&cpu->list, bench.devices, CONS32_BUS_READ, CHANNEL_A + 0x34,
+    assert(compact_list_access(&cpu->list, bench.devices, AEVUM_BUS_READ, CHANNEL_A + 0x34,
                                0, 15) == (BUS_REFUSAL(DIRECTION) | UINT32_MAX));
     assert(video_list_cpu_write(&bench, CHANNEL_A + 0x24, 1) == BUS_REFUSAL(VALUE));
     assert(video_list_cpu_write(&bench, LIST_STAGE_BASE, 1) == BUS_REFUSAL(LOCKED));
@@ -119,7 +119,7 @@ static void registers(void)
     assert(peek(&bench, CHANNEL_B + 0x28) == LIST_CANCELLED);
     assert(peek(&bench, CHANNEL_B + 0x30) == LIST_EVENT_CANCELLED);
     assert(reg_read(bench.devices, IRQ_PENDING) & (1u << IRQ_SEQUENCER));
-    put(&bench, CONS32_IRQ_BASE + 8, 1u << IRQ_SEQUENCER);
+    put(&bench, AEVUM_IRQ_BASE + 8, 1u << IRQ_SEQUENCER);
     advance(&bench);
     assert(!(reg_read(bench.devices, IRQ_PENDING) & (1u << IRQ_SEQUENCER)));
     assert(peek(&bench, CHANNEL_B + 0x30) == LIST_EVENT_CANCELLED);
@@ -150,7 +150,7 @@ static void copy_and_move(void)
     for (uint32_t i = 0; i < 4; i++) {
         uint32_t port[8];
         list_bench_step(&bench, port);
-        assert(port[0] == CONS32_BUS_IDLE);
+        assert(port[0] == AEVUM_BUS_IDLE);
         list_bench_step(&bench, port);
         assert(port[5] == 2 + i % 2 && port[4] == 0 && !port[7]);
         uint32_t address = port[1];
@@ -257,7 +257,7 @@ static void graphics_waits(void)
             uint32_t waits = i == 2 ? 3 : 4;
             for (uint32_t edge = 0; edge <= waits; edge++) {
                 list_bench_step(&bench, port);
-                assert(port[0] == CONS32_BUS_WRITE && port[1] == addresses[i] && port[5] == 1);
+                assert(port[0] == AEVUM_BUS_WRITE && port[1] == addresses[i] && port[5] == 1);
                 assert(port[4] == edge && (port[7] & 1) == (edge == waits));
             }
         }
@@ -267,7 +267,7 @@ static void graphics_waits(void)
     for (uint32_t i = 0; i < 40; i++) {
         uint32_t port[8];
         list_bench_step(&bench, port);
-        if (port[0] == CONS32_BUS_WRITE) {
+        if (port[0] == AEVUM_BUS_WRITE) {
             assert(port[1] == 0xf0260000 && port[2] == 0x11223344 && port[5] == 2);
             assert(port[4] == writes && (port[7] & 1) == (writes == 4));
             writes++;
@@ -279,7 +279,7 @@ static void graphics_waits(void)
     for (uint32_t i = 0; i < 20; i++) {
         uint32_t port[8];
         list_bench_step(&bench, port);
-        if (port[0] == CONS32_BUS_WRITE) {
+        if (port[0] == AEVUM_BUS_WRITE) {
             assert(port[1] == 0xf0abcdef && port[4] == probes);
             assert(port[7] == (probes ? 3 : 0));
             probes++;

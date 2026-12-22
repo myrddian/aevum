@@ -6,7 +6,7 @@
 
 #include "tiles.h"
 #include "view.h"
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -27,7 +27,7 @@ bool rm_atlas(const uint8_t *tiles, const uint8_t *gears, const uint32_t *palett
 {
     static uint32_t bytes[5 * SIDE * PITCH / 4];
     for (uint32_t i = 0; i < 32; i++) {
-        if (gfx_palette_set(64 + i, palette[i % 16]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(64 + i, palette[i % 16]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -52,9 +52,9 @@ bool rm_atlas(const uint8_t *tiles, const uint8_t *gears, const uint32_t *palett
     }
     memset(objects, 0, sizeof(objects));
     memset(last, 0, sizeof(last));
-    return gfx_bitmap_alloc(PITCH, SIDE * 5, &atlas) == CONS32_DEVICE_OK &&
+    return gfx_bitmap_alloc(PITCH, SIDE * 5, &atlas) == AEVUM_DEVICE_OK &&
            gfx_bitmap_upload(atlas, (const uint8_t *)bytes, sizeof(bytes), PITCH) ==
-               CONS32_DEVICE_OK;
+               AEVUM_DEVICE_OK;
 }
 
 void rm_tiles_set(const uint8_t *board)
@@ -77,8 +77,8 @@ void rm_tiles_sprite(int slot, int x, int y, int tile)
 
 static bool tile(int x, int y, int art, bool keyed)
 {
-    Cons32GfxBlit b = {atlas,
-                       CONS32_GFX_RASTER,
+    AevumGfxBlit b = {atlas,
+                       AEVUM_GFX_RASTER,
                        art % COLUMNS * SIDE,
                        art / COLUMNS * SIDE,
                        BAY_X + x,
@@ -86,7 +86,7 @@ static bool tile(int x, int y, int art, bool keyed)
                        SIDE,
                        SIDE,
                        64};
-    return (keyed ? gfx_blit_key(&b) : gfx_blit(&b)) == CONS32_DEVICE_OK;
+    return (keyed ? gfx_blit_key(&b) : gfx_blit(&b)) == AEVUM_DEVICE_OK;
 }
 
 static bool touches(int x, int y, Piece *p)
@@ -117,7 +117,7 @@ bool rm_tiles_present(uint32_t phase)
     memcpy(last, objects, sizeof(last));
     last_phase = phase;
     refresh = false;
-    return gfx_present(NULL) == CONS32_DEVICE_OK;
+    return gfx_present(NULL) == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

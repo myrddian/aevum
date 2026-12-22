@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "Vcons32_synth.h"
+#include "Vaevum_synth.h"
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <vector>
 
-static Vcons32_synth dut;
+static Vaevum_synth dut;
 static unsigned clocks;
 static const uint32_t command = 0x604, shape = 0x610, image = 0x614, param = 0x618;
 

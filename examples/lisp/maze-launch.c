@@ -6,12 +6,12 @@
 
 #include "demo-start.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 static int32_t choose_demo(void)
 {
-    cons32_puts("Native Lisp demos\n"
+    aevum_puts("Native Lisp demos\n"
                 "1  Maze training in text\n"
                 "2  First-person 3D maze\n"
                 "3  Star Seeker sprites and music\n"
@@ -45,14 +45,14 @@ static bool run_demo(LispWorld *world, int32_t choice)
     }
     /* The native camera can show every move. Keep the explicit Lisp
      * stride and the legacy V1 launcher behaviour available. */
-    bool native = (*CONS32_IRQ_ENABLE & (1u << 8)) && (*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2);
+    bool native = (*AEVUM_IRQ_ENABLE & (1u << 8)) && (*AEVUM_SYSTEM_FEATURES & AEVUM_FEATURE_GRAPHICS_V2);
     return lisp_demo_call(world, native ? "(mz3-winner 1)" : "(mz3-winner)");
 }
 
 bool lisp_application_start(LispWorld *world, bool prepare_only)
 {
     int32_t choice = prepare_only ? 0 : choose_demo();
-    cons32_puts("Loading native demo modules...\n");
+    aevum_puts("Loading native demo modules...\n");
     if (!lisp_demo_libraries(world)) {
         return false;
     }

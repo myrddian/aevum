@@ -30,7 +30,7 @@ The CPU cannot read those pages back. Keep a bounded history in the program's ow
    runs, up to another 320 KiB. Replay that scene before restoring the newer bytes and draft.
    Keep runs containing bitmap uploads. A transfer into a bitmap pins its input history too.
 4. On overflow or allocation failure, drawing continues on the current device. On the next
-   handover report CONS32_DEVICE_LOST and require close and reopen. A partial replay must
+   handover report AEVUM_DEVICE_LOST and require close and reopen. A partial replay must
    also fail visibly. The kernel still saves only its seven registers. Raw MMIO, inherited
    pixels, display Copper, glyph and region state are outside the drawing log.
 

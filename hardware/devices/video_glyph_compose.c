@@ -19,7 +19,7 @@ static uint32_t glyph_row_bits(const VideoGlyphFrame *frame, uint32_t cell, uint
 {
     uint32_t glyph = (frame->font + (cell & GLYPH_NUMBER_MASK)) * frame->glyph_bytes;
     /* The glyph size divides 32,768, so a whole glyph lies on one side of the wrap. */
-    const uint8_t *bytes = frame->glyphs + glyph % CONS32_GLYPH_RAM_BYTES;
+    const uint8_t *bytes = frame->glyphs + glyph % AEVUM_GLYPH_RAM_BYTES;
     if (frame->cell_width == 8) {
         return bytes[row];
     }

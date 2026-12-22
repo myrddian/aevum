@@ -30,14 +30,14 @@ static bool system_store(PProcess *process, uint32_t va, uint32_t value)
  * Reads can consume a reply, so only the display owner may use it. */
 static bool mailbox_load(PProcess *process, uint32_t va, uint32_t *value)
 {
-    return va != (uint32_t)CONS32_MAILBOX_SEND && graphics_owned(process->task) &&
+    return va != (uint32_t)AEVUM_MAILBOX_SEND && graphics_owned(process->task) &&
            system_load(process, va, value);
 }
 
 static bool mailbox_store(PProcess *process, uint32_t va, uint32_t value)
 {
-    return va == (uint32_t)CONS32_MAILBOX_SEND && graphics_owned(process->task) &&
-           __builtin_mmio_write32(CONS32_MAILBOX_SEND, value) == 0;
+    return va == (uint32_t)AEVUM_MAILBOX_SEND && graphics_owned(process->task) &&
+           __builtin_mmio_write32(AEVUM_MAILBOX_SEND, value) == 0;
 }
 
 /* The emulator has writable glyph storage. The hardware font is ROM. */

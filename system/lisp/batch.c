@@ -9,7 +9,7 @@
 #include "program.h"
 #include "workbench.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -153,11 +153,11 @@ int lisp_run_program(LispWorld *world, int32_t argc, char **argv, LispLaunchMode
     char source_path[LISP_PATH_BYTES], report_path[LISP_PATH_BYTES];
     if (!lisp_workbench_path(source, source_path) ||
         (report != NULL && !lisp_workbench_path(report, report_path))) {
-        cons32_puts("LISP: path is too long\n");
+        aevum_puts("LISP: path is too long\n");
         return 1;
     }
     if (report != NULL && same_path(source_path, report_path)) {
-        cons32_puts("LISP: batch report must use a different file from the source\n");
+        aevum_puts("LISP: batch report must use a different file from the source\n");
         return 1;
     }
     LispSourceRun run = {.stage = "startup"};
@@ -181,10 +181,10 @@ int lisp_run_program(LispWorld *world, int32_t argc, char **argv, LispLaunchMode
     } else if (!batch) {
         Print("LISP: %s: %s: ", source_path, run.stage);
     } else {
-        cons32_puts("LISP: ");
+        aevum_puts("LISP: ");
     }
     lisp_preview_console(&value);
-    cons32_putc('\n');
+    aevum_putc('\n');
     if (report != NULL && !write_report(world, report, source_path, &run, ok, &value)) {
         Print("LISP: cannot write batch report %s\n", report);
         return 1;

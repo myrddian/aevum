@@ -31,7 +31,7 @@ static U0 ShowMatch(class SearchQuery *query, const U8 *path, U32 stamp, U32 num
     } else {
         "%s:%u (version %u) ", path, number, stamp;
         for (U32 i = 0; i < preview; i++) {
-            cons32_putc(line[i]);
+            aevum_putc(line[i]);
         }
         if (preview != length) {
             "...";

@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Interrupts, context registers and image selection of native ISA v2 (spec/isa/native-v2.md).
 
@@ -86,7 +86,7 @@ interrupt_round_trip :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.native.rsp, 0x01000000)
 	loops, _ := native_tos(&system)
 	testing.expect(t, loops > 50)
-	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .IE), 0)
+	testing.expect_value(t, cpu.aevum_cpu_observe(system.cpu_state, .IE), 0)
 }
 
 // An interrupt taken at a HALT returns to it. The handler disables its source, so the second
@@ -118,7 +118,7 @@ interrupt_at_halt :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.phase, cpu.Phase.Halted)
 	expect_ram(t, &system, COUNTER, {1})
 	testing.expect_value(t, state.native.rsp, 0x01000000)
-	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .IE), 1)
+	testing.expect_value(t, cpu.aevum_cpu_observe(system.cpu_state, .IE), 1)
 }
 
 @(test)

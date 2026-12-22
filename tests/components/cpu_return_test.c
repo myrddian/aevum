@@ -45,20 +45,20 @@ static void return_stack_call_ret(void)
     poke_slots(&bench, 0, NESTED, sizeof NESTED / sizeof NESTED[0]);
 
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_TOS) == 42);
-    assert(bench_observe(&bench, CONS32_RSP) == 0x400000);
-    assert(bench_observe(&bench, CONS32_RS_BASE) == 0x400000);
-    assert(bench_observe(&bench, CONS32_RS_LIMIT) == 0x3F0000);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
-    assert(bench_observe(&bench, CONS32_NPC) == 10);
-    assert(bench_observe(&bench, CONS32_IR_ADDRESS) == 8);
-    assert(bench_observe(&bench, CONS32_NATIVE_COUNT) == 10);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_TOS) == 42);
+    assert(bench_observe(&bench, AEVUM_RSP) == 0x400000);
+    assert(bench_observe(&bench, AEVUM_RS_BASE) == 0x400000);
+    assert(bench_observe(&bench, AEVUM_RS_LIMIT) == 0x3F0000);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_NPC) == 10);
+    assert(bench_observe(&bench, AEVUM_IR_ADDRESS) == 8);
+    assert(bench_observe(&bench, AEVUM_NATIVE_COUNT) == 10);
     assert(peek(&bench, 0x3FFFFC) == 8);
     assert(peek(&bench, 0x3FFFF8) == 12);
     BusEvent events[4];
-    assert(bench_ready(&bench, CONS32_BUS_WRITE, events, 4) == 2);
+    assert(bench_ready(&bench, AEVUM_BUS_WRITE, events, 4) == 2);
     assert(events[0].address == 0x3FFFFC && events[0].data == 8);
     assert(events[1].address == 0x3FFFF8 && events[1].data == 12);
     bench_free(&bench);
@@ -67,15 +67,15 @@ static void return_stack_call_ret(void)
 static void expect_vector_halt(Bench *bench, uint32_t vector, uint64_t clocks)
 {
     run_edges(bench, 100);
-    assert(bench_observe(bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(bench, CONS32_MICRO_PC) == vector);
-    assert(bench_observe(bench, CONS32_CLOCKS) == clocks);
-    assert(bench_observe(bench, CONS32_RSP) == 0x400000);
-    assert(bench_ready(bench, CONS32_BUS_WRITE, NULL, 0) == 0);
+    assert(bench_observe(bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(bench, AEVUM_MICRO_PC) == vector);
+    assert(bench_observe(bench, AEVUM_CLOCKS) == clocks);
+    assert(bench_observe(bench, AEVUM_RSP) == 0x400000);
+    assert(bench_ready(bench, AEVUM_BUS_WRITE, NULL, 0) == 0);
     /* HALT cancels the prefetch latched on the vector edge. */
     uint32_t address, data, lanes, waited;
-    assert(cons32_cpu_bus_request(bench->cpu, &address, &data, &lanes, &waited) ==
-           CONS32_BUS_IDLE);
+    assert(aevum_cpu_bus_request(bench->cpu, &address, &data, &lanes, &waited) ==
+           AEVUM_BUS_IDLE);
 }
 
 static void return_stack_vectors(void)
@@ -87,7 +87,7 @@ static void return_stack_vectors(void)
     bench_init(&bench, &program);
     poke(&bench, 0, OP_RET);
     expect_vector_halt(&bench, 3, 14);
-    assert(bench_observe(&bench, CONS32_NPC) == 2);
+    assert(bench_observe(&bench, AEVUM_NPC) == 2);
     bench_free(&bench);
 
     /* With no return room, the admitted short CALL reaches its push at edge 13. */
@@ -95,10 +95,10 @@ static void return_stack_vectors(void)
     bench_init(&bench, &program);
     poke(&bench, 0, SHORT_SLOT(OP_CALL, 31));
     assert(run_edges(&bench, 12) == 12);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == rpush);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == rpush);
     expect_vector_halt(&bench, 4, 14);
-    assert(bench_observe(&bench, CONS32_NATIVE_OPERAND_VALID) == 0);
-    assert(bench_observe(&bench, CONS32_NPC) == 2);
+    assert(bench_observe(&bench, AEVUM_NATIVE_OPERAND_VALID) == 0);
+    assert(bench_observe(&bench, AEVUM_NPC) == 2);
     bench_free(&bench);
 }
 

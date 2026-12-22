@@ -13,9 +13,9 @@ static char **selected;
 
 int32_t probe_v1(void)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
 
-    return gfx_caps(&caps) != CONS32_DEVICE_OK || caps.driver != CONS32_GFX_DRIVER_V2;
+    return gfx_caps(&caps) != AEVUM_DEVICE_OK || caps.driver != AEVUM_GFX_DRIVER_V2;
 }
 
 int32_t probe_selected(const char *name)

@@ -25,8 +25,8 @@ static void refresh_alarm(void)
 {
     KEdge now;
 
-    *CONS32_TIMER_PERIOD(1) = 0;
-    *CONS32_IRQ_ACK = IRQ_TIMER_1;
+    *AEVUM_TIMER_PERIOD(1) = 0;
+    *AEVUM_IRQ_ACK = IRQ_TIMER_1;
     if (alarms == NULL) {
         return;
     }

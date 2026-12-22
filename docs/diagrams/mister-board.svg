@@ -117,7 +117,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <!-- Machine -->
   <rect class="machine" x="805" y="440" width="330" height="640" rx="12"/>
   <text class="med mid" x="970" y="470">ÆVUM 32 machine</text>
-  <text class="pin mid" x="970" y="494">cons32_machine</text>
+  <text class="pin mid" x="970" y="494">aevum_machine</text>
 
   <rect class="io" x="825" y="515" width="290" height="60" rx="10"/>
   <text class="med mid" x="970" y="541">Loaders</text>

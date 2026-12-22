@@ -13,21 +13,21 @@ static void lock_raster(Bench *bench)
     video_extension_write(bench->devices, VIDEO_BLIT_DST, RASTER);
     video_extension_write(bench->devices, VIDEO_BLIT_DST_STRIDE, 0);
     video_extension_write(bench->devices, VIDEO_BLIT_SIZE, 0x00010004);
-    assert(video_blit_start(bench->devices, VIDEO_BLIT_FILL) == CONS32_BUS_READY);
+    assert(video_blit_start(bench->devices, VIDEO_BLIT_FILL) == AEVUM_BUS_READY);
 }
 
 static void start_lists(Bench *bench)
 {
     Cpu *cpu = bench->cpu;
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
     for (uint32_t i = 0; i < 4; i++) {
         uint32_t base = LIST_WORD + i * 64;
         cpu->list.channels[i].config = (ListConfig){.list_base = base, .list_count = 1};
         le_write(bench->ram + base, UINT32_C(0x70000000));
         le_write(bench->ram + base + 4, 0);
-        assert(list_control_access(&cpu->list, bench->devices, &view, CONS32_BUS_WRITE,
+        assert(list_control_access(&cpu->list, bench->devices, &view, AEVUM_BUS_WRITE,
                                    LIST_CONTROL_BASE + 0x124 + i * 0x80, 1, 15,
-                                   CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+                                   AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
     }
 }
 
@@ -40,7 +40,7 @@ static void program_image(Program *program, const char *path)
     }
     FILE *file = fopen(path, "w");
     assert(file);
-    for (uint32_t i = 0; i < CONS32_CONTROL_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_CONTROL_WORDS; i++) {
         fprintf(file, "%016llx\n", (unsigned long long)program->control[i]);
     }
     assert(fclose(file) == 0);
@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     cpu->exec.a[0] = RASTER;
     cpu->exec.m[0] = 0xe13579bd;
     uint32_t seen = 0, timed_writes = 0, parked = 0, retried = 0;
-    for (uint32_t edge = 0; cpu->exec.phase != CONS32_HALTED; edge++) {
+    for (uint32_t edge = 0; cpu->exec.phase != AEVUM_HALTED; edge++) {
         assert(edge < TEST_EDGES + 20);
         if (edge == 2) {
             lock_raster(&bench);
@@ -100,7 +100,7 @@ int main(int argc, char **argv)
         if (port[5] >= 2) {
             seen |= 1u << (port[5] - 2);
         }
-        timed_writes += port[0] == CONS32_BUS_WRITE && port[1] == VOICE && port[7] == 1;
+        timed_writes += port[0] == AEVUM_BUS_WRITE && port[1] == VOICE && port[7] == 1;
         parked += port[5] == 1 && port[7] == 2;
         retried += port[5] == 1 && port[1] == RASTER && port[4] > 0 && port[7] == 1;
     }

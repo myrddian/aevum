@@ -122,7 +122,7 @@ static void sprites(List *list, const Sprite_Plan *plan, uint32_t priority)
 {
     for (uint32_t i = VIDEO_SPRITE_COUNT; i > 0; i--) {
         uint32_t sprite = i - 1;
-        const uint8_t *descriptor = list->v1 + CONS32_SPRITE_OFFSET + VIDEO_SPRITE_BYTES * sprite;
+        const uint8_t *descriptor = list->v1 + AEVUM_SPRITE_OFFSET + VIDEO_SPRITE_BYTES * sprite;
         uint32_t control = gfx2_le(descriptor + 12);
         if (!(plan->accepted[sprite / 8] & (1u << (sprite % 8))) ||
             ((control >> 4) & 3u) != priority) {

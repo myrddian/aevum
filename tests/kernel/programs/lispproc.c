@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 #include "execution.h"
@@ -238,19 +238,19 @@ int main(void)
         return 4;
     }
     if (!large_bindings_yield() || !invalid_bindings_leave_values()) {
-        cons32_puts("Lisp binding validation did not preserve progress or values.\n");
+        aevum_puts("Lisp binding validation did not preserve progress or values.\n");
         return 5;
     }
     if (eval("(cond (nil (/ 1 0)) ((+ 40 2)) (t (/ 1 0)))") != lisp_fixnum(42) ||
         eval("(cond (nil 1) (t 40 42) (t 0))") != lisp_fixnum(42)) {
-        cons32_puts("Lisp COND did not retain the selected clause across continuations.\n");
+        aevum_puts("Lisp COND did not retain the selected clause across continuations.\n");
         return 6;
     }
     if (!list_iteration_validation_yields()) {
-        cons32_puts("DOLIST validation did not preserve peer progress.\n");
+        aevum_puts("DOLIST validation did not preserve peer progress.\n");
         return 7;
     }
-    cons32_puts("Lisp logical frames, worker isolation and native dispatch passed.\n");
+    aevum_puts("Lisp logical frames, worker isolation and native dispatch passed.\n");
     return 0;
 }
 

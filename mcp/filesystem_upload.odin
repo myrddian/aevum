@@ -9,7 +9,7 @@ package mcp
 import "core:bytes"
 import "core:encoding/base64"
 import "core:encoding/json"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 @(private)
 FS_Write_Arguments :: struct {

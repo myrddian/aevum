@@ -10,7 +10,7 @@
 #include "snapshot_list_check.h"
 #include <stddef.h>
 
-_Static_assert(SW_MMU_END == CONS32_CPU_SNAPSHOT_WORDS, "snapshot layout fills the block");
+_Static_assert(SW_MMU_END == AEVUM_CPU_SNAPSHOT_WORDS, "snapshot layout fills the block");
 _Static_assert(SW_SCALARS_END <= SW_STACK, "scalars precede the stack buffer");
 
 #define NOT_U32 SIZE_MAX
@@ -80,7 +80,7 @@ static uint64_t scalar_value(const Cpu *cpu, uint32_t index)
     case SW_MIR_VALID: return cpu->exec.mir_valid;
     case SW_CLOCKS: return cpu->exec.clocks;
     case SW_NATIVE_COUNT: return cpu->fetch.native_count;
-    case SW_PROFILE: return CONS32_BUS_PROFILE_V5_1;
+    case SW_PROFILE: return AEVUM_BUS_PROFILE_V5_1;
     default: return *(const uint32_t *)((const char *)cpu + scalar_offsets[index]);
     }
 }
@@ -89,7 +89,7 @@ static uint64_t scalar_value(const Cpu *cpu, uint32_t index)
 static void save_stack(const StackState *stack, uint64_t *words)
 {
     uint32_t top = stack_slot(stack, 0);
-    uint32_t first = CONS32_STACK_BUFFER_WORDS - top;
+    uint32_t first = AEVUM_STACK_BUFFER_WORDS - top;
     for (uint32_t i = 0; i < first; i++) {
         words[i] = stack->entries[top + i];
     }
@@ -101,7 +101,7 @@ static void save_stack(const StackState *stack, uint64_t *words)
 static void load_stack(StackState *stack, const uint64_t *words)
 {
     uint32_t top = stack_slot(stack, 0);
-    uint32_t first = CONS32_STACK_BUFFER_WORDS - top;
+    uint32_t first = AEVUM_STACK_BUFFER_WORDS - top;
     for (uint32_t i = 0; i < first; i++) {
         stack->entries[top + i] = (uint32_t)words[i];
     }
@@ -110,29 +110,29 @@ static void load_stack(StackState *stack, const uint64_t *words)
     }
 }
 
-void cons32_cpu_save(const void *state, uint64_t *words)
+void aevum_cpu_save(const void *state, uint64_t *words)
 {
     const Cpu *cpu = state;
-    for (uint32_t i = 0; i < CONS32_CPU_SNAPSHOT_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_CPU_SNAPSHOT_WORDS; i++) {
         words[i] = 0;
     }
     for (uint32_t i = 0; i < SW_SCALARS_END; i++) {
         words[i] = scalar_value(cpu, i);
     }
     save_stack(&cpu->stack, words + SW_STACK);
-    for (uint32_t i = 0; i < CONS32_A_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_A_WORDS; i++) {
         words[SW_A + i] = cpu->exec.a[i];
     }
-    for (uint32_t i = 0; i < CONS32_M_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_M_WORDS; i++) {
         words[SW_M + i] = cpu->exec.m[i];
     }
-    for (uint32_t i = 0; i < CONS32_RETURN_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_RETURN_WORDS; i++) {
         words[SW_RETURNS + i] = cpu->exec.returns[i];
     }
-    for (uint32_t i = 0; i < CONS32_DISPATCH_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_DISPATCH_WORDS; i++) {
         words[SW_DISPATCH + i] = cpu->dispatch[i];
     }
-    for (uint32_t i = 0; i < CONS32_CONTROL_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_CONTROL_WORDS; i++) {
         words[SW_CONTROL + i] = cpu->control[i];
     }
     snapshot_list_save(cpu, words + SW_END);
@@ -157,15 +157,15 @@ static bool fields_fit(const uint64_t *words)
             return false;
         }
     }
-    for (uint32_t i = 0; i < CONS32_RETURN_WORDS; i++) {
-        if (words[SW_RETURNS + i] >= CONS32_CONTROL_WORDS) {
+    for (uint32_t i = 0; i < AEVUM_RETURN_WORDS; i++) {
+        if (words[SW_RETURNS + i] >= AEVUM_CONTROL_WORDS) {
             return false;
         }
     }
     return words[SW_MIR_VALID] <= 1 && words[SW_IE] <= 1 && words[SW_IRQ] <= 1 &&
            words[SW_FAULT_VECTOR] <= 1 &&
-           fits_32(words, SW_STACK, CONS32_STACK_BUFFER_WORDS) &&
-           fits_32(words, SW_A, CONS32_A_WORDS) && fits_32(words, SW_M, CONS32_M_WORDS);
+           fits_32(words, SW_STACK, AEVUM_STACK_BUFFER_WORDS) &&
+           fits_32(words, SW_A, AEVUM_A_WORDS) && fits_32(words, SW_M, AEVUM_M_WORDS);
 }
 
 /*
@@ -191,7 +191,7 @@ static bool reserved_zero(const uint64_t *words)
     for (uint32_t i = SW_SCALARS_END; i < SW_STACK; i++) {
         any |= words[i];
     }
-    for (uint64_t i = words[SW_BUFFERED]; i < CONS32_STACK_BUFFER_WORDS; i++) {
+    for (uint64_t i = words[SW_BUFFERED]; i < AEVUM_STACK_BUFFER_WORDS; i++) {
         any |= words[SW_STACK + i];
     }
     return any == 0;
@@ -199,28 +199,28 @@ static bool reserved_zero(const uint64_t *words)
 
 static bool valid_cause(uint64_t kind)
 {
-    uint64_t reason = kind & ~CONS32_FAULT_WRITE;
-    return kind == 0 || (reason >= CONS32_REFUSAL_DIRECTION && reason <= CONS32_REFUSAL_SEALED);
+    uint64_t reason = kind & ~AEVUM_FAULT_WRITE;
+    return kind == 0 || (reason >= AEVUM_REFUSAL_DIRECTION && reason <= AEVUM_REFUSAL_SEALED);
 }
 
 static bool profile_fields_valid(const uint64_t *words)
 {
-    return words[SW_PROFILE] == CONS32_BUS_PROFILE_V5_1 && words[SW_FAULT_CONTROL] <= 1 &&
+    return words[SW_PROFILE] == AEVUM_BUS_PROFILE_V5_1 && words[SW_FAULT_CONTROL] <= 1 &&
            valid_cause(words[SW_FAULT_REPLY]) && valid_cause(words[SW_FAULT_CAUSE]);
 }
 
 /* Validate each store entry while rebuilding the decoded control store. */
 static bool assemble_stores(Cpu *cpu, const uint64_t *words)
 {
-    for (uint32_t i = 0; i < CONS32_CONTROL_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_CONTROL_WORDS; i++) {
         uint64_t word = words[SW_CONTROL + i];
         if (!decode_profile(word, &cpu->decoded_control[i], cpu->stack.private_operands, cpu->mmu.present)) {
             return false;
         }
         cpu->control[i] = word;
     }
-    for (uint32_t i = 0; i < CONS32_DISPATCH_WORDS; i++) {
-        if (words[SW_DISPATCH + i] > CONS32_DISPATCH_UNSET) {
+    for (uint32_t i = 0; i < AEVUM_DISPATCH_WORDS; i++) {
+        if (words[SW_DISPATCH + i] > AEVUM_DISPATCH_UNSET) {
             return false;
         }
         cpu->dispatch[i] = (uint16_t)words[SW_DISPATCH + i];
@@ -244,13 +244,13 @@ static void assemble(Cpu *cpu, const uint64_t *words)
     cpu->exec.clocks = words[SW_CLOCKS];
     cpu->fetch.native_count = words[SW_NATIVE_COUNT];
     load_stack(&cpu->stack, words + SW_STACK);
-    for (uint32_t i = 0; i < CONS32_A_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_A_WORDS; i++) {
         cpu->exec.a[i] = (uint32_t)words[SW_A + i];
     }
-    for (uint32_t i = 0; i < CONS32_M_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_M_WORDS; i++) {
         cpu->exec.m[i] = (uint32_t)words[SW_M + i];
     }
-    for (uint32_t i = 0; i < CONS32_RETURN_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_RETURN_WORDS; i++) {
         cpu->exec.returns[i] = (uint16_t)words[SW_RETURNS + i];
     }
 }
@@ -261,14 +261,14 @@ static void assemble(Cpu *cpu, const uint64_t *words)
  * clears it before use. The bus contract comes from the block (ruling H2), and the host-only
  * idle and refresh counters start from zero.
  */
-uint32_t cons32_cpu_restore(void *state, const uint64_t *words)
+uint32_t aevum_cpu_restore(void *state, const uint64_t *words)
 {
     Cpu candidate;
     if (!fields_fit(words) || !profile_fields_valid(words) || !reserved_zero(words) ||
         !mmu_snapshot_fits(words + SW_MMU)) {
         return 0;
     }
-    bool reset = words[SW_PHASE] == CONS32_FETCH && words[SW_WAITING] == 0;
+    bool reset = words[SW_PHASE] == AEVUM_FETCH && words[SW_WAITING] == 0;
     assemble(&candidate, words);
     if (!snapshot_list_load(&candidate, words + SW_END) || !snapshot_list_cpu_valid(&candidate) ||
         !snapshot_contract_load(&candidate, words) ||

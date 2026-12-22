@@ -10,8 +10,8 @@ import "core:fmt"
 import "core:os"
 import "core:strings"
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The command line, the documentation line and the who line, on the debug view's fixtures and on
 // the real kernel booted from the system disk. Paths are relative to the repository root.

@@ -6,7 +6,7 @@
 
 #include "seq_internal.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #include "console_switch.h"
 #include "gfx_device.h"
 #include "seq_copy.h"
@@ -48,7 +48,7 @@ static bool config_valid(const SeqConfig *config)
     if (gfx_device_v2) {
         return false; /* peripherals v14 retires Blitter scratch (kernel v9 §The sequencer, K17) */
     }
-    uint32_t offset = config->scratch_base - (uint32_t)CONS32_BLIT_SCRATCH;
+    uint32_t offset = config->scratch_base - (uint32_t)AEVUM_BLIT_SCRATCH;
     return authority == SEQ_AUTH_GRAPHICS &&
            ((config->scratch_base | config->scratch_bytes) & 3u) == 0 &&
            config->scratch_bytes <= 262144u && offset <= 262144u - config->scratch_bytes;

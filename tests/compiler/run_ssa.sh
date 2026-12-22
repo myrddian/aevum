@@ -20,7 +20,7 @@
 # to the old path (ssa: FUNC step4 no-enter, leave, far or check). The dump and the report leave
 # the assembly as it is without them, and --ssa must give other code than --no-ssa.
 # run_other_backend repeats every program of programs/ with the other backend (run_programs.sh): the same
-# result, balanced stacks and screen, and -S output that cons32-native reassembles to the same
+# result, balanced stacks and screen, and -S output that aevum-native reassembles to the same
 # image byte for byte.
 
 # Prints the --ssa-dump lines of function $1 in file $2, from its `function` line to the next.

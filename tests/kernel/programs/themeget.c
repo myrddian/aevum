@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 #include "../../../system/libgui/protocol.h"
 
 /* Asks the desktop's gui.v1 service for its theme roles with GUI_THEME_GET and prints one line,

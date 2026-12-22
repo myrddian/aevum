@@ -20,11 +20,11 @@ enum { STATUS_GOOD = 0, STATUS_BUSY = 8 };
 enum { OP_TEST_UNIT_READY = 0x00, OP_REQUEST_SENSE = 0x03, OP_INQUIRY = 0x12 };
 enum { OP_READ_CAPACITY = 0x25, OP_READ = 0x28, OP_WRITE = 0x2a };
 enum { SENSE_NOT_READY = 2, SENSE_ILLEGAL_REQUEST = 5, SENSE_UNIT_ATTENTION = 6 };
-#define BLOCK_WORDS 128u /* 512 / 4, written out: cons32cc folds no constants */
+#define BLOCK_WORDS 128u /* 512 / 4, written out: aevumcc folds no constants */
 #define SENSE_BYTES 18u
 
 ScsiSense scsi_sense;
-static volatile uint32_t *const buffer = (volatile uint32_t *)CONS32_DISK_BUFFER;
+static volatile uint32_t *const buffer = (volatile uint32_t *)AEVUM_DISK_BUFFER;
 
 /* One command: its target and CDB, and what moves through the buffer. Byte n of the CDB is bits
  * 8(n mod 4)+7 to 8(n mod 4) of word n / 4. */
@@ -54,18 +54,18 @@ static void cdb10(Request *request, uint32_t opcode, uint32_t lba, uint32_t leng
 
 static uint32_t start(const Request *request)
 {
-    *CONS32_SCSI_TARGET = request->target;
-    *CONS32_SCSI_CDB0 = request->cdb[0];
-    *CONS32_SCSI_CDB1 = request->cdb[1];
-    *CONS32_SCSI_CDB2 = request->cdb[2];
-    *CONS32_SCSI_ISSUE = ISSUE_START;
-    return disk_settle(CONS32_SCSI_STATE);
+    *AEVUM_SCSI_TARGET = request->target;
+    *AEVUM_SCSI_CDB0 = request->cdb[0];
+    *AEVUM_SCSI_CDB1 = request->cdb[1];
+    *AEVUM_SCSI_CDB2 = request->cdb[2];
+    *AEVUM_SCSI_ISSUE = ISSUE_START;
+    return disk_settle(AEVUM_SCSI_STATE);
 }
 
 static void copy_out(uint32_t *out, uint32_t words)
 {
     uint32_t first = 0;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (!((uint32_t)out & 3u) && !fs_check_buffer(out, words * 4u)) {
         first = words - __builtin_movew(out, buffer, words);
     }
@@ -93,7 +93,7 @@ static uint32_t transfer(const Request *request)
     }
     uint32_t state = start(request);
     while (request->blocks != 0 && (state == STATE_DATA || state == STATE_DONE)) {
-        if (state == STATE_DONE && *CONS32_SCSI_STATUS != STATUS_GOOD) {
+        if (state == STATE_DONE && *AEVUM_SCSI_STATUS != STATUS_GOOD) {
             break;
         }
         if (request->out != NULL) {
@@ -106,8 +106,8 @@ static uint32_t transfer(const Request *request)
         if (request->in != NULL) {
             copy_in(request->in + block * BLOCK_WORDS);
         }
-        *CONS32_SCSI_ISSUE = ISSUE_CONTINUE;
-        state = disk_settle(CONS32_SCSI_STATE);
+        *AEVUM_SCSI_ISSUE = ISSUE_CONTINUE;
+        state = disk_settle(AEVUM_SCSI_STATE);
     }
     return state;
 }
@@ -120,7 +120,7 @@ static void fetch_sense(uint32_t target)
     scsi_sense.key = 0;
     scsi_sense.asc = 0;
     scsi_sense.ascq = 0;
-    if (start(&request) == STATE_DONE && *CONS32_SCSI_STATUS == STATUS_GOOD) {
+    if (start(&request) == STATE_DONE && *AEVUM_SCSI_STATUS == STATUS_GOOD) {
         scsi_sense.key = (uint8_t)(buffer[0] >> 16 & 0xfu);
         scsi_sense.asc = (uint8_t)(buffer[3] & 0xffu);
         scsi_sense.ascq = (uint8_t)(buffer[3] >> 8 & 0xffu);
@@ -132,7 +132,7 @@ static int32_t outcome(const Request *request, uint32_t state)
     if (state == STATE_TIMEOUT) {
         return KERR_NOT_FOUND;
     }
-    uint32_t status = *CONS32_SCSI_STATUS;
+    uint32_t status = *AEVUM_SCSI_STATUS;
     if (state == STATE_DONE && status == STATUS_GOOD) {
         if (request->blocks == 0 && request->reply != 0) {
             copy_out(request->out, request->reply);
@@ -154,7 +154,7 @@ static int32_t outcome(const Request *request, uint32_t state)
  * fall back to the CPU. Never replay a command after acceptance. */
 static int32_t submit(const Request *request)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (request->blocks >= 2 && seq_system_available(SEQ_AUTH_DISK) &&
         sched_can_block_locked() && fs_call_active(sched_current())) {
         uint32_t cdb = request->cdb[1];
@@ -176,9 +176,9 @@ static int32_t submit(const Request *request)
             int32_t wait = SeqWait(handle, events, 0xffffffffu, &status);
             kernel_lock();
             SeqClose(handle);
-            uint32_t state = disk_settle(CONS32_SCSI_STATE);
+            uint32_t state = disk_settle(AEVUM_SCSI_STATE);
             if (wait || status.state != 9 || status.progress != request->blocks * BLOCK_WORDS) {
-                if (state != STATE_DONE || *CONS32_SCSI_STATUS == STATUS_GOOD) {
+                if (state != STATE_DONE || *AEVUM_SCSI_STATUS == STATUS_GOOD) {
                     return KERR_IO;
                 }
             }
@@ -199,8 +199,8 @@ static int32_t run(const Request *request)
     bool acquired = disk_lock();
     int32_t result = disk_idle_locked();
     /* A task that died inside a command may have left it running or between blocks. */
-    if (result == 0 && disk_settle(CONS32_SCSI_STATE) == STATE_DATA) {
-        *CONS32_SCSI_ISSUE = ISSUE_RELEASE;
+    if (result == 0 && disk_settle(AEVUM_SCSI_STATE) == STATE_DATA) {
+        *AEVUM_SCSI_ISSUE = ISSUE_RELEASE;
     }
     scsi_sense.key = 0;
     if (request->blocks && volume_stale(request->target)) {
@@ -215,7 +215,7 @@ static int32_t run(const Request *request)
             result = outcome(request, transfer(request));
         }
     }
-    *CONS32_SCSI_ISSUE = ISSUE_RELEASE;
+    *AEVUM_SCSI_ISSUE = ISSUE_RELEASE;
     disk_unlock(acquired);
     return result;
 }

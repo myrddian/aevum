@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v11 · Voluntary display return
+# ÆVUM kernel ABI v11 · Voluntary display return
 
 This extension to [kernel v10](kernel-v10.md) appends `I32 GraphicsReturn()`
 after `ShmClose` at profile export index 122. Earlier shims keep their addresses.

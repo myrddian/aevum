@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "Vcons32_lockstep.h"
+#include "Vaevum_lockstep.h"
 extern "C" {
-#include "cons32.h"
+#include "aevum.h"
 }
 #include <cstdio>
 #include <cstdlib>
 
-inline void edge(Vcons32_lockstep &dut)
+inline void edge(Vaevum_lockstep &dut)
 {
     dut.clk = 0;
     dut.eval();
@@ -20,7 +20,7 @@ inline void edge(Vcons32_lockstep &dut)
 
 enum HostCommand { Run, Hold, ControlLow, ControlHigh, DispatchWrite, Snoop };
 
-inline bool program_entry(Vcons32_lockstep &dut, uint32_t address, uint64_t value, bool control)
+inline bool program_entry(Vaevum_lockstep &dut, uint32_t address, uint64_t value, bool control)
 {
     dut.host_addr = address;
     if (control) {
@@ -37,13 +37,13 @@ inline bool program_entry(Vcons32_lockstep &dut, uint32_t address, uint64_t valu
     return accepted;
 }
 
-inline void load_stores(Vcons32_lockstep &dut, const uint64_t *words, const uint16_t *dispatch)
+inline void load_stores(Vaevum_lockstep &dut, const uint64_t *words, const uint16_t *dispatch)
 {
     dut.reset = 1;
-    for (unsigned i = 0; i < CONS32_CONTROL_WORDS; ++i) {
+    for (unsigned i = 0; i < AEVUM_CONTROL_WORDS; ++i) {
         if (!program_entry(dut, i, words[i], true)) std::abort();
     }
-    for (unsigned i = 0; i < CONS32_DISPATCH_WORDS; ++i) {
+    for (unsigned i = 0; i < AEVUM_DISPATCH_WORDS; ++i) {
         if (!program_entry(dut, i, dispatch[i], false)) std::abort();
     }
     dut.reset = 0;
@@ -63,51 +63,51 @@ struct EdgeCheck {
     }
 };
 
-inline void check_state(const Vcons32_lockstep &dut, const void *cpu, EdgeCheck check)
+inline void check_state(const Vaevum_lockstep &dut, const void *cpu, EdgeCheck check)
 {
-    check(dut.pc, cons32_cpu_observe(cpu, CONS32_MICRO_PC), "pc");
-    check(dut.phase, cons32_cpu_observe(cpu, CONS32_PHASE), "phase");
-    check(dut.flags, cons32_cpu_observe(cpu, CONS32_FLAGS), "flags");
-    check(dut.clocks, cons32_cpu_observe(cpu, CONS32_CLOCKS), "clocks");
-    check(dut.fault, cons32_cpu_observe(cpu, CONS32_FAULT), "fault");
-    check(dut.mir, cons32_cpu_observe(cpu, CONS32_INSTRUCTION), "mir");
-    check(dut.a_operand, cons32_cpu_observe(cpu, CONS32_A_OPERAND), "a_operand");
-    check(dut.m_operand, cons32_cpu_observe(cpu, CONS32_M_OPERAND), "m_operand");
-    check(dut.last_dispatch, cons32_cpu_observe(cpu, CONS32_DISPATCH_INDEX), "last_dispatch");
-    check(dut.return_depth, cons32_cpu_observe(cpu, CONS32_RETURN_DEPTH), "return_depth");
-    check(dut.npc, cons32_cpu_observe(cpu, CONS32_NPC), "npc");
-    check(dut.ir, cons32_cpu_observe(cpu, CONS32_IR), "ir");
-    check(dut.dsp, cons32_cpu_observe(cpu, CONS32_DSP), "dsp");
-    check(dut.rsp, cons32_cpu_observe(cpu, CONS32_RSP), "rsp");
-    check(dut.tos, cons32_cpu_observe(cpu, CONS32_TOS), "tos");
-    check(dut.nos, cons32_cpu_observe(cpu, CONS32_NOS), "nos");
-    check(dut.buffered, cons32_cpu_observe(cpu, CONS32_BUFFERED), "buffered");
-    check(dut.queued, cons32_cpu_observe(cpu, CONS32_PREFETCHED), "queued");
-    check(dut.native_mode, cons32_cpu_observe(cpu, CONS32_NATIVE_MODE), "native_mode");
-    check(dut.native_count, cons32_cpu_observe(cpu, CONS32_NATIVE_COUNT), "native_count");
-    check(dut.ds_limit, cons32_cpu_observe(cpu, CONS32_DS_LIMIT), "ds_limit");
-    check(dut.ds_base, cons32_cpu_observe(cpu, CONS32_DS_BASE), "ds_base");
-    check(dut.rs_limit, cons32_cpu_observe(cpu, CONS32_RS_LIMIT), "rs_limit");
-    check(dut.rs_base, cons32_cpu_observe(cpu, CONS32_RS_BASE), "rs_base");
-    check(dut.ir_address, cons32_cpu_observe(cpu, CONS32_IR_ADDRESS), "ir_address");
-    check(dut.ie, cons32_cpu_observe(cpu, CONS32_IE), "ie");
-    check(dut.irq, cons32_cpu_observe(cpu, CONS32_IRQ), "irq");
-    check(dut.fault_address, cons32_cpu_observe(cpu, CONS32_FAULT_ADDRESS), "fault_address");
-    check(dut.fault_vector, cons32_cpu_observe(cpu, CONS32_FAULT_VECTOR), "fault_vector");
-    check(dut.fault_count, cons32_cpu_observe(cpu, CONS32_FAULT_COUNT), "fault_count");
-    check(dut.fault_first, cons32_cpu_observe(cpu, CONS32_FAULT_FIRST), "fault_first");
-    check(dut.fault_kind, cons32_cpu_observe(cpu, CONS32_FAULT_KIND), "fault_kind");
-    check(dut.fault_control, cons32_cpu_observe(cpu, CONS32_FAULT_CONTROL), "fault_control");
-    check(dut.fault_reply, cons32_cpu_observe(cpu, CONS32_FAULT_REPLY), "fault_reply");
-    check(dut.fault_cause, cons32_cpu_observe(cpu, CONS32_FAULT_CAUSE), "fault_cause");
-    check(dut.clock_high_latch, cons32_cpu_observe(cpu, CONS32_CLOCK_HIGH_LATCH), "clock_high_latch");
-    check(dut.native_length, cons32_cpu_observe(cpu, CONS32_NATIVE_LENGTH), "native_length");
-    check(dut.operand, cons32_cpu_observe(cpu, CONS32_NATIVE_OPERAND), "operand");
-    check(dut.operand_valid, cons32_cpu_observe(cpu, CONS32_NATIVE_OPERAND_VALID), "operand_valid");
-    check(dut.fault_pc, cons32_cpu_observe(cpu, CONS32_FAULT_PC), "fault_pc");
+    check(dut.pc, aevum_cpu_observe(cpu, AEVUM_MICRO_PC), "pc");
+    check(dut.phase, aevum_cpu_observe(cpu, AEVUM_PHASE), "phase");
+    check(dut.flags, aevum_cpu_observe(cpu, AEVUM_FLAGS), "flags");
+    check(dut.clocks, aevum_cpu_observe(cpu, AEVUM_CLOCKS), "clocks");
+    check(dut.fault, aevum_cpu_observe(cpu, AEVUM_FAULT), "fault");
+    check(dut.mir, aevum_cpu_observe(cpu, AEVUM_INSTRUCTION), "mir");
+    check(dut.a_operand, aevum_cpu_observe(cpu, AEVUM_A_OPERAND), "a_operand");
+    check(dut.m_operand, aevum_cpu_observe(cpu, AEVUM_M_OPERAND), "m_operand");
+    check(dut.last_dispatch, aevum_cpu_observe(cpu, AEVUM_DISPATCH_INDEX), "last_dispatch");
+    check(dut.return_depth, aevum_cpu_observe(cpu, AEVUM_RETURN_DEPTH), "return_depth");
+    check(dut.npc, aevum_cpu_observe(cpu, AEVUM_NPC), "npc");
+    check(dut.ir, aevum_cpu_observe(cpu, AEVUM_IR), "ir");
+    check(dut.dsp, aevum_cpu_observe(cpu, AEVUM_DSP), "dsp");
+    check(dut.rsp, aevum_cpu_observe(cpu, AEVUM_RSP), "rsp");
+    check(dut.tos, aevum_cpu_observe(cpu, AEVUM_TOS), "tos");
+    check(dut.nos, aevum_cpu_observe(cpu, AEVUM_NOS), "nos");
+    check(dut.buffered, aevum_cpu_observe(cpu, AEVUM_BUFFERED), "buffered");
+    check(dut.queued, aevum_cpu_observe(cpu, AEVUM_PREFETCHED), "queued");
+    check(dut.native_mode, aevum_cpu_observe(cpu, AEVUM_NATIVE_MODE), "native_mode");
+    check(dut.native_count, aevum_cpu_observe(cpu, AEVUM_NATIVE_COUNT), "native_count");
+    check(dut.ds_limit, aevum_cpu_observe(cpu, AEVUM_DS_LIMIT), "ds_limit");
+    check(dut.ds_base, aevum_cpu_observe(cpu, AEVUM_DS_BASE), "ds_base");
+    check(dut.rs_limit, aevum_cpu_observe(cpu, AEVUM_RS_LIMIT), "rs_limit");
+    check(dut.rs_base, aevum_cpu_observe(cpu, AEVUM_RS_BASE), "rs_base");
+    check(dut.ir_address, aevum_cpu_observe(cpu, AEVUM_IR_ADDRESS), "ir_address");
+    check(dut.ie, aevum_cpu_observe(cpu, AEVUM_IE), "ie");
+    check(dut.irq, aevum_cpu_observe(cpu, AEVUM_IRQ), "irq");
+    check(dut.fault_address, aevum_cpu_observe(cpu, AEVUM_FAULT_ADDRESS), "fault_address");
+    check(dut.fault_vector, aevum_cpu_observe(cpu, AEVUM_FAULT_VECTOR), "fault_vector");
+    check(dut.fault_count, aevum_cpu_observe(cpu, AEVUM_FAULT_COUNT), "fault_count");
+    check(dut.fault_first, aevum_cpu_observe(cpu, AEVUM_FAULT_FIRST), "fault_first");
+    check(dut.fault_kind, aevum_cpu_observe(cpu, AEVUM_FAULT_KIND), "fault_kind");
+    check(dut.fault_control, aevum_cpu_observe(cpu, AEVUM_FAULT_CONTROL), "fault_control");
+    check(dut.fault_reply, aevum_cpu_observe(cpu, AEVUM_FAULT_REPLY), "fault_reply");
+    check(dut.fault_cause, aevum_cpu_observe(cpu, AEVUM_FAULT_CAUSE), "fault_cause");
+    check(dut.clock_high_latch, aevum_cpu_observe(cpu, AEVUM_CLOCK_HIGH_LATCH), "clock_high_latch");
+    check(dut.native_length, aevum_cpu_observe(cpu, AEVUM_NATIVE_LENGTH), "native_length");
+    check(dut.operand, aevum_cpu_observe(cpu, AEVUM_NATIVE_OPERAND), "operand");
+    check(dut.operand_valid, aevum_cpu_observe(cpu, AEVUM_NATIVE_OPERAND_VALID), "operand_valid");
+    check(dut.fault_pc, aevum_cpu_observe(cpu, AEVUM_FAULT_PC), "fault_pc");
 }
 
-inline void check_scratch(Vcons32_lockstep &dut, const void *cpu, EdgeCheck check)
+inline void check_scratch(Vaevum_lockstep &dut, const void *cpu, EdgeCheck check)
 {
     for (int bank = 0; bank <= 1; ++bank) {
         dut.debug_m = bank;
@@ -116,11 +116,11 @@ inline void check_scratch(Vcons32_lockstep &dut, const void *cpu, EdgeCheck chec
             dut.eval();
             if (bank == 0 && i < 64) {
                 uint32_t expected = 0;
-                cons32_cpu_stack_buffer(cpu, i, &expected);
+                aevum_cpu_stack_buffer(cpu, i, &expected);
                 check(dut.debug_stack, expected, "stack slot", i);
             }
-            check(dut.debug_data, cons32_cpu_read_scratch(cpu,
-                  bank ? CONS32_M : CONS32_A, i), "scratch", i);
+            check(dut.debug_data, aevum_cpu_read_scratch(cpu,
+                  bank ? AEVUM_M : AEVUM_A, i), "scratch", i);
         }
     }
 }

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* The boot stage (spec/abi/elf-v1.md#the-kernel-object): the C32N v7 image that the host loads
  * at 0. It carries the kernel as one relocatable object (kernel_object.c, generated), places it
@@ -24,7 +24,7 @@
 #define PAGE_BYTES 4096u
 #define LAYOUT_NAMES 5u
 
-#ifdef CONS32_DISK_LOADER
+#ifdef AEVUM_DISK_LOADER
 extern uint32_t kernel_object_words[];
 extern uint32_t kernel_object_bytes;
 int32_t boot_read_kernel(const char *name);
@@ -110,7 +110,7 @@ static uint32_t place_kernel(const ElfObject *object, uint32_t ram)
 static int boot_kernel(void)
 {
     ElfObject object;
-    uint32_t ram = *CONS32_RAM_SIZE;
+    uint32_t ram = *AEVUM_RAM_SIZE;
     uint32_t start;
     const char *name;
     int32_t result;
@@ -156,10 +156,10 @@ static int boot_kernel(void)
 
 int main(void)
 {
-    cons32_console_init();
-    CONS32_PALETTE[0] = 0x000000u;
-    CONS32_PALETTE[7] = 0xAAAAAAu;
-#ifdef CONS32_DISK_LOADER
+    aevum_console_init();
+    AEVUM_PALETTE[0] = 0x000000u;
+    AEVUM_PALETTE[7] = 0xAAAAAAu;
+#ifdef AEVUM_DISK_LOADER
     for (uint32_t pass = 0; pass < 2; pass++) {
         const char *name = pass ? "KERNEL.OLD" : "KERNEL";
         Print("boot: loading %s from target 0\n", name);

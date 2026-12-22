@@ -94,7 +94,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "create.img"
         shutil.copyfile(create.IMAGE, disk)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as machine:
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as machine:
             desk = Desk(machine)
             desk.step(8)
             create.launch(desk, "create test")

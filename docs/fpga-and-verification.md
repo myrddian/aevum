@@ -60,7 +60,7 @@ choice between a 65 MHz pixel clock and MiSTer's framebuffer scaler path.
 
 The two Copper domains latch at SUBMIT and vertical blank. Check list validation, ordered moves
 on the same row, same-edge writes, palette baseline capture, and pixel identity between the
-scanout implementation and `cons32_video_compose`. Add four 8 KiB Copper list banks to the BRAM
+scanout implementation and `aevum_video_compose`. Add four 8 KiB Copper list banks to the BRAM
 budget. The two private pages per raster and 256 KiB scratch use 2,449,408 additional external
 memory bytes. A page flip publishes only at vertical blank after the Blitter has retired.
 [Copper and Blitter design](../archive/designs/2026-11-27-copper-blitter-design.md#fpga-mapping-and-timing)

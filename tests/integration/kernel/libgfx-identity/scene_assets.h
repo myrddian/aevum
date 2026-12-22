@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_IDENTITY_SCENE_ASSETS_H
-#define CONS32_TEST_LIBGFX_IDENTITY_SCENE_ASSETS_H
+#ifndef AEVUM_TEST_LIBGFX_IDENTITY_SCENE_ASSETS_H
+#define AEVUM_TEST_LIBGFX_IDENTITY_SCENE_ASSETS_H
 
 #include "identity.h"
 
@@ -62,9 +62,9 @@ static int32_t stores_fill(void)
 }
 
 static int32_t layer_set(uint32_t layer, uint32_t control, uint32_t x, uint32_t y,
-                         const Cons32GfxMatrix *matrix)
+                         const AevumGfxMatrix *matrix)
 {
-    Cons32GfxBackground background = {control, x, y, {65536, 0, 0, 65536}, 40 << 16, 25 << 16};
+    AevumGfxBackground background = {control, x, y, {65536, 0, 0, 65536}, 40 << 16, 25 << 16};
 
     if (matrix != NULL) {
         background.matrix = *matrix;
@@ -77,8 +77,8 @@ static int32_t layer_set(uint32_t layer, uint32_t control, uint32_t x, uint32_t 
 static int32_t sprite_set(uint32_t index, int32_t x, int32_t y, uint32_t size, uint32_t flags,
                           uint32_t priority)
 {
-    Cons32GfxSprite sprite = {x, y, 4, 4, SPRITE_TILE + (index & 3u) * 5u, size, size,
-                              CONS32_GFX_SPRITE_ENABLE | flags, priority, index & 15u,
+    AevumGfxSprite sprite = {x, y, 4, 4, SPRITE_TILE + (index & 3u) * 5u, size, size,
+                              AEVUM_GFX_SPRITE_ENABLE | flags, priority, index & 15u,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_scene_sprite(index, &sprite));
@@ -96,12 +96,12 @@ static int32_t scene_show(uint32_t n)
     return 0;
 }
 
-#define BG_ON(priority, width, block) CONS32_BG_CTRL(1, priority, width, 0, block, 0, 0)
+#define BG_ON(priority, width, block) AEVUM_BG_CTRL(1, priority, width, 0, block, 0, 0)
 #define BG_AFFINE 0x1000u
 #define BG_WRAP 0x2000u
 
-static const Cons32GfxMatrix turned = {0xC000, 0x5000, -0x5000, 0xC000};
-static const Cons32GfxMatrix shrunk = {0x28000, 0x4000, -0x4000, 0x28000};
+static const AevumGfxMatrix turned = {0xC000, 0x5000, -0x5000, 0xC000};
+static const AevumGfxMatrix shrunk = {0x28000, 0x4000, -0x4000, 0x28000};
 
 /* The raster, on both pages: the key colour with bars of other colours over it, which cover the
  * scene where they lie. */
@@ -120,7 +120,7 @@ static int32_t raster(void)
 
 static int32_t whole_screen(void)
 {
-    Cons32GfxComposition whole = {1, 0, 0, {0, 0, 640, 480}, KEY};
+    AevumGfxComposition whole = {1, 0, 0, {0, 0, 640, 480}, KEY};
 
     OK(gfx_scene_compose(&whole));
     return 0;
@@ -164,7 +164,7 @@ static int32_t odd_entries(uint32_t n)
 /* A buffered 640 session with both palettes set, the raster drawn and the stores filled. */
 static int32_t scene_session(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(identity_palette());
     for (uint32_t i = 0; i < 256u; i++) {
         OK(gfx_scene_palette_set(i, ((i * 0x070B0Du) ^ 0x503010u) & 0xFFFFFFu));

@@ -5,21 +5,21 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# cons32cc phase 2: an SSA optimiser between code generation and layout
+# aevumcc phase 2: an SSA optimiser between code generation and layout
 
 **Status:** design, awaiting the owner's approval. Branch `codegen-ssa`, cut from
 `codegen-reload-cse` (phase 1, [ADR 0035](../adr/0035-value-model.md)), which merges with it.
 
 ## Why
 
-The owner: "a compiler makes or breaks a system". CONS-32 is a stack machine whose hardware now
+The owner: "a compiler makes or breaks a system". ÆVUM is a stack machine whose hardware now
 gives cheap deep stack access (`PICK`/`PUT`/`XCH` in 1 clock to depth 62, [ADR 0033](../adr/0033-stack-exchange.md)),
-but `cons32cc` cannot use it well. It is a one-pass tree walker that writes stack code directly,
+but `aevumcc` cannot use it well. It is a one-pass tree walker that writes stack code directly,
 and every optimisation since has been a rewrite of that flat instruction list: the peephole pass,
 stack-resident locals ([ADR 0034](../adr/0034-stack-resident-locals.md)) and phase 1's value reuse.
 None of them has a control-flow graph, so knowledge stops at every label, and phase 1 gained only
 about 1 % (loads −0.3 to −1.0 % at run time) while costing stack depth and a 4 % regression on
-`cons32_puts`.
+`aevum_puts`.
 
 The owner asked for modern compiler techniques. The compiler should know what value is where,
 when it is valid and how best to use it, across branches and loops, and decide what lives in the
@@ -64,7 +64,7 @@ stack registers from liveness and cost instead of fixed rules.
   optimiser is many small files (`compiler/ssa_*.c`), split by responsibility.
 - Memory: each function's SSA lives in a per-function arena freed when the function is lowered
   (`Arena`: `arena_init`, `arena_alloc`, `arena_free`). Peak use must fit self-hosting.
-- Compile time is measured (host `cons32cc` on the kernel and ROBOLISP, and instructions
+- Compile time is measured (host `aevumcc` on the kernel and ROBOLISP, and instructions
   executed for one self-hosted compile of a sample file under the emulator) and reported. It is
   not a pass/fail gate.
 - `make test` before every commit, `make -k test-all` once before merge. `make test-selfhost` is
@@ -111,7 +111,7 @@ loop nesting from back edges. Deliverables at this step:
 - the graph, dominators and loops, tested on compiled shapes;
 - phase 1's reuse given real meets at joins (the intersection of predecessor states) and a depth
   charge near the 64-entry buffer, as an interim gain on the old path;
-- the `cons32_puts` (+4 %) and one-page hold save (+3.1 %) regressions explained and fixed or
+- the `aevum_puts` (+4 %) and one-page hold save (+3.1 %) regressions explained and fixed or
   recorded.
 
 ### Step 2: SSA round trip, no optimisation
@@ -185,7 +185,7 @@ When step 4 matches or beats the old path on every bench, the SSA path becomes t
 ### Debugging and tools
 
 The debugger's return-stack backtrace (ADR 0034) and symbols are unaffected. `-S` output still
-round-trips through `cons32-native`. A `--ssa-dump` option prints a function's SSA before and
+round-trips through `aevum-native`. A `--ssa-dump` option prints a function's SSA before and
 after optimisation, for tests and for the owner to inspect.
 
 ## Measurement at each step
@@ -223,7 +223,7 @@ owner's approval, after `make -k test-all` and, if the owner asks, `make test-se
   slots between values whose live ranges don't overlap. Raising the cap would need a new ADR.
 - **The depth charge** uses the function's static depth plus an assumed caller depth taken from
   measurement: the typical entry depth seen in `bench-stacks` and the REPL profile, one
-  constant recorded in the cost model. No interprocedural analysis. If `cons32_puts` turns out
+  constant recorded in the cost model. No interprocedural analysis. If `aevum_puts` turns out
   to be call-chain depth or fetch layout rather than reuse, step 1 records that, and it is
   fixed where it belongs.
 - **Step 2's bar is correctness**: all suites pass with every eligible function round-tripped.

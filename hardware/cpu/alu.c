@@ -6,7 +6,7 @@
 
 #include "components.h"
 
-DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, uint32_t position,
+DatapathResult aevum_alu(enum alu_operation operation, uint32_t l, uint32_t m, uint32_t position,
                           uint32_t width)
 {
     uint32_t value = 0;
@@ -19,13 +19,13 @@ DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, 
     case ALU_ADD:
         value = l + m;
         if (value < l) {
-            flags |= CONS32_CARRY;
+            flags |= AEVUM_CARRY;
         }
         break;
     case ALU_SUB:
         value = l - m;
         if (l >= m) {
-            flags |= CONS32_CARRY;
+            flags |= AEVUM_CARRY;
         }
         break;
     case ALU_AND: value = l & m; break;
@@ -60,11 +60,11 @@ DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, 
 
     if (value == 0) {
 
-        flags |= CONS32_ZERO;
+        flags |= AEVUM_ZERO;
 
     }
     if (value >> 31) {
-        flags |= CONS32_NEGATIVE;
+        flags |= AEVUM_NEGATIVE;
     }
     return (DatapathResult){value, flags};
 }

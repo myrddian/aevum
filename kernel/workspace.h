@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_WORKSPACE_H
-#define CONS32_KERNEL_WORKSPACE_H
+#ifndef AEVUM_KERNEL_WORKSPACE_H
+#define AEVUM_KERNEL_WORKSPACE_H
 
 #include "kernel.h"
 

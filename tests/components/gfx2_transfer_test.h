@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_TRANSFER_TEST_H
-#define CONS32_GFX2_TRANSFER_TEST_H
+#ifndef AEVUM_GFX2_TRANSFER_TEST_H
+#define AEVUM_GFX2_TRANSFER_TEST_H
 
 #include "gfx2_list_test.h"
 
@@ -77,7 +77,7 @@ static inline void put_transfer(uint8_t *state, const Transfer *transfer)
 /* The TRAM spaces of a minimum-size machine, which lie in this order below VRAM. */
 static inline uint8_t *gfx2_tram_input(uint8_t *state)
 {
-    return state + CONS32_DEVICE_V2_BASE_BYTES;
+    return state + AEVUM_DEVICE_V2_BASE_BYTES;
 }
 
 static inline uint8_t *gfx2_tram_map(uint8_t *state)

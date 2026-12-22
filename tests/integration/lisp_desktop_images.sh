@@ -40,7 +40,7 @@ microstore=$(od -An -v -tu1 -j 8 "$microcode" | awk '
         printf "C32N v7 boot, C32U v4: %d non-HALT microwords through 0x%03X, %d dispatch entries\n",
                count, last, entries
     }') || fail 'the native microstore image has the wrong size'
-build/cons32-microasm microcode/native/stack-v6.uasm > "$scratch/stack-v6.c32u"
+build/aevum-microasm microcode/native/stack-v6.uasm > "$scratch/stack-v6.c32u"
 cmp -s "$microcode" "$scratch/stack-v6.c32u" || fail 'the native microstore differs from the packed v7 build'
 printf '%s\n' "$microstore"
 

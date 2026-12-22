@@ -44,7 +44,7 @@
 # and stderr must equal the `// error:` lines exactly, in order, with nothing else. These lines
 # give the whole message, so file:line:col of each error is checked. A `// runtime: copy` line
 # makes the compiler find a copy of compiler/runtime outside any directory named runtime, through
-# CONS32_RUNTIME. A `// not: SUBSTRING` line names text stderr must not contain.
+# AEVUM_RUNTIME. A `// not: SUBSTRING` line names text stderr must not contain.
 #
 # sema/*.c and sema/*.HC must pass `CC --check -I compiler/runtime/include FILE` (parse and check
 # only) with exit status 0 and nothing on stderr.
@@ -168,7 +168,7 @@ run_message() {
     with_files "$1" > "$scratch/with"
     # shellcheck disable=SC2046
     (cd "$here/diagnostics/messages" &&
-        CONS32_RUNTIME=${runtime_dir:-${CONS32_RUNTIME:-}} \
+        AEVUM_RUNTIME=${runtime_dir:-${AEVUM_RUNTIME:-}} \
             "$cc" --compile-all -I "$include" "$name" $(sed "s|^$here/diagnostics/messages/||" "$scratch/with") \
             -o "$scratch/out.c32n") 2> "$scratch/err" || status=$?
     directives error "$1" > "$scratch/want"

@@ -5,10 +5,10 @@
  * redistribution.
  */
 
-#ifndef CONS32_SCENE2_INTERNAL_H
-#define CONS32_SCENE2_INTERNAL_H
+#ifndef AEVUM_SCENE2_INTERNAL_H
+#define AEVUM_SCENE2_INTERNAL_H
 
-#include <cons32_scene2.h>
+#include <aevum_scene2.h>
 
 #include "../libgfxcore/core_internal.h"
 #include "../libgfxcore/scene.h"
@@ -18,8 +18,8 @@
 #define SCENE_DRAWS 3u
 #define SCENE_TRY(call)                                                                            \
     do {                                                                                           \
-        Cons32DeviceStatus status_ = (call);                                                       \
-        if (status_ != CONS32_DEVICE_OK) {                                                         \
+        AevumDeviceStatus status_ = (call);                                                       \
+        if (status_ != AEVUM_DEVICE_OK) {                                                         \
             return status_;                                                                        \
         }                                                                                          \
     } while (0)
@@ -41,7 +41,7 @@ typedef struct {
 } SceneWorld;
 
 SceneWorld *scene_world(SceneId id);
-Cons32DeviceStatus scene_edit(SceneId id, SceneWorld **out);
+AevumDeviceStatus scene_edit(SceneId id, SceneWorld **out);
 bool scene_views(const SceneConfig *config);
 
 #endif

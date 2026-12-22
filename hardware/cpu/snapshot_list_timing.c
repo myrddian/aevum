@@ -20,7 +20,7 @@ static bool cooldown_valid(const ListEngine *engine, uint64_t now)
     /* A cancelled reservation keeps its cooldown. The latest possible admission
      * is sample WAIT with maximal forward distance and a zero accumulator. */
     const uint64_t increments = (uint64_t)(UINT32_MAX / 2) * SOUND_CLOCK_RATE;
-    const uint64_t max_delay = (increments + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE - 12;
+    const uint64_t max_delay = (increments + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE - 12;
     uint64_t future = engine->last_timed_edge - now;
     if (future != 0 && future <= UINT64_MAX / 2) {
         return future <= max_delay;
@@ -72,7 +72,7 @@ bool snapshot_list_timing_valid(const Cpu *cpu, bool graphics_v2)
 static bool parked_valid(const Cpu *cpu, const uint8_t *devices)
 {
     const ListRequest *request = &cpu->list_bus.request;
-    if (request->command == CONS32_BUS_IDLE || cpu->bus.command == CONS32_BUS_IDLE) {
+    if (request->command == AEVUM_BUS_IDLE || cpu->bus.command == AEVUM_BUS_IDLE) {
         return true;
     }
     uint32_t address = cpu->bus.address;
@@ -80,7 +80,7 @@ static bool parked_valid(const Cpu *cpu, const uint8_t *devices)
     bool timed = request->phase == LIST_PHASE_TIMED_MOVE;
     bool critical = request->phase == LIST_PHASE_PCM_READ && sound_pcm_occupancy(devices) < 64;
     return (timed || critical) && (address & 3u) == 0 &&
-           cpu->bus.waited >= (address >= CONS32_GFX_BASE ? 2u : 1u) &&
+           cpu->bus.waited >= (address >= AEVUM_GFX_BASE ? 2u : 1u) &&
            video_surface_resolve(devices, address, &offset) != VIDEO_SURFACE_NONE;
 }
 
@@ -99,7 +99,7 @@ static bool timed_sample_valid(const Cpu *cpu, const uint8_t *devices)
     }
     uint64_t increments = (uint64_t)distance * SOUND_CLOCK_RATE -
                           sound_read(devices, SOUND_ACCUMULATOR);
-    uint64_t remaining = (increments + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE;
+    uint64_t remaining = (increments + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE;
     return cpu->list.timed_edge + 12 - cpu->exec.clocks == remaining;
 }
 

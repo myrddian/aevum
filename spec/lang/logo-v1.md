@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Logo v1
+# ÆVUM Logo v1
 
 The [Logo workspace](../tools/logo-v1.md) runs the same interpreter at the
 prompt, in lessons and in the editor. This dialect implements the vocabulary

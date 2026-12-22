@@ -7,7 +7,7 @@
 package main
 
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 measure_workspaces :: proc(m: ^machine.Machine) {
 	cases := [?]struct {label, form, name, call, result: string, repeats: int} {

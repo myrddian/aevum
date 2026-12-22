@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdint.h>
 
@@ -109,7 +109,7 @@ static int32_t check_copies(const uint32_t *params)
     if (FileSize(path) != (int32_t)params[PTEST_FILE_SIZE]) {
         return 22;
     }
-    cons32_puts("protected: copy-in reached the console\n");
+    aevum_puts("protected: copy-in reached the console\n");
     return 0;
 }
 
@@ -156,7 +156,7 @@ static int32_t check_file_writes(void)
     }
     result = FileWrite(PTEST_SCRATCH, data, PTEST_FILE_BYTES - 40u);
     if (result == KERR_IO) {
-        cons32_puts("protected: the disk refuses writes, file writes skipped\n");
+        aevum_puts("protected: the disk refuses writes, file writes skipped\n");
         return 0;
     }
     if (result == 0) {
@@ -177,7 +177,7 @@ static int32_t check_file_writes(void)
         FileDelete(PTEST_RENAMED) != 0 || FileSize(PTEST_RENAMED) >= 0) {
         return 87;
     }
-    cons32_puts("protected: file writes checked\n");
+    aevum_puts("protected: file writes checked\n");
     return 0;
 }
 

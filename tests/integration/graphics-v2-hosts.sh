@@ -83,7 +83,7 @@ for bad in "--graphics v3" "--vram-mib 16" "--graphics emulator_1 --tram-map-kib
     # shellcheck disable=SC2086
     "$monitor" $bad --native "$fixture" > /dev/null 2> "$scratch/err" || status=$?
     test "$status" = 2
-    grep -q '^Usage: cons32-monitor' "$scratch/err"
+    grep -q '^Usage: aevum-monitor' "$scratch/err"
 done
 
 # MCP on a V2 machine. One run of the fixture (4 vertical blanks, 1,066,667 clocks), then the
@@ -143,7 +143,7 @@ mcp_refused() {
     # shellcheck disable=SC2086
     "$mcp" $1 < /dev/null > /dev/null 2> "$scratch/err" || status=$?
     test "$status" = 2
-    grep -q '^Usage: cons32-mcp' "$scratch/err"
+    grep -q '^Usage: aevum-mcp' "$scratch/err"
     grep -q -- "$2" "$scratch/err"
 }
 mcp_refused "--attach $scratch/sock --graphics v2" '--attach'
@@ -235,7 +235,7 @@ grep -q -- '--gfx-timeline-event' "$scratch/err"
 test ! -e "$scratch/e.csv"
 
 # desktop_v2_once: the desktop's headless export of a V2 machine equals the monitor's, byte for
-# byte, because both compose through cons32_video_compose.
+# byte, because both compose through aevum_video_compose.
 if [ -n "$desktop" ]; then
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --vblanks 4 \
         --frame "$scratch/d.ppm" "$fixture"
@@ -246,6 +246,6 @@ if [ -n "$desktop" ]; then
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" $bad --once "$fixture" > /dev/null \
             2> "$scratch/err" || status=$?
         test "$status" = 2
-        grep -q '^Usage: cons32-desktop' "$scratch/err"
+        grep -q '^Usage: aevum-desktop' "$scratch/err"
     done
 fi

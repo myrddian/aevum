@@ -5,11 +5,11 @@
  * redistribution.
  */
 
-#ifndef CONS32_LIBTEXT_INTERNAL_H
-#define CONS32_LIBTEXT_INTERNAL_H
+#ifndef AEVUM_LIBTEXT_INTERNAL_H
+#define AEVUM_LIBTEXT_INTERNAL_H
 
 #include "../libgfxcore/core_internal.h"
-#include <cons32_text.h>
+#include <aevum_text.h>
 
 #define TEXT_COLUMNS 128u
 #define TEXT_HEIGHT 16u
@@ -43,7 +43,7 @@ Font *text_find_font(TextFont id);
 Run *text_find_run(TextRun id);
 void text_invalidate(Font *font, bool reload);
 void text_clear_runs(void);
-Cons32DeviceStatus text_resident(Font *font);
+AevumDeviceStatus text_resident(Font *font);
 
 #endif
 

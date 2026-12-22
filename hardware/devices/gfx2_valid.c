@@ -37,7 +37,7 @@ static bool set_cost(const uint8_t *state, enum gfx2_role role, uint32_t *cost)
 static bool presentation_valid(const uint8_t *state, uint32_t frame)
 {
     const uint8_t *saved = gfx2_set_const(state, GFX2_PRESENTATION);
-    uint32_t end = CONS32_V2_LIST_BYTES + GFX2_PRESENTATION_BYTES;
+    uint32_t end = AEVUM_V2_LIST_BYTES + GFX2_PRESENTATION_BYTES;
     uint32_t cost;
     if (gfx2_word(state, GFX2_SCHEDULER_VERSION) != 1 || gfx2_word(state, GFX2_READY) > 1 ||
         gfx2_word(state, GFX2_START_PHASE) >= VIDEO_CLOCK_HZ) {
@@ -45,18 +45,18 @@ static bool presentation_valid(const uint8_t *state, uint32_t frame)
     }
     if (!gfx2_word(state, GFX2_READY)) {
         return !gfx2_word(state, GFX2_READY_COMMIT) && !gfx2_word(state, GFX2_WAIT_PAGE) &&
-               frame != GFX2_FRAME_COMPLETE && bytes_zero(saved, CONS32_V2_SET_BYTES);
+               frame != GFX2_FRAME_COMPLETE && bytes_zero(saved, AEVUM_V2_SET_BYTES);
     }
     const uint8_t *active = gfx2_set_const(state, GFX2_ACTIVE);
-    if (frame == GFX2_FRAME_IDLE || !bytes_zero(saved, CONS32_V2_LIST_BYTES) ||
-        !bytes_zero(saved + end, CONS32_V2_SET_BYTES - end) ||
+    if (frame == GFX2_FRAME_IDLE || !bytes_zero(saved, AEVUM_V2_LIST_BYTES) ||
+        !bytes_zero(saved + end, AEVUM_V2_SET_BYTES - end) ||
         !set_cost(state, GFX2_PRESENTATION, &cost)) {
         return false;
     }
     if (frame == GFX2_FRAME_COMPLETE) {
         return !gfx2_word(state, GFX2_WAIT_PAGE) &&
                gfx2_word(state, GFX2_READY_COMMIT) == gfx2_word(state, GFX2_FRAME_COMMIT) &&
-               memcmp(saved + CONS32_V2_LIST_BYTES, active + CONS32_V2_LIST_BYTES,
+               memcmp(saved + AEVUM_V2_LIST_BYTES, active + AEVUM_V2_LIST_BYTES,
                       GFX2_PRESENTATION_BYTES) == 0;
     }
     return gfx2_word(state, GFX2_WAIT_PAGE) == gfx2_page_wait(state, active);
@@ -158,7 +158,7 @@ static bool gfx2_word_reserved(uint32_t word)
 
 static bool retired_video_zero(const uint8_t *state)
 {
-    for (uint32_t word = 0; word < CONS32_VIDEO_WORDS; word++) {
+    for (uint32_t word = 0; word < AEVUM_VIDEO_WORDS; word++) {
         if (!video_word_kept(word) && video_read(state, (enum video_word)word) != 0) {
             return false;
         }
@@ -177,7 +177,7 @@ static bool retired_video_zero(const uint8_t *state)
  * (BLIT never rises in peripherals v14) and bits 31:11 of PENDING and ENABLE are zero. */
 bool gfx2_retired_zero(const uint8_t *state)
 {
-    if (!bytes_zero(state + GFX2_CACHE_BYTES, CONS32_FRAME_BYTES - GFX2_CACHE_BYTES) ||
+    if (!bytes_zero(state + GFX2_CACHE_BYTES, AEVUM_FRAME_BYTES - GFX2_CACHE_BYTES) ||
         !retired_video_zero(state)) {
         return false;
     }
@@ -186,7 +186,7 @@ bool gfx2_retired_zero(const uint8_t *state)
             return false;
         }
     }
-    for (uint32_t word = 0; word < CONS32_V2_GFX_WORDS; word++) {
+    for (uint32_t word = 0; word < AEVUM_V2_GFX_WORDS; word++) {
         if (gfx2_word_reserved(word) && gfx2_word(state, word) != 0) {
             return false;
         }
@@ -200,7 +200,7 @@ bool gfx2_retired_zero(const uint8_t *state)
  * under the V1 payload's rules. Every region word is valid state (format v15). */
 static bool kept_values_valid(const uint8_t *state)
 {
-    for (uint32_t word = 0; word < CONS32_VIDEO_WORDS; word++) {
+    for (uint32_t word = 0; word < AEVUM_VIDEO_WORDS; word++) {
         uint32_t value = video_read(state, (enum video_word)word);
         bool valid = word == VIDEO_RASTER ? video_raster_valid(state, value)
                                           : video_word_valid((enum video_word)word, value);
@@ -234,7 +234,7 @@ static uint32_t gfx2_word_limit(uint32_t word)
 
 static bool gfx2_words_in_range(const uint8_t *state)
 {
-    for (uint32_t word = 0; word < CONS32_V2_GFX_WORDS; word++) {
+    for (uint32_t word = 0; word < AEVUM_V2_GFX_WORDS; word++) {
         if (gfx2_word(state, word) > gfx2_word_limit(word)) {
             return false;
         }

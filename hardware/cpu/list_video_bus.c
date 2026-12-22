@@ -20,8 +20,8 @@ enum {
 
 static bool glyph_storage(uint32_t address)
 {
-    return address - CONS32_GLYPH_MAP_BASE < CONS32_GLYPH_MAP_BYTES ||
-           address - CONS32_GLYPH_RAM_BASE < CONS32_GLYPH_RAM_BYTES;
+    return address - AEVUM_GLYPH_MAP_BASE < AEVUM_GLYPH_MAP_BYTES ||
+           address - AEVUM_GLYPH_RAM_BASE < AEVUM_GLYPH_RAM_BYTES;
 }
 
 static uint32_t surface_bit(uint32_t surface)
@@ -108,7 +108,7 @@ static uint64_t glyph_access(ListEngine *engine, const uint8_t *state, uint32_t 
 
 static bool copper_selected(const uint8_t *state, uint32_t address)
 {
-    uint32_t slot = (address - CONS32_COPPER_BANK_BASE) / CONS32_COPPER_BANK_BYTES;
+    uint32_t slot = (address - AEVUM_COPPER_BANK_BASE) / AEVUM_COPPER_BANK_BYTES;
     uint32_t select = 1u | ((slot & 1u) << 1);
     enum video_extension_word pending =
         slot < 2 ? VIDEO_SCENE_COPPER_SELECT : VIDEO_DISPLAY_COPPER_SELECT;
@@ -153,9 +153,9 @@ static bool draw_register_locked(const uint8_t *state, uint32_t reg, uint32_t va
 
 static bool glyph_configuration(uint32_t address, uint32_t value)
 {
-    return (address == CONS32_VIDEO_BASE + GLYPH_CONTROL_REG && video_glyph_control_valid(value) &&
+    return (address == AEVUM_VIDEO_BASE + GLYPH_CONTROL_REG && video_glyph_control_valid(value) &&
             (value & 1u)) ||
-           (address == CONS32_VIDEO_BASE + VIDEO_DISPLAY_COPPER_REG && value <= 3 && (value & 1u));
+           (address == AEVUM_VIDEO_BASE + VIDEO_DISPLAY_COPPER_REG && value <= 3 && (value & 1u));
 }
 
 /* The guards both machines share: glyph configuration, Display Copper bank locks and the glyph
@@ -165,11 +165,11 @@ static uint64_t shared_list_access(ListEngine *engine, const uint8_t *state,
                                    const ListRequest *request)
 {
     uint32_t address = request->address;
-    if (request->command == CONS32_BUS_WRITE && glyph_configuration(address, request->data) &&
+    if (request->command == AEVUM_BUS_WRITE && glyph_configuration(address, request->data) &&
         list_video_glyph_claimed(engine)) {
         return BUS_REFUSAL(BUSY);
     }
-    if (address - CONS32_COPPER_BANK_BASE < 4 * CONS32_COPPER_BANK_BYTES &&
+    if (address - AEVUM_COPPER_BANK_BASE < 4 * AEVUM_COPPER_BANK_BYTES &&
         copper_selected(state, address)) {
         return BUS_REFUSAL(LOCKED);
     }
@@ -179,8 +179,8 @@ static uint64_t shared_list_access(ListEngine *engine, const uint8_t *state,
 uint64_t list_video_bus_list(ListEngine *engine, uint8_t *state, const ListRequest *request)
 {
     uint32_t address = request->address;
-    uint32_t reg = address - CONS32_VIDEO_BASE;
-    bool write = request->command == CONS32_BUS_WRITE;
+    uint32_t reg = address - AEVUM_VIDEO_BASE;
+    bool write = request->command == AEVUM_BUS_WRITE;
     ListChannel *channel = &engine->channels[request->channel];
     if ((channel->config.authority & LIST_GRAPHICS) == 0) {
         return 0;
@@ -208,8 +208,8 @@ uint64_t list_video_bus_list(ListEngine *engine, uint8_t *state, const ListReque
     if (shared != 0 || glyph_storage(address)) {
         return shared;
     }
-    if (address - CONS32_MMIO_BASE < CONS32_FRAME_BYTES ||
-        address - CONS32_GFX_BASE < CONS32_HIRES_BYTES) {
+    if (address - AEVUM_MMIO_BASE < AEVUM_FRAME_BYTES ||
+        address - AEVUM_GFX_BASE < AEVUM_HIRES_BYTES) {
         uint32_t offset;
         return draw_access(engine, state, request->channel,
                            video_surface_resolve(state, address, &offset));
@@ -223,7 +223,7 @@ uint64_t list_video_bus_cpu(ListEngine *engine, uint8_t *state, uint32_t address
     if ((address & 3u) || lanes == 0 || lanes > 15) {
         return 0;
     }
-    if (address >= CONS32_GFX_BASE && address < CONS32_GFX_END) {
+    if (address >= AEVUM_GFX_BASE && address < AEVUM_GFX_END) {
         return video_stage_blocks_write(state, address) ||
                        (!graphics_is_v2(state) && video_list_queue_blocks_write(state, address))
                    ? BUS_REFUSAL(BUSY)
@@ -232,7 +232,7 @@ uint64_t list_video_bus_cpu(ListEngine *engine, uint8_t *state, uint32_t address
     if (lanes != 15) {
         return 0;
     }
-    uint32_t reg = address - CONS32_VIDEO_BASE;
+    uint32_t reg = address - AEVUM_VIDEO_BASE;
     if (reg >= 0x300) {
         return 0;
     }

@@ -12,20 +12,20 @@
 void pp_begin(PPProgram *p)
 {
     p->pairs = 0;
-    p->status = CONS32_DEVICE_OK;
+    p->status = AEVUM_DEVICE_OK;
 }
 
 void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu)
 {
-    if (p->status != CONS32_DEVICE_OK) {
+    if (p->status != AEVUM_DEVICE_OK) {
         return;
     }
     if (p->pairs >= 256) {
-        p->status = CONS32_DEVICE_NO_SPACE;
+        p->status = AEVUM_DEVICE_NO_SPACE;
         return;
     }
     if (!pp_pair_valid(fetch, alu)) {
-        p->status = CONS32_DEVICE_INVALID;
+        p->status = AEVUM_DEVICE_INVALID;
         return;
     }
     p->words[p->pairs * 2] = fetch;
@@ -33,10 +33,10 @@ void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu)
     p->pairs++;
 }
 
-Cons32DeviceStatus pp_end(PPProgram *p)
+AevumDeviceStatus pp_end(PPProgram *p)
 {
-    if (p->status == CONS32_DEVICE_OK && !pp_length(p->words, p->pairs)) {
-        p->status = CONS32_DEVICE_INVALID;
+    if (p->status == AEVUM_DEVICE_OK && !pp_length(p->words, p->pairs)) {
+        p->status = AEVUM_DEVICE_INVALID;
     }
     return p->status;
 }

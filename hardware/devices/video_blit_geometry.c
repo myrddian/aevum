@@ -16,10 +16,10 @@ typedef struct {
 uint32_t video_blit_raster_width(enum video_surface surface)
 {
     if (surface >= VIDEO_SURFACE_640_DIRECT && surface <= VIDEO_SURFACE_640_PAGE1) {
-        return CONS32_SCREEN_WIDTH;
+        return AEVUM_SCREEN_WIDTH;
     }
     if (surface >= VIDEO_SURFACE_1024_DIRECT && surface <= VIDEO_SURFACE_1024_PAGE1) {
-        return CONS32_HIRES_WIDTH;
+        return AEVUM_HIRES_WIDTH;
     }
     return 0;
 }
@@ -32,7 +32,7 @@ static uint64_t rectangle_end(VideoBlitOperand operand, uint32_t width, uint32_t
 
 bool video_blit_operand_fits(VideoBlitOperand operand, uint32_t width, uint32_t height)
 {
-    if (!width || width > CONS32_HIRES_WIDTH || !height || height > CONS32_HIRES_HEIGHT ||
+    if (!width || width > AEVUM_HIRES_WIDTH || !height || height > AEVUM_HIRES_HEIGHT ||
         operand.stride < width) {
         return false;
     }
@@ -122,7 +122,7 @@ static bool destination_sealed(const uint8_t *state, enum video_surface surface)
     if (width == 0) {
         return false;
     }
-    return (pending & (1u << (width == CONS32_HIRES_WIDTH))) != 0;
+    return (pending & (1u << (width == AEVUM_HIRES_WIDTH))) != 0;
 }
 
 /* Expand's retained source starts at the byte holding the first retained column. The bits that
@@ -202,7 +202,7 @@ enum video_blit_result video_blit_resolve(const uint8_t *state, VideoBlit *blit)
     uint32_t width = size & 0xffff;
     uint32_t height = size >> 16;
     uint32_t source_width = expand ? (width + 7) / 8 : width;
-    if (!width || width > CONS32_HIRES_WIDTH || !height || height > CONS32_HIRES_HEIGHT ||
+    if (!width || width > AEVUM_HIRES_WIDTH || !height || height > AEVUM_HIRES_HEIGHT ||
         (copy && !input_format_valid(source, source_width)) ||
         !input_format_valid(destination, width)) {
         return VIDEO_BLIT_INVALID_GEOMETRY;

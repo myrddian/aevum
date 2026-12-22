@@ -19,7 +19,7 @@ module split_test (
 	output wire launch, short_done, mul_done, div_done,
 	output wire [5:0] launch_dst
 );
-	cons32_split_exec dut (.live(7'd0),.tos(32'd0),.nos(32'd0),.*);
+	aevum_split_exec dut (.live(7'd0),.tos(32'd0),.nos(32'd0),.*);
 	assign launch=dut.launch;
 	assign launch_dst=dut.d.dst;
 	assign short_done=launch && !dut.divop && !dut.mul;

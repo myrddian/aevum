@@ -12,7 +12,7 @@
 
 uint32_t residency_tiles[8u * 4u];
 
-int32_t residency_shown(Cons32GfxFrame *frame)
+int32_t residency_shown(AevumGfxFrame *frame)
 {
     uint32_t fence = 0;
 
@@ -26,7 +26,7 @@ int32_t residency_shown(Cons32GfxFrame *frame)
 /* A layer on a tile block, with a map of 32 x 32 entries, or disabled. */
 int32_t residency_ground(uint32_t layer, uint32_t block, uint32_t enabled)
 {
-    Cons32GfxBackground ground = {CONS32_BG_CTRL(enabled, 1u + layer, 0, 0, block, 0, 0), 0, 0,
+    AevumGfxBackground ground = {AEVUM_BG_CTRL(enabled, 1u + layer, 0, 0, block, 0, 0), 0, 0,
                                   {65536, 0, 0, 65536}, 0, 0};
 
     OK(gfx_scene_background(layer, &ground));
@@ -36,14 +36,14 @@ int32_t residency_ground(uint32_t layer, uint32_t block, uint32_t enabled)
 /* Sprite `index`, of `width` by `height` tiles from `tile`. */
 int32_t residency_sprite(uint32_t index, uint32_t tile, uint32_t width, uint32_t height)
 {
-    Cons32GfxSprite sprite = {4 * (int32_t)index, 20, 0, 0, tile, width, height,
-                              CONS32_GFX_SPRITE_ENABLE, 0, 1, {65536, 0, 0, 65536}, {0, 0, 0, 0}};
+    AevumGfxSprite sprite = {4 * (int32_t)index, 20, 0, 0, tile, width, height,
+                              AEVUM_GFX_SPRITE_ENABLE, 0, 1, {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_scene_sprite(index, &sprite));
     return 0;
 }
 
-static int32_t block_shown(uint32_t block, Cons32GfxFrame *frame)
+static int32_t block_shown(uint32_t block, AevumGfxFrame *frame)
 {
     PART(residency_ground(0, block, 1));
     PART(residency_shown(frame));
@@ -57,7 +57,7 @@ static int32_t block_shown(uint32_t block, Cons32GfxFrame *frame)
  * itself needs. */
 static int32_t lru_order(void)
 {
-    Cons32GfxFrame first, other, kept, third, again, evicted;
+    AevumGfxFrame first, other, kept, third, again, evicted;
 
     PART(block_shown(0, &first));
     uint32_t first_hints = scene_hint_bytes();
@@ -87,7 +87,7 @@ static int32_t lru_order(void)
  * TRAM is laid out anew. */
 static int32_t laid_out_anew(void)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(residency_shown(&frame));
     PART(residency_ground(0, 0, 0));
@@ -124,9 +124,9 @@ static int32_t thirty_runs(void)
  * is busy, and the submit after that frame's publication commits the scene. */
 static int32_t load_only_frames(void)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     uint32_t fence = 0, started = *FRAME_STARTED, seq = *COMMIT_SEQ;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     PART(thirty_runs());
     PART(residency_shown(&frame));
@@ -138,14 +138,14 @@ static int32_t load_only_frames(void)
     __builtin_di();
     status = gfx_scene_submit(&fence);
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 4u);
-    for (uint32_t i = 0; i < 600u && status == CONS32_DEVICE_BUSY; i++) {
+    CHECK(status == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 4u);
+    for (uint32_t i = 0; i < 600u && status == AEVUM_DEVICE_BUSY; i++) {
         WaitFrame();
         __builtin_di();
         status = gfx_scene_submit(&fence);
         __builtin_ei();
     }
-    CHECK(status == CONS32_DEVICE_OK && *COMMIT_SEQ == seq + 5u);
+    CHECK(status == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq + 5u);
     OK(gfx_scene_wait(fence));
     CHECK(*FRAME_STARTED == started + 5u);
     OK(gfx_sprites_disable(0, 128));
@@ -158,18 +158,18 @@ int32_t main(void)
     static int32_t (*const tests[6])(void) = {lru_order,        residency_streamed,
                                               laid_out_anew,    load_only_frames,
                                               residency_caps,   residency_refusals};
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
     int32_t result = 1;
     uint32_t test = 0;
 
-    if (gfx_open(CONS32_GFX_BUFFERED_640, 0) == CONS32_DEVICE_OK &&
-        gfx_caps(&caps) == CONS32_DEVICE_OK && caps.tram_input == 65536u &&
-        caps.tram_map == 16384u && gfx_scene_size(320, 240, 7) == CONS32_DEVICE_OK) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0) == AEVUM_DEVICE_OK &&
+        gfx_caps(&caps) == AEVUM_DEVICE_OK && caps.tram_input == 65536u &&
+        caps.tram_map == 16384u && gfx_scene_size(320, 240, 7) == AEVUM_DEVICE_OK) {
         result = 0;
         for (; result == 0 && test < 6u; test++) {
             result = tests[test]();
         }
-        if (result == 0 && gfx_close() != CONS32_DEVICE_OK) {
+        if (result == 0 && gfx_close() != AEVUM_DEVICE_OK) {
             result = __LINE__;
         }
     }

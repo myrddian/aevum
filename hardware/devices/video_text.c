@@ -12,21 +12,21 @@
 
 static void put_pixel(uint8_t *rgb, uint32_t x, uint32_t y, const uint8_t *entry)
 {
-    video_store_rgb(rgb + 3 * (CONS32_SCREEN_WIDTH * y + x), entry);
+    video_store_rgb(rgb + 3 * (AEVUM_SCREEN_WIDTH * y + x), entry);
 }
 
 static const uint8_t *text_cell(const uint8_t *state, uint32_t x, uint32_t y)
 {
-    return state + CONS32_TEXT_OFFSET + 2 * (CONS32_TEXT_COLUMNS * y + x);
+    return state + AEVUM_TEXT_OFFSET + 2 * (AEVUM_TEXT_COLUMNS * y + x);
 }
 
 static void draw_cell(const uint8_t *state, uint8_t *rgb, uint32_t x, uint32_t y, bool opaque)
 {
     const uint8_t *cell = text_cell(state, x, y);
-    const uint8_t *palette = state + CONS32_PALETTE_OFFSET;
+    const uint8_t *palette = state + AEVUM_PALETTE_OFFSET;
     const uint8_t *foreground = palette + 4 * (cell[1] & 15);
     const uint8_t *background = palette + 4 * (cell[1] >> 4);
-    const uint8_t *glyph = state + CONS32_FONT_OFFSET + GLYPH_HEIGHT * cell[0];
+    const uint8_t *glyph = state + AEVUM_FONT_OFFSET + GLYPH_HEIGHT * cell[0];
 
     if (graphics_is_compact(state)) {
         static const uint8_t white[4] = {255, 255, 255, 0};
@@ -54,14 +54,14 @@ static void draw_cursor(const uint8_t *state, uint8_t *rgb)
     uint32_t y = (position >> 8) & 0xff;
 
     /* A visible blinking cursor is always shown in an exported frame. */
-    if ((style & 1) == 0 || x >= CONS32_TEXT_COLUMNS || y >= CONS32_TEXT_ROWS) {
+    if ((style & 1) == 0 || x >= AEVUM_TEXT_COLUMNS || y >= AEVUM_TEXT_ROWS) {
         return;
     }
 
     uint32_t first = (style >> 8) & 15;
     uint32_t last = (style >> 12) & 15;
     const uint8_t *cell = text_cell(state, x, y);
-    const uint8_t *color = state + CONS32_PALETTE_OFFSET + 4 * (cell[1] & 15);
+    const uint8_t *color = state + AEVUM_PALETTE_OFFSET + 4 * (cell[1] & 15);
     for (uint32_t row = first; row <= last; row++) {
         for (uint32_t column = 0; column < GLYPH_WIDTH; column++) {
             put_pixel(rgb, GLYPH_WIDTH * x + column, GLYPH_HEIGHT * y + row, color);
@@ -71,8 +71,8 @@ static void draw_cursor(const uint8_t *state, uint8_t *rgb)
 
 void video_draw_text(const uint8_t *state, uint8_t *rgb, bool opaque)
 {
-    for (uint32_t y = 0; y < CONS32_TEXT_ROWS; y++) {
-        for (uint32_t x = 0; x < CONS32_TEXT_COLUMNS; x++) {
+    for (uint32_t y = 0; y < AEVUM_TEXT_ROWS; y++) {
+        for (uint32_t x = 0; x < AEVUM_TEXT_COLUMNS; x++) {
             draw_cell(state, rgb, x, y, opaque);
         }
     }

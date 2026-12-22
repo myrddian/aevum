@@ -159,12 +159,12 @@ def machine(modules, types, ram_bits):
     import csv
     from ports import width
 
-    module = modules["cons32_machine"]
+    module = modules["aevum_machine"]
     board = Wiring(module)
     names = dict(CPU="soc", CSC="csc", GFX="gfx", SND="sound", SYS="devices", DISK="storage")
     slots = ("GFX", "SND", "DISK", "SYS")
     instances = {i.get("name"): i for i in module.iter("instance")}
-    seq = list(i for i in modules["cons32_csc"].iter("instance") if i.get("name") == "sequencer")
+    seq = list(i for i in modules["aevum_csc"].iter("instance") if i.get("name") == "sequencer")
     if len(seq) != 2:
         raise ValueError("expected two internal list engines")
     contract = Path(__file__).resolve().parents[2] / "mister/csc-ports.csv"
@@ -221,7 +221,7 @@ def machine(modules, types, ram_bits):
     board.register("allow_file", "cold csc.sup_quiesced " + stop)
     board.register("loader_reset", "cold @loader_reset")
     for reg in ("cpu_rdata", "cpu_fault", "cpu_reason", "mmio_addr", "mmio_write", "mmio_lanes", "mmio_wdata", "select"):
-        writes = [n.tag for n in modules["cons32_csc"].iter() if n.tag in ("assign", "assigndly", "contassign") and reg in refs(n[1])]
+        writes = [n.tag for n in modules["aevum_csc"].iter() if n.tag in ("assign", "assigndly", "contassign") and reg in refs(n[1])]
         if set(writes) != {"assigndly"}:
             raise ValueError(f"unregistered bus field {reg}: {writes}")
 
@@ -298,7 +298,7 @@ def graphics(modules):
     check("palette commit isolation", logic.sources(["palette_commit"]) & {
         "reset", "upload_rev", "editing_rev_ready", "dispatch_rev", "validation_fwd", "download_busy"
     }, set())
-    wrapper = Wiring(modules["cons32_video_port"])
+    wrapper = Wiring(modules["aevum_video_port"])
     check("graphics timebase", wrapper.sources(["timebase_fwd"]), {"@cpu_sample", "@marker", "@refresh"})
     for signal in ("tick", "drop", "submit"):
         sources = logic.sources([signal])
@@ -313,10 +313,10 @@ if __name__ == "__main__":
     types = {i.get("id"): i for i in net.find("typetable")}
     types.update({i.get("name"): i for i in net.findall("module")})
     machine(modules, types, int(sys.argv[2]) if len(sys.argv) > 2 else 25)
-    csc_arbitration(modules["cons32_csc"])
+    csc_arbitration(modules["aevum_csc"])
     print("PASS registered CSC priority and isolated memory service")
-    cache_response(modules["cons32_cpu"], modules["cons32_data_path"])
-    execution_ports(modules["cons32_cpu"])
+    cache_response(modules["aevum_cpu"], modules["aevum_data_path"])
+    execution_ports(modules["aevum_cpu"])
     print("PASS CPU ALU, MULT and register-file port wiring")
     graphics(modules)
     print("PASS device bus sources, registered graphics handoff and both DMA port contracts")

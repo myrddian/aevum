@@ -152,7 +152,7 @@ The MiSTer compact RTL contract is what guests see as V2, and hosts default to `
 One indexed raster, 640 × 480 or 1024 × 768, feeds the scaler. A display Copper list, double-banked and latched at blank, changes palette entries per raster row. Copper moves to anything other than the palette are refused. A drawn raster is published by a flip at blank. The raster may instead be [true colour](#true-colour-raster-owner).
 
 ### True-colour raster (owner)
-RASTER bits 2–1 select the format: 0 is the indexed raster, 1 is XRGB8888, and 2 and 3 are reserved. Capability bit 5 of `F005C370` advertises it. A true-colour page holds little-endian `0x00RRGGBB` words and reserves 3 MiB in either resolution. The MiSTer scaler reads the front page from VRAM itself, so scanout composes nothing, and the palette, Copper and blitter take no part. The pixel processor draws the back page as numerical word bands through the existing band store, and publication keeps the raster pair and the flip at blank. LIBG2 opens such a session with `CONS32_G2_TRUECOLOUR`. A desktop wants more than 256 colours, and a VRAM page needs no new write path: buffers in the framebuffer windows would have touched the command processor, blitter, fabric, bridge and scanout. The refit cost was within placement noise. The 8-bit mode is unchanged. RGB565 and the desktop's move to true colour are deferred. See [pp-compute](../spec/graphics/pp-compute.md#true-colour-raster).
+RASTER bits 2–1 select the format: 0 is the indexed raster, 1 is XRGB8888, and 2 and 3 are reserved. Capability bit 5 of `F005C370` advertises it. A true-colour page holds little-endian `0x00RRGGBB` words and reserves 3 MiB in either resolution. The MiSTer scaler reads the front page from VRAM itself, so scanout composes nothing, and the palette, Copper and blitter take no part. The pixel processor draws the back page as numerical word bands through the existing band store, and publication keeps the raster pair and the flip at blank. LIBG2 opens such a session with `AEVUM_G2_TRUECOLOUR`. A desktop wants more than 256 colours, and a VRAM page needs no new write path: buffers in the framebuffer windows would have touched the command processor, blitter, fabric, bridge and scanout. The refit cost was within placement noise. The 8-bit mode is unchanged. RGB565 and the desktop's move to true colour are deferred. See [pp-compute](../spec/graphics/pp-compute.md#true-colour-raster).
 
 ### Free-running command lists
 Software decides how much work a frame holds, and nothing promises that it fits one blank. The renderer switches lists on COMPLETE and the display flips the finished picture at blank, so a partial frame is never shown. On the board, lists are checked as they execute rather than preflighted (see [Graphics checks live in software](#graphics-checks-live-in-software-owner)). V1's throughput guarantee was traded for flexibility, and the FPGA needs no cost-prediction circuit. See [command-list-v1](../spec/graphics/command-list-v1.md).
@@ -212,7 +212,7 @@ The adapter runs one command at a time, asynchronously. A command reserves the 5
 ## Kernel
 
 ### Kernel in C, user environment above it
-The kernel is C compiled by `cons32cc`, and it reaches machine operations through `__builtin_…` and `__interrupt` builtins so C mode stays standard. The shell and the programs above it are HolyC32, C and Lisp.
+The kernel is C compiled by `aevumcc`, and it reaches machine operations through `__builtin_…` and `__interrupt` builtins so C mode stays standard. The shell and the programs above it are HolyC32, C and Lisp.
 
 ### Programs are ELF objects linked by the kernel
 Programs are ELF32 relocatable objects (`e_machine` 0xC032) with one absolute-word relocation type. The kernel is the only runtime linker and resolves imports to shims, which are JMP stubs at `00002000 + 8i`, so kernel functions can move. The cost is one JMP per call. A protected program cannot use the shims. Its stubs push the service number and execute `SYSCALL`, and service *n* is the export at shim index *n*, so there is one numbering. See [elf-v1](../spec/abi/elf-v1.md) and [kernel-v16](../spec/abi/kernel-v16.md#system-calls).
@@ -255,16 +255,16 @@ LIBKIT records each drawing step as a list of commands (fill, copy, pixels, keye
 ## Compiler
 
 ### One compiler for C and HolyC32
-`cons32cc` compiles a freestanding C99 subset by default (no floating point, no 64-bit integers, no VLAs) and HolyC32 for `.HC` files. It is written in the same subset, reaches the host only through `sys.h`, allocates from arenas and compiles itself. One compiler serves the host cross build and the native build.
+`aevumcc` compiles a freestanding C99 subset by default (no floating point, no 64-bit integers, no VLAs) and HolyC32 for `.HC` files. It is written in the same subset, reaches the host only through `sys.h`, allocates from arenas and compiles itself. One compiler serves the host cross build and the native build.
 
 ### One object per file, with `ld` and `make` on the machine
-`cons32cc FILE` writes one ELF object, and whole-program builds sit behind `--compile-all`. `ld` and `make` are written in the compiler's subset and run on host and machine, and `make` compares disk change stamps. Whole-program self-compiles had peaked at about 78 MB, against 3 MB or less per file. See [make-v1](../spec/tools/make-v1.md).
+`aevumcc FILE` writes one ELF object, and whole-program builds sit behind `--compile-all`. `ld` and `make` are written in the compiler's subset and run on host and machine, and `make` compares disk change stamps. Whole-program self-compiles had peaked at about 78 MB, against 3 MB or less per file. See [make-v1](../spec/tools/make-v1.md).
 
 ### Values are tracked by default (owner)
 The compiler tracks the values it loads and computes, and reuses them for every object that is not tagged. `volatile` and `__shared` objects are read fresh at every use, and `__device` objects are never merged, dropped or reordered. Each value belongs to one storage class, which decides when a held copy dies. `--no-load-reuse` turns reuse off for comparisons.
 
 ### SSA by default
-Eligible functions are lifted to SSA, then SCCP, GVN with store forwarding, LICM and DCE run on them. Values are allocated to operand registers, temporaries, rematerialisation or frame slots, weighted by loop depth. A per-function guard can choose frame-based code when that is cheaper, and a failed lift falls back to the original body. `--no-ssa` or `make CONS32CC_SSA=0` selects the frame-based backend, and inlining is opt-in (`--auto-inline`). SSA measured 1.70% fewer clocks and far fewer spills.
+Eligible functions are lifted to SSA, then SCCP, GVN with store forwarding, LICM and DCE run on them. Values are allocated to operand registers, temporaries, rematerialisation or frame slots, weighted by loop depth. A per-function guard can choose frame-based code when that is cheaper, and a failed lift falls back to the original body. `--no-ssa` or `make AEVUMCC_SSA=0` selects the frame-based backend, and inlining is opt-in (`--auto-inline`). SSA measured 1.70% fewer clocks and far fewer spills.
 
 ### Memory traffic costs for v7
 Loads and stores, frame accesses included, cost 20 in the selection weights, and local allocators are capped at 32 positions. SSA is tried on ordinary calls and refused with `step4 boundary` where it would break v7 isolation. These weights guide code selection only. Under v7 a callee sees only its arguments and spills are explicit, so memory traffic costs more than the earlier models assumed.
@@ -275,7 +275,7 @@ A pass after the peephole pass moves up to 12 qualifying 4-byte locals, those wh
 ## Lisp
 
 ### The Lisp world
-A C core built by `cons32cc` interprets the Lisp compiler seed once, and the compiler then rebuilds itself natively. Each kernel task runs one world, with logical processes, a precise, non-moving, incremental collector, conditions and restarts that act before hardware faults, and a relocatable band that boots without recompiling. The text REPL, the debugger and MCP all drive the same world. A person or agent can redefine a function in a live session, and errors land in a debugger instead of killing the task. See [band-v1](../spec/lisp/band-v1.md).
+A C core built by `aevumcc` interprets the Lisp compiler seed once, and the compiler then rebuilds itself natively. Each kernel task runs one world, with logical processes, a precise, non-moving, incremental collector, conditions and restarts that act before hardware faults, and a relocatable band that boots without recompiling. The text REPL, the debugger and MCP all drive the same world. A person or agent can redefine a function in a live session, and errors land in a debugger instead of killing the task. See [band-v1](../spec/lisp/band-v1.md).
 
 ### Device access from Lisp
 Lisp links the device libraries through one typed signature table. It converts fixnums and 16.16 values within checked ranges, turns recoverable errors into conditions, and fits long waits into the Lisp scheduler. A band keeps a resource's description, not a live handle. See [lisp-devices-v1](../spec/abi/lisp-devices-v1.md).

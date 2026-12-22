@@ -165,9 +165,9 @@ def term_shell(t, before):
     t.wait(lambda: t.lines(console), "SHELL's prompt in TERM's console")
     # The console starts at the tile's size, so SHELL's banner is on its first row.
     assert t.size(console) == cells(WIDTH, HEIGHT), t.size(console)
-    assert t.m.tool("console_cells", id=console)["lines"][0].startswith("CONS-32 shell"), t.lines(console)
+    assert t.m.tool("console_cells", id=console)["lines"][0].startswith("AEVUM shell"), t.lines(console)
     t.type("ver\n")
-    t.wait(lambda: any(line.startswith("CONS-32 shell") for line in t.lines(console)), "ver's output in TERM")
+    t.wait(lambda: any(line.startswith("AEVUM shell") for line in t.lines(console)), "ver's output in TERM")
     t.step(2)
     _, pane, _ = friendly()
     body = t.region(LEFT, BODY_TOP, WIDTH, HEIGHT)
@@ -459,10 +459,10 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
         shutil.copyfile("build/gui-v2.img", disk)
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-colours", "/BIN/COLOURS"], check=True)
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-lines", "/BIN/NUMBERS"], check=True)
-        subprocess.run(["build/cons32-disk", disk, "put", "build/term-input", "/BIN/KEYS"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-colours", "/BIN/COLOURS"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-lines", "/BIN/NUMBERS"], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", "build/term-input", "/BIN/KEYS"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Term(m)
             t.step(8)
             before = t.names()

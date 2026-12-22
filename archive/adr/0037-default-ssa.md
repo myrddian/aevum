@@ -5,14 +5,14 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# ADR 0037 — Use SSA by default in cons32cc
+# ADR 0037 — Use SSA by default in aevumcc
 
 **Status** Accepted, 2026-12-01.
 
 ## Decision
 
 Host and guest C and HolyC32 builds use SSA by default for native images and ELF objects.
-Use `--no-ssa` for one translation or `make CONS32CC_SSA=0` to select the frame-based
+Use `--no-ssa` for one translation or `make AEVUMCC_SSA=0` to select the frame-based
 backend throughout a system build, including the installed guest compiler. An explicit
 `--ssa` selects SSA in either build. The SSA backend may choose frame-based code for
 individual functions under its existing eligibility and cost rules. Automatic inlining

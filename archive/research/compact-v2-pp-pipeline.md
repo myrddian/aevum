@@ -36,7 +36,7 @@ oldest instruction. No new device connections or external pins are needed.
 
 ## Implementation
 
-The [PP](../../fpga/graphic/compact/cons32_pp.sv) advances the instruction
+The [PP](../../fpga/graphic/compact/aevum_pp.sv) advances the instruction
 address on transfer into execution. The address stage has its own PC,
 coordinates and active mask. The execution stage latches the ALU slot,
 destination register, byte format, end marker and coordinates. The sampler

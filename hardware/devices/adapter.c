@@ -14,10 +14,10 @@
 uint32_t adapter_offset(const uint8_t *state)
 {
     if (graphics_is_v2(state)) {
-        uint32_t pcm = graphics_is_compact(state) ? CONS32_COMPACT_PCM_BYTES : 0;
+        uint32_t pcm = graphics_is_compact(state) ? AEVUM_COMPACT_PCM_BYTES : 0;
         return gfx2_offset_vram(state) + reg_read(state, VRAM_BYTES) + pcm;
     }
-    return CONS32_ADAPTER_OFFSET;
+    return AEVUM_ADAPTER_OFFSET;
 }
 
 uint32_t adapter_read(const uint8_t *state, uint32_t word)
@@ -46,7 +46,7 @@ static uint64_t start(uint8_t *state)
     adapter_write(state, ADAPTER_RESIDUE, 0);
     adapter_write(state, ADAPTER_PHASE, PHASE_COMMAND);
     reg_write(state, ADAPTER_WAIT, 2);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static uint64_t issue(uint8_t *state, uint32_t data)
@@ -65,12 +65,12 @@ static uint64_t issue(uint8_t *state, uint32_t data)
     if (data == ISSUE_RELEASE) {
         adapter_write(state, ADAPTER_PHASE, PHASE_NONE);
         adapter_write(state, ADAPTER_STATE, ADAPTER_IDLE);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
     adapter_write(state, ADAPTER_LBA, adapter_read(state, ADAPTER_LBA) + 1);
     adapter_write(state, ADAPTER_STATE, ADAPTER_BUSY);
     adapter_block_start(state, 2);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static uint64_t read_register(const uint8_t *state, uint32_t address)
@@ -79,13 +79,13 @@ static uint64_t read_register(const uint8_t *state, uint32_t address)
     case ADAPTER_ISSUE_ADDRESS:
         return BUS_REFUSAL(DIRECTION);
     case ADAPTER_ISSUE_ADDRESS + 4:
-        return CONS32_BUS_READY | adapter_read(state, ADAPTER_STATE);
+        return AEVUM_BUS_READY | adapter_read(state, ADAPTER_STATE);
     case ADAPTER_ISSUE_ADDRESS + 8:
-        return CONS32_BUS_READY | adapter_read(state, ADAPTER_STATUS);
+        return AEVUM_BUS_READY | adapter_read(state, ADAPTER_STATUS);
     case ADAPTER_ISSUE_ADDRESS + 12:
-        return CONS32_BUS_READY | adapter_read(state, ADAPTER_RESIDUE);
+        return AEVUM_BUS_READY | adapter_read(state, ADAPTER_RESIDUE);
     default:
-        return CONS32_BUS_READY | adapter_read(state, (address - ADAPTER_TARGET_ADDRESS) / 4);
+        return AEVUM_BUS_READY | adapter_read(state, (address - ADAPTER_TARGET_ADDRESS) / 4);
     }
 }
 
@@ -108,7 +108,7 @@ uint64_t adapter_register_access(uint8_t *state, uint32_t address, bool write, u
         return BUS_REFUSAL(BUSY);
     }
     adapter_write(state, (address - ADAPTER_TARGET_ADDRESS) / 4, data);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* Clears the command registers and any host request. The slots are media, which reset keeps. */

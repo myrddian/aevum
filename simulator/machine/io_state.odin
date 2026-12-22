@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // General register indices from spec/snapshots/format-v2.md, inherited by v8.
 TIMER_REGISTER_WORDS :: 3
@@ -40,10 +40,10 @@ Bus_State :: struct {
 
 bus_signals :: proc(system: ^Machine) -> Bus_State {
 	return {
-		contract = u32(cpu.cons32_cpu_observe(system.cpu_state, .Bus_Contract)),
-		refresh_age = u32(cpu.cons32_cpu_observe(system.cpu_state, .Refresh_Age)),
-		refresh_edges = cpu.cons32_cpu_observe(system.cpu_state, .Refresh_Edges),
-		refresh_stall_edges = cpu.cons32_cpu_observe(system.cpu_state, .Refresh_Stall_Edges),
+		contract = u32(cpu.aevum_cpu_observe(system.cpu_state, .Bus_Contract)),
+		refresh_age = u32(cpu.aevum_cpu_observe(system.cpu_state, .Refresh_Age)),
+		refresh_edges = cpu.aevum_cpu_observe(system.cpu_state, .Refresh_Edges),
+		refresh_stall_edges = cpu.aevum_cpu_observe(system.cpu_state, .Refresh_Stall_Edges),
 	}
 }
 
@@ -68,7 +68,7 @@ inspect_io :: proc(system: ^Machine) -> IO_State {
 	state := IO_State{
 		irq_pending = read_register(system, IRQ_PENDING_INDEX),
 		irq_enable = read_register(system, IRQ_ENABLE_INDEX),
-		irq_line = cpu.cons32_devices_irq(&system.devices[0]) != 0,
+		irq_line = cpu.aevum_devices_irq(&system.devices[0]) != 0,
 		input_count = read_register(system, INPUT_COUNT_INDEX),
 		input_dropped = read_register(system, INPUT_DROPPED_INDEX),
 		disk_lba = read_register(system, DISK_LBA_INDEX),

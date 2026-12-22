@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_OPCODE_H
-#define CONS32_COMPILER_OPCODE_H
+#ifndef AEVUM_COMPILER_OPCODE_H
+#define AEVUM_COMPILER_OPCODE_H
 
 /* The native opcodes, shared by code generation and the HolyC32 asm block parser. */
 

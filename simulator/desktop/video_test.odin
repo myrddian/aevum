@@ -8,7 +8,7 @@ package desktop
 
 import "core:bytes"
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 @(private = "file")

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MMU_STATE_H
-#define CONS32_MMU_STATE_H
+#ifndef AEVUM_MMU_STATE_H
+#define AEVUM_MMU_STATE_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,7 +24,7 @@ typedef struct {
 
 /*
  * The protected CPU profile of the split native CPU (spec/microarchitecture/protected-profile-v1.md).
- * present and frame_limit are machine configuration: cons32_cpu_configure_mmu sets them and reset
+ * present and frame_limit are machine configuration: aevum_cpu_configure_mmu sets them and reset
  * and program loads keep them. Everything else is architectural state that reset clears.
  * walk_state is WALK_IDLE or the table level whose read is wanted at walk_address. The read is
  * in flight while the CPU bus holds a BUS_WALK transaction. walk_reads counts the table reads

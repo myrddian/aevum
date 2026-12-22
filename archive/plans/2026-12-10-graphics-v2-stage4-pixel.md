@@ -61,7 +61,7 @@ the test helpers. `UNIL` already landed there (Stage 3 ruling T10).
 - V1 behaviour is unchanged at every stage: every existing suite passes untouched.
 - Hosts create V1 machines unless asked for V2 (ABI v22 ruling A3).
 - A zero selection word means V1 (ABI v22 ruling A2).
-- `CONS32_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
+- `AEVUM_DEVICE_V2_BASE_BYTES` is 36,170,624; A, the video-word offset, is 35,986,944.
 - Minimum sizes: input TRAM 65,536, map RAM 16,384, each band buffer 32,768, VRAM 16,777,216.
 - Maximum sizes: 1 MiB, 256 KiB, 256 KiB, 256 MiB. Each is a power of two.
 - Files and routines stay within `docs/coding-standard.md` limits; `make check` must pass without cramming.
@@ -369,7 +369,7 @@ Tile tests bind S0 to a map-RAM surface 64 bytes by 32 rows (word 1 `00200040`, 
 - [ ] Test `scene_sprite_drop`: three enabled 512 × 512 sprites followed by a small one. V1's DROPPED count is 3, the builder emits one `DRAWD`, and the bytes are equal.
 - [ ] Test `scene_copper_rows`: a scene Copper list that changes the backdrop on four lines, BG0's scroll on every eighth line and BG1's matrix and reference on every line of the lower half, built with `row_tables`. The bytes are equal, and equal again with h of 51.
 - [ ] Test `scene_small`: a 318 × 200 scene (Wp of 320). The 63,600 bytes of the scene rectangle are equal.
-- [ ] Test `scene_compose`: after publication of `scene_sprites_priority` on both machines, with the same palettes and presentation registers, `cons32_video_compose` returns the same width, height and RGB bytes.
+- [ ] Test `scene_compose`: after publication of `scene_sprites_priority` on both machines, with the same palettes and presentation registers, `aevum_video_compose` returns the same width, height and RGB bytes.
 - [ ] Test `scene_cost_stable`: for each scene FRAME_COST equals COMMIT_COST, and a second frame of the same set leaves the same bytes in the other scene page.
 - [ ] Implement the builder and the scenes.
 - [ ] Check that no commit of this stage touches a `hardware/devices/video_*` file.

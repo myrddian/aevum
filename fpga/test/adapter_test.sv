@@ -23,7 +23,7 @@ module adapter_test;
 	wire [31:0] readback, sd_lba;
 	wire [15:0] buffer_q;
 	int fd, lines, transfers;
-	cons32_system_io dev (.*, .list_owner(1'b0), .disk_target(32'd0), .console_target(32'd0),
+	aevum_system_io dev (.*, .list_owner(1'b0), .disk_target(32'd0), .console_target(32'd0),
 		.start_disk(1'b0), .disk_locked(1'b0), .console_locked(1'b0), .disk_idle(), .disk_done(), .disk_failed());
 	always @(posedge clk) if (irq_events[3]) irq_seen = 1;
 	task automatic fail(input string what);

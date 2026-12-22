@@ -6,10 +6,10 @@
 
 # Checks the desktop's --disk, --disk-out, --debug and --symbols options with a dummy display.
 #
-# Test hook: with CONS32_DEBUG_SMOKE set to a non-empty value, the desktop opens the debug window
+# Test hook: with AEVUM_DEBUG_SMOKE set to a non-empty value, the desktop opens the debug window
 # before its first frame, renders one debug frame, closes the window and reports it on standard
 # error. It has no other effect; the run's output and frame must equal a run without it.
-# Usage: sh tests/integration/desktop.sh build/cons32-desktop build/cons32-disk build/disk-read.c32n \
+# Usage: sh tests/integration/desktop.sh build/aevum-desktop build/aevum-disk build/disk-read.c32n \
 #            build/devices-demo.c32n build/kernel.o
 set -eu
 
@@ -62,7 +62,7 @@ for mode in "" "--vblanks 3"; do
     # shellcheck disable=SC2086
     "$desktop" --once $mode --frame "$scratch/plain.ppm" "$writer" > "$scratch/plain.out"
     # shellcheck disable=SC2086
-    CONS32_DEBUG_SMOKE=1 "$desktop" --once $mode --frame "$scratch/debug.ppm" "$writer" \
+    AEVUM_DEBUG_SMOKE=1 "$desktop" --once $mode --frame "$scratch/debug.ppm" "$writer" \
         > "$scratch/debug.out" 2> "$scratch/debug.err"
     grep -F "debug window: rendered 1600 x 1000" "$scratch/debug.err" > /dev/null ||
         fail "the hook drew no debug frame: $(cat "$scratch/debug.err")"
@@ -98,7 +98,7 @@ cmp "$scratch/ram16.ppm" "$scratch/ram32.ppm" || fail "--ram-mib 32 changed the 
 # --symbols takes a packed ELF v2 object once. Another file is a usage error that names it, and the
 # symbols do not change a run.
 printf 'not an object\n' > "$scratch/symbols.txt"
-expect_exit 2 "$scratch/symbols.txt: not a CONS-32 packed ELF v2 object" --once --symbols "$scratch/symbols.txt" "$writer"
+expect_exit 2 "$scratch/symbols.txt: not a AEVUM packed ELF v2 object" --once --symbols "$scratch/symbols.txt" "$writer"
 expect_exit 2 "Usage" --once --symbols "$scratch/symbols.txt" "$writer"
 expect_exit 1 "absent.o" --once --symbols "$scratch/absent.o" "$writer"
 expect_exit 2 "Usage" --once --symbols "$kernel_object" --symbols "$kernel_object" "$writer"

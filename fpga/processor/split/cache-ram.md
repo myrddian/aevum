@@ -42,7 +42,7 @@ the entire table. An idle lookup needs no state write.
 
 ## Microcode response
 
-Build 79 changes the internal [data path](../compact/cons32_data_path.sv).
+Build 79 changes the internal [data path](../compact/aevum_data_path.sv).
 Its public CPU and CSC ports are unchanged. The internal multiply input
 is gone. The CPU receives response_valid and response_data[32] in
 addition to the cache port for victims, page walks and coherent refills.

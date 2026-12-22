@@ -6,7 +6,7 @@
 
 package machine
 
-import "cons32:microcode"
+import "aevum:microcode"
 
 // The boot program, whose reference behavior is described in README.md and checked by
 // tests/integration/monitor.sh: a field round trip that

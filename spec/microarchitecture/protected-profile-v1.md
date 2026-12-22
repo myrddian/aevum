@@ -9,20 +9,20 @@ The C reference model implements the protected profile of the split native CPU, 
 [split CPU MMU](../../fpga/processor/split/mmu.md) with the resumable exits of
 [ADR 0069](../../archive/adr/0069-resumable-protected-entry.md). It runs the `stack-v6-mmu`
 handlers and the guests of `fpga/test/compact/test.sh --mmu`, which `make test-mmu-model`
-runs on the emulator. The RTL (`cons32_mmu.sv`, `cons32_fetch.sv`, `cons32_cpu.sv`) is the
+runs on the emulator. The RTL (`aevum_mmu.sv`, `aevum_fetch.sv`, `aevum_cpu.sv`) is the
 reference. This page states what the model reproduces and where it differs.
 
 ## Configuration
 
-`cons32_cpu_configure_mmu(state, ram_bytes)` of [ABI v23](../abi/c-odin-v23.md) selects the
+`aevum_cpu_configure_mmu(state, ram_bytes)` of [ABI v23](../abi/c-odin-v23.md) selects the
 profile for a machine with `ram_bytes` of RAM, a size the RAM-size rules accept. The frame limit
 is `ram_bytes / 4096`. Zero removes the profile unless the loaded control store needs it.
-`cons32_cpu_init` removes it. Reset and program loads keep it and reset the MMU state.
+`aevum_cpu_init` removes it. Reset and program loads keep it and reset the MMU state.
 
 Without the profile nothing changes: the decoder rejects context selectors 24–29, no address is
 translated and the snapshot words are zero. The standard stack-v6 path is bit for bit the same.
 
-With the profile the decoder accepts what `cons32_word_valid` accepts with MMU=1: CTX reads of
+With the profile the decoder accepts what `aevum_word_valid` accepts with MMU=1: CTX reads of
 24–29 and CTX writes of 24 (ROOT), 25 (ENTER) and 29 (CTRL).
 
 ## Privilege and context
@@ -43,7 +43,7 @@ that clears ENABLE invalidate them.
 
 A supervisor address is physical. A supervisor fetch outside main RAM and ROM appends a
 poisoned queue word without a bus read and faults like a bus error at dispatch
-(`cons32_fetch.sv executable`).
+(`aevum_fetch.sv executable`).
 
 A user lookup returns, in this order:
 

@@ -5,7 +5,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: make.sh MCP KERNEL.c32n SYSTEM-IMG MAKE CC LD LIBC
-# make as a CONS-32 program (spec/tools/make-v1.md), /BIN/MAKE on the system disk. The shell, driven
+# make as a AEVUM program (spec/tools/make-v1.md), /BIN/MAKE on the system disk. The shell, driven
 # through MCP, runs MAKE in /SRC/T, whose MAKEFILE builds HELLO from two sources with CC and LD;
 # runs it again, when everything is up to date; runs HELLO; recompiles hello.c by hand, so that
 # MAKE then only links; and runs a target whose command fails, one whose command cannot start and
@@ -55,7 +55,7 @@ id=1
 # request JSON: sends one request and puts its reply in $scratch/reply.
 request() {
     printf '%s\n' "$1" >&3
-    IFS= read -r reply <&4 || fail "cons32-mcp stopped: $(cat "$scratch/mcp.err")"
+    IFS= read -r reply <&4 || fail "aevum-mcp stopped: $(cat "$scratch/mcp.err")"
     printf '%s\n' "$reply" >"$scratch/reply"
     jq -e '.error == null and (.result.isError // false) == false' "$scratch/reply" >/dev/null ||
         fail "request failed: $reply"
@@ -124,10 +124,10 @@ run_clocks 50000000
 run_clocks 10000000
 
 # The host's make on a copy of /SRC/T, with CC and LD in PATH as the host's tools. The host's LD
-# links LIBC, the C library that LD on CONS-32 finds as /SYS/LIB/LIBC.O.
+# links LIBC, the C library that LD on AEVUM finds as /SYS/LIB/LIBC.O.
 mkdir "$scratch/host" "$scratch/bin"
 cp -R "$here/src-t/." "$scratch/host/"
-# Wrappers rather than links: cons32cc finds its runtime headers from the path it ran as.
+# Wrappers rather than links: aevumcc finds its runtime headers from the path it ran as.
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$host_cc" >"$scratch/bin/CC"
 printf '#!/bin/sh\nexec "%s" --libc "%s" "$@"\n' "$host_ld" "$libc" >"$scratch/bin/LD"
 chmod +x "$scratch/bin/CC" "$scratch/bin/LD"
@@ -155,7 +155,7 @@ expect_output 'run MAKE HELLO' "make: 'HELLO' is up to date." 'exit 0'
 echo "make: the up-to-date check ran $took clocks"
 
 shell_run 'run ./HELLO'
-expect_output 'run ./HELLO' 'Hello from ./HELLO, linked on CONS-32' 'twice 6, argc 1' 'exit 7'
+expect_output 'run ./HELLO' 'Hello from ./HELLO, linked on AEVUM' 'twice 6, argc 1' 'exit 7'
 
 # A newer hello.o, written by CC, makes MAKE link again and compile nothing.
 shell_run 'run CC hello.c'

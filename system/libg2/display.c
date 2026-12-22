@@ -17,10 +17,10 @@
 static void region_write(uint32_t index, uint32_t origin, uint32_t size, uint32_t source,
                          uint32_t scroll)
 {
-    *CONS32_REGION(index, 0) = origin;
-    *CONS32_REGION(index, 1) = size;
-    *CONS32_REGION(index, 2) = source;
-    *CONS32_REGION(index, 3) = scroll;
+    *AEVUM_REGION(index, 0) = origin;
+    *AEVUM_REGION(index, 1) = size;
+    *AEVUM_REGION(index, 2) = source;
+    *AEVUM_REGION(index, 3) = scroll;
 }
 
 /* Region 0 covers the 1024 x 768 screen and the others are off, as LIBGFX v1's open and close
@@ -28,35 +28,35 @@ static void region_write(uint32_t index, uint32_t origin, uint32_t size, uint32_
 void g2_regions_reset(uint32_t group)
 {
     for (uint32_t index = 4u * group; index < 4u * group + 4u; index++) {
-        region_write(index, 0, index == 0 ? CONS32_PACK_XY(1024, 768) : 0, 0, 0);
+        region_write(index, 0, index == 0 ? AEVUM_PACK_XY(1024, 768) : 0, 0, 0);
     }
 }
 
-Cons32DeviceStatus g2_present(const Cons32G2Present *p)
+AevumDeviceStatus g2_present(const AevumG2Present *p)
 {
-    Cons32DeviceStatus status = g2_access();
+    AevumDeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    if (status == AEVUM_DEVICE_OK && g2_state.single_raster) {
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!g2_word_buffer(p, sizeof(*p))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32G2Present value = *p;
+    AevumG2Present value = *p;
     if (value.control > PRESENT_CONTROL_LIMIT || value.key > KEY_LIMIT) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t enabled = g2_guard_begin(&status);
-    if (status == CONS32_DEVICE_OK) {
-        *CONS32_PRESENT_ORIGIN = value.origin;
-        *CONS32_PRESENT_CLIP_ORIGIN = value.clip_origin;
-        *CONS32_PRESENT_CLIP_SIZE = value.clip_size;
-        *CONS32_PRESENT_KEY = value.key;
-        *CONS32_PRESENT_CONTROL = value.control;
+    if (status == AEVUM_DEVICE_OK) {
+        *AEVUM_PRESENT_ORIGIN = value.origin;
+        *AEVUM_PRESENT_CLIP_ORIGIN = value.clip_origin;
+        *AEVUM_PRESENT_CLIP_SIZE = value.clip_size;
+        *AEVUM_PRESENT_KEY = value.key;
+        *AEVUM_PRESENT_CONTROL = value.control;
         g2_state.present[0] = value.control;
         g2_state.present[1] = value.origin;
         g2_state.present[2] = value.clip_origin;
@@ -67,7 +67,7 @@ Cons32DeviceStatus g2_present(const Cons32G2Present *p)
     return status;
 }
 
-static bool region_valid(const Cons32G2Region *r)
+static bool region_valid(const AevumG2Region *r)
 {
     return r->x <= REGION_FIELD_LIMIT && r->y <= REGION_FIELD_LIMIT && r->w <= REGION_FIELD_LIMIT &&
            r->h <= REGION_FIELD_LIMIT && r->source_x <= REGION_FIELD_LIMIT &&
@@ -75,25 +75,25 @@ static bool region_valid(const Cons32G2Region *r)
            r->scroll_y <= REGION_FIELD_LIMIT;
 }
 
-Cons32DeviceStatus g2_region_set(uint32_t index, const Cons32G2Region *r)
+AevumDeviceStatus g2_region_set(uint32_t index, const AevumG2Region *r)
 {
-    Cons32DeviceStatus status = g2_access();
+    AevumDeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    if (status == AEVUM_DEVICE_OK && g2_state.single_raster) {
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    if (index >= CONS32_REGION_COUNT || !g2_word_buffer(r, sizeof(*r)) || !region_valid(r)) {
-        return CONS32_DEVICE_INVALID;
+    if (index >= AEVUM_REGION_COUNT || !g2_word_buffer(r, sizeof(*r)) || !region_valid(r)) {
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t enabled = g2_guard_begin(&status);
-    if (status == CONS32_DEVICE_OK) {
-        region_write(index, CONS32_PACK_XY(r->x, r->y), CONS32_PACK_XY(r->w, r->h),
-                     CONS32_PACK_XY(r->source_x, r->source_y),
-                     CONS32_PACK_XY(r->scroll_x, r->scroll_y));
+    if (status == AEVUM_DEVICE_OK) {
+        region_write(index, AEVUM_PACK_XY(r->x, r->y), AEVUM_PACK_XY(r->w, r->h),
+                     AEVUM_PACK_XY(r->source_x, r->source_y),
+                     AEVUM_PACK_XY(r->scroll_x, r->scroll_y));
     }
     g2_guard_end(enabled);
     return status;

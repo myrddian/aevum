@@ -7,7 +7,7 @@
 #include "mmu.h"
 
 /*
- * Instruction fetch under the protected profile (cons32_fetch.sv). A supervisor fetch outside RAM
+ * Instruction fetch under the protected profile (aevum_fetch.sv). A supervisor fetch outside RAM
  * and ROM and a rejected user translation append a poisoned word without a bus read. A user fetch
  * of the next page waits until the head instruction is long and needs it (need_tail).
  */

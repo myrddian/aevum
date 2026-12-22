@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v4
+# ÆVUM peripherals v4
 
 Peripherals v4 extends [v3](mmio-v3.md) with the graphics device and vertical-blank interrupt defined by [ADR 0013](../../archive/adr/0013-graphics-device.md). [Bus memory v3](../bus/memory-v3.md) defines the addresses, lane rules and timing of graphics memory accesses.
 
@@ -173,7 +173,7 @@ The backdrop, scene palette entry BACKDROP, lies behind everything. One valid im
 
 ## Presentation and composition
 
-The composition `cons32_video_compose` runs in C and is the only path that turns device state into RGB. The raster is R × R' (640 × 480 or 1024 × 768). Pixel (rx, ry) is computed as follows:
+The composition `aevum_video_compose` runs in C and is the only path that turns device state into RGB. The raster is R × R' (640 × 480 or 1024 × 768). Pixel (rx, ry) is computed as follows:
 
 1. Start with the raster pixel: index i from the selected framebuffer, colored through the raster palette.
 2. Replace it with the scene pixel when all of these hold, using display copies throughout:

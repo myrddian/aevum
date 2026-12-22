@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* PIXELS, for tests/integration/kernel/pixels.sh: pixel consoles, damage and PaletteSet
  * (spec/abi/kernel-v6.md#pixel-consoles) through the real exports, run from SHELL on the system
@@ -72,7 +72,7 @@ static void check_create(void)
     errors += ConCreatePixels(W, 769) == KERR_INVALID;
     console = ConCreatePixels(W, H);
     got = ConSurface(console, &p, &w, &h);
-    cons32_print("PIXELS create %d errors %d surface %d %dx%d zero %d resize %d\n", console, errors,
+    aevum_print("PIXELS create %d errors %d surface %d %dx%d zero %d resize %d\n", console, errors,
                  got, w, h, all_zero(p, W * H), ConResize(console, 40, 10));
 }
 
@@ -82,7 +82,7 @@ static void check_surface(void)
     int32_t child = ask_from(1);
     int32_t stranger = ask_from(0);
 
-    cons32_print("PIXELS child %d stranger %d text %d\n", child, stranger,
+    aevum_print("PIXELS child %d stranger %d text %d\n", child, stranger,
                  ConSurface(text, NULL, NULL, NULL));
     ConFree(text);
 }
@@ -96,13 +96,13 @@ static void check_damage(void)
     ConDamage(console, 10, 10, 5, 5);
     ConDamage(console, 20, 0, 4, 4);
     took = ConDamageTake(console, rect);
-    cons32_print("PIXELS damage %d %d %d %d %d again %d changed %d\n", took, rect[0], rect[1],
+    aevum_print("PIXELS damage %d %d %d %d %d again %d changed %d\n", took, rect[0], rect[1],
                  rect[2], rect[3], ConDamageTake(console, rect), ConChanged(console) > before);
 }
 
 static void check_palette(void)
 {
-    cons32_print("PIXELS palette %d theme %d range %d\n", PaletteSet(16, 0x123456u),
+    aevum_print("PIXELS palette %d theme %d range %d\n", PaletteSet(16, 0x123456u),
                  PaletteSet(3, 0x111111u), PaletteSet(256, 0));
 }
 
@@ -158,7 +158,7 @@ static void check_orphan(void)
     PagesGive(base);
     stop = 1;
     TaskWait(task);
-    cons32_print("PIXELS orphan free %d grid %d apart %d drawing %d back %d\n", freed, grid, apart,
+    aevum_print("PIXELS orphan free %d grid %d apart %d drawing %d back %d\n", freed, grid, apart,
                  drawn > mark, before - pool_used() >= 2u + PAGES);
 }
 

@@ -11,8 +11,8 @@
  * does before main, calls __cc_entry and halts with its result as TOS:
  *
  *       LIT bss_start; LIT 0; LIT bss_end - bss_start; CALL memset; DROP
- *       LIT heap_start; LIT 00E00000; CALL cons32_heap_init
- *       CALL cons32_console_init
+ *       LIT heap_start; LIT 00E00000; CALL aevum_heap_init
+ *       CALL aevum_console_init
  *       CALL __cc_entry; HALT
  *
  * followed by the routines start.c gives the runtime, in native ISA v7 (spec/abi/c-calling-v7.md):
@@ -27,8 +27,8 @@
 
 #define HEAP_END 0x00E00000u
 
-const char *const stub_target_names[STUB_TARGETS] = { "memset", "cons32_heap_init",
-                                                      "cons32_console_init", "__cc_entry" };
+const char *const stub_target_names[STUB_TARGETS] = { "memset", "aevum_heap_init",
+                                                      "aevum_console_init", "__cc_entry" };
 const char *const stub_defined_names[STUB_DEFINED] = { "abort", "exit", "abs", "TaskArgv",
                                                        "__cc_libc_init" };
 

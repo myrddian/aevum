@@ -20,7 +20,7 @@ int32_t pane_scrolls(void)
         }
     }
     uint8_t above = AT(10, 9);
-    Cons32GfxBlit down = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 10, 8, 10, 10, 9, 4, 0};
+    AevumGfxBlit down = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 10, 8, 10, 10, 9, 4, 0};
     OK(gfx_blit(&down));
     for (uint32_t row = 0; row < 4; ++row) {
         for (uint32_t x = 0; x < 9; ++x) {
@@ -28,7 +28,7 @@ int32_t pane_scrolls(void)
         }
     }
     CHECK(AT(10, 9) == above);
-    Cons32GfxBlit up = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 10, 10, 10, 9, 9, 4, 0};
+    AevumGfxBlit up = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 10, 10, 10, 9, 9, 4, 0};
     OK(gfx_blit(&up));
     for (uint32_t row = 0; row < 4; ++row) {
         for (uint32_t x = 0; x < 9; ++x) {
@@ -41,7 +41,7 @@ int32_t pane_scrolls(void)
 /* The pixel of glyph text[i] at column x and row r of its cell: fg on a set bit, else bg. */
 static uint32_t ink(const char *text, uint32_t i, uint32_t x, uint32_t r, uint32_t fg, uint32_t bg)
 {
-    uint32_t bits = CONS32_FONT_RAM[(uint32_t)(uint8_t)text[i] * 16 + r];
+    uint32_t bits = AEVUM_FONT_RAM[(uint32_t)(uint8_t)text[i] * 16 + r];
     return (bits >> (7u - x)) & 1u ? fg : bg;
 }
 
@@ -49,11 +49,11 @@ static uint32_t ink(const char *text, uint32_t i, uint32_t x, uint32_t r, uint32
 static int32_t stepped(int32_t x, int32_t y, const uint8_t *text, uint32_t length, uint32_t fg,
                        uint32_t bg)
 {
-    Cons32GfxProgress progress;
-    Cons32DeviceStatus status = gfx_text_begin(x, y, length, fg, bg);
+    AevumGfxProgress progress;
+    AevumDeviceStatus status = gfx_text_begin(x, y, length, fg, bg);
 
-    while (status == CONS32_DEVICE_PENDING) {
-        CHECK(gfx_progress(&progress) == CONS32_DEVICE_PENDING && progress.length == 1);
+    while (status == AEVUM_DEVICE_PENDING) {
+        CHECK(gfx_progress(&progress) == AEVUM_DEVICE_PENDING && progress.length == 1);
         status = gfx_step(text + progress.offset, progress.length, NULL);
     }
     OK(status);
@@ -76,12 +76,12 @@ int32_t pane_clipped(void)
     if (stepped(21, 14, (const uint8_t *)"Hi", 2, 6, 1) != 0) {
         return __LINE__;
     }
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
-    OK(gfx_text(48, 12, (const uint8_t *)"Ab", 2, 15, CONS32_GFX_TRANSPARENT));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
+    OK(gfx_text(48, 12, (const uint8_t *)"Ab", 2, 15, AEVUM_GFX_TRANSPARENT));
     OK(gfx_clip(24, 0, 8, H));
     OK(gfx_text(21, 14, (const uint8_t *)"Hi", 2, 0x10, 0x20));
     OK(gfx_clip(0, 0, W, H));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     for (uint32_t r = 0; r < 16; ++r) {
         for (uint32_t x = 0; x < 16; ++x) {
             uint32_t ab = ink("Ab", x / 8, x % 8, r, 3, 4) ^ ink("Ab", x / 8, x % 8, r, 15, 0);

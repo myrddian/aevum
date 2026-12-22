@@ -7,7 +7,7 @@
 /* Save the starter in MUSIC first. Use this update loop alongside game drawing. */
 #include "score.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 static Score song;
 static ScorePlayer player;

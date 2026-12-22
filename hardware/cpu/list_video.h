@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIST_VIDEO_H
-#define CONS32_LIST_VIDEO_H
+#ifndef AEVUM_LIST_VIDEO_H
+#define AEVUM_LIST_VIDEO_H
 
 #include "../devices/video_list_storage.h"
 #include "list_engine.h"

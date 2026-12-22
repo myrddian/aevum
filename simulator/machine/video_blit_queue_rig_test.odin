@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Blitter queue rig, peripherals v11 (ADR 0031 §3). Register offsets, descriptor words and
 // edge counts are spelled out so that the tests state the contract independently of the model.
@@ -116,7 +116,7 @@ queue_draw_byte :: proc(state: ^u8, x, y: u32) -> u8 {
 @(private)
 queue_ticks :: proc(t: ^testing.T, state: ^u8, count: u32) -> (rises: u32, last: u32) {
 	for tick in 1 ..= count {
-		cpu.cons32_devices_tick(state)
+		cpu.aevum_devices_tick(state)
 		if signal_pending_blit(state) {
 			rises += 1
 			last = tick
@@ -129,7 +129,7 @@ queue_ticks :: proc(t: ^testing.T, state: ^u8, count: u32) -> (rises: u32, last:
 @(private)
 queue_rig :: proc(t: ^testing.T) -> []byte {
 	devices := make([]byte, cpu.DEVICE_BYTES)
-	cpu.cons32_devices_reset(&devices[0], cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(&devices[0], cpu.RAM_BYTES)
 	signal_buffered(t, &devices[0])
 	signal_write(t, &devices[0], SIGNAL_ACK, SIGNAL_BLIT)
 	return devices

@@ -14,7 +14,7 @@ package xchbench
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 EDGE_LIMIT :: 50_000_000
 // The first instruction of every fixture is LIT.long N; its operand follows the header and
@@ -45,7 +45,7 @@ loops := [?]Loop {
 
 main :: proc() {
 	if len(os.args) < 2 {
-		fmt.eprintln("Usage: cons32-xchbench IMAGE_DIRECTORY")
+		fmt.eprintln("Usage: aevum-xchbench IMAGE_DIRECTORY")
 		return
 	}
 	system: machine.Machine

@@ -19,7 +19,7 @@ function processRow(y,ref){
   return body+arrows
 }
 const steps=txt(30,30,'MINIMIG RTG   /   OPERATION ORDER   ·   ACK RETURNS TO THE BLITTER','tiny',blue,'start')+
- processRow(87,true)+txt(30,163,'CONS-32   /   REQUIRED OUTCOMES   ·   PHYSICAL FENCE PROTOCOL OPEN','tiny',gold,'start')+
+ processRow(87,true)+txt(30,163,'AEVUM   /   REQUIRED OUTCOMES   ·   PHYSICAL FENCE PROTOCOL OPEN','tiny',gold,'start')+
  processRow(220,false)+
  txt(30,302,'V2   /   A VBLANK MAY OCCUR WHILE WRITES ARE STILL PENDING','tiny',mint,'start')+
  line('M80 356H1170',gray,2)+

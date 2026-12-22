@@ -9,7 +9,7 @@ const units=[
  ['host',145,76,'MiSTer loader','File offset 27 · D16','e','boot',
  'A sequential WIDE file stream programs the microcode store. Native and ROM loaders write through the SDRAM controller during reset.',
  'Gate execution on initialization and a valid image. Preserve the 27-bit file offset until validation.'],
- ['cpu',461,76,'CONS-32 CPU','16 MHz · A[31:0] · D32','b','boot ram io upload sound draw',
+ ['cpu',461,76,'AEVUM CPU','16 MHz · A[31:0] · D32','b','boot ram io upload sound draw',
  'All 32 CPU address lines are mandatory. RAM size changes the RAM limit only. The upper byte selects high MMIO and ROM regions together with the remaining bits.',
  'Keep control store latency, refusal codes, prefetch invalidation and fault boundaries observable.'],
  ['slots',799,76,'List slots A / B','2 × (16 + 4 KiB)','mp','draw',
@@ -109,7 +109,7 @@ diagram(system,594,bg,units,net,{
  draw:['Render','The processor fills a slot. The CP issues DRAW. Local TRAM supplies samples and collects the band. The blitter stores it to VRAM.','Trace data hazards through completion. The PP can stall on a miss while unrelated resident work remains local.'],
  display:['Display','Composition reads the published surfaces. The selected front pages stay protected until released at a display boundary.','Check a late render. The current picture repeats and the next list can dispatch independently.']
 })
-refs(system,[['Sequencer timing','spec/devices/mmio-v12.md#wait-and-timing'],['Compact profile','archive/adr/0043-copy-only-fpga.md'],['Board top','fpga/mister/cons32_machine.sv'],['MiSTer port widths',template],['V2 contract',adr],['Graphics implementation map','archive/research/graphics-v2-rtl-map.md']])
+refs(system,[['Sequencer timing','spec/devices/mmio-v12.md#wait-and-timing'],['Compact profile','archive/adr/0043-copy-only-fpga.md'],['Board top','fpga/mister/aevum_machine.sv'],['MiSTer port widths',template],['V2 contract',adr],['Graphics implementation map','archive/research/graphics-v2-rtl-map.md']])
 /* SPDX-FileCopyrightText: 2026 Enzo Reyes
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

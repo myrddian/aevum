@@ -17,22 +17,22 @@
 
 #include "../copblit.h"
 
-#include <cons32_g2.h>
+#include <aevum_g2.h>
 
 #define LOGO_INDEX 5u /* logo colours 1 to 3 are raster indices 5 to 7 */
 #define DEMO_EDGES 12u
 
 /* copblit_v2_draw.c: the stage, drawn into both raster pages by the first two frames, and each
  * frame's list: the object's box cleared, the logo keyed in and the edges. */
-Cons32DeviceStatus demo2_logo_asset(uint32_t *asset);
-void demo2_stage_list(Cons32G2List *list, uint32_t logo);
-void demo2_frame_list(Cons32G2List *list, uint32_t logo, uint32_t frame);
+AevumDeviceStatus demo2_logo_asset(uint32_t *asset);
+void demo2_stage_list(AevumG2List *list, uint32_t logo);
+void demo2_frame_list(AevumG2List *list, uint32_t logo, uint32_t frame);
 
 /* copblit_v2_copper.c: the raster palette, loaded; the display Copper list, committed; the
  * logo's sway for frame `frame`. */
-Cons32DeviceStatus demo2_palette(void);
-Cons32DeviceStatus demo2_copper(void);
-Cons32DeviceStatus demo2_wobble(uint32_t frame);
+AevumDeviceStatus demo2_palette(void);
+AevumDeviceStatus demo2_copper(void);
+AevumDeviceStatus demo2_wobble(uint32_t frame);
 
 #endif
 

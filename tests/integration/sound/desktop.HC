@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 // Run both programs from the shipped disk while the desktop drains PCM into SDL.
@@ -17,7 +17,7 @@ U0 KernelMain()
         return;
     }
     TaskSleep(400);
-    if (*CONS32_CHANNEL_CONTROL(0) != CONS32_CHANNEL_PLAY || TaskKill(player) != 0) {
+    if (*AEVUM_CHANNEL_CONTROL(0) != AEVUM_CHANNEL_PLAY || TaskKill(player) != 0) {
         return;
     }
     synth = TaskRun("/DEMO/SYNTH", TASK_BACKGROUND);
@@ -25,8 +25,8 @@ U0 KernelMain()
         return;
     }
     TaskSleep(400);
-    if ((*CONS32_VOICE_CONTROL(5) & CONS32_VOICE_SYNC) == 0 ||
-        *CONS32_SOUND_FILTER_CUTOFF == 0 || TaskKill(synth) != 0) {
+    if ((*AEVUM_VOICE_CONTROL(5) & AEVUM_VOICE_SYNC) == 0 ||
+        *AEVUM_SOUND_FILTER_CUTOFF == 0 || TaskKill(synth) != 0) {
         return;
     }
     if (FileWrite("/SOUND.OK", (U8 *)"OK\n", 3) == 0) {

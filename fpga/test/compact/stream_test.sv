@@ -35,7 +35,7 @@ module stream_test;
 	wire cpu_grant=!guest_reset && !cpu_snoop_valid && !inject &&
 		(left==0 || (cpu_done && !cpu_fault && !pause_for_list && !bubbles));
 	wire accept=cpu_run && cpu_grant && cpu_cmd!=0;
-	cons32_csc_cpu dut(.*);
+	aevum_csc_cpu dut(.*);
 
 	// The CPU executes 127 increments and one redirect. Poison outside
 	// the program is speculative. The final pass faults on a used word.

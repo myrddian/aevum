@@ -37,7 +37,7 @@ static uint32_t remap(const Gfx2Cp *cp, uint32_t a, uint32_t b)
         return cp->memory[GFX2_REMAP_OFFSET + (b & 3u) * 256 + i];
     }
     uint32_t slot = cp->remap[b & 3u] + i / REMAP_SLOT_BYTES;
-    return cp->set[CONS32_V2_LIST_BYTES + 4 * GFX2_SLOT_WORDS * slot + i % REMAP_SLOT_BYTES];
+    return cp->set[AEVUM_V2_LIST_BYTES + 4 * GFX2_SLOT_WORDS * slot + i % REMAP_SLOT_BYTES];
 }
 
 /* The operations that only compute rd from a and b. */

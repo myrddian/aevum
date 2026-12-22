@@ -1,4 +1,4 @@
-; CONS32 smooth boot font, 8 x 16, 256 glyphs, 4 bpp coverage.
+; AEVUM smooth boot font, 8 x 16, 256 glyphs, 4 bpp coverage.
 ; A rendering of JetBrains Mono Regular 2.242 (Copyright 2020 The JetBrains Mono Project Authors,
 ; https://github.com/JetBrains/JetBrainsMono), a Modified Version under the SIL Open Font License 1.1.
 ; This file is licensed under the OFL 1.1 as well: assets/fonts/JetBrainsMono-OFL.txt.

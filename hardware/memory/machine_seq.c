@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 
 #include "../devices/graphics_layout.h"
 #include "../devices/internal.h"
@@ -14,7 +14,7 @@
 #include "list_video.h"
 #include "machine_list.h"
 
-void cons32_machine_seq_reset(void *state, uint8_t *devices)
+void aevum_machine_seq_reset(void *state, uint8_t *devices)
 {
     Cpu *cpu = state;
     cpu->list = (ListEngine){0};
@@ -26,7 +26,7 @@ void cons32_machine_seq_reset(void *state, uint8_t *devices)
     reg_write(devices, IRQ_PENDING, reg_read(devices, IRQ_PENDING) & ~(1u << IRQ_SEQUENCER));
 }
 
-uint32_t cons32_machine_seq_peek(const void *state, const uint8_t *devices, uint32_t address,
+uint32_t aevum_machine_seq_peek(const void *state, const uint8_t *devices, uint32_t address,
                                  uint32_t *value)
 {
     const Cpu *cpu = state;
@@ -50,7 +50,7 @@ static bool ranges_overlap(uint32_t address, uint32_t bytes, uint32_t base, uint
            (uint64_t)base < (uint64_t)address + bytes;
 }
 
-uint32_t cons32_machine_seq_overlap(const void *state, uint32_t address, uint32_t bytes)
+uint32_t aevum_machine_seq_overlap(const void *state, uint32_t address, uint32_t bytes)
 {
     const Cpu *cpu = state;
     if (!cpu->list_bus.enabled || bytes == 0) {
@@ -124,7 +124,7 @@ static void describe_wait(const Cpu *cpu, const uint8_t *devices, const ListChan
     }
 }
 
-uint32_t cons32_machine_seq_channel(const void *state, const uint8_t *devices, uint32_t channel,
+uint32_t aevum_machine_seq_channel(const void *state, const uint8_t *devices, uint32_t channel,
                                     uint32_t *words)
 {
     const Cpu *cpu = state;
@@ -133,7 +133,7 @@ uint32_t cons32_machine_seq_channel(const void *state, const uint8_t *devices, u
     }
     const ListChannel *job = &cpu->list.channels[channel];
     const ListRequest *request = &cpu->list_bus.request;
-    bool owns_latch = request->command != CONS32_BUS_IDLE && request->channel == channel;
+    bool owns_latch = request->command != AEVUM_BUS_IDLE && request->channel == channel;
     words[0] = job->generation;
     words[1] = job->state;
     words[2] = job->phase;

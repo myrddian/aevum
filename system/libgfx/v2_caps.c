@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The asset heap runs from 800000 to VRAM_SIZE - 1 (ruling L17). */
@@ -14,18 +14,18 @@
 
 /* gfx_caps under the V2 driver: the four machine parameters of peripherals v14 and the heap's
  * free bytes. Until the asset heap exists the heap is empty, so all of it is free. */
-Cons32DeviceStatus gfx2_caps(Cons32GfxCaps *out)
+AevumDeviceStatus gfx2_caps(AevumGfxCaps *out)
 {
-    uint32_t vram = *CONS32_GFX2_VRAM_SIZE;
+    uint32_t vram = *AEVUM_GFX2_VRAM_SIZE;
 
     memset(out, 0, sizeof(*out));
-    out->driver = CONS32_GFX_DRIVER_V2;
-    out->tram_input = *CONS32_GFX2_TRAM_INPUT_SIZE;
-    out->tram_map = *CONS32_GFX2_TRAM_MAP_SIZE;
-    out->tram_output = *CONS32_GFX2_TRAM_OUTPUT_SIZE;
+    out->driver = AEVUM_GFX_DRIVER_V2;
+    out->tram_input = *AEVUM_GFX2_TRAM_INPUT_SIZE;
+    out->tram_map = *AEVUM_GFX2_TRAM_MAP_SIZE;
+    out->tram_output = *AEVUM_GFX2_TRAM_OUTPUT_SIZE;
     out->vram = vram;
     out->asset_free = vram - GFX2_ASSET_BASE;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

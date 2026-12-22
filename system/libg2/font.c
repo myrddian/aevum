@@ -45,14 +45,14 @@ const uint8_t *g2_font_rows(uint32_t glyph)
 }
 
 /* Refresh both atlas copies from the selected font. */
-Cons32DeviceStatus g2_font_reload(void)
+AevumDeviceStatus g2_font_reload(void)
 {
     if (!g2_state.open || g2_state.owner != TaskId()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     g2_font_reset();
     g2_atlas_changed();
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

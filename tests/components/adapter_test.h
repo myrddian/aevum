@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_ADAPTER_TEST_H
-#define CONS32_ADAPTER_TEST_H
+#ifndef AEVUM_ADAPTER_TEST_H
+#define AEVUM_ADAPTER_TEST_H
 
 /* Bus helpers for the I/O adapter of peripherals v15 (spec/devices/mmio-v15.md). */
 
@@ -30,34 +30,34 @@ enum { GOOD = 0x00, CHECK = 0x02 };
 static inline uint64_t strict(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
                               uint32_t lanes)
 {
-    uint64_t reply = cons32_devices_bus_profile(state, command, address, data, lanes,
-                                                CONS32_BUS_PROFILE_V5_1);
-    return reply & CONS32_BUS_REFUSED ? reply & ~UINT64_C(0xffffffff) : reply;
+    uint64_t reply = aevum_devices_bus_profile(state, command, address, data, lanes,
+                                                AEVUM_BUS_PROFILE_V5_1);
+    return reply & AEVUM_BUS_REFUSED ? reply & ~UINT64_C(0xffffffff) : reply;
 }
 
 static inline uint64_t refused(uint32_t kind)
 {
-    return CONS32_BUS_READY | CONS32_BUS_REFUSED | (uint64_t)kind << CONS32_BUS_REFUSAL_SHIFT;
+    return AEVUM_BUS_READY | AEVUM_BUS_REFUSED | (uint64_t)kind << AEVUM_BUS_REFUSAL_SHIFT;
 }
 
 static inline uint32_t word(uint8_t *state, uint32_t address)
 {
     uint64_t reply = read_word(state, address);
-    assert((reply & ~UINT64_C(0xffffffff)) == CONS32_BUS_READY);
+    assert((reply & ~UINT64_C(0xffffffff)) == AEVUM_BUS_READY);
     return (uint32_t)reply;
 }
 
 /* Writes TARGET and the three CDB words from twelve CDB bytes, then ISSUE 1. */
 static inline void issue(uint8_t *state, uint32_t target, const uint8_t *cdb)
 {
-    assert(write_word(state, TARGET, target) == CONS32_BUS_READY);
+    assert(write_word(state, TARGET, target) == AEVUM_BUS_READY);
     for (uint32_t index = 0; index < 3; index++) {
         const uint8_t *bytes = cdb + 4 * index;
         uint32_t value = bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 |
                          (uint32_t)bytes[3] << 24;
-        assert(write_word(state, CDB0 + 4 * index, value) == CONS32_BUS_READY);
+        assert(write_word(state, CDB0 + 4 * index, value) == AEVUM_BUS_READY);
     }
-    assert(write_word(state, ISSUE, 1) == CONS32_BUS_READY);
+    assert(write_word(state, ISSUE, 1) == AEVUM_BUS_READY);
 }
 
 /* Ticks the issuing edge and the command tick, so a command that moves no block has ended. */

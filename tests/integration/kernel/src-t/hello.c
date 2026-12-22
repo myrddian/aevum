@@ -4,9 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-/* /SRC/T/hello.c, the program object of the compile-link-run test (kernel/cc_ld.sh). cons32.h and
+/* /SRC/T/hello.c, the program object of the compile-link-run test (kernel/cc_ld.sh). aevum.h and
  * string.h come from /SYS/INCLUDE and greet.h from the current directory. */
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 #include "greet.h"

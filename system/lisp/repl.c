@@ -17,7 +17,7 @@
 #include "desktop.h"
 #endif
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -33,16 +33,16 @@ static void erase_echoed_char(void)
 {
     int32_t x = 0;
     int32_t y = 0;
-    int32_t width = CONS32_TEXT_COLUMNS;
+    int32_t width = AEVUM_TEXT_COLUMNS;
 
     ConWhere(&x, &y);
     ConSize(&width, NULL);
     if (x > 0) {
-        cons32_puts("\b \b");
+        aevum_puts("\b \b");
     } else if (y > 0) {
         /* After a wrap, the last character is on the previous visible row. */
         ConGoto(width - 1, y - 1);
-        cons32_putc(' ');
+        aevum_putc(' ');
         ConGoto(width - 1, y - 1);
     }
 }
@@ -52,7 +52,7 @@ static void erase_echoed_char(void)
 static bool listener_key(uint32_t *edge)
 {
     *edge = 0;
-#if __CONS32_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
+#if __AEVUM_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
     if (world.execution && world.execution->waiting) {
         int32_t sample = DriverRequest(DRIVER_INPUT, INPUT_REQUEST_IDLE_EDGE, 0, 0, 0);
         if (sample && sample != KERR_NO_SERVICE) {
@@ -88,7 +88,7 @@ static int32_t next_character(bool events)
             if (lisp_gc_pending(&world)) {
                 lisp_gc_poll(&world);
             } else {
-#if __CONS32_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
+#if __AEVUM_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
                 lisp_device_idle(&world);
 #else
                 TaskSleep(1);
@@ -109,12 +109,12 @@ static LineResult read_line(char *line, bool events)
             return LINE_EVENT;
         }
         if (c < 0 || c == 3) {
-            cons32_putc('\n');
+            aevum_putc('\n');
             return LINE_QUIT;
         }
         if (c == '\n' || c == '\r') {
             line[length] = 0;
-            cons32_putc('\n');
+            aevum_putc('\n');
             return invalid ? LINE_INVALID : LINE_OK;
         }
         if (invalid) {
@@ -159,7 +159,7 @@ static void print_result(LispValue result)
 {
     if (world.error == NULL && !world.debugger_aborted) {
         lisp_print(&world, result);
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
 }
 
@@ -191,10 +191,10 @@ static int repl_loop(void)
 {
     for (;;) {
         char line[LISP_LINE];
-        cons32_puts("LISP> ");
+        aevum_puts("LISP> ");
         LineResult result = read_line(line, true);
         if (result == LINE_EVENT) {
-            cons32_puts("[desktop open]\n");
+            aevum_puts("[desktop open]\n");
             evaluate_line("(%desktop-dispatch)");
             continue;
         }
@@ -202,7 +202,7 @@ static int repl_loop(void)
             return 0;
         }
         if (result == LINE_INVALID) {
-            cons32_puts("Error: reader-error: expected a short UTF-8 line\n");
+            aevum_puts("Error: reader-error: expected a short UTF-8 line\n");
         } else {
             evaluate_line(line);
         }
@@ -242,10 +242,10 @@ static int enter_listener(bool debugger, bool warm, LispValue entry)
         if (!start_warm_entry(entry)) {
             return 1;
         }
-        cons32_puts("CONS-32 Lisp warm REPL. Type :quit to leave.\n");
+        aevum_puts("AEVUM Lisp warm REPL. Type :quit to leave.\n");
     } else {
-        cons32_puts(lisp_native_definitions(&world) ? "CONS-32 Lisp native REPL. Type :quit to leave.\n"
-                                                     : "CONS-32 Lisp bootstrap REPL. Type :quit to leave.\n");
+        aevum_puts(lisp_native_definitions(&world) ? "AEVUM Lisp native REPL. Type :quit to leave.\n"
+                                                     : "AEVUM Lisp bootstrap REPL. Type :quit to leave.\n");
     }
     return repl_loop();
 }
@@ -277,7 +277,7 @@ int main(void)
 #endif
     warm = warm && lisp_band_resume(&world, options.pages, &entry) == BAND_WARM;
     if (!warm && !lisp_init_with_pages(&world, options.pages)) {
-        cons32_puts("LISP: cannot allocate its arenas\n");
+        aevum_puts("LISP: cannot allocate its arenas\n");
         return 1;
     }
     if (!application && options.mode != LISP_REPL) {

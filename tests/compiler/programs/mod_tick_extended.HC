@@ -37,26 +37,26 @@ static U0 Score()
 static Bool DelayedNoteAndCut()
 {
     ModTick(&Song);
-    if (*CONS32_CHANNEL_CONTROL(0) != 0) {
+    if (*AEVUM_CHANNEL_CONTROL(0) != 0) {
         return false;
     }
     ModTick(&Song);
-    if (*CONS32_CHANNEL_CONTROL(0) != 1 ||
-        *CONS32_CHANNEL_RATE(0) != 12315 || *CONS32_CHANNEL_VOLUME(0) != 191) {
+    if (*AEVUM_CHANNEL_CONTROL(0) != 1 ||
+        *AEVUM_CHANNEL_RATE(0) != 12315 || *AEVUM_CHANNEL_VOLUME(0) != 191) {
         return false;
     }
     for (U32 i = 0; i < 4; i++) {
         ModTick(&Song);
     }
-    if (Song.row != 1 || Song.tick != 0 || *CONS32_CHANNEL_VOLUME(0) != 191) {
+    if (Song.row != 1 || Song.tick != 0 || *AEVUM_CHANNEL_VOLUME(0) != 191) {
         return false;
     }
     ModTick(&Song);
-    if (*CONS32_CHANNEL_VOLUME(0) != 191) {
+    if (*AEVUM_CHANNEL_VOLUME(0) != 191) {
         return false;
     }
     ModTick(&Song);
-    return *CONS32_CHANNEL_CONTROL(0) == 1 && *CONS32_CHANNEL_VOLUME(0) == 0;
+    return *AEVUM_CHANNEL_CONTROL(0) == 1 && *AEVUM_CHANNEL_VOLUME(0) == 0;
 }
 
 I32 main()
@@ -75,7 +75,7 @@ I32 main()
         ModTick(&Song);
     }
     if (Song.row != 3 || Song.track[0].period != 425 || ModTick(&Song) != 0 ||
-        *CONS32_CHANNEL_CONTROL(0) != 0) {
+        *AEVUM_CHANNEL_CONTROL(0) != 0) {
         return 3;
     }
     return 0x600D;

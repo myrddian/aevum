@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_TEST_H
-#define CONS32_KERNEL_TEST_H
+#ifndef AEVUM_KERNEL_TEST_H
+#define AEVUM_KERNEL_TEST_H
 
 /* The test kernel's unit tests. Each returns true when it passes and leaves the kernel as it
  * found it, so the tests can run in any order. */

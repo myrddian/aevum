@@ -180,7 +180,7 @@ No new memory port and no new bus master.
 Timing is measured, never asserted in tests. `make bench-xch` (`tools/xchbench`) runs the study's
 hand loops, written in native assembly, as today's code and with the new instructions, and times
 each instruction straight-line. The relocation check is `check_relocations` reduced to its loop,
-as `cons32cc -S` emits it on main, with a stub `text_relocation`, then translated mechanically:
+as `aevumcc -S` emits it on main, with a stub `text_relocation`, then translated mechanically:
 each frame slot on the stack, `LDL` to `PICK` and `STL` to `PUT`.
 
 | Loop, per unit | Today, measured | With stack exchange | Change | Study's estimate |
@@ -196,7 +196,7 @@ clock. The relocation check saves 129 clocks per entry from loads, stores and th
 frame together. The study's 160 counts the real callees' loads and stores, which the stub omits.
 
 Today's code already gains from `SWAP` and `PICK`. On main 473148d against this branch, with
-no compiler change, the console bench's `cons32_putc` goes from 721 to 666 clocks and
+no compiler change, the console bench's `aevum_putc` goes from 721 to 666 clocks and
 `ConPutAt` from 954 to 798. The loader's DUEL check goes from 8,695,230 to 8,658,961 clocks.
 Emulator host speed is unchanged within noise.
 

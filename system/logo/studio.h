@@ -9,8 +9,8 @@
 
 #include "lessons.h"
 #include "logo.h"
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 
 #define HISTORY 32
 #define ROWS 48

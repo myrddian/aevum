@@ -4,14 +4,14 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_SYS_H
-#define CONS32_COMPILER_SYS_H
+#ifndef AEVUM_COMPILER_SYS_H
+#define AEVUM_COMPILER_SYS_H
 
 #include <stddef.h>
 
 /*
  * The compiler's only door to the host. Every other compiler file stays inside the freestanding
- * subset, so the same sources can be built on CONS-32 against a different sys implementation.
+ * subset, so the same sources can be built on AEVUM against a different sys implementation.
  */
 
 /* Returns the file's bytes in a malloc'd buffer with a NUL after the last byte, or NULL on error.
@@ -32,7 +32,7 @@ const char *sys_getenv(const char *name);
 void sys_exit(int status);
 
 /* Stores a file's change stamp in *stamp and returns 0, or returns nonzero when it is missing. On
- * CONS-32 the stamp is the FAT v2 change stamp, on the host the modification time in seconds,
+ * AEVUM the stamp is the FAT v2 change stamp, on the host the modification time in seconds,
  * truncated to 32 bits. A larger stamp is a later change. */
 int sys_stamp(const char *path, unsigned int *stamp);
 
@@ -41,7 +41,7 @@ int sys_stamp(const char *path, unsigned int *stamp);
 
 /* Runs argv[0] with the arguments argv[1] on, up to a NULL entry, waits for it and returns its
  * exit status (0 for success), or SYS_RUN_FAILED when it could not start. A name without a '/' is
- * looked up in /BIN and then /DEMO on CONS-32 and in PATH on the host (spec/tools/make-v1.md). */
+ * looked up in /BIN and then /DEMO on AEVUM and in PATH on the host (spec/tools/make-v1.md). */
 int sys_run(char *const *argv);
 
 #endif

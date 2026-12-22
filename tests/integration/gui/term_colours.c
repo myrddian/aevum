@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 /* TERM's colour probe (tests/integration/gui/term.py term_colours): prints COLOURS on row 0, then

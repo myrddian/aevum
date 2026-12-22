@@ -40,17 +40,17 @@ static bool raster_pinned(void)
     int32_t strict = DeviceFaultStrict(0);
     bool refused;
 
-    *CONS32_VIDEO_RASTER = 0;
-    refused = *CONS32_VIDEO_RASTER == 1;
+    *AEVUM_VIDEO_RASTER = 0;
+    refused = *AEVUM_VIDEO_RASTER == 1;
     DeviceFaultStrict((uint32_t)strict);
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_VIDEO_RASTER = 1;
     return refused;
 }
 
 static void buffer_on(void)
 {
-    *CONS32_RASTER_BUFFER_CONTROL = CONS32_BUFFER_1024;
-    for (uint32_t frames = 0; frames < 10 && !(*CONS32_RASTER_BUFFER_STATUS & 2u); frames++) {
+    *AEVUM_RASTER_BUFFER_CONTROL = AEVUM_BUFFER_1024;
+    for (uint32_t frames = 0; frames < 10 && !(*AEVUM_RASTER_BUFFER_STATUS & 2u); frames++) {
         WaitFrame();
     }
 }
@@ -105,7 +105,7 @@ static bool text_soon(void)
 
 static bool graphics_back(void)
 {
-    return switch_fx_theme_holds(switch_fx_theme(4)) && *CONS32_PRESENT_KEY == LEND_FX_KEY;
+    return switch_fx_theme_holds(switch_fx_theme(4)) && *AEVUM_PRESENT_KEY == LEND_FX_KEY;
 }
 
 bool test_console_switch_pinned(void)

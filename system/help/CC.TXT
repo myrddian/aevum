@@ -2,7 +2,7 @@ usage: cc [-HC | -std=c] [-S | -E] [--check] [-nostart] [-I dir]... [-o OUT]
           FILE
        cc --compile-all [options] FILE...
 
-Compiles C99 or HolyC32 for CONS-32. By default it writes an ELF object of
+Compiles C99 or HolyC32 for AEVUM. By default it writes an ELF object of
 the one FILE, FILE.o, without the runtime.
 
   -I dir        search dir for headers, then /SYS/INCLUDE

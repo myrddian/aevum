@@ -57,7 +57,7 @@ module cpu_graphics_test;
 	tri [15:0] dq;
 	wire [31:0] architectural_a2 = machine.soc.cpu.a_valid[2] ? machine.soc.cpu.a_regs[2] : 32'd0;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(24), .ROM_BITS(17)) machine (
+	aevum_machine #(.RAM_BITS(24), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);

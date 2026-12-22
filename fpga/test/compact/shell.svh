@@ -27,8 +27,8 @@
 	task automatic report_reads;
 		$display("RAM at guest cycle %d: CPU reads=%d cache hits=%d", cycles,ram_reads,ram_hits);
 	endtask
-	string banner="CONS-32 shell. Type help for the commands.";
-	string answer="CONS-32 shell ";
+	string banner="AEVUM shell. Type help for the commands.";
+	string answer="AEVUM shell ";
 	string input_line="ver";
 	bit prompted, responded, submitted, tested;
 	string result="Compact checks passed";

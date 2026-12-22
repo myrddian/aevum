@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_PP_H
-#define CONS32_GFX2_PP_H
+#ifndef AEVUM_GFX2_PP_H
+#define AEVUM_GFX2_PP_H
 
 #include "gfx2_cp.h"
 

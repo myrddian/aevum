@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v17 · Stack faults repaired and trapped devices (ADR 0073, ADR 0069)
+# ÆVUM kernel ABI v17 · Stack faults repaired and trapped devices (ADR 0073, ADR 0069)
 
 [Kernel v16](kernel-v16.md) ends a protected task at its first fault. With the restartable
 instructions of [ADR 0073](../../archive/adr/0073-user-mode-default-and-restartable-instructions.md),

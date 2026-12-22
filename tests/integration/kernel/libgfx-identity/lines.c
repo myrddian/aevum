@@ -70,18 +70,18 @@ static int32_t stepped(void)
     OK(gfx_line(-32768, 10, 32767, 700, 0x80));
     OK(gfx_line(32767, 250, -32768, 690, 0x81));
     OK(gfx_line(-32768, -32768, 700, 500, 0x82));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_line(-32768, 480, 32767, 300, 0x0F));
     OK(gfx_line(-32768, -3000, 1500, 2000, 0x33));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_clip(0, 0, 1024, 768));
-    IS(gfx_line(-40000, 10, 40000, 700, 1), CONS32_DEVICE_INVALID);
+    IS(gfx_line(-40000, 10, 40000, 700, 1), AEVUM_DEVICE_INVALID);
     return identity_show(4);
 }
 
 static int32_t buffered(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     OK(identity_palette());
     OK(lines());
     OK(stepped());
@@ -92,11 +92,11 @@ static int32_t buffered(void)
 /* logic_identity_cpu_paths: one checkpoint a logic mode, over a page of bars. */
 static int32_t cpu_paths(void)
 {
-    static const uint32_t modes[4] = {CONS32_GFX_REPLACE, CONS32_GFX_XOR, CONS32_GFX_AND,
-                                      CONS32_GFX_OR};
-    Cons32GfxBlit copy = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 30, 40, 50, 55, 120, 60, 0};
+    static const uint32_t modes[4] = {AEVUM_GFX_REPLACE, AEVUM_GFX_XOR, AEVUM_GFX_AND,
+                                      AEVUM_GFX_OR};
+    AevumGfxBlit copy = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 30, 40, 50, 55, 120, 60, 0};
 
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     for (uint32_t i = 0; i < 4u; i++) {
         for (int32_t bar = 0; bar < 16; bar++) {
             OK(gfx_fill(40 * bar, 0, 40, 480, 0x11u * (uint32_t)bar));
@@ -116,7 +116,7 @@ static int32_t cpu_paths(void)
         copy.key = 0x11;
         OK(gfx_blit_key(&copy));
         copy.key = 0;
-        OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+        OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
         OK(identity_show(5u + i));
     }
     OK(gfx_close());

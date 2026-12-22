@@ -6,7 +6,7 @@
 
 #include "probe.h"
 
-#include <cons32_g2_driver.h>
+#include <aevum_g2_driver.h>
 #include <string.h>
 
 /* LIBG2's palette and display calls (spec/abi/libg2-v1.md#palette-and-display) on a V2 machine:
@@ -33,46 +33,46 @@ static int32_t palette(void)
     for (uint32_t i = 0; i < 256u; i++) {
         colours[i] = ((i * 0x010203u) ^ 0x405060u) & 0xFFFFFFu;
     }
-    OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, colours, 256u));
-    OK(g2_palette_get(CONS32_G2_PALETTE_RASTER, 0, back, 256u));
+    OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, colours, 256u));
+    OK(g2_palette_get(AEVUM_G2_PALETTE_RASTER, 0, back, 256u));
     CHECK(memcmp(colours, back, sizeof(colours)) == 0 && RASTER_PALETTE[200] == colours[200]);
-    OK(g2_palette_set(CONS32_G2_PALETTE_SCENE, 3, colours + 10, 40u));
+    OK(g2_palette_set(AEVUM_G2_PALETTE_SCENE, 3, colours + 10, 40u));
     CHECK(SCENE_PALETTE[3] == colours[10] && SCENE_PALETTE[42] == colours[49]);
-    OK(g2_palette_get(CONS32_G2_PALETTE_SCENE, 42, back, 1u));
+    OK(g2_palette_get(AEVUM_G2_PALETTE_SCENE, 42, back, 1u));
     CHECK(back[0] == colours[49]);
     uint32_t first = colours[0];
     colours[0] = 0x123456u;
     colours[5] = 0x1000000u;
-    CHECK(g2_palette_set(0, 0, colours, 6u) == CONS32_DEVICE_INVALID && RASTER_PALETTE[0] == first);
-    CHECK(g2_palette_set(2u, 0, colours, 1u) == CONS32_DEVICE_INVALID);
-    CHECK(g2_palette_set(0, 250u, colours, 7u) == CONS32_DEVICE_INVALID);
-    CHECK(g2_palette_get(0, 0, (uint32_t *)((uint32_t)back + 2u), 1u) == CONS32_DEVICE_INVALID);
+    CHECK(g2_palette_set(0, 0, colours, 6u) == AEVUM_DEVICE_INVALID && RASTER_PALETTE[0] == first);
+    CHECK(g2_palette_set(2u, 0, colours, 1u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_palette_set(0, 250u, colours, 7u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_palette_get(0, 0, (uint32_t *)((uint32_t)back + 2u), 1u) == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
 /* present and region: the registers read as written; bad values are INVALID. */
 static int32_t present_region(void)
 {
-    Cons32G2Present p = {3u, CONS32_PACK_XY(-4, 2), CONS32_PACK_XY(8, 6),
-                         CONS32_PACK_XY(613, 409), 77u};
-    Cons32G2Region r = {10u, 20u, 300u, 200u, 5u, 6u, 7u, 65535u};
+    AevumG2Present p = {3u, AEVUM_PACK_XY(-4, 2), AEVUM_PACK_XY(8, 6),
+                         AEVUM_PACK_XY(613, 409), 77u};
+    AevumG2Region r = {10u, 20u, 300u, 200u, 5u, 6u, 7u, 65535u};
 
     OK(g2_present(&p));
     CHECK(*PRESENT(0) == 3u && *PRESENT(1) == p.origin && *PRESENT(2) == p.clip_origin);
     CHECK(*PRESENT(3) == p.clip_size && *PRESENT(4) == 77u);
     p.control = 4u;
-    CHECK(g2_present(&p) == CONS32_DEVICE_INVALID);
+    CHECK(g2_present(&p) == AEVUM_DEVICE_INVALID);
     p.control = 0;
     p.key = 256u;
-    CHECK(g2_present(&p) == CONS32_DEVICE_INVALID && *PRESENT(0) == 3u);
+    CHECK(g2_present(&p) == AEVUM_DEVICE_INVALID && *PRESENT(0) == 3u);
     OK(g2_region_set(3u, &r));
-    CHECK(*REGION_WORD(3, 0) == CONS32_PACK_XY(10, 20));
-    CHECK(*REGION_WORD(3, 1) == CONS32_PACK_XY(300, 200));
-    CHECK(*REGION_WORD(3, 2) == CONS32_PACK_XY(5, 6));
-    CHECK(*REGION_WORD(3, 3) == CONS32_PACK_XY(7, 65535));
-    CHECK(g2_region_set(16u, &r) == CONS32_DEVICE_INVALID);
+    CHECK(*REGION_WORD(3, 0) == AEVUM_PACK_XY(10, 20));
+    CHECK(*REGION_WORD(3, 1) == AEVUM_PACK_XY(300, 200));
+    CHECK(*REGION_WORD(3, 2) == AEVUM_PACK_XY(5, 6));
+    CHECK(*REGION_WORD(3, 3) == AEVUM_PACK_XY(7, 65535));
+    CHECK(g2_region_set(16u, &r) == AEVUM_DEVICE_INVALID);
     r.w = 65536u;
-    CHECK(g2_region_set(2u, &r) == CONS32_DEVICE_INVALID);
+    CHECK(g2_region_set(2u, &r) == AEVUM_DEVICE_INVALID);
     r.w = 0;
     OK(g2_region_set(3u, &r));
     return 0;
@@ -81,13 +81,13 @@ static int32_t present_region(void)
 /* glyphs: the registers, cells, rows and a move, read back from the map. */
 static int32_t glyphs(void)
 {
-    Cons32G2Glyphs config = {1u, 2u, 17u, -3, 5};
+    AevumG2Glyphs config = {1u, 2u, 17u, -3, 5};
     uint32_t cells[40];
 
     OK(g2_glyphs(&config));
-    CHECK(*GLYPH_CONTROL == 5u && *GLYPH_FONT == 17u && *GLYPH_ORIGIN == CONS32_PACK_XY(-3, 5));
+    CHECK(*GLYPH_CONTROL == 5u && *GLYPH_FONT == 17u && *GLYPH_ORIGIN == AEVUM_PACK_XY(-3, 5));
     config.cell = 3u;
-    CHECK(g2_glyphs(&config) == CONS32_DEVICE_INVALID);
+    CHECK(g2_glyphs(&config) == AEVUM_DEVICE_INVALID);
     config.cell = 0;
     config.font = 0;
     config.origin_x = 0;
@@ -98,13 +98,13 @@ static int32_t glyphs(void)
     }
     OK(g2_glyph_cells(100u, 2u, cells, 28u));
     CHECK(GLYPH_MAP[2u * 128u + 100u] == cells[0] && GLYPH_MAP[2u * 128u + 127u] == cells[27]);
-    CHECK(g2_glyph_cells(100u, 2u, cells, 29u) == CONS32_DEVICE_INVALID);
-    CHECK(g2_glyph_cells(0, 0, NULL, 0) == CONS32_DEVICE_INVALID);
+    CHECK(g2_glyph_cells(100u, 2u, cells, 29u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_glyph_cells(0, 0, NULL, 0) == AEVUM_DEVICE_INVALID);
     OK(g2_glyph_rows(1u, 10u, cells, 20u, 18u, 2u));
     CHECK(GLYPH_MAP[10u * 128u + 1u] == cells[0] && GLYPH_MAP[11u * 128u + 18u] == cells[37]);
     OK(g2_glyph_move(50u, 11u, 1u, 10u, 18u, 2u));
     CHECK(GLYPH_MAP[11u * 128u + 50u] == cells[0] && GLYPH_MAP[12u * 128u + 67u] == cells[37]);
-    CHECK(g2_glyph_move(5u, 10u, 1u, 10u, 18u, 1u) == CONS32_DEVICE_INVALID);
+    CHECK(g2_glyph_move(5u, 10u, 1u, 10u, 18u, 1u) == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
@@ -118,7 +118,7 @@ static int32_t reads(void)
     CHECK(FileReadAt(FONT_FILE, file, 16u, 1040u) == 4096);
     OK(g2_font_read(65u, rows, 1u));
     CHECK(memcmp(rows, file, 16u) == 0);
-    CHECK(g2_font_read(255u, rows, 2u) == CONS32_DEVICE_INVALID);
+    CHECK(g2_font_read(255u, rows, 2u) == AEVUM_DEVICE_INVALID);
     for (uint32_t i = 0; i < 32u; i++) {
         bits[i] = (uint8_t)(i * 37u + 11u);
     }
@@ -126,7 +126,7 @@ static int32_t reads(void)
     memset(rows, 0, sizeof(rows));
     OK(g2_glyph_read(64u, rows, 32u));
     CHECK(memcmp(rows, bits, 32u) == 0);
-    CHECK(g2_glyph_read(32767u, rows, 2u) == CONS32_DEVICE_INVALID);
+    CHECK(g2_glyph_read(32767u, rows, 2u) == AEVUM_DEVICE_INVALID);
     OK(g2_glyph_read(32767u, rows, 1u));
     return 0;
 }
@@ -157,11 +157,11 @@ static int32_t glyph_batches(void)
     OK(g2_raw_begin());
     uint32_t original = GLYPH_MAP[23 * 128];
     g2_probe_fail_from(2);
-    CHECK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7) == AEVUM_DEVICE_CONFLICT);
     CHECK(g2_probe_spans() == 2 && GLYPH_MAP[22 * 128 + 79] == cells[2 * 81 + 79]);
     CHECK(GLYPH_MAP[23 * 128] == original);
     g2_probe_fail_from(2);
-    CHECK(g2_driver_glyph_fill(0, 20, 80, 7, 77, 88) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_driver_glyph_fill(0, 20, 80, 7, 77, 88) == AEVUM_DEVICE_CONFLICT);
     CHECK(g2_probe_spans() == 2 && GLYPH_MAP[22 * 128 + 79] == 88);
     CHECK(GLYPH_MAP[22 * 128 + 78] == 77 && GLYPH_MAP[23 * 128] == original);
     g2_probe_fail_from(0);
@@ -169,7 +169,7 @@ static int32_t glyph_batches(void)
     CHECK(g2_probe_spans() == 3 && GLYPH_MAP[26 * 128] == cells[6 * 81]);
 
     g2_probe_fail_from(2);
-    CHECK(g2_driver_glyph_move(0, 21, 0, 20, 80, 7) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_driver_glyph_move(0, 21, 0, 20, 80, 7) == AEVUM_DEVICE_CONFLICT);
     CHECK(g2_probe_spans() == 2 && GLYPH_MAP[27 * 128] == cells[6 * 81]);
     CHECK(GLYPH_MAP[25 * 128] == cells[4 * 81] && GLYPH_MAP[24 * 128] == cells[4 * 81]);
     g2_probe_fail_from(0);
@@ -206,24 +206,24 @@ static int32_t lent(void)
 {
     uint32_t entry = RASTER_PALETTE[9];
     uint32_t one = entry ^ 0x00FF00u;
-    Cons32G2Region r = {0, 0, 1024u, 768u, 0, 0, 0, 0};
+    AevumG2Region r = {0, 0, 1024u, 768u, 0, 0, 0, 0};
 
-    OK(GraphicsLend(1) == 0 ? CONS32_DEVICE_OK : CONS32_DEVICE_INVALID);
+    OK(GraphicsLend(1) == 0 ? AEVUM_DEVICE_OK : AEVUM_DEVICE_INVALID);
     int32_t id = TaskSpawnFn(&borrower, "g2borrow", TASK_INTERACTIVE, 0);
     for (uint32_t i = 0; i < 200u && borrowed == 0; i++) {
         TaskSleep(10);
     }
     CHECK(id > 0 && borrowed == 1);
     bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
-    CHECK(g2_palette_set(0, 9u, &one, 1u) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_palette_set(0, 9u, &one, 1u) == AEVUM_DEVICE_CONFLICT);
     CHECK(RASTER_PALETTE[9] == (user ? 0 : entry));
-    CHECK(g2_region_set(0, &r) == CONS32_DEVICE_CONFLICT);
-    CHECK(g2_palette_set(2u, 0, &one, 1u) == CONS32_DEVICE_CONFLICT);
-    CHECK(g2_glyph_read(0, (uint8_t *)&one, 4u) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_region_set(0, &r) == AEVUM_DEVICE_CONFLICT);
+    CHECK(g2_palette_set(2u, 0, &one, 1u) == AEVUM_DEVICE_CONFLICT);
+    CHECK(g2_glyph_read(0, (uint8_t *)&one, 4u) == AEVUM_DEVICE_CONFLICT);
     give_back = 1;
     CHECK(TaskWait(id) == 0 && returned_event());
     CHECK(GraphicsLend(0) == 0);
-    CHECK(g2_palette_set(0, 9u, &one, 1u) == CONS32_DEVICE_LOST && RASTER_PALETTE[9] == entry);
+    CHECK(g2_palette_set(0, 9u, &one, 1u) == AEVUM_DEVICE_LOST && RASTER_PALETTE[9] == entry);
     return 0;
 }
 
@@ -231,7 +231,7 @@ int32_t main(void)
 {
     int32_t result = 0;
 
-    if (g2_open(CONS32_G2_1024, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK) {
         result = __LINE__;
     }
     int32_t (*const tests[])(void) = {palette, present_region, glyphs, probe_copper,
@@ -239,7 +239,7 @@ int32_t main(void)
     for (uint32_t i = 0; result == 0 && i < sizeof(tests) / sizeof(tests[0]); i++) {
         result = tests[i]();
     }
-    if (result == 0 && g2_close() != CONS32_DEVICE_OK) {
+    if (result == 0 && g2_close() != AEVUM_DEVICE_OK) {
         result = __LINE__;
     }
     if (result) {

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_GFX_DEVICE_INTERNAL_H
-#define CONS32_KERNEL_GFX_DEVICE_INTERNAL_H
+#ifndef AEVUM_KERNEL_GFX_DEVICE_INTERNAL_H
+#define AEVUM_KERNEL_GFX_DEVICE_INTERNAL_H
 
 /* The device layer's halves (gfx_device_v1.c, gfx_device_v2.c), which the kernel reaches only
  * through gfx_device.h. The V2 wait and BlitWait (kernel/timing/graphics_wait.c) and the layer's

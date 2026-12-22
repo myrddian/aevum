@@ -171,7 +171,7 @@ static U0 ArtBar(class GuiState *g)
     }
     if (!BarNote(GUI_COLUMNS - 1, 64, -1) && x < 58) {
         ArtEmblem();
-        ArtText(61, "CONS-32", 64);
+        ArtText(61, "AEVUM", 64);
     }
     RowPut(GUI_BAR_ROW);
 }

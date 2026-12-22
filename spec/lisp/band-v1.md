@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Lisp band v1
+# ÆVUM Lisp band v1
 
 This page records the word-encoded v1 format. Packed v6 uses
 [Lisp band and module v2](../abi/packed-native-v6.md#lisp-modules-and-disk).

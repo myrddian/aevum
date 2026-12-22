@@ -7,12 +7,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # C/Odin ABI v6
 
-The public contract is [cons32.h](../../hardware/include/cons32.h). V6 is [v5](c-odin-v5.md) plus the interrupt input of [CPU v1](../microarchitecture/processor-v1.md#interrupt-input-abi-v6). Every v5 entry point, capacity, phase, fault, TRAP-reason rule and the bus protocol keep their v5 meaning and signature, except as stated here. Odin checks `cons32_cpu_abi_version()` equals 6 before allocating the CPU buffer. Nothing written for v5 runs unchanged: the machine snapshot, RAM size, disk size and microcode images changed.
+The public contract is [aevum.h](../../hardware/include/aevum.h). V6 is [v5](c-odin-v5.md) plus the interrupt input of [CPU v1](../microarchitecture/processor-v1.md#interrupt-input-abi-v6). Every v5 entry point, capacity, phase, fault, TRAP-reason rule and the bus protocol keep their v5 meaning and signature, except as stated here. Odin checks `aevum_cpu_abi_version()` equals 6 before allocating the CPU buffer. Nothing written for v5 runs unchanged: the machine snapshot, RAM size, disk size and microcode images changed.
 
 ## New entry point
 
 ```c
-void cons32_cpu_set_irq(void *state, uint32_t level);
+void aevum_cpu_set_irq(void *state, uint32_t level);
 ```
 
 - `level` zero clears the CPU's IRQ sample and any nonzero value sets it. The call changes nothing else.
@@ -34,7 +34,7 @@ An invalid selector returns zero. `INSTRUCTION`, `NPC` and the other signals kee
 
 ## Capacities and images
 
-Capacities are the v5 capacities. `cons32_cpu_load_program` still takes 4,096 control words and 1,024 dispatch entries. The microcode container stays [C32U v2](../microcode/format-v1.md). Microcode format v1 gains the M source `IE` (27) and the destination `IE` (26), so a v5 microcode image that does not use those values decodes unchanged.
+Capacities are the v5 capacities. `aevum_cpu_load_program` still takes 4,096 control words and 1,024 dispatch entries. The microcode container stays [C32U v2](../microcode/format-v1.md). Microcode format v1 gains the M source `IE` (27) and the destination `IE` (26), so a v5 microcode image that does not use those values decodes unchanged.
 
 Native programs need two microcode images built from shared sources, selected by the C32N header version in `load_native`:
 
@@ -47,7 +47,7 @@ The v1-layout image is the v1 native microprogram unchanged: it dispatches only 
 
 ## Snapshot block
 
-`CONS32_CPU_SNAPSHOT_WORDS` stays 5,552. CPU block v2 is the [format v3 block](../snapshots/format-v3.md#cpu-block) with two reserved words defined: index 37 holds `IE` and index 38 holds the IRQ sample, each 0 or 1. Indices 39–63 stay reserved and zero. The frame pointer and the interrupt handler address are microcode scratchpad words A12 and A13, so they are inside the block already. A machine snapshot is [format v4](../snapshots/format-v4.md) with header `43 33 32 53 04 00 00 00` and 25,667,496 bytes. Restore rejects v3 and older, and validates every word before it replaces any state.
+`AEVUM_CPU_SNAPSHOT_WORDS` stays 5,552. CPU block v2 is the [format v3 block](../snapshots/format-v3.md#cpu-block) with two reserved words defined: index 37 holds `IE` and index 38 holds the IRQ sample, each 0 or 1. Indices 39–63 stay reserved and zero. The frame pointer and the interrupt handler address are microcode scratchpad words A12 and A13, so they are inside the block already. A machine snapshot is [format v4](../snapshots/format-v4.md) with header `43 33 32 53 04 00 00 00` and 25,667,496 bytes. Restore rejects v3 and older, and validates every word before it replaces any state.
 
 The caller serializes operations on a machine, and each Odin machine owns its CPU buffer, RAM and ROM.
 

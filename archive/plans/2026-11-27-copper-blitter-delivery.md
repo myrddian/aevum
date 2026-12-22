@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Copper and Blitter delivery graph and ledger
+# ÆVUM Copper and Blitter delivery graph and ledger
 
 [Implementation plan](2026-11-27-copper-blitter.md) · [Technical design](../designs/2026-11-27-copper-blitter-design.md) · [ADR 0017](../adr/0017-copper-blitter.md)
 

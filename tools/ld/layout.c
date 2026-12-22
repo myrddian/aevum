@@ -66,7 +66,7 @@ static size_t merged_size(const Link *l, int k)
 }
 
 /* Sizes every merged buffer once, up front, so that none grows by doubling, which holds it twice
- * while it moves and so raises ld's peak heap (tools/ld/heap_cons32.c). */
+ * while it moves and so raises ld's peak heap (tools/ld/heap_aevum.c). */
 static void presize(Link *l)
 {
     static const int merged[6] = { SEC_TEXT,   SEC_DATA,     SEC_SYMTAB,

@@ -72,17 +72,17 @@ static int32_t band_twice(bool clipped)
     if (clipped) {
         OK(gfx_clip(PANE_X, PANE_Y, PANE_W, PANE_H));
     }
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     for (uint32_t pass = 0; pass < 2u && result == 0; ++pass) {
-        uint32_t edges = *CONS32_BLIT_EDGES;
+        uint32_t edges = *AEVUM_BLIT_EDGES;
         OK(gfx_line(590, 205, 640, 230, LINE_COLOR));
-        CHECK(*CONS32_BLIT_EDGES == (clipped ? edges : LINE_EDGES));
+        CHECK(*AEVUM_BLIT_EDGES == (clipped ? edges : LINE_EDGES));
         OK(gfx_rect(620, 198, 60, 20, RECT_COLOR));
         if (pass == 0) {
             result = first_pass(clipped);
         }
     }
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_clip(0, 0, 1024, 768));
     if (result != 0) {
         return result;

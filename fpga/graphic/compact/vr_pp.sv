@@ -110,7 +110,7 @@ module vr_pp (
 	wire [33:0] table_index;
 	wire [31:0] table_data;
 	wire [41:0] launch_word = state == LAUNCH ? command : in;
-	cons32_pp #(.STREAM(1)) engine (
+	aevum_pp #(.STREAM(1)) engine (
 		.clk,.reset,.cfg_we,.cfg_addr,.cfg_data,.vector_mode,.texture_mode,.start(state == LAUNCH || stream_start),
 		.group_x(launch_word[41:34]),.row_y(launch_word[33:22]),.active(launch_word[21:18]),
 		.dst(stream_start ? 32'd0 : dst),.last_pc(vector_mode ? vector_pc : launch_word[3:0]),.idle,

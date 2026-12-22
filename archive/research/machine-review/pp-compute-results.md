@@ -170,7 +170,7 @@ on the 64 MHz graphics clock at slow −40 °C. The 128 MHz memory clock has
 +0.100 ns. Worst hold, recovery, removal and minimum pulse width margins
 are +0.075, +3.962, +0.360 and +0.781 ns respectively.
 
-The [compact constraints](../../../fpga/mister/cons32.sdc) give the fitter
+The [compact constraints](../../../fpga/mister/aevum.sdc) give the fitter
 7.2 ns for two internal paths that previously had a 7.812 ns setup
 requirement. The clocks, pin constraints, hold checks, controller RTL
 and guest wait states are unchanged. The fit reused the original synthesis
@@ -261,7 +261,7 @@ ran in one session.
 
 | Tested file | SHA-256 |
 | --- | --- |
-| CONS32_PP64.rbf | d76de445e6520b943c25fd6b1d344801b5b337b888da0d970312204534850df9 |
+| AEVUM_PP64.rbf | d76de445e6520b943c25fd6b1d344801b5b337b888da0d970312204534850df9 |
 | Shell.img before boot | 9c5fea4982848ea7085d27021f5995c13f91ecb917bb94efa28c6cbef3ddc234 |
 | Kernel.c3n | 44e18dd10f84fad36c29bbe396ee4e41e699d11a45a131eceecf32aab1af5e53 |
 | Native.uco | ea3838ccef52f8ee296ba9fc97d721bdb351e054e78748d6b00598d1d93be1a6 |
@@ -288,7 +288,7 @@ check for `exit 0`. The test exercises nested loops, a prepared
 For the board, run the [MiSTer builder](../../../fpga/mister/build.ps1)
 with -CompactV2, a pinned template and a fresh build directory. Keep
 the defaults for group count, fit effort and placement seed. Check
-output_files/CONS32.sta.summary for all clocks and output_files/sdram-paths.rpt
+output_files/AEVUM.sta.summary for all clocks and output_files/sdram-paths.rpt
 for the worst internal and external SDRAM paths. To compare a routed
 design with the earlier budget, copy the fitted project to a separate
 directory, remove only the two 7.2 ns limits there and rerun TimeQuest

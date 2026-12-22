@@ -30,21 +30,21 @@ tar -xf $archive -C $Build
 if ($LASTEXITCODE) {throw "MiSTer template extraction failed"}
 # The upstream selector uses Quartus's major version. 23.1 accepts the 17.x IP manifest.
 Copy-Item -LiteralPath (Join-Path $Build sys/pll_q17.qip) -Destination (Join-Path $Build sys/pll_q23.qip)
-Copy-Item -LiteralPath (Join-Path $Build Template.qsf) -Destination (Join-Path $Build CONS32.qsf)
+Copy-Item -LiteralPath (Join-Path $Build Template.qsf) -Destination (Join-Path $Build AEVUM.qsf)
 if ($ClockWait) {
-    $macro = "`nset_global_assignment -name VERILOG_MACRO CONS32_CLOCK_WAIT"
-    Add-Content -LiteralPath (Join-Path $Build CONS32.qsf) -Value $macro
+    $macro = "`nset_global_assignment -name VERILOG_MACRO AEVUM_CLOCK_WAIT"
+    Add-Content -LiteralPath (Join-Path $Build AEVUM.qsf) -Value $macro
 }
 if ($FastFit) {
-    $settings = Join-Path $Build CONS32.qsf
+    $settings = Join-Path $Build AEVUM.qsf
     $qsf = [IO.File]::ReadAllText($settings)
     $standard = 'FITTER_EFFORT "STANDARD FIT"'
     if (!$qsf.Contains($standard)) {throw "Pinned template lacks the expected fitter assignment"}
     [IO.File]::WriteAllText($settings, $qsf.Replace($standard, 'FITTER_EFFORT "FAST FIT"'))
 }
-[IO.File]::WriteAllText((Join-Path $Build CONS32.qpf), 'PROJECT_REVISION = "CONS32"' + [char]10)
+[IO.File]::WriteAllText((Join-Path $Build AEVUM.qpf), 'PROJECT_REVISION = "AEVUM"' + [char]10)
 if ($CompactV2) {
-    $settings = Join-Path $Build CONS32.qsf
+    $settings = Join-Path $Build AEVUM.qsf
     $qsf = [IO.File]::ReadAllText($settings)
     $fb = 'set_global_assignment -name VERILOG_MACRO "MISTER_FB=1"'
     if (!$qsf.Contains("#$fb")) {throw "Pinned template lacks the framebuffer switch"}
@@ -58,7 +58,7 @@ if ($CompactV2) {
         $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "PP_EIGHT=1"'
     }
     if ($SplitNative) {
-        $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "CONS32_SPLIT_NATIVE=1"'
+        $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "AEVUM_SPLIT_NATIVE=1"'
     }
     # Keep the memory, video, graphics and CPU clocks on global networks.
     # On a regional clock, the SDRAM I/O registers cannot pack into their pin cells.
@@ -82,9 +82,9 @@ if ($CompactV2) {
 }
 Push-Location $Build
 try {
-    & $Quartus --flow compile CONS32
+    & $Quartus --flow compile AEVUM
     if ($LASTEXITCODE) {throw "Quartus compilation failed"}
-    if (!(Test-Path -LiteralPath output_files/CONS32.rbf)) {throw "Quartus did not emit CONS32.rbf"}
+    if (!(Test-Path -LiteralPath output_files/AEVUM.rbf)) {throw "Quartus did not emit AEVUM.rbf"}
     & $Quartus -t (Join-Path $PSScriptRoot check-board-pins.tcl) $Build
     if ($LASTEXITCODE) {throw "MiSTer board pin check failed"}
     $sta = Join-Path (Split-Path -Parent (Get-Command $Quartus).Source) "quartus_sta.exe"

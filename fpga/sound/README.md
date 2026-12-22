@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 sound
+# ÆVUM sound
 
 For compact V2, use the [GUS and programmable synth](synth/README.md#compact-board).
 It combines 4 MiB of sample memory and twelve PCM voices with the revision 2 DSP or its eight-voice
@@ -76,7 +76,7 @@ both signed audio outputs on each of 12,000 CPU edges.
 
 The voice organization follows the MiSTer C64 SID example of separate
 oscillator, envelope and filter logic. The sample lanes use Paula's
-period/reload structure as a reference. CONS-32 defines its own frequency,
+period/reload structure as a reference. ÆVUM defines its own frequency,
 loop, filter and arithmetic rules. The RTL is project-authored.
 [MiSTer C64 SID](https://github.com/MiSTer-devel/C64_MiSTer/blob/c0c4a9266c62b6fbd64baaae1f97cc007da2cff5/rtl/sid/sid_top.sv)
 and [Minimig Paula](https://github.com/MiSTer-devel/Minimig-AGA_MiSTer/blob/6488549b9d416e9ad18f5b485455cb59d1c94319/rtl/paula_audio_channel.v).
@@ -92,14 +92,14 @@ to 16 MHz, with virtual data pins and default HDL parameters.
 | ao486 Gravis UltraSound `gf1` | Up to 32 PCM voices | 1,141 | 8 | 1 |
 | Saturn `SCSP`, including effects DSP | 32 PCM/FM slots | 2,477 | 24 | 5 |
 | PlayStation `spu`, including sample caches and reverb | 24 ADPCM voices | 5,616 | 82 | 13 |
-| CONS-32 `cons32_sound` before stepper sharing, sample words supplied at its ports | 8 PCM and 8 synth voices | 7,963 | 0 | 1 |
-| CONS-32 `cons32_sound` with the shared PCM stepper | 8 PCM and 8 synth voices | 4,032 | 0 | 1 |
+| ÆVUM `aevum_sound` before stepper sharing, sample words supplied at its ports | 8 PCM and 8 synth voices | 7,963 | 0 | 1 |
+| ÆVUM `aevum_sound` with the shared PCM stepper | 8 PCM and 8 synth voices | 4,032 | 0 | 1 |
 
 The PlayStation fit also constrained its double-rate clock to 32 MHz. The
-shared CONS-32 engine uses the 128 MHz memory clock alongside the 16 MHz guest clock.
+shared ÆVUM engine uses the 128 MHz memory clock alongside the 16 MHz guest clock.
 These standalone fits measure area. Each leaves external sample memory and
-its physical controller outside the fit. The standalone CONS-32 figure
-excludes `cons32_sound_memory`. Quartus can pack the engine differently
+its physical controller outside the fit. The standalone ÆVUM figure
+excludes `aevum_sound_memory`. Quartus can pack the engine differently
 when it fits the whole machine.
 
 The GF1 stores state in two 32-entry tables and walks the active voices.
@@ -110,7 +110,7 @@ have independent read ports and both copies see each write.
 [SCSP slot pipeline](https://github.com/MiSTer-devel/Saturn_MiSTer/blob/964714a0655ca10321c735da2dfb7d828d9966e0/rtl/Saturn/SCSP/SCSP.sv#L285-L329),
 [SPU register ports](https://github.com/MiSTer-devel/PSX_MiSTer/blob/94c0dec69e6c062b0790851d1ea0e68974f80726/rtl/spu.vhd#L596-L625).
 
-The Paula fit receives sample words from its DMA interface. The CONS-32
+The Paula fit receives sample words from its DMA interface. The ÆVUM
 machine also owns the private sample-memory port, fractional positions,
 staged segments and the ordering of CPU writes against frame reads.
 

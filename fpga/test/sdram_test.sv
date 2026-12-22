@@ -20,11 +20,11 @@ module sdram_test #(parameter integer RAM_BITS = 15, CHIP_BITS = RAM_BITS);
 	assign cpu_address = host >= 2 ? addr : 32'bz;
 	assign cpu_data = host >= 2 ? value : !manual && cpu_op == 1 ? rdata : 32'bz;
 
-	cons32_processor cpu (.clk(cpu_clk), .reset(cpu_reset || manual), .irq(1'b0), .bus_ready(ready),
+	aevum_processor cpu (.clk(cpu_clk), .reset(cpu_reset || manual), .irq(1'b0), .bus_ready(ready),
 		.deny_own(1'b0), .deny_prefetch(1'b0), .bus_reply({error,3'b0}), .host_command(host),
 		.address(cpu_address), .data(cpu_data), .bus_command(cpu_op), .bus_lanes(cpu_mask),
 		.program_accepted(), .stopped);
-	cons32_sdram #(.RAM_BITS(RAM_BITS)) ram (.clk_mem, .external_age(1'b0), .age(2'd0),
+	aevum_sdram #(.RAM_BITS(RAM_BITS)) ram (.clk_mem, .external_age(1'b0), .age(2'd0),
 		.power_reset, .rom_upload(1'b0), .cpu_reset, .host_hold,
 		.command(manual ? op : cpu_op), .address(manual ? addr : cpu_address),
 		.wdata(manual ? value : cpu_data), .lanes(manual ? mask : cpu_mask),
@@ -77,7 +77,7 @@ module sdram_test #(parameter integer RAM_BITS = 15, CHIP_BITS = RAM_BITS);
 		end
 		if (!$feof(fd) || count < 24000) $fatal(1, "incomplete C oracle vectors");
 		$fclose(fd);
-		$display("SDRAM: %0d guest bus edges match cons32_memory_cycle", count);
+		$display("SDRAM: %0d guest bus edges match aevum_memory_cycle", count);
 	endtask
 
 	task automatic reset_and_hold;

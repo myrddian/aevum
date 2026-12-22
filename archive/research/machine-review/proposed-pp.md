@@ -39,7 +39,7 @@ for band output. Only ordered group completion returns credit to the CP.
 | [CP scoreboard](../../../fpga/graphic/compact/cp_score.sv) | Eight outstanding groups including the issue register | Compare limits of 4, 8 and 12. The existing four-bit counter can hold 12. Change the limit check and verify every occupancy assumption. |
 | [PP adapter](../../../fpga/graphic/compact/pp_texture.svh) | Four managed groups, REMAP takes the general path | Twelve contexts with independent PCs and registers, with a separate admission limit for each retained legacy path. |
 | [Texture front end](../../../fpga/graphic/compact/pp_prefetch.svh) | One ordered stream of eight pairs and eight replies | Two sample slots per group and up to 24 private tags. Allow another group's request when this group's coordinates are pending. |
-| [Execution](../../../fpga/graphic/compact/cons32_pp.sv) | SAMPLE, GET_ALU, EVALUATE and RETIRE reuse one execution state | Overlap four stages on different groups. Each group has at most one pair in these stages. |
+| [Execution](../../../fpga/graphic/compact/aevum_pp.sv) | SAMPLE, GET_ALU, EVALUATE and RETIRE reuse one execution state | Overlap four stages on different groups. Each group has at most one pair in these stages. |
 | [REMAP](../../../fpga/graphic/compact/vr_pp.sv#L122) | Local tables accessed by a separate request and reply sequence | Use the same four table copies as the alternate X-stage operation. |
 | [Writeback](../../../fpga/graphic/compact/pp_writeback.svh) | Four tags and two output registers on the ordered path | Keep final bytes and mask in each group slot. Commit the oldest eligible group in admission order. |
 

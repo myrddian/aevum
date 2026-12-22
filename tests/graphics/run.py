@@ -27,7 +27,7 @@ def color(x, y):
 
 
 def check(image, width, height):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
         m.await_prompt("/>")
         m.line(f"run gc {width}")
         # The v7 test image also loads the numerical workloads. Wait through
@@ -51,14 +51,14 @@ def check(image, width, height):
 def run(directory):
     image = directory / "test.img"
     shutil.copyfile("build/ppcheck.img", image)
-    disk = ["build/cons32-disk", str(image)]
+    disk = ["build/aevum-disk", str(image)]
     for name in ("libg2-driver", "libgfxcore", "libpp", "libdraw", "libscene2", "libtext"):
         guest = "LIBG2DRV" if name == "libg2-driver" else name.upper()
         obj = directory / "installed.o"
         subprocess.run(disk + ["get", f"/SYS/LIB/{guest}.O", str(obj)], check=True)
         if obj.read_bytes() != Path(f"build/{name}.o").read_bytes():
             raise RuntimeError(f"stale {name} in system image")
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image)) as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image)) as m:
         m.await_prompt("/>")
         m.line("run ppcheck compute")
         m.await_prompt("/>")
@@ -92,7 +92,7 @@ def run(directory):
     subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
         m.await_prompt("/>")
         m.line("run gc refusal")
         m.await_line("exit 0", 6)

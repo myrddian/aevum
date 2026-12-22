@@ -6,7 +6,7 @@
 
 #include "v2_hold.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The tile and map stores (spec/abi/libgfx-v3-frames.md#vram-map, #uploads): what V1 keeps in
@@ -58,8 +58,8 @@ void gfx2_stores_head(Gfx2Part *part)
         gfx2_scene_surface(part, GFX2_SCENE_STAGE, GFX2_SCENE_STAGING,
                            GFX2_EXTENT_ROW | STORE_ROWS << 16, GFX2_EXTENT_ROW, WORD3_STORE);
         Gfx2Transfer copy = {GFX2_OP_COPY, GFX2_SCENE_STAGE, GFX2_SCENE_MAP_STORE, 4u * i,
-                             CONS32_PACK_XY(to % GFX2_EXTENT_ROW, to / GFX2_EXTENT_ROW),
-                             CONS32_PACK_XY(2, 1), 0, 0, 0};
+                             AEVUM_PACK_XY(to % GFX2_EXTENT_ROW, to / GFX2_EXTENT_ROW),
+                             AEVUM_PACK_XY(2, 1), 0, 0, 0};
         gfx2_part_transfer(part, &copy);
     }
 }
@@ -88,18 +88,18 @@ static uint32_t map_word(const uint8_t *entry)
 
 /* Upload both ends in one window, preserving the intervening words. A refused OPEN cannot
  * replace the old head while leaving the tail unstaged. A single entry still costs one word. */
-static Cons32DeviceStatus stage(uint32_t head, const uint8_t *bytes, uint32_t tail)
+static AevumDeviceStatus stage(uint32_t head, const uint8_t *bytes, uint32_t tail)
 {
     uint32_t a = place_of(head);
     if (a == STAGED) {
-        return CONS32_DEVICE_IO;
+        return AEVUM_DEVICE_IO;
     }
     uint32_t old = staged[a];
     staged[a] = head;
     uint32_t b = tail == 0 ? a : place_of(tail);
     if (b == STAGED) {
         staged[a] = old;
-        return CONS32_DEVICE_IO;
+        return AEVUM_DEVICE_IO;
     }
     uint32_t first = a < b ? a : b, last = a > b ? a : b;
     uint32_t before_a = values[a], before_b = values[b];
@@ -107,10 +107,10 @@ static Cons32DeviceStatus stage(uint32_t head, const uint8_t *bytes, uint32_t ta
     if (tail != 0) {
         values[b] = map_word(bytes + (tail - head));
     }
-    Cons32DeviceStatus status = gfx2_upload(GFX2_SCENE_STAGING + 4u * first,
+    AevumDeviceStatus status = gfx2_upload(GFX2_SCENE_STAGING + 4u * first,
                                             (const uint8_t *)&values[first],
                                             4u * (last - first + 1u), NULL);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         staged[a] = old;
         values[a] = before_a;
         values[b] = before_b;
@@ -134,13 +134,13 @@ static bool waits(uint32_t vram)
  * either is staged. With too few, a frame that only places the staged entries is committed and
  * waited for, which a caller with interrupts off cannot do: it is busy with that frame
  * committed, and the frame carries no entry of the call's own. */
-static Cons32DeviceStatus places(uint32_t head, uint32_t tail)
+static AevumDeviceStatus places(uint32_t head, uint32_t tail)
 {
     uint32_t wanted = 0, vacant = STAGED - gfx2_stores_staged();
 
     wanted += head != 0 && !waits(head) ? 1u : 0u;
     wanted += tail != 0 && !waits(tail) ? 1u : 0u;
-    return wanted > vacant ? gfx2_scene_place() : CONS32_DEVICE_OK;
+    return wanted > vacant ? gfx2_scene_place() : AEVUM_DEVICE_OK;
 }
 
 /* A map upload: the whole words go to the store first, and then an odd first or last entry to
@@ -148,9 +148,9 @@ static Cons32DeviceStatus places(uint32_t head, uint32_t tail)
  * The call stages nothing until it has a place for each of its odd entries, and a call that
  * fails after that keeps neither staged: with interrupts off a busy call leaves at most whole
  * words written, as any upload does. The length is not 0. */
-static Cons32DeviceStatus map_upload(uint32_t vram, const uint8_t *bytes, uint32_t length)
+static AevumDeviceStatus map_upload(uint32_t vram, const uint8_t *bytes, uint32_t length)
 {
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
     uint32_t first = vram + (vram & 2u);
     uint32_t end = vram + length;
     uint32_t last = end - ((end - first) & 2u);
@@ -158,26 +158,26 @@ static Cons32DeviceStatus map_upload(uint32_t vram, const uint8_t *bytes, uint32
     if (last != first) {
         status = gfx2_upload(first, bytes + (first - vram), last - first, NULL);
     }
-    for (uint32_t i = 0; status == CONS32_DEVICE_OK && i < STAGED; i++) {
+    for (uint32_t i = 0; status == AEVUM_DEVICE_OK && i < STAGED; i++) {
         if (staged[i] >= first && staged[i] < last) {
             staged[i] = 0;
         }
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = places(first != vram ? vram : 0, last != end ? last : 0);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (first != vram) {
         return stage(vram, bytes, last != end ? last : 0);
     }
-    return last != end ? stage(last, bytes + (last - vram), 0) : CONS32_DEVICE_OK;
+    return last != end ? stage(last, bytes + (last - vram), 0) : AEVUM_DEVICE_OK;
 }
 
 /* What the scene loaded from the range is stale from here on, also after a failure part-way,
  * which leaves the earlier chunks written. */
-Cons32DeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uint32_t length)
+AevumDeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uint32_t length)
 {
     bool map = address >= V1_MAPS;
     uint32_t vram = map ? GFX2_MAP_STORE + (address - V1_MAPS)
@@ -185,13 +185,13 @@ Cons32DeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uin
 
     /* An empty upload is done, as under V1: a map's has no entry to send or to stage. */
     if (length == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     gfx2_reclaim_scene();
-    Cons32DeviceStatus status = map ? map_upload(vram, bytes, length)
+    AevumDeviceStatus status = map ? map_upload(vram, bytes, length)
                                     : gfx2_upload(vram, bytes, length, NULL);
 
     gfx2_residency_touch(vram, length);

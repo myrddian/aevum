@@ -65,7 +65,7 @@ bool test_vcon_resize_retry(void)
 static void pause_printer(void)
 {
     for (;;) {
-        cons32_puts("paused?\n");
+        aevum_puts("paused?\n");
     }
 }
 

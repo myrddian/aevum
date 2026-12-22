@@ -50,7 +50,7 @@ first, then the rows go and F10 opens a Run box that keeps every command.
 Stage 1 found that the menu bar exists only on the V2 (compact) display, and that display has no
 hold or resume (kernel v14), so the Resume/End items cannot appear there today. The obsolete V1
 and emulator_2 displays have no menu bar, and the hold question is their only way to end a held
-program. So Stage 2 applies to the V2 display only, the only CONS-32 graphics hardware: there the
+program. So Stage 2 applies to the V2 display only, the only ÆVUM graphics hardware: there the
 rows go and the Run box and menu-bar messages replace them. The V1 and emulator_2 paths keep their
 rows, command line and hold question unchanged. The "hold question goes" goal above is dropped.
 The Desktop menu's Resume and End items were dropped as dead code: no display both holds and has a

@@ -18,10 +18,10 @@
 
 void video_reset(uint8_t *state)
 {
-    const uint32_t scene_size = (CONS32_SCREEN_HEIGHT << 16) | CONS32_SCENE_STRIDE;
-    const uint32_t clip_size = (CONS32_HIRES_HEIGHT << 16) | CONS32_HIRES_WIDTH;
+    const uint32_t scene_size = (AEVUM_SCREEN_HEIGHT << 16) | AEVUM_SCENE_STRIDE;
+    const uint32_t clip_size = (AEVUM_HIRES_HEIGHT << 16) | AEVUM_HIRES_WIDTH;
 
-    memset(state + CONS32_VIDEO_OFFSET, 0, CONS32_ADAPTER_OFFSET - CONS32_VIDEO_OFFSET);
+    memset(state + AEVUM_VIDEO_OFFSET, 0, AEVUM_ADAPTER_OFFSET - AEVUM_VIDEO_OFFSET);
     video_write(state, VIDEO_SCENE_SIZE, scene_size);
     video_write(state, VIDEO_BG1_PA, 0x00010000);
     video_write(state, VIDEO_BG1_PD, 0x00010000);
@@ -31,7 +31,7 @@ void video_reset(uint8_t *state)
     video_write(state, VIDEO_FRONT_SIZE, scene_size);
     palette_reset(state + graphics_layout(state)->scene_palette);
     palette_reset(state + graphics_layout(state)->scene_palette + VIDEO_PALETTE_BYTES);
-    cons32_video_glyph_reset(state);
+    aevum_video_glyph_reset(state);
     video_region_reset(state);
 }
 
@@ -63,7 +63,7 @@ uint64_t video_submit(uint8_t *state)
     video_write(state, VIDEO_RENDER_EDGES, edges);
     video_write(state, VIDEO_REMAINING, edges);
     video_write(state, VIDEO_STATE, VIDEO_BUSY);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static void tick_render(uint8_t *state)

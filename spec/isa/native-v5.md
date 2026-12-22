@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native ISA v5
+# ÆVUM native ISA v5
 
 Native v5 extends the layout-only native v4 delivered with ADR 0016 and retains the CPU v1
 datapath. Native v1–v4 and their C32N headers retain their meanings. The v4 layout, RAM-size read, system stack spaces and initial empty pair
@@ -69,7 +69,7 @@ still uses C32U v2. The assembled v5 image uses 417 non-HALT microwords through 
 
 The assembler accepts `.version 5`, `PAIRSET` and the new `RDCTX` operands for a v5 image.
 Disassembly emits `.version 5`. The assembler and compiler retain their 12 MiB code limits,
-while the loader checks the image against the selected machine's RAM. `cons32cc --isa=5`
+while the loader checks the image against the selected machine's RAM. `aevumcc --isa=5`
 selects the v5 standalone image or ELF code target.
 The compiler provides the eleven-word `__builtin_switch_context_v5` and the raw
 `__builtin_pairset`. The existing eight-word builtin remains available. A loaded kernel ELF object and its user ELF objects run on the machine's selected

@@ -5,8 +5,8 @@
  */
 
 // PIXEL. A 16-colour sprite editor in a shared LIBGUI pane.
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 #include <string.h>
 
 #define WIDTH 488

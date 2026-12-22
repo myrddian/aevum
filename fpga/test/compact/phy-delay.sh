@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 for top in psx_test psx_copy_test; do
 	verilator --binary --timing --assert --top-module "$top" -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
-		-Werror-UNOPTFLAT --Mdir "$top" "$mem"/../cons32_ram_bus.sv "$mem"/cons32_psx*.sv \
+		-Werror-UNOPTFLAT --Mdir "$top" "$mem"/../aevum_ram_bus.sv "$mem"/aevum_psx*.sv \
 		"$tests/../sdram_chip.sv" "$tests/$top.sv"
 done
 run() {

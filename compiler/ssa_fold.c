@@ -6,7 +6,7 @@
 
 #include "ssa.h"
 
-/* Folding in CONS-32 arithmetic (spec/isa/native-v2.md): words wrap modulo 2^32, a shift takes
+/* Folding in AEVUM arithmetic (spec/isa/native-v2.md): words wrap modulo 2^32, a shift takes
  * bits 4:0 of its count, DIV and MOD truncate toward zero with the remainder taking the dividend's
  * sign, INT_MIN DIV -1 is INT_MIN and INT_MIN MOD -1 is 0, and a compare gives 0 or 1. Everything
  * is computed on unsigned words, so no host C rule can differ. */

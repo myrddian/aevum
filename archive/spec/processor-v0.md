@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 > Superseded by [processor v1](../../spec/microarchitecture/processor-v1.md).
 
-# CONS-32 prototype datapath
+# ÆVUM prototype datapath
 
-| Mechanism | Original CADR | CONS-32 v0 |
+| Mechanism | Original CADR | ÆVUM v0 |
 | --- | --- | --- |
 | Datapath | 32-bit, A and M sources, result bus | 32-bit, same source/result arrangement, one explicit destination |
 | Scratchpad | 1,024-word A bank with low 32 mirrored into M | Independent 16-word A and M banks, 32 bits each |

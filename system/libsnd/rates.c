@@ -49,31 +49,31 @@ static uint32_t phase_ratio(uint32_t hz, uint32_t bits)
     return result + (remainder >= SND_FRAME_RATE / 2u);
 }
 
-Cons32DeviceStatus snd_sample_rate_hz(uint32_t hz, uint32_t *out)
+AevumDeviceStatus snd_sample_rate_hz(uint32_t hz, uint32_t *out)
 {
     if (hz > SND_FRAME_RATE * 8u || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = phase_ratio(hz, 16);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_freq_hz(uint32_t hz, uint32_t *out)
+AevumDeviceStatus snd_voice_freq_hz(uint32_t hz, uint32_t *out)
 {
     if (hz >= SND_FRAME_RATE || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = phase_ratio(hz, 24);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_voice_freq_note(uint32_t note, uint32_t *out)
+AevumDeviceStatus snd_voice_freq_note(uint32_t note, uint32_t *out)
 {
     if (note >= 128 || !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = note_frequency[note];
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* The bounded operands fit after splitting the product into two 32-bit words. */
@@ -95,7 +95,7 @@ static uint32_t scale_rate(uint32_t rate, uint32_t ratio, uint32_t shift)
     return (high >> (shift - 32u)) + ((high >> (shift - 33u)) & 1u);
 }
 
-Cons32DeviceStatus snd_sample_rate_note(uint32_t note, uint32_t root_note, uint32_t root_rate,
+AevumDeviceStatus snd_sample_rate_note(uint32_t note, uint32_t root_note, uint32_t root_rate,
                                        uint32_t *out)
 {
     int32_t delta;
@@ -105,7 +105,7 @@ Cons32DeviceStatus snd_sample_rate_note(uint32_t note, uint32_t root_note, uint3
 
     if (note >= 128 || root_note >= 128 || root_rate > SND_RATE_MAX ||
         !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     delta = (int32_t)note - (int32_t)root_note;
     octave = delta / 12;
@@ -116,10 +116,10 @@ Cons32DeviceStatus snd_sample_rate_note(uint32_t note, uint32_t root_note, uint3
     }
     rate = scale_rate(root_rate, semitone_scale[step], (uint32_t)(24 - octave));
     if (rate > SND_RATE_MAX) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = rate;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

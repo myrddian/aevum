@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Blitter signalling, peripherals v10 (ADR 0030 §6): interrupt source 7 and operand locks that
 // wait. Behaviour only. BLIT_EDGES and the edge that raises source 7 are contract values.
@@ -17,7 +17,7 @@ blit_interrupt_rises_on_the_retirement_edge :: proc(t: ^testing.T) {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	defer delete(devices)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 	signal_write(t, state, SIGNAL_ENABLE, SIGNAL_BLIT)
 
@@ -27,18 +27,18 @@ blit_interrupt_rises_on_the_retirement_edge :: proc(t: ^testing.T) {
 	signal_ticks(state, SIGNAL_COPY_EDGES - 1)
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(1))
 	testing.expect(t, !signal_pending_blit(state))
-	testing.expect_value(t, cpu.cons32_devices_irq(state), u32(0))
+	testing.expect_value(t, cpu.aevum_devices_irq(state), u32(0))
 	signal_ticks(state, 1)
 	testing.expect_value(t, signal_peek(state, 0x0cc), u32(0))
 	testing.expect(t, signal_pending_blit(state))
-	testing.expect_value(t, cpu.cons32_devices_irq(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_irq(state), u32(1))
 
 	// PENDING is sticky until ACK.
 	signal_ticks(state, 100)
 	testing.expect(t, signal_pending_blit(state))
 	signal_write(t, state, SIGNAL_ACK, SIGNAL_BLIT)
 	testing.expect(t, !signal_pending_blit(state))
-	testing.expect_value(t, cpu.cons32_devices_irq(state), u32(0))
+	testing.expect_value(t, cpu.aevum_devices_irq(state), u32(0))
 }
 
 @(test)
@@ -46,7 +46,7 @@ blit_interrupt_rises_on_an_empty_start_edge :: proc(t: ^testing.T) {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	defer delete(devices)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 
 	// A rejected START raises nothing: the destination is outside the operand set.
@@ -73,7 +73,7 @@ irq_registers_hold_eight_sources :: proc(t: ^testing.T) {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	defer delete(devices)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 
 	signal_write(t, state, SIGNAL_ENABLE, 0xffffffff)
@@ -99,13 +99,13 @@ held_access :: proc(state: ^u8, write: bool, address: u32) -> (reply: u64, edges
 	for edges < 2 * SIGNAL_COPY_EDGES && reply == 0 {
 		edges += 1
 		if address >= cpu.GFX_BASE {
-			reply = cpu.cons32_video_bus_profile(state, command, address, 0x5a5a5a5a, 15, edges,
+			reply = cpu.aevum_video_bus_profile(state, command, address, 0x5a5a5a5a, 15, edges,
 			                                     cpu.BUS_PROFILE_V5_1)
 		} else {
-			reply = cpu.cons32_devices_bus_profile(state, command, address, 0x5a5a5a5a, 15,
+			reply = cpu.aevum_devices_bus_profile(state, command, address, 0x5a5a5a5a, 15,
 			                                       cpu.BUS_PROFILE_V5_1)
 		}
-		cpu.cons32_devices_tick(state)
+		cpu.aevum_devices_tick(state)
 	}
 	return
 }
@@ -115,7 +115,7 @@ blitter_locks_wait_until_the_edge_after_retirement :: proc(t: ^testing.T) {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	defer delete(devices)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 
 	// The fill's START edge is edge 0 and retires on edge 4,639. An access held from edge 1
@@ -152,7 +152,7 @@ other_graphics_locks_keep_their_refusals :: proc(t: ^testing.T) {
 	devices := make([]byte, cpu.DEVICE_BYTES)
 	defer delete(devices)
 	state := &devices[0]
-	cpu.cons32_devices_reset(state, cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(state, cpu.RAM_BYTES)
 	signal_buffered(t, state)
 	locked := cpu.BUS_READY | cpu.BUS_REFUSED | u64(6) << cpu.BUS_REFUSAL_SHIFT
 	sealed := cpu.BUS_READY | cpu.BUS_REFUSED | u64(7) << cpu.BUS_REFUSAL_SHIFT
@@ -165,16 +165,16 @@ other_graphics_locks_keep_their_refusals :: proc(t: ^testing.T) {
 	reply, edges := held_access(state, true, SIGNAL_DRAW)
 	testing.expect_value(t, reply, sealed)
 	testing.expect_value(t, edges, SIGNAL_FILL_EDGES)
-	reply = cpu.cons32_video_bus_profile(state, .Write, SIGNAL_DRAW, 1, 15, 1, cpu.BUS_PROFILE_V5_1)
+	reply = cpu.aevum_video_bus_profile(state, .Write, SIGNAL_DRAW, 1, 15, 1, cpu.BUS_PROFILE_V5_1)
 	testing.expect_value(t, reply, sealed)
 	signal_ticks(state, SIGNAL_FIRST_VBLANK)
 
 	// Tile RAM refuses writes at once while the scene renderer is busy.
 	signal_reg(t, state, 0x094, 1)
 	signal_reg(t, state, 0x004, 1)
-	reply = cpu.cons32_video_bus_profile(state, .Write, SIGNAL_TILE, 1, 15, 1, cpu.BUS_PROFILE_V5_1)
+	reply = cpu.aevum_video_bus_profile(state, .Write, SIGNAL_TILE, 1, 15, 1, cpu.BUS_PROFILE_V5_1)
 	testing.expect_value(t, reply, locked)
-	reply = cpu.cons32_video_bus_profile(state, .Write, SIGNAL_TILE, 1, 15, 1, cpu.BUS_PROFILE_LEGACY)
+	reply = cpu.aevum_video_bus_profile(state, .Write, SIGNAL_TILE, 1, 15, 1, cpu.BUS_PROFILE_LEGACY)
 	testing.expect_value(t, reply, cpu.BUS_READY | cpu.BUS_ERROR)
 }
 

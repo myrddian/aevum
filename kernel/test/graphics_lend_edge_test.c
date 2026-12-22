@@ -180,18 +180,18 @@ static bool start_draining_job(void)
     const SeqConfig config = {kick_list, 2, NULL, 0, 0, SEQ_AUTH_GRAPHICS, KICK_FILL, 48};
     volatile uint32_t *d = (volatile uint32_t *)KICK_FILL;
 
-    *CONS32_RASTER_BUFFER_CONTROL = CONS32_BUFFER_1024;
-    for (uint32_t frames = 0; frames < 10 && !(*CONS32_RASTER_BUFFER_STATUS & 2u); frames++) {
+    *AEVUM_RASTER_BUFFER_CONTROL = AEVUM_BUFFER_1024;
+    for (uint32_t frames = 0; frames < 10 && !(*AEVUM_RASTER_BUFFER_STATUS & 2u); frames++) {
         WaitFrame();
     }
     for (uint32_t i = 0; i < 12; i++) {
         d[i] = 0;
     }
-    d[1] = (uint32_t)CONS32_HIRES_FRAMEBUFFER;
-    d[6] = CONS32_PACK_XY(1024, 768);
+    d[1] = (uint32_t)AEVUM_HIRES_FRAMEBUFFER;
+    d[6] = AEVUM_PACK_XY(1024, 768);
     d[7] = 0x21;
-    d[10] = CONS32_BLIT_FILL;
-    *CONS32_BLIT_QUEUE_CONTROL = 0;
+    d[10] = AEVUM_BLIT_FILL;
+    *AEVUM_BLIT_QUEUE_CONTROL = 0;
     return seq_available() && SeqOpen(&config) > 0;
 }
 
@@ -199,8 +199,8 @@ static void doomed_lender(void)
 {
     lend_fx_own_console();
     GraphicsAcquire();
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
     lending = start_draining_job() && GraphicsLend(1) == 0;
     lend_fx_wait(&stop, 3000); /* the reaper ends this task first */
     TaskExit(0);

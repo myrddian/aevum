@@ -101,7 +101,7 @@ from the RTL project. Draw the schedule and identify the owner of each signal fi
 
 ### Task 3 · Qualify software waits and ownership
 
-**Files** — Review `compiler/runtime/include/cons32_gfx2.h`, `kernel/gfx_device_v2.c`,
+**Files** — Review `compiler/runtime/include/aevum_gfx2.h`, `kernel/gfx_device_v2.c`,
 `kernel/gfx_device.c`, `kernel/timing/graphics_wait.c`, `system/libgfx/v2_fence.c`,
 `system/libg2/frame.c`, `system/libg2/host.c`, `system/libg2/shadow.c` and `system/libg2/raw.c`. Extend `kernel/test/graphics_wait_test.c`
 and `kernel/test/graphics_hold_v2_test.c` where applicable.

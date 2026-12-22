@@ -8,7 +8,7 @@
 // screen: before abort
 // stacks: any
 // abort halts with TOS 0xDEADBEEF from inside the call, so the return stack is not unwound.
-#include <cons32.h>
+#include <aevum.h>
 #include <stdlib.h>
 
 int main(void)

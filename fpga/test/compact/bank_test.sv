@@ -7,7 +7,7 @@ module bank_test #(parameter integer WIDTH=44, BITS=9);
 	reg [WIDTH-1:0] data=0;
 	wire [WIDTH-1:0] q;
 	reg [WIDTH-1:0] reference[0:(1<<BITS)-1];
-	cons32_cache_bank #(.WIDTH(WIDTH),.BITS(BITS)) dut(.*);
+	aevum_cache_bank #(.WIDTH(WIDTH),.BITS(BITS)) dut(.*);
 	always #15 clk=!clk;
 	initial begin
 		repeat(3) @(negedge clk);

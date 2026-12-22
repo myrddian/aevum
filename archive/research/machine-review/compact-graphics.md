@@ -26,7 +26,7 @@ DDR3 port. All graphics blocks after the registered guest interface run at 64 MH
    [slots](../../../fpga/graphic/compact/cp_store.sv) holds 16 KiB of descriptors and
    4 KiB of commands. A write of 1 to `0xF005C30C` commits the slot.
    The [controller](../../../fpga/graphic/compact/vr_control.sv) manages ownership
-   and publication. The [CP](../../../fpga/graphic/compact/cons32_cp.sv) checks
+   and publication. The [CP](../../../fpga/graphic/compact/aevum_cp.sv) checks
    metadata for upload conflicts, then checks commands as it executes them.
 2. **Issue.** The [CP adapter](../../../fpga/graphic/compact/vr_cp.sv) broadcasts
    one registered word to both engines. Only the selected engine accepts it.
@@ -65,7 +65,7 @@ expanded image. Raster pages in VRAM are separate again.
 
 | Local storage | Physical organization | Access |
 | --- | --- | --- |
-| [Input](../../../fpga/graphic/compact/cons32_input_tram.sv) | 64 KiB, eight byte slices | Explicit scratch and the managed cache share the same bytes. |
+| [Input](../../../fpga/graphic/compact/aevum_input_tram.sv) | 64 KiB, eight byte slices | Explicit scratch and the managed cache share the same bytes. |
 | [Map](../../../fpga/graphic/compact/risk_mapram.sv) | 16 KiB, four 16-bit banks | Independent lane lookups. A partial blitter write preserves the untouched byte. |
 | [Bands](../../../fpga/graphic/compact/risk_bands.sv) | Two 32 KiB banks, four byte lanes per word | One shared read port and one shared write port. |
 

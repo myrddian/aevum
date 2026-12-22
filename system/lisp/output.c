@@ -6,7 +6,7 @@
 
 #include "output.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 void lisp_put_scalar(LispOutput *out, uint32_t scalar)
 {
@@ -19,7 +19,7 @@ void lisp_put_scalar(LispOutput *out, uint32_t scalar)
             cell = '?';
             lisp_error(out->world, "print-error: value has no console glyph");
         }
-        cons32_putc(cell);
+        aevum_putc(cell);
         return;
     }
     char encoded[4];

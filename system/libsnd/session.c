@@ -9,19 +9,19 @@
 #include "seq_backend.h"
 
 #include <kernel.h>
-#include <cons32_compact.h>
+#include <aevum_compact.h>
 
 SndSession snd_session;
 
-Cons32DeviceStatus snd_owner(void)
+AevumDeviceStatus snd_owner(void)
 {
     if (snd_session.owner == 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return snd_session.owner == program_task_id() ? CONS32_DEVICE_OK : CONS32_DEVICE_BUSY;
+    return snd_session.owner == program_task_id() ? AEVUM_DEVICE_OK : AEVUM_DEVICE_BUSY;
 }
 
-Cons32DeviceStatus snd_init(void)
+AevumDeviceStatus snd_init(void)
 {
     int32_t argc;
     int32_t result;
@@ -35,30 +35,30 @@ Cons32DeviceStatus snd_init(void)
      */
     TaskArgv(&argc);
     if (argc == 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     result = SoundAcquire();
     if (result != 0) {
         return result;
     }
 
-#if __CONS32_PROFILE__
-    snd_session.compact = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0 &&
-                          CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+#if __AEVUM_PROFILE__
+    snd_session.compact = (*AEVUM_IRQ_ENABLE & (1u << 8)) != 0 &&
+                          AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
     /* Resolve staging services before the caller establishes a timed origin. */
     snd_seq_available();
 #endif
     snd_backend_quiet();
     snd_session.owner = TaskId();
     snd_clock_reset();
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_shutdown(void)
+AevumDeviceStatus snd_shutdown(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -90,35 +90,35 @@ Cons32DeviceStatus snd_shutdown(void)
     }
     snd_session.music_count = 0;
     snd_session.owner = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_set_master(uint32_t left, uint32_t right)
+AevumDeviceStatus snd_set_master(uint32_t left, uint32_t right)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (left > 255 || right > 255) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_master(left, right);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_set_filter(uint32_t cutoff, uint32_t resonance, uint32_t mode)
+AevumDeviceStatus snd_set_filter(uint32_t cutoff, uint32_t resonance, uint32_t mode)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (cutoff > 2047 || resonance > 15 || mode > 7) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     snd_backend_filter(cutoff, resonance, mode);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

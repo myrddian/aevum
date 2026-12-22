@@ -34,7 +34,7 @@ def raster(machine):
 
 
 def benchmark(program, guest):
-    with Machine("build/cons32-mcp", guest / "kernel.c32n", guest / "shell.img",
+    with Machine("build/aevum-mcp", guest / "kernel.c32n", guest / "shell.img",
                  "--graphics", "v2", "--disk-volatile") as m:
         m.await_prompt("/>")
         m.line("run " + program)

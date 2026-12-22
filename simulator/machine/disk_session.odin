@@ -11,8 +11,8 @@ import "core:fmt"
 import "core:io"
 import "core:os"
 import "core:time"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/hostfile"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/hostfile"
 
 Disk_Session :: struct {
 	path: string,

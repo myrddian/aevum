@@ -34,7 +34,7 @@ program by symbol and exercises a page run and the existing fatal trap path.
 
 M2 landed on GitHub `main` at `1b707d3` after the first slice. The bootstrap uses M2's
 per-program libc link, and the proposed page services follow its calling-program ownership
-rules. The delivery ledger records the verification of the port. [M2 PR](https://github.com/myrddian/fantasy-os/pull/15)
+rules. The delivery ledger records the verification of the port. [M2 PR](https://github.com/myrddian/aevum/pull/15)
 
 ## Stage 1 · Tagged C core and interpreter
 
@@ -43,7 +43,7 @@ reads atoms and dotted pairs, and evaluates basic lexical functions and checked 
 Its two fixed page runs belong to the loaded Lisp program. It uses C depth limits while the
 incremental collector and logical frames are pending. `make test-lisp` exercises the guest path through MCP.
 
-- [x] Build `/BIN/LISP` with `cons32cc`, using only guest kernel calls for console and files.
+- [x] Build `/BIN/LISP` with `aevumcc`, using only guest kernel calls for console and files.
   Split tags and arena access, allocation, symbol interning, reading, printing, evaluation,
   builtins and console editing by responsibility. Author an original Lisp compiler seed.
 - [x] Implement typed object access, the pair arena interface or a private fixture adapter,

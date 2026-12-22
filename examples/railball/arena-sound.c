@@ -6,7 +6,7 @@
 
 #include "arena-sound.h"
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +36,7 @@ static bool upload_bank(void)
     }
     if (ok) {
         ok = snd_sample_upload(data + sizeof(offsets), offsets[ARENA_CLIPS], SND_SAMPLE_S8,
-                               &bank) == CONS32_DEVICE_OK;
+                               &bank) == AEVUM_DEVICE_OK;
     }
     free(data);
     return ok;
@@ -44,18 +44,18 @@ static bool upload_bank(void)
 
 bool arena_sound_load(void)
 {
-    if (!upload_bank() || snd_music_reserve(4) != CONS32_DEVICE_OK) {
+    if (!upload_bank() || snd_music_reserve(4) != AEVUM_DEVICE_OK) {
         return false;
     }
     uint32_t length = offsets[SCORE + 1];
     last_gain = 95;
     SndSamplePlay loop = {bank, 0, length, 0, length, PCM_RATE, last_gain, 128, 0};
-    return snd_music_start(MUSIC_LANE, &loop) == CONS32_DEVICE_OK;
+    return snd_music_start(MUSIC_LANE, &loop) == AEVUM_DEVICE_OK;
 }
 
 void arena_music_gain(uint32_t volume)
 {
-    if (volume != last_gain && snd_music_tune(MUSIC_LANE, PCM_RATE, volume, 128) == CONS32_DEVICE_OK) {
+    if (volume != last_gain && snd_music_tune(MUSIC_LANE, PCM_RATE, volume, 128) == AEVUM_DEVICE_OK) {
         last_gain = volume;
     }
 }

@@ -20,7 +20,7 @@ probe in [LIBG2](../../spec/abi/libg2-v1.md#sessions).
 The default SDK and the objects in the V2 system image open only on V2.
 Check the CPU aperture, SYSTEM_FEATURES and inline command processor
 before acquiring graphics. Refuse an incompatible machine with
-`CONS32_DEVICE_FAULT_UNAVAILABLE`. Keep existing symbols and status values
+`AEVUM_DEVICE_FAULT_UNAVAILABLE`. Keep existing symbols and status values
 so ports can still compile and detect unsupported operations.
 
 ## Migration

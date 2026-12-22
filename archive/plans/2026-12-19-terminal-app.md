@@ -11,7 +11,7 @@ and the draw-list GPU path in tiled frames. (C) TERM itself (`system/term/`), wh
 starts a program on it and records changed rows as draw lists. (D) The desktop starts TERM for
 console windows, with the text pane kept as a fallback.
 
-**Tech Stack:** C99 subset (cons32cc) for TERM, LIBKIT and drawlist; HolyC for GUI2; Odin for
+**Tech Stack:** C99 subset (aevumcc) for TERM, LIBKIT and drawlist; HolyC for GUI2; Odin for
 `tools/fontgen`; Python 3 for the authoring script and integration tests.
 
 **Spec:** `archive/designs/2026-12-19-terminal-app-design.md`
@@ -68,7 +68,7 @@ console windows, with the text pane kept as a fallback.
 - Test: `tests/integration/fontbin.sh`
 
 **Interfaces:**
-- Produces: `build/font8x16_smooth.h` with `static const uint8_t cons32_smooth_font[16384];` — 256 glyphs ×
+- Produces: `build/font8x16_smooth.h` with `static const uint8_t aevum_smooth_font[16384];` — 256 glyphs ×
   16 rows × 4 bytes, coverage 0..15 per pixel, byte `i` of a row = `pix[2i] | pix[2i+1] << 4` (the PP's
   4 bpp order: low nibble is the even pixel). Also `build/font8x16_smooth.bin`, the same 16384 bytes.
 - Asset format: per glyph a line `NN` (hex code), then 16 lines of 8 hex digits `0`–`f`, codes in order.
@@ -139,7 +139,7 @@ console windows, with the text pane kept as a fallback.
 - Test: `tests/integration/gui/draw.py`, `tests/integration/gui/draw_client.c`
 
 **Interfaces:**
-- Consumes: `cons32_smooth_font`, the STYLE bit.
+- Consumes: `aevum_smooth_font`, the STYLE bit.
 - A Smooth glyph's tile holds nibble `1 + c * 14 / 15` for coverage c in the opaque half and 0 for c = 0
   in the transparent half; it lives in its own 256×256 4 bpp atlas bound by its own tile binding
   (`list_smooth`), so a batch groups runs by font as well as by grid and clip.
@@ -152,7 +152,7 @@ console windows, with the text pane kept as a fallback.
   bg, and every index there is fg, bg or a ramp entry. `classic_unchanged`: the same in Classic holds only
   fg and bg.
 - [ ] **Step 2:** `make test-libgui` (which runs `draw.py`) — FAIL.
-- [ ] **Step 3:** Implement; the software path passes `t.smooth = cons32_smooth_font`.
+- [ ] **Step 3:** Implement; the software path passes `t.smooth = aevum_smooth_font`.
 - [ ] **Step 4:** PASS, and `make test-create` and `make test-libkit` still PASS. **Step 5:** Commit.
 
 ## Part B: TERM's windows in every frame

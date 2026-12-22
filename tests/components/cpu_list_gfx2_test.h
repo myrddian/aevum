@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_LIST_GFX2_TEST_H
-#define CONS32_CPU_LIST_GFX2_TEST_H
+#ifndef AEVUM_CPU_LIST_GFX2_TEST_H
+#define AEVUM_CPU_LIST_GFX2_TEST_H
 
 #include "cpu_list_video_test.h"
 
@@ -21,19 +21,19 @@ static inline void v2_bench(Bench *bench)
     free(bench->devices);
     bench->devices = calloc(V2_BYTES, 1);
     assert(bench->devices != NULL);
-    assert(cons32_devices_configure(bench->devices, V2_BYTES, CONS32_GRAPHICS_V2, 65536, 16384,
+    assert(aevum_devices_configure(bench->devices, V2_BYTES, AEVUM_GRAPHICS_V2, 65536, 16384,
                                     32768, 16777216) == V2_BYTES);
-    cons32_devices_reset(bench->devices, CONS32_RAM_BYTES);
+    aevum_devices_reset(bench->devices, AEVUM_RAM_BYTES);
 }
 
 static inline void assert_v1_words_zero(const uint8_t *devices)
 {
-    for (uint32_t word = 0; word < CONS32_VIDEO_WORDS; word++) {
+    for (uint32_t word = 0; word < AEVUM_VIDEO_WORDS; word++) {
         bool kept = word == 0 || (word >= 13 && word <= 22) || word == 25 || word == 26 ||
                     (word >= 35 && word <= 40);
-        assert(kept || le_read(devices + CONS32_V2_VIDEO_OFFSET + 4 * word) == 0);
+        assert(kept || le_read(devices + AEVUM_V2_VIDEO_OFFSET + 4 * word) == 0);
     }
-    const uint8_t *claim = devices + CONS32_V2_SEQ_DEVICE_OFFSET + 4 * QUEUE_CLAIM_WORD;
+    const uint8_t *claim = devices + AEVUM_V2_SEQ_DEVICE_OFFSET + 4 * QUEUE_CLAIM_WORD;
     for (uint32_t i = 0; i < 4 * QUEUE_CLAIM_WORDS; i++) {
         assert(claim[i] == 0);
     }
@@ -44,7 +44,7 @@ static inline void expect_range_error(Bench *bench, uint32_t address)
     video_list_wait(bench, 0, LIST_ERROR, 64);
     assert(video_list_channel(bench, 0)->error == LIST_RANGE);
     assert(video_list_channel(bench, 0)->error_address == address);
-    assert(cons32_devices_valid(bench->devices) == 1);
+    assert(aevum_devices_valid(bench->devices) == 1);
 }
 
 static inline void start_copy_from(Bench *bench, uint32_t address, uint32_t count, uint32_t first)

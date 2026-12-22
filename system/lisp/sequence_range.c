@@ -68,7 +68,7 @@ static void copy_range(LispWorld *world, uint32_t kind, LispValue *dst, uint32_t
          * and for the data-stack homes. */
         memmove((uint8_t *)dst + d, (const uint8_t *)src + s, count);
     } else if (kind == LISP_STRING) {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         __builtin_movew(dst + d, src + s, count);
 #else
         memmove(dst + d, src + s, count * sizeof(*src));
@@ -93,7 +93,7 @@ static bool fill_range(LispWorld *world, uint32_t kind, LispValue *dst, uint32_t
             lisp_error(world, "type-error: expected a character");
             return false;
         }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         __builtin_fillw(dst + offset, value >> 6, count);
 #else
         for (uint32_t i = 0; i < count; i++) {

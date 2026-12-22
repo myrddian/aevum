@@ -6,7 +6,7 @@
 
 #include "media.h"
 
-#include <cons32_gfx_values.h>
+#include <aevum_gfx_values.h>
 
 #define MAX_MOVES 1023
 
@@ -56,7 +56,7 @@ static void append(Parser *p, int y, int ink, unsigned colour)
         on_line = y == previous ? on_line + 1 : 1;
         previous = y;
         int i = list->count++ * 2;
-        list->words[i] = CONS32_COPPER_MOVE(y, CONS32_COPPER_RASTER_RGB(ink));
+        list->words[i] = AEVUM_COPPER_MOVE(y, AEVUM_COPPER_RASTER_RGB(ink));
         list->words[i + 1] = colour;
     }
 }

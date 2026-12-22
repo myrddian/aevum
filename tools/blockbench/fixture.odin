@@ -9,7 +9,7 @@ package blockbench
 // Hand-packed C32N v7 fixtures: the operands of one block operation, the operation and HALT.
 // Literals use the long form, so a fixture's layout does not depend on assembler relaxation.
 
-import "cons32:native"
+import "aevum:native"
 
 BUFFER_CONTROL :: 0xf005c0a4
 FRAME_COUNTER :: 0xf005c008

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_DRAW_TEST_H
-#define CONS32_GFX2_DRAW_TEST_H
+#ifndef AEVUM_GFX2_DRAW_TEST_H
+#define AEVUM_GFX2_DRAW_TEST_H
 
 #include "gfx2_transfer_test.h"
 
@@ -102,7 +102,7 @@ static inline uint32_t draw_set_commit(const DrawSet *set, uint32_t *cost, bool 
     if (run) {
         gfx2_run_frame(state);
         assert(gfx2_reg(state, FRAME_COST) == committed);
-        assert(cons32_devices_valid(state) == 1);
+        assert(aevum_devices_valid(state) == 1);
     }
     gfx2_free(state);
     return result;
@@ -120,14 +120,14 @@ static inline uint32_t draw_set_cost(const DrawSet *set)
  * call. */
 static inline const uint8_t *draw_set_bytes(const DrawSet *set)
 {
-    static uint8_t bytes[CONS32_V2_SET_BYTES];
+    static uint8_t bytes[AEVUM_V2_SET_BYTES];
     memset(bytes, 0, sizeof bytes);
     for (uint32_t i = 0; i < set->words; i++) {
         gfx2_le_put(bytes + 4 * i, set->list[i]);
     }
     for (uint32_t slot = 0; slot < 256; slot++) {
         for (uint32_t word = 0; word < GFX2_SLOT_WORDS; word++) {
-            uint8_t *at = bytes + CONS32_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word);
+            uint8_t *at = bytes + AEVUM_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word);
             gfx2_le_put(at, set->slot[slot][word]);
         }
     }

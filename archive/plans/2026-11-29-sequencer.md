@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 sequencer implementation plan
+# ÆVUM sequencer implementation plan
 
 The [sequencer design](../designs/2026-11-29-sequencer-design.md) passed independent proposal
 review at SHA-256 `421ef64d851b3316fd0c91937ef0f3d19b263d0fec6925d7b5aadd2ebbc0a31c`.

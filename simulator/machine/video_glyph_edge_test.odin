@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(test)
 glyph_plane_clips_negative_origin :: proc(t: ^testing.T) {
@@ -77,9 +77,9 @@ expect_refusal :: proc(t: ^testing.T, rig: ^Glyph_Rig, offset, value, lanes, kin
 	devices := &rig.devices[0]
 	address := cpu.VIDEO_BASE + offset
 	refused := cpu.BUS_READY | cpu.BUS_REFUSED | u64(kind) << cpu.BUS_REFUSAL_SHIFT
-	strict := cpu.cons32_devices_bus_profile(devices, .Write, address, value, lanes, cpu.BUS_PROFILE_V5_1)
+	strict := cpu.aevum_devices_bus_profile(devices, .Write, address, value, lanes, cpu.BUS_PROFILE_V5_1)
 	testing.expect_value(t, strict, refused)
-	legacy := cpu.cons32_devices_bus(devices, .Write, address, value, lanes)
+	legacy := cpu.aevum_devices_bus(devices, .Write, address, value, lanes)
 	testing.expect_value(t, legacy, cpu.BUS_READY | cpu.BUS_ERROR)
 }
 
@@ -103,12 +103,12 @@ glyph_plane_register_refusals :: proc(t: ^testing.T) {
 	devices := &rig.devices[0]
 	unmapped := cpu.BUS_READY | cpu.BUS_ERROR
 	hole := u32(cpu.VIDEO_BASE + 0x0fc)
-	reply := cpu.cons32_devices_bus_profile(devices, .Write, hole, 0, 15, cpu.BUS_PROFILE_V5_1)
+	reply := cpu.aevum_devices_bus_profile(devices, .Write, hole, 0, 15, cpu.BUS_PROFILE_V5_1)
 	testing.expect_value(t, reply, unmapped)
 	for address in ([?]u32{0xf02ac000, 0xf02b8000, 0xf02afffc}) {
-		testing.expect_value(t, cpu.cons32_video_bus(devices, .Read, address, 0, 15, 1), unmapped)
+		testing.expect_value(t, cpu.aevum_video_bus(devices, .Read, address, 0, 15, 1), unmapped)
 	}
-	testing.expect_value(t, cpu.cons32_devices_valid(devices), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(devices), u32(1))
 }
 
 @(test)

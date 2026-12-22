@@ -13,7 +13,7 @@ fi
 
 checkout=$(CDPATH='' cd -- "$1" && pwd)
 mkdir -p -- "$(dirname -- "$2")"
-make -C "$checkout" build/shell.img build/cons32-desktop build/kernel.c32n
+make -C "$checkout" build/shell.img build/aevum-desktop build/kernel.c32n
 cp "$checkout/build/shell.img" "$2"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -3,7 +3,7 @@
 #include "lockstep.h"
 #include "native_image.h"
 extern "C" {
-#include "cons32.h"
+#include "aevum.h"
 }
 #include <cstdint>
 #include <cstdlib>
@@ -17,14 +17,14 @@ using Words = std::vector<uint64_t>;
 using Dispatch = std::vector<uint16_t>;
 constexpr uint64_t halt = UINT64_C(6) << 60;
 
-static uint64_t respond_to_bus(Vcons32_lockstep &dut, TestRam &ram, unsigned cmd, uint32_t addr,
+static uint64_t respond_to_bus(Vaevum_lockstep &dut, TestRam &ram, unsigned cmd, uint32_t addr,
                                uint32_t data, uint32_t lanes, bool ready, bool bus_error)
 {
     dut.bus_ready = ready;
     bool in_ram = (addr >> 2) < ram.size();
-    dut.bus_error = ready && (bus_error || (!in_ram && (addr != ram_size_port || cmd == CONS32_BUS_WRITE)));
+    dut.bus_error = ready && (bus_error || (!in_ram && (addr != ram_size_port || cmd == AEVUM_BUS_WRITE)));
     dut.bus_rdata = addr == ram_size_port ? native_ram_size : in_ram ? ram[addr >> 2] : 0;
-    if (dut.bus_ready && !dut.bus_error && cmd == CONS32_BUS_WRITE) {
+    if (dut.bus_ready && !dut.bus_error && cmd == AEVUM_BUS_WRITE) {
         for (unsigned j = 0; j < 4; ++j) if (lanes & (1u << j)) {
             auto mask = 255u << (8 * j);
             auto &word = ram[addr >> 2];
@@ -32,8 +32,8 @@ static uint64_t respond_to_bus(Vcons32_lockstep &dut, TestRam &ram, unsigned cmd
         }
     }
     uint64_t response = dut.bus_rdata;
-    if (dut.bus_ready) response |= CONS32_BUS_READY;
-    if (dut.bus_error) response |= CONS32_BUS_ERROR;
+    if (dut.bus_ready) response |= AEVUM_BUS_READY;
+    if (dut.bus_error) response |= AEVUM_BUS_ERROR;
     return response;
 }
 
@@ -45,7 +45,7 @@ struct GuestCase {
 };
 
 template <typename Check>
-static void check_guest_result(const Vcons32_lockstep &dut, const GuestCase *guest, Check check)
+static void check_guest_result(const Vaevum_lockstep &dut, const GuestCase *guest, Check check)
 {
     if (guest != nullptr) {
         check(dut.tos, guest->top, "expected TOS");
@@ -59,17 +59,17 @@ static void run(const char *label, const Words &words, const Dispatch &dispatch,
                 unsigned stop_phase, unsigned expected_fault, bool bus_error = false,
                 const GuestCase *guest = nullptr, unsigned wait_edges = 2)
 {
-    Vcons32_lockstep dut;
-    std::vector<uint64_t> cpu((cons32_cpu_size() + 7) / 8);
-    cons32_cpu_init(cpu.data());
-    if (!cons32_cpu_load_program(cpu.data(), words.data(), dispatch.data()))
+    Vaevum_lockstep dut;
+    std::vector<uint64_t> cpu((aevum_cpu_size() + 7) / 8);
+    aevum_cpu_init(cpu.data());
+    if (!aevum_cpu_load_program(cpu.data(), words.data(), dispatch.data()))
         throw std::runtime_error("invalid reference image");
     load_stores(dut, words.data(), dispatch.data());
     // Replay after warm reset to check scratch invalidation and both retained stores.
     for (int pass = 0; pass < 2; ++pass) {
         dut.irq = 0;
         dut.reset = 1; edge(dut); dut.reset = 0;
-        cons32_cpu_reset(cpu.data());
+        aevum_cpu_reset(cpu.data());
         TestRam ram = guest ? guest->ram : TestRam{};
         ram.resize(native_ram_size / 4);
         int idle = 0;
@@ -79,10 +79,10 @@ static void run(const char *label, const Words &words, const Dispatch &dispatch,
             check_state(dut, cpu.data(), check);
             check_scratch(dut, cpu.data(), check);
             uint32_t addr, data, lanes, waited;
-            auto cmd = cons32_cpu_bus_request(cpu.data(), &addr, &data, &lanes, &waited);
+            auto cmd = aevum_cpu_bus_request(cpu.data(), &addr, &data, &lanes, &waited);
             check(dut.bus_command, cmd, "command"); check(dut.bus_addr, addr, "address");
             check(dut.bus_wdata, data, "write data"); check(dut.bus_lanes, lanes, "lanes");
-            if (dut.phase == CONS32_HALTED || dut.phase == CONS32_FAULTED) {
+            if (dut.phase == AEVUM_HALTED || dut.phase == AEVUM_FAULTED) {
                 check(dut.phase, stop_phase, "terminal phase"); check(dut.fault, expected_fault, "terminal fault");
                 check_guest_result(dut, guest, check);
                 if (++idle == 3) {
@@ -95,10 +95,10 @@ static void run(const char *label, const Words &words, const Dispatch &dispatch,
             check(dut.bus_waited, waited, "bus wait count");
             bool ready = cmd && dut.bus_waited >= wait_edges;
             uint64_t response = respond_to_bus(dut, ram, cmd, addr, data, lanes, ready, bus_error);
-            if (dut.phase == CONS32_INTERRUPT_WAIT) ++parked;
+            if (dut.phase == AEVUM_INTERRUPT_WAIT) ++parked;
             dut.irq = parked == 4;
-            cons32_cpu_set_irq(cpu.data(), dut.irq);
-            auto event = cons32_cpu_tick_bus(cpu.data(), response);
+            aevum_cpu_set_irq(cpu.data(), dut.irq);
+            auto event = aevum_cpu_tick_bus(cpu.data(), response);
             edge(dut);
             check(dut.event_code, event, "edge event");
         }
@@ -125,13 +125,13 @@ static void check_multiply(const Words &words, const Dispatch &dispatch)
             bool wide = op == 0x4f;
             GuestCase guest{{(a << 16) | 0x01fe, (a >> 16) | 0x01fe0000, b, op},
                             top, wide ? 2u : 1u, 4, uint32_t(bits), wide};
-            run("multiply", words, dispatch, CONS32_HALTED, 0, false, &guest, wait);
+            run("multiply", words, dispatch, AEVUM_HALTED, 0, false, &guest, wait);
         }
         wait++;
     }
     for (unsigned op : {0x4d, 0x4e, 0x4f}) {
         GuestCase guest{{(op << 16) | 0x0701, 0}, 7, 1, 2};
-        run("multiply underflow", words, dispatch, CONS32_FAULTED, CONS32_MICRO_TRAP, false, &guest);
+        run("multiply underflow", words, dispatch, AEVUM_FAULTED, AEVUM_MICRO_TRAP, false, &guest);
     }
 }
 
@@ -146,7 +146,7 @@ static void check_clock_context()
     words[1] = from_context | (UINT64_C(16) << 31) | (8u << 16);
     words[2] = from_context | (UINT64_C(15) << 31) | (9u << 16);
     words[3] = from_context | (UINT64_C(16) << 31) | (10u << 16);
-    run("clock context read and capture", words, dispatch, CONS32_HALTED, 0);
+    run("clock context read and capture", words, dispatch, AEVUM_HALTED, 0);
 }
 
 void run_component_suites();
@@ -169,16 +169,16 @@ extern "C" int run_rtl_suite(int argc, char **argv)
             !input.read(reinterpret_cast<char *>(words.data()), 32768) ||
             !input.read(reinterpret_cast<char *>(dispatch.data()), 2048))
             throw std::runtime_error("expected little-endian C32U v3");
-        run(argv[i], words, dispatch, CONS32_HALTED, 0, false, i == 3 ? &guest : nullptr);
-        if (i == 3) run("native add, immediate memory", words, dispatch, CONS32_HALTED, 0, false, &guest, 0);
+        run(argv[i], words, dispatch, AEVUM_HALTED, 0, false, i == 3 ? &guest : nullptr);
+        if (i == 3) run("native add, immediate memory", words, dispatch, AEVUM_HALTED, 0, false, &guest, 0);
         if (i == 3) {
             check_multiply(words, dispatch);
-            run("RAM-backed stack", words, dispatch, CONS32_HALTED, 0, false, &far, 1);
-            run("compiled C recursion", words, dispatch, CONS32_HALTED, 0, false, &compiled, 1);
-            run("resident stack exchange", words, dispatch, CONS32_HALTED, 0, false, &exchange, 0);
-            run("stack underflow", words, dispatch, CONS32_FAULTED, CONS32_MICRO_TRAP, false, &underflow);
+            run("RAM-backed stack", words, dispatch, AEVUM_HALTED, 0, false, &far, 1);
+            run("compiled C recursion", words, dispatch, AEVUM_HALTED, 0, false, &compiled, 1);
+            run("resident stack exchange", words, dispatch, AEVUM_HALTED, 0, false, &exchange, 0);
+            run("stack underflow", words, dispatch, AEVUM_FAULTED, AEVUM_MICRO_TRAP, false, &underflow);
         }
-        if (i == 2) run("bus error", words, dispatch, CONS32_FAULTED, CONS32_MEMORY_ERROR, true);
+        if (i == 2) run("bus error", words, dispatch, AEVUM_FAULTED, AEVUM_MEMORY_ERROR, true);
     }
     Words words(4096, halt); Dispatch dispatch(1024, 4096);
     // Populate A0 with all ones and M1 with four, then chain every ALU operation.
@@ -187,21 +187,21 @@ extern "C" int run_rtl_suite(int argc, char **argv)
     for (unsigned op=0; op<16; ++op)
         words[2+op] = (uint64_t(op)<<41) | (UINT64_C(1)<<26) | (1u<<24) |
                       ((op+1)<<16) | (1u<<10) | (op==12 || op==13 ? (4u<<5)|7u : 0u);
-    run("all ALU operations", words, dispatch, CONS32_HALTED, 0);
+    run("all ALU operations", words, dispatch, AEVUM_HALTED, 0);
     words[0] = UINT64_C(2)<<60;
-    run("recursive call overflow", words, dispatch, CONS32_FAULTED, CONS32_RETURN_OVERFLOW);
+    run("recursive call overflow", words, dispatch, AEVUM_FAULTED, AEVUM_RETURN_OVERFLOW);
     words[0] = UINT64_C(3)<<60;
-    run("empty return", words, dispatch, CONS32_FAULTED, CONS32_RETURN_UNDERFLOW);
+    run("empty return", words, dispatch, AEVUM_FAULTED, AEVUM_RETURN_UNDERFLOW);
     words[0] = UINT64_C(5)<<60;
-    run("unset dispatch", words, dispatch, CONS32_FAULTED, CONS32_DISPATCH_MISSING);
+    run("unset dispatch", words, dispatch, AEVUM_FAULTED, AEVUM_DISPATCH_MISSING);
     words[0] = (UINT64_C(1)<<60) | (UINT64_C(4095)<<45); words[4095] = 0;
-    run("PC overflow", words, dispatch, CONS32_FAULTED, CONS32_PC_OVERFLOW);
+    run("PC overflow", words, dispatch, AEVUM_FAULTED, AEVUM_PC_OVERFLOW);
     Words wait_words(4096, halt);
     Dispatch wait_dispatch(1024, 4096);
     wait_words[0] = (UINT64_C(4)<<60) | (UINT64_C(2)<<24) | (18u<<16);
     wait_dispatch[0] = 8;
     wait_words[8] = (UINT64_C(1)<<41) | (UINT64_C(17)<<26) | (UINT64_C(2)<<24) | (26u<<16);
     wait_words[9] = UINT64_C(0x8000000040000000);
-    run("WAITIRQ wake to vector 6", wait_words, wait_dispatch, CONS32_HALTED, 0);
+    run("WAITIRQ wake to vector 6", wait_words, wait_dispatch, AEVUM_HALTED, 0);
     return 0;
 }

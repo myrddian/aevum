@@ -7,9 +7,9 @@
 #include "railball.h"
 #include "raster.h"
 
-#include <cons32.h>
-#include <cons32_compact.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_compact.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 enum {
@@ -51,10 +51,10 @@ static uint32_t match_ticks(uint32_t *last)
     if (!arena_raster) {
         return 1;
     }
-    uint32_t now = *CONS32_VIDEO_FRAME;
+    uint32_t now = *AEVUM_VIDEO_FRAME;
     if (now == *last) {
         WaitFrame();
-        now = *CONS32_VIDEO_FRAME;
+        now = *AEVUM_VIDEO_FRAME;
     }
     uint32_t ticks = now - *last;
     *last = now;
@@ -70,8 +70,8 @@ static bool run_match(void)
     if (audio) {
         audio_update(&match, muted);
     }
-    bool ok = arena_draw(&match, !audio) && (arena_raster || gfx_reveal() == CONS32_DEVICE_OK);
-    uint32_t last = arena_raster ? *CONS32_VIDEO_FRAME - 1u : 0;
+    bool ok = arena_draw(&match, !audio) && (arena_raster || gfx_reveal() == AEVUM_DEVICE_OK);
+    uint32_t last = arena_raster ? *AEVUM_VIDEO_FRAME - 1u : 0;
     while (ok) {
         uint32_t ticks = match_ticks(&last);
         Controls controls = {0};
@@ -101,15 +101,15 @@ static bool run_match(void)
 
 int main(void)
 {
-    arena_raster = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    arena_raster = (*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
     bool opened = arena_raster ? raster_open() :
-                  gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) == CONS32_DEVICE_OK;
+                  gfx_open(AEVUM_GFX_BUFFERED_640, AEVUM_GFX_HIDDEN) == AEVUM_DEVICE_OK;
     if (!opened) {
         Print("Railball could not open graphics. Run from the full-screen guest shell.\n");
         return 1;
     }
     bool ok = arena_open() && run_match();
-    bool closed = arena_raster ? raster_close() : gfx_close() == CONS32_DEVICE_OK;
+    bool closed = arena_raster ? raster_close() : gfx_close() == AEVUM_DEVICE_OK;
     if (!closed || !ok) {
         Print("Railball could not publish the arena.\n");
         return 1;

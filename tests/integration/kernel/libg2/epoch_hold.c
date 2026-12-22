@@ -19,7 +19,7 @@
 
 /* Eight rectangles of colours 0x21 to 0x28 at fixed places, committed with the raster flip and
  * waited to their publication. */
-static Cons32DeviceStatus draw(void)
+static AevumDeviceStatus draw(void)
 {
     uint32_t fence = 0;
 
@@ -31,18 +31,18 @@ static Cons32DeviceStatus draw(void)
                            0x21u + i, 0, 0};
         g2_part_add(&t);
     }
-    Cons32DeviceStatus status = g2_part_commit(1u, &fence);
-    return status == CONS32_DEVICE_OK ?
-               g2_frame_wait(fence, CONS32_G2_PUBLISHED, EPOCH_FOREVER) : status;
+    AevumDeviceStatus status = g2_part_commit(1u, &fence);
+    return status == AEVUM_DEVICE_OK ?
+               g2_frame_wait(fence, AEVUM_G2_PUBLISHED, EPOCH_FOREVER) : status;
 }
 
 int32_t epoch_drawer(void)
 {
-    if (g2_open(CONS32_G2_640, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_640, 0) != AEVUM_DEVICE_OK) {
         return 2;
     }
     for (;;) {
-        if (draw() == CONS32_DEVICE_LOST) {
+        if (draw() == AEVUM_DEVICE_LOST) {
             Print("LIBG2 drawer lost, restore %d\n", g2_restore());
         }
         TaskSleep(20);
@@ -51,14 +51,14 @@ int32_t epoch_drawer(void)
 
 int32_t epoch_hold_lender(bool hold)
 {
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     CHECK(GraphicsLend(1) == 0);
     int32_t child = TaskRunWith(EPOCH_PROGRAM, "drawer", TASK_INTERACTIVE, 0);
     CHECK(child > 0 && epoch_graphics_event() == EPOCH_LENT);
     Print("LIBG2 lender lent\n");
     if (hold) {
         CHECK(epoch_graphics_event() == EPOCH_HELD);
-        CHECK(g2_restore() == CONS32_DEVICE_OK);
+        CHECK(g2_restore() == AEVUM_DEVICE_OK);
         Print("LIBG2 lender resumes %d\n", GraphicsResume(child));
     }
     for (;;) {

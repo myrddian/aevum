@@ -26,7 +26,7 @@ printf 'SESSION=/DEMO/TRUECOL\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/tc.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
 "$monitor" --native "$kernel" --disk "$scratch/tc.img" --disk-volatile --graphics v2 \
     --vblanks 600 --frame "$scratch/tc.ppm" >"$scratch/tc.log" 2>&1 ||
-    fail "cons32-monitor failed: $(cat "$scratch/tc.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/tc.log")"
 [ "$(head -c 16 "$scratch/tc.ppm" | tr '\n' ' ')" = "P6 1024 768 255 " ] ||
     fail "the frame is not 1024 x 768"
 pixel() {
@@ -40,5 +40,5 @@ check 1000 700 f9f9f9
 check 100 150 e03030
 check 300 300 30e060
 check 650 145 0a14f5
-check 70 45 101854
+check 64 45 101854
 echo "truecol: gradients, panels, the colour field and a label are true colour"

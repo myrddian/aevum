@@ -24,7 +24,7 @@ static volatile bool waiter_done;
 
 static bool publishing_clear(void)
 {
-    return (*CONS32_IRQ_PENDING & CONS32_IRQ_FRAME_PUBLISHED) == 0;
+    return (*AEVUM_IRQ_PENDING & AEVUM_IRQ_FRAME_PUBLISHED) == 0;
 }
 
 /* Sleeps a blank at a time until FRAME_PUBLISHED passes published; the frame then, or 0. */
@@ -33,7 +33,7 @@ static uint32_t frame_published(uint32_t published)
     for (uint32_t i = 0; i < PUBLISH_FRAMES; i++) {
         uint32_t frame = WaitFrame();
 
-        if (*CONS32_GFX2_FRAME_PUBLISHED != published) {
+        if (*AEVUM_GFX2_FRAME_PUBLISHED != published) {
             return frame;
         }
     }
@@ -44,13 +44,13 @@ static uint32_t frame_published(uint32_t published)
  * nobody waits for. */
 bool test_graphics_enable_mask(void)
 {
-    uint32_t enable = *CONS32_IRQ_ENABLE & ~ENABLE_SEQ;
+    uint32_t enable = *AEVUM_IRQ_ENABLE & ~ENABLE_SEQ;
 
     if (!gfx_device_v2) {
         return enable == ENABLE_V1;
     }
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
-    bool ok = enable == ENABLE_V2 && gfx2_fill_commit(CONS32_GFX2_ONCE);
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
+    bool ok = enable == ENABLE_V2 && gfx2_fill_commit(AEVUM_GFX2_ONCE);
 
     return ok && frame_published(published) != 0 && publishing_clear();
 }
@@ -58,14 +58,14 @@ bool test_graphics_enable_mask(void)
 static void publication_waiter(void)
 {
     waiter_result = GraphicsWait(wait_for);
-    waiter_frame = *CONS32_VIDEO_FRAME;
+    waiter_frame = *AEVUM_VIDEO_FRAME;
     waiter_done = true;
     TaskExit(0);
 }
 
 static int32_t spawn_waiter(void)
 {
-    wait_for = *CONS32_GFX2_FRAME_PUBLISHED;
+    wait_for = *AEVUM_GFX2_FRAME_PUBLISHED;
     waiter_done = false;
     int32_t id = TaskSpawnFn(&publication_waiter, "gwaiter", TASK_BACKGROUND, 1);
     for (uint32_t i = 0; id > 0 && i < 6 && !graphics_waiting(task_get((uint32_t)id)); i++) {
@@ -83,7 +83,7 @@ bool test_graphics_wait_publication(void)
     }
     int32_t id = spawn_waiter();
     if (id <= 0 || !graphics_waiting(task_get((uint32_t)id)) ||
-        !gfx2_fill_commit(CONS32_GFX2_ONCE)) {
+        !gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         return false;
     }
     uint32_t asleep = 0;
@@ -91,7 +91,7 @@ bool test_graphics_wait_publication(void)
     for (uint32_t i = 0; i < PUBLISH_FRAMES && frame == 0; i++) {
         uint32_t now = WaitFrame();
 
-        if (*CONS32_GFX2_FRAME_PUBLISHED != wait_for) {
+        if (*AEVUM_GFX2_FRAME_PUBLISHED != wait_for) {
             frame = now;
         } else if (graphics_waiting(task_get((uint32_t)id)) && !waiter_done) {
             asleep++;
@@ -112,16 +112,16 @@ bool test_graphics_wait_no_lost_wake(void)
     if (!gfx_device_v2) {
         return true;
     }
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
-    if (!gfx2_fill_commit(CONS32_GFX2_ONCE) || frame_published(published) == 0) {
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
+    if (!gfx2_fill_commit(AEVUM_GFX2_ONCE) || frame_published(published) == 0) {
         return false;
     }
-    uint32_t frame = *CONS32_VIDEO_FRAME;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
     bool late = GraphicsWait(published) == published + 1u;
     ProgramLock();
     bool off = GraphicsWait(published + 1u) == published + 1u;
     ProgramUnlock();
-    return late && off && *CONS32_VIDEO_FRAME == frame;
+    return late && off && *AEVUM_VIDEO_FRAME == frame;
 }
 
 /* On a V1 machine GraphicsWait is WaitFrame and returns 0. */
@@ -130,9 +130,9 @@ bool test_graphics_wait_v1(void)
     if (gfx_device_v2) {
         return true;
     }
-    uint32_t frame = *CONS32_VIDEO_FRAME;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
 
-    return GraphicsWait(0) == 0 && *CONS32_VIDEO_FRAME != frame;
+    return GraphicsWait(0) == 0 && *AEVUM_VIDEO_FRAME != frame;
 }
 
 /* A waiter killed in its sleep leaves the list, and the next publication readies nobody. */
@@ -147,8 +147,8 @@ bool test_graphics_wait_killed(void)
     }
     Task *task = task_get((uint32_t)id);
     bool ended = TaskKill(id) == 0 && TaskWait(id) == -1 && !graphics_waiting(task);
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
-    bool ran = gfx2_fill_commit(CONS32_GFX2_ONCE) && frame_published(published) != 0;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
+    bool ran = gfx2_fill_commit(AEVUM_GFX2_ONCE) && frame_published(published) != 0;
 
     return ended && ran && !waiter_done && publishing_clear() && event_lists_sound();
 }

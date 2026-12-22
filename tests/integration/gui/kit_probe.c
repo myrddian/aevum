@@ -5,8 +5,8 @@
  * redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 #include <string.h>
 
 #include "kit.h"

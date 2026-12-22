@@ -171,7 +171,7 @@ static int32_t take(const uint32_t *a)
 
 static int32_t locks(const uint32_t *a)
 {
-    uint32_t stats[CONS32_LOCKS_STATS];
+    uint32_t stats[AEVUM_LOCKS_STATS];
 
     if (!GraphicsOwned()) {
         return KERR_REFUSED;

@@ -15,8 +15,8 @@ when launching from a desktop shell. The default simulator profile
 (`--graphics v2`) includes the PP and programmable DSP.
 
 For the original PP64 MiSTer bundle, copy the contents of `sd` to the card root.
-Keep the existing `CONS32_PP64.rbf` if its checksum matches. Select
-**CONS32-Patchbay** for direct boot or **CONS32-Patchbay-Shell** for
+Keep the existing `AEVUM_PP64.rbf` if its checksum matches. Select
+**AEVUM-Patchbay** for direct boot or **AEVUM-Patchbay-Shell** for
 the prompt. The kernel restarts a direct boot session when it exits.
 The shell disk returns to the prompt and restores the factory synth.
 Use the matching 71b core and kernel for newly built ISA v7 images.

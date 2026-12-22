@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DISK_H
-#define CONS32_DISK_H
+#ifndef AEVUM_DISK_H
+#define AEVUM_DISK_H
 
 #include <stdbool.h>
 #include <stdint.h>

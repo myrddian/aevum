@@ -27,29 +27,29 @@ uint32_t gfx2_heap_bytes(void)
 
 /* Flushes the batch if it names the bitmap at `base`, once the entries of a submitted queue,
  * which may name it too, are all in a batch. */
-static Cons32DeviceStatus flush_named(uint32_t base, bool sleeps)
+static AevumDeviceStatus flush_named(uint32_t base, bool sleeps)
 {
-    Cons32DeviceStatus status = gfx2_queue_drain(sleeps);
+    AevumDeviceStatus status = gfx2_queue_drain(sleeps);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    return gfx2_batch_names(base) ? gfx2_flush_full(sleeps) : CONS32_DEVICE_OK;
+    return gfx2_batch_names(base) ? gfx2_flush_full(sleeps) : AEVUM_DEVICE_OK;
 }
 
 /* gfx_bitmap_free: OK once neither the batch nor a frame in flight names the bitmap, after a
- * flush and a wait for publication. CONS32_DEVICE_BUSY where the caller cannot wait. A commit
+ * flush and a wait for publication. AEVUM_DEVICE_BUSY where the caller cannot wait. A commit
  * that was discarded names nothing any more. */
-Cons32DeviceStatus gfx2_bitmap_idle(uint32_t base)
+AevumDeviceStatus gfx2_bitmap_idle(uint32_t base)
 {
     bool sleeps = GFX_CAN_SLEEP();
     uint32_t stamp;
-    Cons32DeviceStatus status = flush_named(base, true);
+    AevumDeviceStatus status = flush_named(base, true);
 
-    if (status == CONS32_DEVICE_OK && gfx2_flight_names(base, &stamp) &&
-        gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, sleeps ? NO_LIMIT : 0) ==
-            CONS32_DEVICE_PENDING) {
-        status = CONS32_DEVICE_BUSY;
+    if (status == AEVUM_DEVICE_OK && gfx2_flight_names(base, &stamp) &&
+        gfx2_wait(stamp, AEVUM_GFX_FRAME_PUBLISHED, sleeps ? NO_LIMIT : 0) ==
+            AEVUM_DEVICE_PENDING) {
+        status = AEVUM_DEVICE_BUSY;
     }
     return status;
 }
@@ -57,7 +57,7 @@ Cons32DeviceStatus gfx2_bitmap_idle(uint32_t base)
 /* gfx_bitmap_upload: the operation just begun, done at once. The rows go as they lie in RAM
  * when the caller's stride is the bitmap's, and are packed otherwise, each padded with zero
  * bytes to the bitmap's stride. */
-Cons32DeviceStatus gfx2_bitmap_upload(const uint8_t *bytes)
+AevumDeviceStatus gfx2_bitmap_upload(const uint8_t *bytes)
 {
     GfxJob *job = &gfx_state.job;
     GfxSurface target = job->destination;
@@ -65,10 +65,10 @@ Cons32DeviceStatus gfx2_bitmap_upload(const uint8_t *bytes)
 
     job->kind = GFX_NONE;
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    Cons32DeviceStatus status = flush_named(target.base, true);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = flush_named(target.base, true);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     return gfx2_upload_rows(target.base, bytes, stride, target.width, target.height,
@@ -77,20 +77,20 @@ Cons32DeviceStatus gfx2_bitmap_upload(const uint8_t *bytes)
 
 /* One slice of at most GFX_BATCH bytes: packed, and sent as a chunk when the buffer cannot take
  * another slice or the bitmap ends. A step never sleeps, so a window that is busy, or a bitmap
- * that a frame in flight locks, ends the operation with CONS32_DEVICE_BUSY and the chunk
+ * that a frame in flight locks, ends the operation with AEVUM_DEVICE_BUSY and the chunk
  * unwritten (libgfx-v3 "What callers observe", item 7). */
-Cons32DeviceStatus gfx2_bitmap_upload_step(const uint8_t *slice)
+AevumDeviceStatus gfx2_bitmap_upload_step(const uint8_t *slice)
 {
     GfxJob *job = &gfx_state.job;
     const GfxSurface *target = &job->destination;
     uint32_t length = gfx_upload_length();
 
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (job->phase == 0) {
-        Cons32DeviceStatus status = flush_named(target->base, false);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = flush_named(target->base, false);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         gfx2_pack_begin(target->base);
@@ -105,12 +105,12 @@ Cons32DeviceStatus gfx2_bitmap_upload_step(const uint8_t *slice)
     }
     bool last = job->row == target->height;
     if (last || gfx2_pack_room() < GFX_BATCH + 3u) {
-        Cons32DeviceStatus status = gfx2_pack_send(false);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = gfx2_pack_send(false);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
-    return last ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return last ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

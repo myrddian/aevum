@@ -6,7 +6,7 @@
 
 #include "v2_hold.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The transfer slot of the batch's n-th command: the owner's own range first. */
 static uint32_t transfer_slot(uint32_t n)
@@ -17,14 +17,14 @@ static uint32_t transfer_slot(uint32_t n)
 
 static void copy_view(uint32_t id, const Gfx2SurfaceKey *key)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {key->base, key->size, key->stride, key->word3};
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {key->base, key->size, key->stride, key->word3};
     gfx2_slot_write(GFX2_SLOT_SCENE_SURFACES + id, words);
 }
 
 uint32_t gfx2_write_transfer(uint32_t index, uint32_t at, const Gfx2Transfer *t,
                              Gfx2Copies *copies, const Gfx2SurfaceKey *keys)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
                                               0, t->size, t->color, t->mode, t->end_xy};
     uint32_t slot = transfer_slot(index);
 
@@ -33,7 +33,7 @@ uint32_t gfx2_write_transfer(uint32_t index, uint32_t at, const Gfx2Transfer *t,
          * wide, so disarming the old part cannot clear the new reservation. */
         uint32_t enabled = gfx_irq_save();
         gfx2_gate_disarm(GFX2_PART_OWNER);
-        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 1;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 1;
         gfx_irq_restore(enabled);
     }
     uint32_t list[GFX2_COPY_WORDS];
@@ -53,7 +53,7 @@ uint32_t gfx2_write_transfer(uint32_t index, uint32_t at, const Gfx2Transfer *t,
         gfx2_state.sprites_stale = true;
     }
     for (uint32_t i = 0; i < count; i++) {
-        CONS32_GFX2_LIST[GFX2_OWNER_FIRST + at + i] = list[i];
+        AEVUM_GFX2_LIST[GFX2_OWNER_FIRST + at + i] = list[i];
     }
     return count;
 }
@@ -64,7 +64,7 @@ void gfx2_write_batch(const Gfx2SurfaceKey *keys, uint32_t surfaces, const Gfx2T
 {
     for (uint32_t i = 0; i < surfaces; i++) {
         const Gfx2SurfaceKey *key = &keys[i];
-        uint32_t words[CONS32_GFX2_SLOT_WORDS] = {key->base, key->size, key->stride, key->word3};
+        uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {key->base, key->size, key->stride, key->word3};
         uint32_t enabled = gfx_irq_save();
         if (gfx2_epoch_current()) {
             gfx2_slot_write(GFX2_SLOT_OWNER_SURFACES + i, words);
@@ -82,7 +82,7 @@ void gfx2_write_batch(const Gfx2SurfaceKey *keys, uint32_t surfaces, const Gfx2T
 
 /* Wait through publication before restoring later uploads to a reused staging address.
  * The live batch, damage and page synchronization already reflect the original calls. */
-Cons32DeviceStatus gfx2_replay_frame(const Gfx2SurfaceKey *keys, uint32_t surfaces,
+AevumDeviceStatus gfx2_replay_frame(const Gfx2SurfaceKey *keys, uint32_t surfaces,
                                      const Gfx2Transfer *commands, uint32_t count, bool flip)
 {
     uint32_t stamp;
@@ -90,19 +90,19 @@ Cons32DeviceStatus gfx2_replay_frame(const Gfx2SurfaceKey *keys, uint32_t surfac
     uint32_t enabled = gfx_irq_save();
     if (!gfx2_epoch_current()) {
         gfx_irq_restore(enabled);
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    CONS32_GFX2_LIST[GFX2_OWNER_FIRST + count] = GFX2_JUMP(GFX2_SCENE_GATE);
+    AEVUM_GFX2_LIST[GFX2_OWNER_FIRST + count] = GFX2_JUMP(GFX2_SCENE_GATE);
     gfx_irq_restore(enabled);
-    Cons32DeviceStatus status = gfx2_commit(GFX2_PART_OWNER, flip, &stamp);
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu);
+    AevumDeviceStatus status = gfx2_commit(GFX2_PART_OWNER, flip, &stamp);
+    if (status == AEVUM_DEVICE_OK) {
+        status = gfx2_wait(stamp, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu);
     }
     enabled = gfx_irq_save();
-    if (status == CONS32_DEVICE_OK && gfx2_epoch_current()) {
+    if (status == AEVUM_DEVICE_OK && gfx2_epoch_current()) {
         gfx2_gate_disarm(GFX2_PART_OWNER);
         for (uint32_t i = 0; i < surfaces; i++) {
-            CONS32_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
+            AEVUM_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
         }
     }
     gfx_irq_restore(enabled);

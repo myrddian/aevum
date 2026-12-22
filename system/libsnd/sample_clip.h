@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_SAMPLE_CLIP_H
-#define CONS32_SND_SAMPLE_CLIP_H
+#ifndef AEVUM_SND_SAMPLE_CLIP_H
+#define AEVUM_SND_SAMPLE_CLIP_H
 
 #include "schedule.h"
 
@@ -31,9 +31,9 @@ typedef struct SndQueuedSampleClip {
     uint32_t wait_reported[3];
 } SndQueuedSampleClip;
 
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
 uint32_t snd_sample_clip_seq_open(const SndQueuedSampleClip *clip);
-Cons32DeviceStatus snd_sample_clip_wait_jobs(SndQueuedSampleClip *clip, const SndEdge *deadline,
+AevumDeviceStatus snd_sample_clip_wait_jobs(SndQueuedSampleClip *clip, const SndEdge *deadline,
                                              const SndEdge *start);
 #endif
 

@@ -13,7 +13,7 @@ The ÆVUM 32 CPU is a 32-bit microprogrammed processor in the family of the MIT 
 
 ## Two layers: microcode and native code
 
-Programs are written in native code: a stack-machine instruction set (native ISA v7) produced by the `cons32cc` compiler, the assembler and the Lisp system. The CPU hardware does not decode those instructions itself. Each native opcode indexes a dispatch table that names a microcode routine, and that routine performs the instruction one microword at a time.
+Programs are written in native code: a stack-machine instruction set (native ISA v7) produced by the `aevumcc` compiler, the assembler and the Lisp system. The CPU hardware does not decode those instructions itself. Each native opcode indexes a dispatch table that names a microcode routine, and that routine performs the instruction one microword at a time.
 
 | Layer | Unit of work | Defined by | Changed by |
 |---|---|---|---|
@@ -208,15 +208,15 @@ Guest time is 16 MHz on both. On the board the system device keeps one 64-bit ti
 
 `hardware/cpu/` holds the reference model. Each call advances one clock edge with explicit fixed-width state, and hosts reach it only through the versioned C ABI. It implements the sequencer, the fetch queue and admission, the operand file, the bus unit, faults, and CPU snapshots. Loading a version 4 image selects the private operand file.
 
-The model also implements the protected profile of the split CPU: privilege, both TLBs, the page walker and the user trap record ([protected profile v1](../../spec/microarchitecture/protected-profile-v1.md)). `cons32_cpu_configure_mmu` in [C ABI v23](../../spec/abi/c-odin-v23.md) selects it for a RAM size. The emulator selects it, with the `stack-v6-mmu` image, when the native image ends with the tag `CONS32:MMU:USER1`, as the default kernel does. Guests see the same results and trap records as on the RTL. Clock counts differ, because the model is the sequential microcoded CPU and not the split pipeline. A snapshot of a protected machine uses [format v22](../../spec/snapshots/format-v22.md).
+The model also implements the protected profile of the split CPU: privilege, both TLBs, the page walker and the user trap record ([protected profile v1](../../spec/microarchitecture/protected-profile-v1.md)). `aevum_cpu_configure_mmu` in [C ABI v23](../../spec/abi/c-odin-v23.md) selects it for a RAM size. The emulator selects it, with the `stack-v6-mmu` image, when the native image ends with the tag `CONS32:MMU:USER1`, as the default kernel does. Guests see the same results and trap records as on the RTL. Clock counts differ, because the model is the sequential microcoded CPU and not the split pipeline. A snapshot of a protected machine uses [format v22](../../spec/snapshots/format-v22.md).
 
 ### The board CPU
 
-On the MiSTer board the CPU is `cons32_cpu` in `fpga/processor/compact/`, built with the split profile (`CONS32_SPLIT_NATIVE`, passed by `build.ps1 -CompactV2 -SplitNative`). It executes the same microcode, with these additions behind the same architectural behaviour:
+On the MiSTer board the CPU is `aevum_cpu` in `fpga/processor/compact/`, built with the split profile (`AEVUM_SPLIT_NATIVE`, passed by `build.ps1 -CompactV2 -SplitNative`). It executes the same microcode, with these additions behind the same architectural behaviour:
 
 - **Instruction cache.** 2 KiB, 64 sets, two ways, 16-byte lines. Fetch reads the predicted word and its successor together, so a long instruction can cross a line.
 - **Data cache.** 2 KiB write-back, 512 direct-mapped words, kept coherent with the CSC and the list engines by probes.
-- **Native execution pipe.** `cons32_native_pipe` and `cons32_split_exec` run common handlers (LIT, DUP, arithmetic, comparisons, shifts, products, divides, NOT, JZ) as decoded operations with four ordered result slots, and retire them in order. Other instructions, including CALL, RET, SAVE, RESTORE, MULW and device access, run on the ordinary sequencer.
+- **Native execution pipe.** `aevum_native_pipe` and `aevum_split_exec` run common handlers (LIT, DUP, arithmetic, comparisons, shifts, products, divides, NOT, JZ) as decoded operations with four ordered result slots, and retire them in order. Other instructions, including CALL, RET, SAVE, RESTORE, MULW and device access, run on the ordinary sequencer.
 - **MMU.** Two TLBs and a page walker (below).
 - **Timebase input.** `RDCTX 15` and `16` read the system device's 64-bit timebase over a 64-bit TIME link from the system slot.
 
@@ -255,8 +255,8 @@ Every user instruction can be retried at its PC after a fault. SAVE and RESTORE 
 
 Approved by the owner on 17 December 2026 and in progress. None of these is part of the hardware contract yet.
 
-- **Branch predictor.** A prototype, `cons32_predict`, predicts JZ with 256 two-bit counters and returns with an eight-entry return stack. Every prediction is checked against the real target.
-- **Radix-4 divider.** A prototype, `cons32_radix4`, serves DIV, MOD, DIVU and MODU in the split execution unit.
+- **Branch predictor.** A prototype, `aevum_predict`, predicts JZ with 256 two-bit counters and returns with an eight-entry return stack. Every prediction is checked against the real target.
+- **Radix-4 divider.** A prototype, `aevum_radix4`, serves DIV, MOD, DIVU and MODU in the split execution unit.
 - **Five-stage pipeline.** A deeper native pipeline beyond the current split execution slice.
 
 The hardware specification freezes once the SDRAM work is complete.
@@ -271,12 +271,12 @@ The hardware specification freezes once the SDRAM work is complete.
 | Fetch and admission | [spec/microarchitecture/native-fetch-v6.md](../../spec/microarchitecture/native-fetch-v6.md), [spec/microarchitecture/interrupt-wait.md](../../spec/microarchitecture/interrupt-wait.md) |
 | Native ISA | [spec/isa/native-v7.md](../../spec/isa/native-v7.md), [spec/isa/native-v6.md](../../spec/isa/native-v6.md) |
 | Calling convention | [spec/abi/c-calling-v7.md](../../spec/abi/c-calling-v7.md) |
-| C17 model | [hardware/cpu/](../../hardware/cpu/) (the MMU in `mmu.c`, `mmu_walk.c`, `mmu_fetch.c`), constants in [hardware/include/cons32.h](../../hardware/include/cons32.h) |
+| C17 model | [hardware/cpu/](../../hardware/cpu/) (the MMU in `mmu.c`, `mmu_walk.c`, `mmu_fetch.c`), constants in [hardware/include/aevum.h](../../hardware/include/aevum.h) |
 | Native microcode | [microcode/native/](../../microcode/native/) (`stack-v6.uasm`, `stack-v6-mmu.uasm`) |
 | Microassembler and image tools | [toolchain/microassembler/](../../toolchain/microassembler/), [microcode/](../../microcode/) |
-| Board CPU RTL | [fpga/processor/compact/](../../fpga/processor/compact/) (`cons32_cpu.sv`, `cons32_mmu.sv`, `cons32_operand_file.sv`) |
+| Board CPU RTL | [fpga/processor/compact/](../../fpga/processor/compact/) (`aevum_cpu.sv`, `aevum_mmu.sv`, `aevum_operand_file.sv`) |
 | Split execution and prototypes | [fpga/processor/split/](../../fpga/processor/split/) |
-| Board CPU/CSC port | [fpga/mister/csc-io.md](../../fpga/mister/csc-io.md), [fpga/processor/compact/cons32_csc_cpu.sv](../../fpga/processor/compact/cons32_csc_cpu.sv) |
+| Board CPU/CSC port | [fpga/mister/csc-io.md](../../fpga/mister/csc-io.md), [fpga/processor/compact/aevum_csc_cpu.sv](../../fpga/processor/compact/aevum_csc_cpu.sv) |
 | C model tests | [tests/components/](../../tests/components/) (`cpu_*_test.c`) |
 | Model tests of the protected profile | `make test-mmu-model` and `make test-mmu-kernel-model` |
 | RTL tests | [fpga/test/compact/private.sh](../../fpga/test/compact/private.sh), [fpga/test/compact/test.sh](../../fpga/test/compact/test.sh) (`--mmu`, `--fixed`), [fpga/test/compact/mmu_test.sv](../../fpga/test/compact/mmu_test.sv), [mmu_retain_test.sv](../../fpga/test/compact/mmu_retain_test.sv), [timebase.c](../../fpga/test/compact/timebase.c) |

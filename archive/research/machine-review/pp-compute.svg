@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1490" viewBox="0 0 1800 1490"
      role="img" aria-labelledby="title desc">
-  <title id="title">CONS-32 · Proposed four-lane PP and result paths</title>
+  <title id="title">AEVUM · Proposed four-lane PP and result paths</title>
   <desc id="desc">The CPU submits work to the CP. A texture selector fills tagged samples.
     Ready groups pass through issue, operand read, four integer or table lanes and retirement.
     Ordered output drains through band RAM and the blitter to VRAM. A later pass can sample
@@ -48,7 +48,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
       <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
   </defs>
   <rect width="1800" height="1490" fill="#fff"/>
-  <text x="48" y="55" class="title">CONS-32  /  Four-lane PP and result paths</text>
+  <text x="48" y="55" class="title">AEVUM  /  Four-lane PP and result paths</text>
   <text x="50" y="88" class="small">ADR 0064    ·    Proposed compact V2 extension    ·    Target after fill: one four-lane FETCH / ALU pair per clock</text>
   <path d="M1035 48h39" class="control"/>
   <text x="1086" y="54" class="">Dispatch</text>

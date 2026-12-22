@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 
 #include "../devices/graphics_layout.h"
 #include "../devices/internal.h"
@@ -33,7 +33,7 @@ typedef struct {
 static bool list_control_address(uint32_t address)
 {
     return (address >= LIST_CONTROL_BASE && address - LIST_CONTROL_BASE < LIST_CONTROL_SIZE) ||
-           (address >= CONS32_IRQ_BASE && address - CONS32_IRQ_BASE <= 8);
+           (address >= AEVUM_IRQ_BASE && address - AEVUM_IRQ_BASE <= 8);
 }
 
 static uint64_t device_cycle(uint8_t *devices, BusState bus, bool enabled)
@@ -42,19 +42,19 @@ static uint64_t device_cycle(uint8_t *devices, BusState bus, bool enabled)
         return machine_compact_cycle(devices, bus, false);
     }
     if (enabled) {
-        if (bus.address < CONS32_MMIO_END) {
-            return cons32_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes,
+        if (bus.address < AEVUM_MMIO_END) {
+            return aevum_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes,
                                          false);
         }
-        return cons32_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes,
+        return aevum_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes,
                                    bus.waited, false);
     }
-    if (bus.address < CONS32_MMIO_END) {
-        return cons32_devices_bus_profile(devices, bus.command, bus.address, bus.data, bus.lanes,
-                                          CONS32_BUS_PROFILE_V5_1);
+    if (bus.address < AEVUM_MMIO_END) {
+        return aevum_devices_bus_profile(devices, bus.command, bus.address, bus.data, bus.lanes,
+                                          AEVUM_BUS_PROFILE_V5_1);
     }
-    return cons32_video_bus_profile(devices, bus.command, bus.address, bus.data, bus.lanes,
-                                    bus.waited, CONS32_BUS_PROFILE_V5_1);
+    return aevum_video_bus_profile(devices, bus.command, bus.address, bus.data, bus.lanes,
+                                    bus.waited, AEVUM_BUS_PROFILE_V5_1);
 }
 
 static void flush_devices(MachineClock *clock)
@@ -67,12 +67,12 @@ static void flush_devices(MachineClock *clock)
 
 static bool terminal(const Cpu *cpu)
 {
-    return cpu->exec.phase == CONS32_HALTED || cpu->exec.phase == CONS32_FAULTED;
+    return cpu->exec.phase == AEVUM_HALTED || cpu->exec.phase == AEVUM_FAULTED;
 }
 
 static uint64_t present_bus(MachineClock *clock, BusState bus, bool enabled)
 {
-    if (bus.command == CONS32_BUS_IDLE) {
+    if (bus.command == AEVUM_BUS_IDLE) {
         return 0;
     }
     if (machine_device_selected(bus.address, clock->devices)) {
@@ -80,7 +80,7 @@ static uint64_t present_bus(MachineClock *clock, BusState bus, bool enabled)
         clock->quiet = 0;
         return device_cycle(clock->devices, bus, enabled);
     }
-    return cons32_memory_cycle(clock->ram, clock->rom, clock->ram_bytes, bus.command,
+    return aevum_memory_cycle(clock->ram, clock->rom, clock->ram_bytes, bus.command,
                                bus.address, bus.data, bus.lanes, bus.waited);
 }
 
@@ -121,7 +121,7 @@ static inline bool list_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, boo
     }
     run->event = machine_list_edge(cpu, clock->ram, clock->rom, clock->ram_bytes, clock->devices,
                                    &run->reply, clock->profile);
-    clock->irq = cons32_devices_irq(clock->devices);
+    clock->irq = aevum_devices_irq(clock->devices);
     list = machine_list_needs_tick(cpu, clock->devices);
     clock->quiet = !batched ? 0 : list ? machine_list_quiet_edges(cpu, clock->devices) :
                    device_quiet_edges(clock->devices);
@@ -133,11 +133,11 @@ static inline void cpu_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, bool
                             bool batched)
 {
     BusState bus = cpu->bus;
-    bool presented = bus.command != CONS32_BUS_IDLE;
+    bool presented = bus.command != AEVUM_BUS_IDLE;
     run->reply = present_bus(clock, bus, enabled);
-    bool forced = refresh_gate(cpu, !presented || (run->reply & CONS32_BUS_READY));
-    run->event = cons32_sequencer_edge(cpu, run->reply);
-    refresh_settle(cpu, forced, !presented && cpu->bus.command == CONS32_BUS_IDLE);
+    bool forced = refresh_gate(cpu, !presented || (run->reply & AEVUM_BUS_READY));
+    run->event = aevum_sequencer_edge(cpu, run->reply);
+    refresh_settle(cpu, forced, !presented && cpu->bus.command == AEVUM_BUS_IDLE);
     bus_idle_count(cpu, presented);
     if (clock->quiet != 0) {
         clock->quiet--;
@@ -150,7 +150,7 @@ static inline void cpu_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, bool
     }
     devices_tick_profile(clock->devices, clock->profile);
     if (batched) {
-        clock->irq = cons32_devices_irq(clock->devices);
+        clock->irq = aevum_devices_irq(clock->devices);
         clock->quiet = device_quiet_edges(clock->devices);
     }
 }
@@ -167,7 +167,7 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
     if (budget == 0 || terminal(cpu)) {
         return run;
     }
-    clock.irq = cons32_devices_irq(clock.devices);
+    clock.irq = aevum_devices_irq(clock.devices);
     bool enabled = cpu->list_bus.enabled;
     bool list = enabled && machine_list_needs_tick(cpu, clock.devices);
     if (batched) {
@@ -184,13 +184,13 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
         }
         cpu->exec.irq = clock.irq;
         /* A proven quiet span also covers every enabled list channel and its bus requests. */
-        if (clock.quiet != 0 && clock.irq == 0 && cpu->exec.phase == CONS32_INTERRUPT_WAIT) {
+        if (clock.quiet != 0 && clock.irq == 0 && cpu->exec.phase == AEVUM_INTERRUPT_WAIT) {
             uint32_t limit = watch_skip_limit(watch, clock.quiet);
             uint32_t skip = skip_parked(cpu, limit, budget - run.clocks);
             run.clocks += skip;
             clock.pending += skip;
             clock.quiet -= skip;
-            run.event = CONS32_ADVANCED;
+            run.event = AEVUM_ADVANCED;
             if (watch != NULL) {
                 watch_sample(watch, cpu, skip);
                 if (watch_full(watch)) {
@@ -199,7 +199,7 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
             }
             continue;
         }
-        bool device = cpu->bus.command != CONS32_BUS_IDLE &&
+        bool device = cpu->bus.command != AEVUM_BUS_IDLE &&
                       machine_device_selected(cpu->bus.address, clock.devices);
         if ((list && (clock.quiet == 0 || device)) ||
             (enabled && device && list_control_address(cpu->bus.address))) {
@@ -208,14 +208,14 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
             cpu_edge(cpu, &clock, &run, enabled, batched);
         }
         run.clocks++;
-        run.retired += run.event == CONS32_RETIRED;
+        run.retired += run.event == AEVUM_RETIRED;
         bool watched_stop = watch != NULL && watch_edge(watch, cpu);
-        if (run.event == CONS32_TRAPPED) {
+        if (run.event == AEVUM_TRAPPED) {
             break;
         }
-        if (run.event == CONS32_RETIRED && terminal(cpu)) {
+        if (run.event == AEVUM_RETIRED && terminal(cpu)) {
             if (!stop_at_terminal && run.clocks < budget) {
-                run.event = CONS32_IDLE;
+                run.event = AEVUM_IDLE;
             }
             break;
         }
@@ -230,7 +230,7 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
     return run;
 }
 
-uint32_t cons32_machine_run(void *state, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
+uint32_t aevum_machine_run(void *state, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
                             uint8_t *devices, uint32_t budget, uint32_t stop_at_terminal,
                             uint32_t *clocks, uint32_t *retired)
 {
@@ -241,13 +241,13 @@ uint32_t cons32_machine_run(void *state, uint8_t *ram, const uint8_t *rom, uint3
     return run.event;
 }
 
-uint32_t cons32_machine_step(void *state, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
+uint32_t aevum_machine_step(void *state, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
                              uint8_t *devices, uint32_t *bus_words)
 {
-    return cons32_machine_step_profile(state, ram, rom, ram_bytes, devices, bus_words, NULL);
+    return aevum_machine_step_profile(state, ram, rom, ram_bytes, devices, bus_words, NULL);
 }
 
-uint32_t cons32_machine_step_profile(void *state, uint8_t *ram, const uint8_t *rom,
+uint32_t aevum_machine_step_profile(void *state, uint8_t *ram, const uint8_t *rom,
                                      uint32_t ram_bytes, uint8_t *devices, uint32_t *bus_words,
                                      void *profile)
 {
@@ -260,7 +260,7 @@ uint32_t cons32_machine_step_profile(void *state, uint8_t *ram, const uint8_t *r
     return run.event;
 }
 
-uint32_t cons32_machine_bus_request(const void *state, uint32_t *bus_words)
+uint32_t aevum_machine_bus_request(const void *state, uint32_t *bus_words)
 {
     MachinePort port = machine_port(state);
     report_bus(bus_words, port, 0);
@@ -270,7 +270,7 @@ uint32_t cons32_machine_bus_request(const void *state, uint32_t *bus_words)
 static bool watch_valid(uint32_t breakpoint_count, const uint32_t *breakpoints, uint32_t period,
                         const uint32_t *countdown, const uint32_t *samples, uint32_t capacity)
 {
-    if (breakpoint_count > CONS32_WATCH_MAX_BREAKPOINTS || (breakpoint_count != 0 && !breakpoints)) {
+    if (breakpoint_count > AEVUM_WATCH_MAX_BREAKPOINTS || (breakpoint_count != 0 && !breakpoints)) {
         return false;
     }
     if (period == 0) {
@@ -279,19 +279,19 @@ static bool watch_valid(uint32_t breakpoint_count, const uint32_t *breakpoints, 
     return countdown && samples && capacity != 0 && *countdown != 0 && *countdown <= period;
 }
 
-uint32_t cons32_machine_run_watched(void *state, uint8_t *ram, const uint8_t *rom,
+uint32_t aevum_machine_run_watched(void *state, uint8_t *ram, const uint8_t *rom,
                                     uint32_t ram_bytes, uint8_t *devices, uint32_t budget,
                                     uint32_t stop_at_terminal, const uint32_t *breakpoints,
                                     uint32_t breakpoint_count, uint32_t sample_period,
                                     uint32_t *sample_countdown, uint32_t *samples,
                                     uint32_t sample_capacity, uint32_t *results)
 {
-    return cons32_machine_run_watched_profile(
+    return aevum_machine_run_watched_profile(
         state, ram, rom, ram_bytes, devices, budget, stop_at_terminal, breakpoints,
         breakpoint_count, sample_period, sample_countdown, samples, sample_capacity, results, NULL);
 }
 
-uint32_t cons32_machine_run_watched_profile(void *state, uint8_t *ram, const uint8_t *rom,
+uint32_t aevum_machine_run_watched_profile(void *state, uint8_t *ram, const uint8_t *rom,
                                             uint32_t ram_bytes, uint8_t *devices, uint32_t budget,
                                             uint32_t stop_at_terminal, const uint32_t *breakpoints,
                                             uint32_t breakpoint_count, uint32_t sample_period,
@@ -300,12 +300,12 @@ uint32_t cons32_machine_run_watched_profile(void *state, uint8_t *ram, const uin
                                             void *profile)
 {
     Cpu *cpu = state;
-    for (uint32_t index = 0; index < CONS32_WATCH_RESULT_WORDS; index++) {
+    for (uint32_t index = 0; index < AEVUM_WATCH_RESULT_WORDS; index++) {
         results[index] = 0;
     }
     if (!watch_valid(breakpoint_count, breakpoints, sample_period, sample_countdown, samples,
                      sample_capacity)) {
-        return CONS32_IDLE;
+        return AEVUM_IDLE;
     }
     Watch watch = {
         .breakpoints = breakpoints,
@@ -322,10 +322,10 @@ uint32_t cons32_machine_run_watched_profile(void *state, uint8_t *ram, const uin
     if (sample_period != 0) {
         *sample_countdown = watch.countdown;
     }
-    results[CONS32_WATCH_CLOCKS] = run.clocks;
-    results[CONS32_WATCH_RETIRED] = run.retired;
-    results[CONS32_WATCH_SAMPLES] = watch.count;
-    results[CONS32_WATCH_HIT] = watch.hit;
+    results[AEVUM_WATCH_CLOCKS] = run.clocks;
+    results[AEVUM_WATCH_RETIRED] = run.retired;
+    results[AEVUM_WATCH_SAMPLES] = watch.count;
+    results[AEVUM_WATCH_HIT] = watch.hit;
     return run.event;
 }
 

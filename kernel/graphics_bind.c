@@ -9,7 +9,7 @@
 #include "gfx_device.h"
 #include "graphics_locks.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The bind frame (spec/abi/kernel-v9.md#the-bind-frame, design ruling V9). Display bindings
  * change only at a publication, so before a task that was not showing the screen owns it, the
@@ -45,7 +45,7 @@ void kernel_bind_step(uint32_t step)
 
 static void write_surface(uint32_t slot, uint32_t width, uint32_t height, uint32_t word3)
 {
-    volatile uint32_t *s = CONS32_GFX2_SLOT(slot);
+    volatile uint32_t *s = AEVUM_GFX2_SLOT(slot);
 
     s[1] = width | height << 16;
     s[2] = width;
@@ -54,7 +54,7 @@ static void write_surface(uint32_t slot, uint32_t width, uint32_t height, uint32
 
 static void write_fill(uint32_t slot, uint32_t surface, uint32_t width, uint32_t height)
 {
-    volatile uint32_t *t = CONS32_GFX2_SLOT(slot);
+    volatile uint32_t *t = AEVUM_GFX2_SLOT(slot);
 
     t[1] = surface;
     t[6] = width | height << 16;
@@ -63,7 +63,7 @@ static void write_fill(uint32_t slot, uint32_t surface, uint32_t width, uint32_t
 /* The working set over the zeroed banks, for a 1024 x 768 RASTER when high, else 640 x 480. */
 static void write_set(bool high)
 {
-    volatile uint32_t *frame = CONS32_GFX2_SLOT(0);
+    volatile uint32_t *frame = AEVUM_GFX2_SLOT(0);
     uint32_t width = high ? 1024u : 640u;
     uint32_t height = high ? 768u : 480u;
 
@@ -77,8 +77,8 @@ static void write_set(bool high)
     write_surface(SLOT_SCENE, 640u, 480u, SURFACE_SCENE_BACK);
     write_fill(SLOT_FILL_RASTER, SLOT_RASTER, width, height);
     write_fill(SLOT_FILL_SCENE, SLOT_SCENE, 640u, 480u);
-    CONS32_GFX2_LIST[0] = FILL(SLOT_FILL_RASTER);
-    CONS32_GFX2_LIST[1] = FILL(SLOT_FILL_SCENE);
+    AEVUM_GFX2_LIST[0] = FILL(SLOT_FILL_RASTER);
+    AEVUM_GFX2_LIST[1] = FILL(SLOT_FILL_SCENE);
 }
 
 /* Whether a commit that was pending has gone without a frame: a GRAPHICS_RELEASE discarded it
@@ -87,11 +87,11 @@ static void write_set(bool high)
  * idle device with nothing published can only mean a discard. */
 static bool discarded(uint32_t published)
 {
-    uint32_t status = *CONS32_GFX2_STATUS;
-    uint32_t now = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t status = *AEVUM_GFX2_STATUS;
+    uint32_t now = *AEVUM_GFX2_FRAME_PUBLISHED;
 
-    return now == published && CONS32_GFX2_COMMIT_STATE(status) == CONS32_GFX2_COMMIT_NONE &&
-           CONS32_GFX2_FRAME_STATE(status) == CONS32_GFX2_FRAME_IDLE;
+    return now == published && AEVUM_GFX2_COMMIT_STATE(status) == AEVUM_GFX2_COMMIT_NONE &&
+           AEVUM_GFX2_FRAME_STATE(status) == AEVUM_GFX2_FRAME_IDLE;
 }
 
 /* Commits with STOP and ONCE, yields out the copy window, then clears STOP and waits a vertical
@@ -101,20 +101,20 @@ static bool discarded(uint32_t published)
  * not published within PUBLISH_BLANKS, so no wait is unbounded. */
 static bool run_once(void)
 {
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
     kernel_lock();
     (void)graphics_locks_commit(); /* kernel v15: the tracker holds its pages too */
     kernel_unlock();
-    while (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
+    while (AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS) == AEVUM_GFX2_COMMIT_VALIDATING) {
         TaskYield();
     }
-    if (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_COMMIT_PENDING) {
+    if (AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS) != AEVUM_GFX2_COMMIT_PENDING) {
         return false;
     }
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     kernel_bind_step(1);
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
-    for (uint32_t blanks = 0; *CONS32_GFX2_FRAME_PUBLISHED == published; blanks++) {
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
+    for (uint32_t blanks = 0; *AEVUM_GFX2_FRAME_PUBLISHED == published; blanks++) {
         if (blanks == PUBLISH_BLANKS || discarded(published)) {
             return false;
         }

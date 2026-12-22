@@ -36,12 +36,12 @@ static int32_t maximum(int32_t a, int32_t b)
 
 /* Invert the two projected edge vectors to take the screen triangle
  * back to the triangular decal. Outside it the sampler returns zero. */
-static Cons32DeviceStatus face(CoreBinding shader, Point a, Point b, Point c, uint32_t tint)
+static AevumDeviceStatus face(CoreBinding shader, Point a, Point b, Point c, uint32_t tint)
 {
     int32_t bx = b.x - a.x, by = b.y - a.y, cx = c.x - a.x, cy = c.y - a.y;
     int32_t det = bx * cy - by * cx;
     if (det < 128) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     int32_t scale = (64 * 65536) / det;
     int32_t u = cy * scale, v = -cx * scale, w = -by * scale, h = bx * scale;
@@ -60,7 +60,7 @@ static Cons32DeviceStatus face(CoreBinding shader, Point a, Point b, Point c, ui
 }
 
 /* A convex hexagonal bipyramid needs only back-face removal. */
-Cons32DeviceStatus crystal(uint32_t t, CoreBinding shader)
+AevumDeviceStatus crystal(uint32_t t, CoreBinding shader)
 {
     Point ring[6];
     Point north = project(0, -125, 0, t);
@@ -74,7 +74,7 @@ Cons32DeviceStatus crystal(uint32_t t, CoreBinding shader)
         TRY(face(shader, north, p, q, i % 4));
         TRY(face(shader, south, q, p, (i + 2) % 4));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

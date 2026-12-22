@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# cons32cc optimisations
+# aevumcc optimisations
 
-This is the list of known optimisations in `cons32cc`: those that are on, those behind a flag,
+This is the list of known optimisations in `aevumcc`: those that are on, those behind a flag,
 and candidates still open. Update it in the same change that adds, enables
 or drops an optimisation. Gains come from [the perf log](../archive/research/perf-log.md) and are measured,
 never asserted in tests.
@@ -32,7 +32,7 @@ To do this the code generator needs a model, not pattern matching:
 | Optimisation | What it does | Off switch | Measured | Record |
 | --- | --- | --- | --- | --- |
 | Call-free loops in functions with saves | Carries initialized, non-escaping integer locals in private registers between a single entry and exit. Returns modified locals to their frame before the next call. | `--no-stack-locals` | See the register loop regression fixture | [Calling convention](../spec/abi/c-calling-v7.md#calls) |
-| SSA optimisation and placement | Lifts eligible functions, optimises values and loops, places values on the data stack, closes dead slots and folds immediate ADD updates. Can select the frame-based backend per function. | `--no-ssa` or `make CONS32CC_SSA=0` | 1.70% fewer clocks across four fixed workloads, 10,258 fewer full-console spills | [ADR 0037](../archive/adr/0037-default-ssa.md) |
+| SSA optimisation and placement | Lifts eligible functions, optimises values and loops, places values on the data stack, closes dead slots and folds immediate ADD updates. Can select the frame-based backend per function. | `--no-ssa` or `make AEVUMCC_SSA=0` | 1.70% fewer clocks across four fixed workloads, 10,258 fewer full-console spills | [ADR 0037](../archive/adr/0037-default-ssa.md) |
 | Peephole bundle | Conditions as jumps, `a != b` as `SUB; JZ`, constant folding, no mask before a narrow store, symbol plus offset as one addend, pure operands reordered instead of swapped, and more | none | loader −15.6 %, boot −10.5 %, REPL −7.1 %, `.text` −9 to −14 % | [perf log 2026-11-30](../archive/research/perf-log.md), study fix 3 |
 | Stack exchange use | `PICK n` / `PUT n` / `XCH n` at 1 clock to depth 62; `SWAP` kept as `XCH 1`'s short form | none (ISA) | see the next row | [ADR 0033](../archive/adr/0033-stack-exchange.md) |
 | Stack-resident locals | Up to 12 word locals per function kept on the data stack; parameters stay where the caller pushed them; `ENTER`/`LEAVE` dropped when no frame access is left | `--no-stack-locals` | loader −29 %, boot −37 %, REPL −43 %, ConClear −45 % | [ADR 0034](../archive/adr/0034-stack-resident-locals.md) |

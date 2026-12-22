@@ -4,10 +4,10 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx2.h>
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum.h>
+#include <aevum_gfx2.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <kernel.h>
 #include <stdbool.h>
 #include <string.h>
@@ -20,8 +20,8 @@
 
 #define TRY(call)                                                                                  \
     do {                                                                                           \
-        Cons32DeviceStatus result = (call);                                                        \
-        if (result != CONS32_DEVICE_OK) {                                                          \
+        AevumDeviceStatus result = (call);                                                        \
+        if (result != AEVUM_DEVICE_OK) {                                                          \
             return result;                                                                         \
         }                                                                                          \
     } while (0)
@@ -37,14 +37,14 @@ static CoreView back, city, fields[3], water[32];
 static CoreBinding background, glass;
 
 /* Keep the backing VRAM allocation live for the lifetime of the managed views. */
-static Cons32DeviceStatus textures(void)
+static AevumDeviceStatus textures(void)
 {
     CoreResource input;
     uint32_t done;
     TRY(core_alloc(ctx, CORE_VRAM, BYTES, 0, &input));
     TRY(core_upload(ctx, input, 0, art.pixels, BYTES, &done));
     if (done != BYTES) {
-        return CONS32_DEVICE_IO;
+        return AEVUM_DEVICE_IO;
     }
     CoreSurface picture = {0, 640, 480, 640, 8, CORE_INPUT, CORE_MANAGED | CORE_WRAP, 0};
     TRY(core_view(ctx, input, &picture, &city));
@@ -58,10 +58,10 @@ static Cons32DeviceStatus textures(void)
         TRY(core_view(ctx, input, &rows, &water[i]));
         rows.offset += 4 * 480;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus bind(PPProgram *p, CoreBinding *effect)
+static AevumDeviceStatus bind(PPProgram *p, CoreBinding *effect)
 {
     CoreProgram code;
     TRY(pp_end(p));
@@ -70,7 +70,7 @@ static Cons32DeviceStatus bind(PPProgram *p, CoreBinding *effect)
     return core_bind_surface(ctx, *effect, 0, city);
 }
 
-static Cons32DeviceStatus programs(void)
+static AevumDeviceStatus programs(void)
 {
     PPProgram p;
     pp_begin(&p);
@@ -92,10 +92,10 @@ static Cons32DeviceStatus programs(void)
     for (uint32_t i = 0; i < 3; i++) {
         TRY(core_bind_surface(ctx, glass, i + 1, fields[i]));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus draw(uint32_t n, bool lens, CoreFence *fence)
+static AevumDeviceStatus draw(uint32_t n, bool lens, CoreFence *fence)
 {
     CoreRect full = {0, 0, 640, 480};
     CoreFrame frame;
@@ -110,21 +110,21 @@ static Cons32DeviceStatus draw(uint32_t n, bool lens, CoreFence *fence)
         TRY(core_bind_uniform(ctx, glass, 0, x));
         TRY(core_bind_uniform(ctx, glass, 1, y));
         /* Scroll the wrapping fields so the box starts at local texel (0, 0). */
-        TRY(core_bind_uniform(ctx, glass, 16, CONS32_PACK_XY(2 * SIDE - x, 2 * SIDE - y)));
+        TRY(core_bind_uniform(ctx, glass, 16, AEVUM_PACK_XY(2 * SIDE - x, 2 * SIDE - y)));
         TRY(core_draw(&frame, glass, box));
     }
     TRY(core_end_bands(&frame));
     return core_submit(&frame, fence);
 }
 
-static Cons32DeviceStatus copper(bool enabled)
+static AevumDeviceStatus copper(bool enabled)
 {
     return enabled ? core_copper_commit(ctx, art.moves, 960) : core_copper_disable(ctx);
 }
 
 /* A separate pass lets every effect finish before reading FRAME_COST.
  * Serialising the live loop this way would distort publication cadence. */
-static Cons32DeviceStatus benchmark(bool costs)
+static AevumDeviceStatus benchmark(bool costs)
 {
     uint32_t cpu = 0, device = 0, peak = 0;
     CoreFence fence;
@@ -134,7 +134,7 @@ static Cons32DeviceStatus benchmark(bool costs)
         cpu += TimeEdges() - before;
         TRY(core_wait(ctx, fence, costs ? CORE_PUBLISHED : CORE_STARTED, 2000));
         if (costs) {
-            uint32_t cost = *CONS32_GFX2_FRAME_COST;
+            uint32_t cost = *AEVUM_GFX2_FRAME_COST;
             device += cost;
             if (cost > peak) {
                 peak = cost;
@@ -147,10 +147,10 @@ static Cons32DeviceStatus benchmark(bool costs)
         TRY(core_wait(ctx, fence, CORE_PUBLISHED, 2000));
         Print("LIQUID %u frames cpu %u\n", PERIOD, cpu / PERIOD);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus play(const char *mode)
+static AevumDeviceStatus play(const char *mode)
 {
     TRY(textures());
     TRY(programs());
@@ -169,7 +169,7 @@ static Cons32DeviceStatus play(const char *mode)
         if (KeyAvail()) {
             int32_t key = GetChar();
             if (key == 'q' || key == 'Q' || key == 3) {
-                return CONS32_DEVICE_OK;
+                return AEVUM_DEVICE_OK;
             }
             if (key == ' ') {
                 pause = !pause;
@@ -198,15 +198,15 @@ int main(int argc, char **argv)
         Print("Missing or invalid LIQUID.DAT\n");
         return 1;
     }
-    Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = core_open(CORE_640, 0, &ctx);
+    if (status == AEVUM_DEVICE_OK) {
         status = play(argc > 1 ? argv[1] : "");
-        Cons32DeviceStatus closed = core_close(ctx);
-        if (status == CONS32_DEVICE_OK) {
+        AevumDeviceStatus closed = core_close(ctx);
+        if (status == AEVUM_DEVICE_OK) {
             status = closed;
         }
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         Print("LIQUID failed %d\n", status);
         return 1;
     }

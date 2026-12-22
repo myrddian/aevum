@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -86,7 +86,7 @@ static void recovered(void)
     guard.pc = fault_pc;
     if (TrapGuard(NULL) != 0 || TrapGuard(&guard) != KERR_BUSY ||
         TrapTake((KTrapResult *)((uint8_t *)&result + 1)) != KERR_INVALID ||
-        TrapTake((KTrapResult *)(*CONS32_RAM_SIZE - 4u)) != KERR_INVALID ||
+        TrapTake((KTrapResult *)(*AEVUM_RAM_SIZE - 4u)) != KERR_INVALID ||
         result.reason != 0x12345678u || TrapTake(&result) != 0) {
         fail(12);
     }
@@ -108,7 +108,7 @@ static bool registration_checks(void)
 {
     uint32_t arm_pc = guard.pc;
     uint32_t recovery = guard.recovery_entry;
-    uint32_t ram = *CONS32_RAM_SIZE;
+    uint32_t ram = *AEVUM_RAM_SIZE;
     uint32_t code_run = PagesTakeCode(1);
 
     if (code_run == 0 || TrapTake(&empty_record) != KERR_NOT_FOUND ||

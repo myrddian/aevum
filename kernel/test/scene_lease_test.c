@@ -13,8 +13,8 @@
  * any move or end of the owner's authority, while a text console over the owner keeps it. The
  * return writes no register, so the scene the lessee left stays presented. */
 
-#define SCENE_SIZE_MARK CONS32_PACK_XY(160, 120)
-#define ORIGIN_MARK CONS32_PACK_XY(200, 100)
+#define SCENE_SIZE_MARK AEVUM_PACK_XY(160, 120)
+#define ORIGIN_MARK AEVUM_PACK_XY(200, 100)
 
 static volatile int32_t lessee_go, lessee_done, lessee_saw, lessee_own, lessee_first,
     lessee_second, lessee_trap;
@@ -38,7 +38,7 @@ static void lessee(void)
     lessee_saw = SceneLessee() == TaskId();
     lessee_own = SceneLease(TaskId());
     if (lessee_trap) {
-        *CONS32_VIDEO_SCENE_SIZE = SCENE_SIZE_MARK;
+        *AEVUM_VIDEO_SCENE_SIZE = SCENE_SIZE_MARK;
         lessee_done = 1;
         lessee_first = *(const volatile int32_t *)0x01000000u;
     }
@@ -120,15 +120,15 @@ static void trap_owner(void)
     lend_fx_own_console();
     GraphicsAcquire();
     switch_fx_take_display();
-    *CONS32_PRESENT_ORIGIN = ORIGIN_MARK;
-    *CONS32_PRESENT_CONTROL = 1;
+    *AEVUM_PRESENT_ORIGIN = ORIGIN_MARK;
+    *AEVUM_PRESENT_CONTROL = 1;
     child = start_lessee();
     SceneLease(child);
     lessee_go = 1;
     trap_code = TaskWait(child);
     trap_back = SceneLessee() == 0;
-    trap_kept = *CONS32_VIDEO_SCENE_SIZE == SCENE_SIZE_MARK &&
-                *CONS32_PRESENT_ORIGIN == ORIGIN_MARK && *CONS32_PRESENT_CONTROL == 1;
+    trap_kept = *AEVUM_VIDEO_SCENE_SIZE == SCENE_SIZE_MARK &&
+                *AEVUM_PRESENT_ORIGIN == ORIGIN_MARK && *AEVUM_PRESENT_CONTROL == 1;
     lessee_trap = 0;
     reset();
     child = start_lessee();
@@ -143,7 +143,7 @@ bool test_scene_lease_trap(void)
     reset();
     lessee_trap = 1;
     lend_fx_run(&trap_owner);
-    *CONS32_VIDEO_SCENE_SIZE = CONS32_PACK_XY(640, 480);
+    *AEVUM_VIDEO_SCENE_SIZE = AEVUM_PACK_XY(640, 480);
     return trap_code == -1 && trap_back && trap_kept && trap_second && SceneLessee() == 0;
 }
 

@@ -31,13 +31,13 @@ The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a ma
 
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
-timings. Set `CONS32_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
+timings. Set `AEVUM_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
 By default the benchmark runs both workloads through LIBGFX's
 compatibility driver at the [oracle sizes](../../spec/abi/libgfx-v3.md#residency-and-capacity).
 It counts scene flips separately from total V2 publications and checks the panel's raster flip.
 `make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
 submission on two TRAM sizes and times bitmap uploads through LIBGFX.
-Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1`
+Use `make bench-bus-idle` for the corresponding bus trace. Set `AEVUM_EMULATOR_GRAPHICS=emulator_1`
 to measure the obsolete device. This scene benchmark uses `emulator_1` or `emulator_2`; V2 refuses
 scene operations. The
 [graphics measurements](../../archive/research/perf-log.md#graphics-v1-against-v2-benchmarks)
@@ -68,7 +68,7 @@ Use `-ToolsDirectory` and `-OutputDirectory` to select the tool cache and
 package destination. For example, to keep both on D drive, run
 
 ```powershell
-.\Build-Windows.ps1 -Avx2 -ToolsDirectory D:\cons32-tools -OutputDirectory D:\cons32-packages
+.\Build-Windows.ps1 -Avx2 -ToolsDirectory D:\aevum-tools -OutputDirectory D:\aevum-packages
 ```
 
 In an **x64 Native Tools Command Prompt for VS 2022**, you can also run
@@ -78,14 +78,14 @@ The [setup helper](../../scripts/setup-windows.ps1) downloads about 520 MB on fi
 It verifies SHA-256 checksums, extracts Clang 21.1.8, LLVM profile tools,
 Odin, xPack GNU Make and BusyBox, and Python 3.12.10, and reuses them on
 subsequent builds. It uses Windows curl and tar. The default cache is
-`%LOCALAPPDATA%\CONS-32\tools`. Use `-ToolsDirectory` to select another parent.
+`%LOCALAPPDATA%\AEVUM\tools`. Use `-ToolsDirectory` to select another parent.
 It leaves the global PATH unchanged. Run without switches for tools only.
 
 `-Avx2` requires AVX2 on the build and target PCs. It uses Clang with
 `-O3 /arch:AVX2` for every C emulator source, including CPU, memory and
 devices. Only the CPU and memory use profile feedback. MSVC still builds the
 guest development tools and Odin builds the desktop. The AVX2 package uses
-its own directory and ZIP, `build/CONS-32-Windows-x64-AVX2.zip`.
+its own directory and ZIP, `build/AEVUM-Windows-x64-AVX2.zip`.
 
 ### Using existing tools
 
@@ -101,7 +101,7 @@ on PATH, run
 
 ```powershell
 pwsh -File .\scripts\build-windows.ps1
-& ".\build\CONS-32 Windows\Start Desktop.cmd"
+& ".\build\AEVUM Windows\Start Desktop.cmd"
 ```
 
 Alternatively pass `-OdinRoot` for the directory containing `odin.exe`,
@@ -126,7 +126,7 @@ with `--once` ignore this option.
 The script builds the desktop, kernel, `default.img` and `shell.img`, runs the desktop
 unit and integration tests, and boots each image for 300 frames with dummy SDL
 drivers. Use `-TestOnly` to rerun these checks. Logs and frame captures are in
-`build/`. The default portable archive is `build/CONS-32-Windows-x64.zip`.
+`build/`. The default portable archive is `build/AEVUM-Windows-x64.zip`.
 
 The graphical and console launchers create separate writable copies named
 `gui-work.img` and `system-work.img`. Rebuilds preserve these files and exclude

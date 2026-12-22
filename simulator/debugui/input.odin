@@ -6,7 +6,7 @@
 
 package debugui
 
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 // The command line's editing. It has no widget: ui_frame feeds it the frame's text and key edges.
 //

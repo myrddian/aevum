@@ -8,7 +8,7 @@ package machine
 
 import "core:mem"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Machine configurations (spec/abi/c-odin-v22.md, Creating a machine): their device sizes, the bus
 // contract each needs, and a V2 machine created and reset by the order of creation.
@@ -76,7 +76,7 @@ guest_features :: proc(t: ^testing.T, system: ^Machine) -> u32 {
 expect_v2_machine :: proc(t: ^testing.T, system: ^Machine) {
 	testing.expect_value(t, system.config, EMULATOR_2_MIN_CONFIG)
 	testing.expect_value(t, len(system.devices), 53_096_576)
-	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .Bus_Contract), 8 + 1)
+	testing.expect_value(t, cpu.aevum_cpu_observe(system.cpu_state, .Bus_Contract), 8 + 1)
 	version, ok := video_peek(system, GFX_VERSION)
 	testing.expect(t, ok)
 	testing.expect_value(t, version, 2)
@@ -100,7 +100,7 @@ v2_machine_boots :: proc(t: ^testing.T) {
 	}
 	defer destroy(&v1)
 	testing.expect_value(t, v1.config, EMULATOR_1_CONFIG)
-	testing.expect_value(t, cpu.cons32_cpu_observe(v1.cpu_state, .Bus_Contract), 8)
+	testing.expect_value(t, cpu.aevum_cpu_observe(v1.cpu_state, .Bus_Contract), 8)
 	testing.expect_value(t, guest_features(t, &v1) & 8, 0)
 }
 

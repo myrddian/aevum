@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 coding standard
+# ÆVUM coding standard
 
 Use UTF-8, LF, a final newline and no trailing whitespace. Keep one logical operation per line. Aim for 100 columns and wrap at logical boundaries. Longer lines are reasonable for URLs, test fixtures and exact protocol strings. Use blank lines to separate stages of a routine. Format new code and the blocks you change. Keep broad formatting-only edits separate from functional changes.
 
@@ -28,15 +28,15 @@ Each file owns one responsibility and is named for it, for example `snapshot.c` 
 
 | Exempt HDL file | Block | Lines | Why |
 | --- | --- | --- | --- |
-| `fpga/memory/compact/cons32_psx96.sv` | The SDRAM controller's `always` | 208 | Derived from Sorgelig's MiSTer SDRAM controller; it sets the fitted SDRAM timing |
-| `fpga/processor/compact/cons32_csc.sv` | The shared bus's `always_ff` | 147 | Arbitrates CPU and DMA requests on the compact shared bus, a fitted critical path |
+| `fpga/memory/compact/aevum_psx96.sv` | The SDRAM controller's `always` | 208 | Derived from Sorgelig's MiSTer SDRAM controller; it sets the fitted SDRAM timing |
+| `fpga/processor/compact/aevum_csc.sv` | The shared bus's `always_ff` | 147 | Arbitrates CPU and DMA requests on the compact shared bus, a fitted critical path |
 
 The same applies to the file limit for the file below. It is exempt until a refit splits it into
 modules. `make check` reports it as a warning.
 
 | Exempt HDL file | Lines | Why |
 | --- | --- | --- |
-| `fpga/processor/compact/cons32_cpu.sv` | 455 | The compact CPU module; its instance connections need the room once wrapped to 120 columns |
+| `fpga/processor/compact/aevum_cpu.sv` | 455 | The compact CPU module; its instance connections need the room once wrapped to 120 columns |
 - Search for existing code before adding a helper, and reuse it rather than duplicating logic. Keep each change scoped to its task, with no drive-by rewrites of unrelated code.
 - Keep large data out of source. Tables, images and fixtures belong in their own files, loaded at build time as the native microcode image is.
 - Commit sources only. Build output, generated images, binaries and vendored code stay out of the repository.
@@ -44,7 +44,7 @@ modules. `make check` reports it as a warning.
 ## C17 hardware model
 
 - Use four spaces per indentation level. Put a function's opening brace on the next line and attach control-flow braces to the statement. Brace every control-flow body. Put case labels at the same indentation as their switch and indent case bodies.
-- Use `snake_case` for functions, variables, fields and enum tags, `PascalCase` for internal typedefs and `UPPER_SNAKE_CASE` for constants and enumerators. Prefix public symbols with `cons32_` or `CONS32_`. Declare file-local functions and tables `static`. List the matching header before other includes.
+- Use `snake_case` for functions, variables, fields and enum tags, `PascalCase` for internal typedefs and `UPPER_SNAKE_CASE` for constants and enumerators. Prefix public symbols with `aevum_` or `AEVUM_`. Declare file-local functions and tables `static`. List the matching header before other includes.
 - Use `uint32_t` for datapath words and deliberate modulo-2^32 arithmetic, and size other state to the signals it represents. Validate ranges before indexing, shifting or narrowing. State intended wraparound in the specification. Use unsigned operations for bit fields and explicit masks and shifts for packed encodings. [CERT integer rules](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/rules/integers-int/) · [Intentional unsigned wraparound](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/rules/integers-int/int30-c/)
 - Keep machine state in caller-owned storage. Use bounded loops, fixed-size arrays, explicit reset behavior and deterministic clock transitions. Keep I/O, heap allocation, wall-clock time and mutable globals outside the hardware model. Validate all effects of an edge before committing architectural writes that a fault must suppress.
 - `hardware/cpu` and `hardware/memory` are also built as one translation unit, `build/cpu-unit.c`, so the per-edge routines inline across files. File-local names and macro definitions there must not clash between files; the build fails if they do.
@@ -59,14 +59,14 @@ Use the repository's `.clang-format` with clang-format 20 or newer. Apply it to 
 - Keep C declarations in bindings. Keep machine control independent of the command-line monitor and MCP. Return actionable errors for input failures, document who owns allocations and release allocations using the same allocator. Validate image contents before replacing a running machine's state.
 - Build with warnings as errors. Use `-strict-style -vet-tabs -disallow-do` for new packages and apply `-vet` where its diagnostics fit the package. Formatting rules apply to changed blocks in older files without requiring a repository-wide conversion. [Odin examples naming and style](https://github.com/odin-lang/examples/wiki/Naming-and-style-convention)
 
-## CONS-32 software in C and HolyC32
+## ÆVUM software in C and HolyC32
 
-This category covers code that runs on CONS-32 itself ([ADR 0010](../archive/adr/0010-phase5a-platform-and-compiler.md)): the compiler in `compiler/`, its runtime in `compiler/runtime/` and, later, the kernel and other runtimes. The compiler is built for the host today and must keep compiling itself, so its source stays inside what `cons32cc` accepts.
+This category covers code that runs on ÆVUM itself ([ADR 0010](../archive/adr/0010-phase5a-platform-and-compiler.md)): the compiler in `compiler/`, its runtime in `compiler/runtime/` and, later, the kernel and other runtimes. The compiler is built for the host today and must keep compiling itself, so its source stays inside what `aevumcc` accepts.
 
 - Write C99 with no floating point, no `long long`, no VLAs and no compiler extensions. Do not rely on a type size beyond the [C calling convention](../spec/abi/c-calling-v1.md): `char` is signed and 1 byte, `short` 2 bytes, and `int`, `long`, pointers and `size_t` 4 bytes. The host build uses `-std=c99 -Wall -Wextra -Werror -pedantic`.
 - Include only the runtime's headers: `stdint.h`, `stddef.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `string.h` and `stdlib.h`, and call only the functions they declare. The compiler itself uses `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp`, `strncmp`, `strchr`, `malloc`, `free`, `realloc` and `abort`.
-- Reach the host only through the portability layer `compiler/sys.h`: `sys_read_file`, `sys_write_file`, `sys_diag`, `sys_getenv`, `sys_exit`, and for `make` `sys_stamp` and `sys_run`. `compiler/sys_host.c` implements it with stdio and is the only file that may include `stdio.h`. `compiler/sys_stub.c` is the CONS-32 implementation used by the self-check, in which every entry point calls `abort`.
-- `make compiler-selfcheck`, part of `make test`, compiles the compiler with itself in C mode and runs the image until its first host request. It also rejects compiler sources that call a runtime function outside the list above or include `stdio.h` or `cons32.h`. A change that steps outside the subset fails there.
+- Reach the host only through the portability layer `compiler/sys.h`: `sys_read_file`, `sys_write_file`, `sys_diag`, `sys_getenv`, `sys_exit`, and for `make` `sys_stamp` and `sys_run`. `compiler/sys_host.c` implements it with stdio and is the only file that may include `stdio.h`. `compiler/sys_stub.c` is the ÆVUM implementation used by the self-check, in which every entry point calls `abort`.
+- `make compiler-selfcheck`, part of `make test`, compiles the compiler with itself in C mode and runs the image until its first host request. It also rejects compiler sources that call a runtime function outside the list above or include `stdio.h` or `aevum.h`. A change that steps outside the subset fails there.
 - Write HolyC32 (`.HC`) by [HolyC32 language v1](../spec/lang/holyc32-v1.md). Follow the C17 layout and brace rules above in both dialects.
 - The size limits in [structure and size](#structure-and-size) also apply to these files.
 

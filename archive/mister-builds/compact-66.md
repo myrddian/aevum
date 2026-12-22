@@ -16,7 +16,7 @@ from the build 66 tree. It retains [build 64's SDRAM masks](compact-64.md),
 
 With the newer RAILBALL draw list, build 64 stopped after 53 groups in the
 RTL replay. A second TILE group entered `WAIT_TILE` before the first group
-released execution. The [PP](../../fpga/graphic/compact/cons32_pp.sv) now holds
+released execution. The [PP](../../fpga/graphic/compact/aevum_pp.sv) now holds
 `MAP_ADDR` until handoff. An empty map mask also advances through `TILE_ADDR`
 so the front end can resume without issuing a memory request.
 
@@ -88,7 +88,7 @@ sh fpga/test/compact/bus.sh
   counts can overstate physical depth and it can miss aliases or procedural
   dependencies. Use it to choose paths to inspect. The screen is advisory.
 - After a fit, run the following against a directory containing the fitted
-  `CONS32` project. Both scripts put reports in its `output_files` directory.
+  `AEVUM` project. Both scripts put reports in its `output_files` directory.
 
 ```sh
 quartus_sta -t fpga/mister/report-tram.tcl "$BUILD"

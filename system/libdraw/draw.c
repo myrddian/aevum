@@ -5,32 +5,32 @@
  * redistribution.
  */
 
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 #include "../libgfxcore/transfer.h"
 
-Cons32DeviceStatus draw_fill(CoreFrame *frame, CoreView dst, CoreRect rect, uint32_t color,
+AevumDeviceStatus draw_fill(CoreFrame *frame, CoreView dst, CoreRect rect, uint32_t color,
                              uint32_t logic)
 {
     GcRectangle r = {dst, 0, rect.x, rect.y, rect, GC_FILL, color, logic};
     return gc_rectangle(frame, &r);
 }
 
-Cons32DeviceStatus draw_copy(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
+AevumDeviceStatus draw_copy(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
                              CoreRect rect, uint32_t logic)
 {
     GcRectangle r = {dst, src, x, y, rect, GC_COPY, 0, logic};
     return gc_rectangle(frame, &r);
 }
 
-Cons32DeviceStatus draw_key(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
+AevumDeviceStatus draw_key(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
                             CoreRect rect, uint32_t key, uint32_t logic)
 {
     GcRectangle r = {dst, src, x, y, rect, GC_KEY, key, logic};
     return gc_rectangle(frame, &r);
 }
 
-Cons32DeviceStatus draw_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
+AevumDeviceStatus draw_expand(CoreFrame *frame, CoreView dst, int32_t x, int32_t y, CoreView src,
                                CoreRect rect, CoreInk ink)
 {
     return gc_expand(frame, dst, x, y, src, rect, ink);
@@ -85,7 +85,7 @@ static uint32_t point(int32_t x, int32_t y)
     return ((uint32_t)x & 0xffffu) | ((uint32_t)y << 16);
 }
 
-Cons32DeviceStatus draw_line(CoreFrame *frame, CoreView dst, int32_t x0, int32_t y0, int32_t x1,
+AevumDeviceStatus draw_line(CoreFrame *frame, CoreView dst, int32_t x0, int32_t y0, int32_t x1,
                              int32_t y1, uint32_t color, uint32_t logic)
 {
     CoreSurface surface;
@@ -93,7 +93,7 @@ Cons32DeviceStatus draw_line(CoreFrame *frame, CoreView dst, int32_t x0, int32_t
         surface.space != CORE_VRAM || surface.bpp != 8 || (surface.flags & CORE_READ_ONLY) ||
         surface.role > CORE_SCENE_BACK || !valid_point(x0, y0) || !valid_point(x1, y1) ||
         color > 255 || logic > 3) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t dx = distance_between(x0, x1);
     uint32_t dy = distance_between(y0, y1);
@@ -103,7 +103,7 @@ Cons32DeviceStatus draw_line(CoreFrame *frame, CoreView dst, int32_t x0, int32_t
     clip_steps(x0, x1, (int32_t)surface.width, major, &first, &end);
     clip_steps(y0, y1, (int32_t)surface.height, major, &first, &end);
     if (first >= end) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     /* Pass the original endpoints to preserve the device stepper's error term. */
     return gc_line(dst, point(x0, y0), point(x1, y1), color, logic, major + 1, end - first);

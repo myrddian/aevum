@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BENCH_PRESENT_FRAME_H
-#define CONS32_BENCH_PRESENT_FRAME_H
+#ifndef AEVUM_BENCH_PRESENT_FRAME_H
+#define AEVUM_BENCH_PRESENT_FRAME_H
 
 #include "cpu_test.h"
 

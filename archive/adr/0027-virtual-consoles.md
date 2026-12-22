@@ -28,7 +28,7 @@ This extends the console sections of [ADR 0011](0011-phase5c-kernel.md) and of `
 - **Every task has a console.**
   - A task started with `TaskRun`, `TaskRunWith` or `TaskSpawnFn` gets its starter's console, unless the starter has named another with `ConChildren`.
   - The kernel and the session program use the system console, console 1.
-- **The console exports act on the calling task's console:** `Print`, the `cons32_*` console calls, `ConGoto`, `ConClear`, `ConPutAt`, `ConSize`, `GetEvent`, `GetChar`, `KeyAvail`, `EventAvail` and `TaskForeground`. Their behaviour on a console is today's behaviour on the screen, including scrolling and the queue emptying when the foreground task changes. One thing differs: a `Print` is no longer atomic (*ruling*). Interrupts are off around each character of `cons32_putc`, or each run of at most 32 characters of `cons32_puts` or of a `Print`'s formatted text, never across a whole call, so two tasks printing to one console can interleave between runs.
+- **The console exports act on the calling task's console:** `Print`, the `aevum_*` console calls, `ConGoto`, `ConClear`, `ConPutAt`, `ConSize`, `GetEvent`, `GetChar`, `KeyAvail`, `EventAvail` and `TaskForeground`. Their behaviour on a console is today's behaviour on the screen, including scrolling and the queue emptying when the foreground task changes. One thing differs: a `Print` is no longer atomic (*ruling*). Interrupts are off around each character of `aevum_putc`, or each run of at most 32 characters of `aevum_puts` or of a `Print`'s formatted text, never across a whole call, so two tasks printing to one console can interleave between runs.
 - **The physical text screen shows one console, the shown console.**
   - The kernel keeps text RAM and the CURSOR register a copy of the shown console. MCP's `console_read` and the `--text` export stay correct.
   - Keys and characters from the input FIFO go into the shown console's queue.
@@ -62,15 +62,15 @@ This extends the console sections of [ADR 0011](0011-phase5c-kernel.md) and of `
 - Every console write now also updates a grid in RAM. Writes to the shown console still update text RAM as well. Some clock budgets in tests may move.
 - `system/lisp/repl.c` stops reading the CURSOR register.
 - A `Print` is no longer atomic: the output of two tasks on one console can interleave between characters, where the old kernel held the lock across a whole `Print`.
-- Console output must not cost much more than the single-screen console did (*ruling*, 2026-11-29: within about 1.2 times, measured by `make bench-console`). So each grid's rows form a ring and a scroll blanks one row instead of moving the grid; the shown console's scroll still copies the screen, since text RAM has no ring, but a row at a time with interrupts on between rows and once per call. `Print` formats into a buffer and writes it in runs, and `cons32_putc` and `ConPutAt` store a cell without further calls. The table below gives the measured costs. Each console's input queue lives in the pool run of its grid, so a console that does not exist costs no memory.
+- Console output must not cost much more than the single-screen console did (*ruling*, 2026-11-29: within about 1.2 times, measured by `make bench-console`). So each grid's rows form a ring and a scroll blanks one row instead of moving the grid; the shown console's scroll still copies the screen, since text RAM has no ring, but a row at a time with interrupts on between rows and once per call. `Print` formats into a buffer and writes it in runs, and `aevum_putc` and `ConPutAt` store a cell without further calls. The table below gives the measured costs. Each console's input queue lives in the pool run of its grid, so a console that does not exist costs no memory.
 - The kernel grew by about 4 KB for this, which the boot stage's check of the kernel turns into about 940,000 more boot clocks (some 60 ms).
 
   Clocks per call on the shown system console, from `make bench-console`, with the longest span with interrupts off in any call of the kind. The single-screen console is the kernel before this ADR; the first version is this ADR's first implementation.
 
   | Call | Single screen | First version | Ring grid |
   | --- | ---: | ---: | ---: |
-  | `cons32_putc`, no scroll | 567 | 975 | 654 |
-  | `cons32_puts`, 40 characters | 11,936 | 20,484 | 9,612 |
+  | `aevum_putc`, no scroll | 567 | 975 | 654 |
+  | `aevum_puts`, 40 characters | 11,936 | 20,484 | 9,612 |
   | Newline that scrolls | 70,570 | 159,221 | 64,400–67,200 |
   | `Print` of a line that scrolls | 88,316 | 198,541 | 85,800–88,400 |
   | `ConPutAt` | 805 | 1,175 | 935 |

@@ -29,7 +29,7 @@ static I32 CatFile(const U8 *path)
             count = sizeof(bytes);
         }
         for (U32 i = 0; i < count; i++) {
-            cons32_putc(bytes[i]);
+            aevum_putc(bytes[i]);
         }
         offset += count;
         if (offset == (U32)size) {
@@ -50,7 +50,7 @@ I32 main(I32 argc, U8 **argv)
     if (argc == first) {
         I32 c;
         while ((c = GetChar()) >= 0) {
-            cons32_putc(c);
+            aevum_putc(c);
         }
     }
     for (I32 i = first; i < argc; i++) {

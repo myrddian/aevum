@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "gravitas.h"
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 static CoreView back, sheet;
 static CoreFrame frame;
 static uint32_t moves[720];
 
-Cons32DeviceStatus sky_init(void)
+AevumDeviceStatus sky_init(void)
 {
     CoreResource asset;
     CoreSurface surface = {0, 640, HEIGHT, 640, 8, CORE_VRAM, 0, 0};
@@ -18,20 +18,20 @@ Cons32DeviceStatus sky_init(void)
     TRY(core_view(ctx, asset, &surface, &sheet));
     TRY(core_palette(ctx, 0, 0, art.palette, 256));
     for (uint32_t y = 0; y < 360; y++) {
-        moves[2 * y] = CONS32_COPPER_MOVE(60 + y, CONS32_COPPER_RASTER_RGB(1));
+        moves[2 * y] = AEVUM_COPPER_MOVE(60 + y, AEVUM_COPPER_RASTER_RGB(1));
         moves[2 * y + 1] = art.gradient[y];
     }
     TRY(lights_init());
     return core_copper_commit(ctx, moves, 360);
 }
 
-static Cons32DeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
+static AevumDeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
 {
     CoreRect r = {sx, sy, w, h};
     return draw_copy(&frame, back, x, y, sheet, r, 0);
 }
 
-static Cons32DeviceStatus stars(void)
+static AevumDeviceStatus stars(void)
 {
     for (uint32_t i = 0; i < well_count; i++) {
         int tile = sim.scene == SINGULARITY ? 1 : i == 1 ? 2 : 0;
@@ -39,10 +39,10 @@ static Cons32DeviceStatus stars(void)
         int x = (wells[i].x >> 8) - 48, y = (wells[i].y >> 8) - 48;
         TRY(draw_key(&frame, back, x, y, sheet, r, 0, tile == 1 ? 0 : 3));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus number(int col, uint32_t n)
+static AevumDeviceStatus number(int col, uint32_t n)
 {
     int x = 12 + col * 90;
     int offset = col == 5 ? 100 : 0;
@@ -60,10 +60,10 @@ static Cons32DeviceStatus number(int col, uint32_t n)
         TRY(copy(x, 90, offset + digits[--count] * 8, 680, 8, 16));
         x += 8;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus telemetry(void)
+static AevumDeviceStatus telemetry(void)
 {
     uint32_t edges = sim.frame;
     TRY(copy(0, 60, 0, 608, 640, 56));
@@ -76,7 +76,7 @@ static Cons32DeviceStatus telemetry(void)
     return number(6, sim.tick);
 }
 
-Cons32DeviceStatus present(void)
+AevumDeviceStatus present(void)
 {
     CoreFence fence;
     uint32_t bank;
@@ -112,5 +112,5 @@ Cons32DeviceStatus present(void)
     start = TimeEdges();
     TRY(core_wait(ctx, fence, CORE_PUBLISHED, 3000));
     sim.wait = TimeEdges() - start;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }

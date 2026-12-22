@@ -79,7 +79,7 @@ The short loop reaches 30.8 million slots/s. It returned 16,640 fetches includin
 - Compact RTL bus, private register, slot and continuation tests passed. The stream test observed 1,477 chained reads, 24 redirects and 24 stale replies, plus DMA invalidation and poison handling. The reference differential run used the previous CPU and tools.
 - Loader simulation rejected C32N6 and C32U3 before the first write. It loaded 191,964 kernel payload bytes, cleared 16,585,252 bytes, programmed 4,096 control words and 1,024 dispatch entries, and read LBAs 0, 1 and 65,535.
 - The integrated Verilator test used shortened RAM initialization, a preloaded kernel and a mounted disk. Guest counts include the fixed post-response delay and exclude hardware initialization. The separate disk with /BIN/PROBE returned ver at 31,900,091 clocks and printed Compact checks passed at 69,393,229. It exercised multiply, graphics, PCM and DSP through the kernel. The normal disk omits the probe. Kernel, firmware, shell executable and test DSP contents matched after the final rebuild. These are simulations. No core was loaded on a board.
-- To reproduce the hardware run, follow [the CSC build instructions](compact-67.md) using a clean template and fpga/mister/compact.py. Run quartus_sh --flow compile CONS32, the board pin audit and the guest, violations, SDRAM, TRAM and isolation reports. Check the multi-corner slack directly.
+- To reproduce the hardware run, follow [the CSC build instructions](compact-67.md) using a clean template and fpga/mister/compact.py. Run quartus_sh --flow compile AEVUM, the board pin audit and the guest, violations, SDRAM, TRAM and isolation reports. Check the multi-corner slack directly.
 
 ## CPU cache experiment
 

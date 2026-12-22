@@ -9,12 +9,12 @@
 #include <string.h>
 
 /* Programs from the system disk's /BIN/TST (spec/abi/kernel-v1.md#programs), built from
- * tests/kernel/programs by cons32cc. Each test checks the run leaves the pool, its code pages
+ * tests/kernel/programs by aevumcc. Each test checks the run leaves the pool, its code pages
  * and the task table as it found them, and kernel.sh checks the lines the programs print. */
 
 #define FAST_PERIOD 16000u /* edges per tick while EXPORT and USE sleep */
 #define ARGS_PASSED 77
-#define UNMAPPED (*CONS32_RAM_SIZE)
+#define UNMAPPED (*AEVUM_RAM_SIZE)
 #define REASON_BUS_ERROR 12u
 
 /* Crash record word indexes (spec/abi/kernel-v1.md#crash-record). */

@@ -8,7 +8,7 @@
 
 #include "../../kernel/seq_abi.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 
 /* A direct CPU kick measured lower latency on the single-write submission path. */
 #ifndef GFX_SEQ_QUEUE_TRIAL
@@ -34,7 +34,7 @@ static WaitFn wait_job;
 
 static bool sequencer_available(void)
 {
-    if ((*CONS32_IRQ_ENABLE & (1u << 8)) == 0) {
+    if ((*AEVUM_IRQ_ENABLE & (1u << 8)) == 0) {
         return false;
     }
     if (open_job == NULL) {
@@ -61,7 +61,7 @@ static bool stop_before_kick(uint32_t job, uint32_t generation)
     return untouched;
 }
 
-static bool admitted(uint32_t job, Cons32DeviceStatus *status)
+static bool admitted(uint32_t job, AevumDeviceStatus *status)
 {
     SeqStatusInfo result = {0};
     int32_t waited = wait_job(job, ADMITTED_EVENT | SEQ_EVENT_ERROR | SEQ_EVENT_DONE |
@@ -69,17 +69,17 @@ static bool admitted(uint32_t job, Cons32DeviceStatus *status)
     /* The status read samples PC before EVENTS. The later admission signal is also proof. */
     if (waited >= 0 && (result.pc != 0 || (result.events & ADMITTED_EVENT) != 0)) {
         gfx_state.queue_job = job;
-        *status = CONS32_DEVICE_OK;
+        *status = AEVUM_DEVICE_OK;
         return true;
     }
     if (stop_before_kick(job, result.generation)) {
         return false;
     }
-    *status = CONS32_DEVICE_CONFLICT;
+    *status = AEVUM_DEVICE_CONFLICT;
     return true;
 }
 
-bool gfx_queue_try_seq(uint32_t flags, Cons32DeviceStatus *status)
+bool gfx_queue_try_seq(uint32_t flags, AevumDeviceStatus *status)
 {
     if (!GFX_SEQ_QUEUE_TRIAL || flags != 0 || !gfx_state.queue_raster_only ||
         gfx_state.route == 0 || __builtin_rdctx(7) == 0 || !sequencer_available()) {
@@ -87,12 +87,12 @@ bool gfx_queue_try_seq(uint32_t flags, Cons32DeviceStatus *status)
     }
 
     uint32_t enabled = gfx_irq_save();
-    Cons32DeviceStatus ready = gfx_guard(true);
-    if (ready == CONS32_DEVICE_OK) {
-        *CONS32_BLIT_QUEUE_CONTROL = 0;
+    AevumDeviceStatus ready = gfx_guard(true);
+    if (ready == AEVUM_DEVICE_OK) {
+        *AEVUM_BLIT_QUEUE_CONTROL = 0;
     }
     gfx_irq_restore(enabled);
-    if (ready != CONS32_DEVICE_OK) {
+    if (ready != AEVUM_DEVICE_OK) {
         return false;
     }
 
@@ -114,7 +114,7 @@ void gfx_queue_close_seq(void)
 
 #else
 
-bool gfx_queue_try_seq(uint32_t flags, Cons32DeviceStatus *status)
+bool gfx_queue_try_seq(uint32_t flags, AevumDeviceStatus *status)
 {
     (void)flags;
     (void)status;

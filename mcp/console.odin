@@ -9,8 +9,8 @@ package mcp
 import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Queues one type 7 character event per character, carrying its code point (spec/devices/mmio-v2.md).
 // The call fails without queuing anything when the text needs more slots than the FIFO has free.

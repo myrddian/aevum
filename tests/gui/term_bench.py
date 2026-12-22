@@ -257,7 +257,7 @@ def idle_cpu(m):
 def flood_file(tmp):
     """ls /BIN's output at 80 columns, 7 names a line down the columns as ls lays them out, directories
     first, repeated to FLOOD_LINES lines."""
-    names = subprocess.run(["build/cons32-disk", ON, "ls", "/BIN"], check=True, capture_output=True, text=True)
+    names = subprocess.run(["build/aevum-disk", ON, "ls", "/BIN"], check=True, capture_output=True, text=True)
     names = sorted((line.split("\t")[0] + ("/" if "<DIR>" in line else "") for line in names.stdout.splitlines()),
                    key=lambda name: (not name.endswith("/"), name))
     down = (len(names) + 6) // 7
@@ -271,8 +271,8 @@ def flood_file(tmp):
 def run(image, kind, tmp, flood_path, only):
     disk = Path(tmp) / f"{kind}.img"
     shutil.copyfile(image, disk)
-    subprocess.run(["build/cons32-disk", disk, "put", flood_path, "/FLOOD.TXT"], check=True)
-    with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as machine:
+    subprocess.run(["build/aevum-disk", disk, "put", flood_path, "/FLOOD.TXT"], check=True)
+    with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as machine:
         b = Bench(machine, kind)
         b.step(8)
         if "idle" in only:

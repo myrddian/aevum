@@ -41,18 +41,18 @@ void lisp_device_service(LispWorld *world)
         return;
     }
     if (devices->cancel_gfx) {
-        if (gfx_cancel() == CONS32_DEVICE_PENDING &&
-            gfx_step(NULL, 0, NULL) == CONS32_DEVICE_PENDING) {
+        if (gfx_cancel() == AEVUM_DEVICE_PENDING &&
+            gfx_step(NULL, 0, NULL) == AEVUM_DEVICE_PENDING) {
             return;
         }
         devices->cancel_gfx = false;
     }
     if (devices->close_gfx) {
         if (!devices->closing_gfx) {
-            Cons32DeviceStatus status = gfx_close_begin();
-            devices->closing_gfx = status == CONS32_DEVICE_PENDING || status == CONS32_DEVICE_BUSY;
+            AevumDeviceStatus status = gfx_close_begin();
+            devices->closing_gfx = status == AEVUM_DEVICE_PENDING || status == AEVUM_DEVICE_BUSY;
         }
-        if (devices->closing_gfx && gfx_step(NULL, 0, NULL) == CONS32_DEVICE_PENDING) {
+        if (devices->closing_gfx && gfx_step(NULL, 0, NULL) == AEVUM_DEVICE_PENDING) {
             return;
         }
         devices->close_gfx = false;

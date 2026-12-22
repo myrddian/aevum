@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 /* The session program of an identity disk with twins (plan ruling N4): on a V1 machine it runs
@@ -15,7 +15,7 @@
 
 int32_t main(void)
 {
-    const char *path = (*CONS32_SYSTEM_FEATURES & SYSTEM_V2) != 0 ? "/BIN/TST/GFXID2" :
+    const char *path = (*AEVUM_SYSTEM_FEATURES & SYSTEM_V2) != 0 ? "/BIN/TST/GFXID2" :
                                                                      "/BIN/TST/GFXID1";
     int32_t task = TaskRun(path, TASK_INTERACTIVE);
 

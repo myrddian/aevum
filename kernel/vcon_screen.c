@@ -17,7 +17,7 @@
  * which copies the screen a row at a time, each row with interrupts off on its own: text RAM has
  * no ring, so a scroll of the shown console still moves the whole screen, but never in one span.
  *
- * vcon_repaint_row is the next screen row a repaint copies, and CONS32_TEXT_ROWS when none is
+ * vcon_repaint_row is the next screen row a repaint copies, and AEVUM_TEXT_ROWS when none is
  * pending. A new request starts again at row 0, so a scroll in the middle of a repaint is
  * covered. Writes in the middle of one stay right, since they reach the grid and text RAM both,
  * and every row is copied from the grid after the request. The console calls finish the repaint
@@ -25,9 +25,9 @@
  * timer tick a row at a time, for a repaint that no call made, such as the rescue key's. The rows
  * and runs of cells reach text RAM by the console's block path (vcon_block.c). */
 
-#define ROW_WORDS (CONS32_TEXT_COLUMNS * VCON_CELL_BYTES / 4)
+#define ROW_WORDS (AEVUM_TEXT_COLUMNS * VCON_CELL_BYTES / 4)
 
-__shared int32_t vcon_repaint_row = CONS32_TEXT_ROWS;
+__shared int32_t vcon_repaint_row = AEVUM_TEXT_ROWS;
 __shared int32_t vcon_view_top;
 static VConsole *__shared shown;  /* NULL only before the first vcon_show */
 static __shared bool view_bottom; /* shown by a console key, so its bottom rows are on the screen */
@@ -35,22 +35,22 @@ static __shared int32_t unshown_id; /* a console a key's show stopped showing, w
 
 static uint32_t *screen_row(int32_t y)
 {
-    return (uint32_t *)CONS32_TEXT_RAM + ROW_WORDS * y;
+    return (uint32_t *)AEVUM_TEXT_RAM + ROW_WORDS * y;
 }
 
 /* Adopt the boot stage's text screen without discarding its progress messages. */
 void vcon_screen_init(void)
 {
     VConsole *c = vcon_get(VCON_SYSTEM);
-    uint32_t cursor = *CONS32_CURSOR;
+    uint32_t cursor = *AEVUM_CURSOR;
     int32_t x = (int32_t)(cursor & 0xFFu);
     int32_t y = (int32_t)((cursor >> 8) & 0xFFu);
 
-    vcon_move_words((uint32_t *)c->cells, screen_row(0), ROW_WORDS * CONS32_TEXT_ROWS);
+    vcon_move_words((uint32_t *)c->cells, screen_row(0), ROW_WORDS * AEVUM_TEXT_ROWS);
     vcon_goto(c, x, y);
-    *CONS32_MODE = 1;
+    *AEVUM_MODE = 1;
     vcon_show(c);
-    vcon_repaint_row = CONS32_TEXT_ROWS; /* the grid already matches the screen */
+    vcon_repaint_row = AEVUM_TEXT_ROWS; /* the grid already matches the screen */
 }
 
 int32_t vcon_shown(void)
@@ -61,7 +61,7 @@ int32_t vcon_shown(void)
 /* Asks for a repaint of the whole screen from the shown console. */
 void vcon_repaint(void)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     vcon_seq_cancel();
 #endif
     vcon_repaint_row = 0;
@@ -76,8 +76,8 @@ void vcon_repaint_step(void)
     int32_t y = vcon_repaint_row;
     int32_t columns = 0;
 
-    if (y >= CONS32_TEXT_ROWS
-#if __CONS32_PROFILE__
+    if (y >= AEVUM_TEXT_ROWS
+#if __AEVUM_PROFILE__
         || vcon_seq_row >= 0
 #endif
     ) {
@@ -85,24 +85,24 @@ void vcon_repaint_step(void)
     }
     vcon_repaint_row = y + 1;
     if (y + vcon_view_top < c->height) {
-        columns = c->width < CONS32_TEXT_COLUMNS ? c->width : CONS32_TEXT_COLUMNS;
+        columns = c->width < AEVUM_TEXT_COLUMNS ? c->width : AEVUM_TEXT_COLUMNS;
         vcon_copy_cells((uint8_t *)screen_row(y), vcon_row(c, y + vcon_view_top), columns);
     }
-    if (columns < CONS32_TEXT_COLUMNS) {
+    if (columns < AEVUM_TEXT_COLUMNS) {
         vcon_blank_cells((uint8_t *)screen_row(y) + VCON_CELL_BYTES * columns, VCON_DEFAULT_ATTR,
-                         CONS32_TEXT_COLUMNS - columns);
+                         AEVUM_TEXT_COLUMNS - columns);
     }
 }
 
 /* Finishes a pending repaint, a row under the lock at a time. Called without the lock. */
 void vcon_settle(void)
 {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     bool use_seq = vcon_seq_available();
 #endif
     while (VCON_REPAINT_PENDING()) {
         kernel_lock();
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         /* A second synchronous presenter must not spin behind a scheduled row. */
         if (vcon_seq_row >= 0) {
             if (sched_current()->entry->id == 0) {
@@ -127,7 +127,7 @@ void vcon_settle(void)
 void vcon_present(VConsole *c)
 {
     if (c->shown) {
-        *CONS32_CURSOR = VCON_CURSOR_WORD(c->cursor_x, c->cursor_y);
+        *AEVUM_CURSOR = VCON_CURSOR_WORD(c->cursor_x, c->cursor_y);
     }
 }
 
@@ -135,7 +135,7 @@ void vcon_present(VConsole *c)
  * its first 30 otherwise. A resize of the shown console calls it again. */
 void vcon_view_fit(void)
 {
-    int32_t below = shown->height - CONS32_TEXT_ROWS;
+    int32_t below = shown->height - AEVUM_TEXT_ROWS;
 
     vcon_view_top = view_bottom && below > 0 ? below : 0;
 }

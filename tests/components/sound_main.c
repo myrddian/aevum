@@ -11,7 +11,7 @@
 
 int main(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
     test_sound_output(state);
     test_sound_channels(state);

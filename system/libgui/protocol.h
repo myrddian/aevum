@@ -5,10 +5,10 @@
  * redistribution.
  */
 
-#ifndef CONS32_GUI_PROTOCOL_H
-#define CONS32_GUI_PROTOCOL_H
+#ifndef AEVUM_GUI_PROTOCOL_H
+#define AEVUM_GUI_PROTOCOL_H
 
-#include <cons32_gui.h>
+#include <aevum_gui.h>
 #include <string.h>
 
 #define GUI_SERVICE "gui.v1"

@@ -34,7 +34,7 @@ void snapshot_contract_save(const Cpu *cpu, uint64_t *words)
  */
 static bool contract_8_only(const Cpu *cpu)
 {
-    if (list_bus_occupied(cpu) && cpu->bus.command != CONS32_BUS_IDLE) {
+    if (list_bus_occupied(cpu) && cpu->bus.command != AEVUM_BUS_IDLE) {
         return true;
     }
     for (uint32_t i = 0; i < LIST_CHANNEL_COUNT; i++) {
@@ -48,7 +48,7 @@ static bool contract_8_only(const Cpu *cpu)
 /*
  * cpu holds the v7 words already. Checks the eight words and, under contract 9, ruling H3, then
  * sets the contract, the age and the list engine's selection, which follows the contract on
- * every machine cons32_machine_state_valid accepts.
+ * every machine aevum_machine_state_valid accepts.
  */
 bool snapshot_contract_load(Cpu *cpu, const uint64_t *words)
 {

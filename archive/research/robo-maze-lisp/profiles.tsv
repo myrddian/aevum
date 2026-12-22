@@ -44,7 +44,7 @@ stock	starter	lisp_take	12	0.477
 stock	starter	decode	12	0.477
 stock	starter	lisp_gc_pending	11	0.438
 stock	starter	lisp_bitmap_set	11	0.438
-stock	starter	cons32_vformat	10	0.398
+stock	starter	aevum_vformat	10	0.398
 stock	starter	transfer_call	9	0.358
 stock	starter	lisp_dispatch_frame	8	0.318
 stock	starter	lisp_named	7	0.278
@@ -53,7 +53,7 @@ stock	starter	name_matches	7	0.278
 stock	starter	lisp_gc_allocated	6	0.239
 stock	starter	lisp_return_values	6	0.239
 stock	starter	pop_frame	6	0.239
-stock	starter	cons32_buddy_free	6	0.239
+stock	starter	aevum_buddy_free	6	0.239
 stock	starter	lisp_run_ready	6	0.239
 stock	starter	format_number	6	0.239
 stock	starter	lisp_native_call	6	0.239
@@ -97,7 +97,7 @@ stock	starter	lisp_lookup	2	0.08
 stock	starter	glyph_session	2	0.08
 stock	starter	store_next	2	0.08
 stock	starter	print_string	2	0.08
-stock	starter	cons32_scalar_copy	2	0.08
+stock	starter	aevum_scalar_copy	2	0.08
 stock	starter	calculate	2	0.08
 stock	starter	release_arena	2	0.08
 stock	starter	gfx_irq_save	2	0.08
@@ -126,7 +126,7 @@ stock	starter	lisp_push_apply	1	0.04
 stock	starter	decide	1	0.04
 stock	starter	list_body	1	0.04
 stock	starter	buddy_take_block	1	0.04
-stock	starter	cons32_buddy_alloc	1	0.04
+stock	starter	aevum_buddy_alloc	1	0.04
 stock	starter	lisp_wait_eval	1	0.04
 stock	starter	lisp_device_service	1	0.04
 stock	starter	lisp_header_take	1	0.04
@@ -212,7 +212,7 @@ stock	evolved	lisp_native_enter_slots	8	0.226
 stock	evolved	lisp_arithmetic	8	0.226
 stock	evolved	alloc_frame	8	0.226
 stock	evolved	scanner	8	0.226
-stock	evolved	cons32_vformat	8	0.226
+stock	evolved	aevum_vformat	8	0.226
 stock	evolved	number	8	0.226
 stock	evolved	lisp_native_next	8	0.226
 stock	evolved	lisp_integer_op	8	0.226
@@ -237,7 +237,7 @@ stock	evolved	print_conversion	5	0.142
 stock	evolved	value_slot	5	0.142
 stock	evolved	lisp_reader_delimiter	5	0.142
 stock	evolved	compare	5	0.142
-stock	evolved	cons32_buddy_free	5	0.142
+stock	evolved	aevum_buddy_free	5	0.142
 stock	evolved	put_field	4	0.113
 stock	evolved	magnitude_product	4	0.113
 stock	evolved	free	4	0.113
@@ -304,7 +304,7 @@ stock	evolved	gfx_signed_half	1	0.028
 stock	evolved	compare_eq	1	0.028
 stock	evolved	commit	1	0.028
 stock	evolved	rm_scene_draw	1	0.028
-stock	evolved	cons32_scalar_copy	1	0.028
+stock	evolved	aevum_scalar_copy	1	0.028
 stock	evolved	buddy_roots	1	0.028
 stock	evolved	space	1	0.028
 stock	evolved	sprite_valid	1	0.028
@@ -376,7 +376,7 @@ stock	training	lisp_native_read_slot	42	0.286
 stock	training	find_root	42	0.286
 stock	training	prepare_argument_pair	41	0.28
 stock	training	find_slot	39	0.266
-stock	training	cons32_buddy_free	39	0.266
+stock	training	aevum_buddy_free	39	0.266
 stock	training	buddy_fits	38	0.259
 stock	training	number	38	0.259
 stock	training	shade_frame	38	0.259
@@ -437,7 +437,7 @@ stock	training	read_global	6	0.041
 stock	training	lisp_lookup	6	0.041
 stock	training	destination	6	0.041
 stock	training	malloc	6	0.041
-stock	training	cons32_buddy_alloc	5	0.034
+stock	training	aevum_buddy_alloc	5	0.034
 stock	training	lisp_native_make_closure	5	0.034
 stock	training	strchr	4	0.027
 stock	training	bitwise	4	0.027
@@ -445,7 +445,7 @@ stock	training	terrain	4	0.027
 stock	training	dynamic_slot	4	0.027
 stock	training	primary_value	3	0.02
 stock	training	lisp_module_enter	3	0.02
-stock	training	cons32_scalar_fill	3	0.02
+stock	training	aevum_scalar_fill	3	0.02
 stock	training	write_global	3	0.02
 stock	training	center	2	0.014
 stock	training	find_fit	2	0.014
@@ -516,7 +516,7 @@ slots	starter	lisp_gc_safe_point	10	0.427
 slots	starter	strlen	9	0.384
 slots	starter	lisp_cons	9	0.384
 slots	starter	emit	9	0.384
-slots	starter	cons32_vformat	9	0.384
+slots	starter	aevum_vformat	9	0.384
 slots	starter	lisp_frame_begin	8	0.341
 slots	starter	decode	8	0.341
 slots	starter	scanner	8	0.341
@@ -535,8 +535,8 @@ slots	starter	lisp_native_call	5	0.213
 slots	starter	gfx_irq_save	5	0.213
 slots	starter	pop_frame	5	0.213
 slots	starter	prepare_argument_pair	4	0.171
-slots	starter	cons32_buddy_free	4	0.171
-slots	starter	cons32_scalar_copy	4	0.171
+slots	starter	aevum_buddy_free	4	0.171
+slots	starter	aevum_scalar_copy	4	0.171
 slots	starter	lisp_take	4	0.171
 slots	starter	lisp_return_values	4	0.171
 slots	starter	lisp_utf8_decode	4	0.171
@@ -578,7 +578,7 @@ slots	starter	take_scalar	2	0.085
 slots	starter	apply_function	2	0.085
 slots	starter	strchr	2	0.085
 slots	starter	factory_generate	2	0.085
-slots	starter	cons32_buddy_alloc	1	0.043
+slots	starter	aevum_buddy_alloc	1	0.043
 slots	starter	lisp_lookup	1	0.043
 slots	starter	lisp_native_read_slot	1	0.043
 slots	starter	lisp_reader_scalar_width	1	0.043
@@ -600,7 +600,7 @@ slots	starter	push	1	0.043
 slots	starter	lisp_utf8_encode	1	0.043
 slots	starter	lisp_release_binding_names	1	0.043
 slots	starter	sprite	1	0.043
-slots	starter	cons32_scalar_fill	1	0.043
+slots	starter	aevum_scalar_fill	1	0.043
 slots	starter	skip_space	1	0.043
 slots	starter	lisp_scalar_valid	1	0.043
 slots	starter	sprite_valid	1	0.043
@@ -685,7 +685,7 @@ slots	evolved	store_next	7	0.237
 slots	evolved	scanner	7	0.237
 slots	evolved	apply_function	7	0.237
 slots	evolved	alloc_frame	6	0.203
-slots	evolved	cons32_vformat	6	0.203
+slots	evolved	aevum_vformat	6	0.203
 slots	evolved	strlen	6	0.203
 slots	evolved	lisp_native_read_slot	6	0.203
 slots	evolved	__cc_zero4	6	0.203
@@ -701,7 +701,7 @@ slots	evolved	lisp_reserve	5	0.169
 slots	evolved	lisp_device_frame_drop	4	0.136
 slots	evolved	find_builtin	4	0.136
 slots	evolved	find_root	4	0.136
-slots	evolved	cons32_buddy_free	4	0.136
+slots	evolved	aevum_buddy_free	4	0.136
 slots	evolved	find_slot	4	0.136
 slots	evolved	header_layout	4	0.136
 slots	evolved	lisp_push_apply	4	0.136
@@ -710,7 +710,7 @@ slots	evolved	lisp_integer_op	4	0.136
 slots	evolved	lisp_return_values	4	0.136
 slots	evolved	read_global	4	0.136
 slots	evolved	lisp_native_read_lexical	4	0.136
-slots	evolved	cons32_scalar_copy	4	0.136
+slots	evolved	aevum_scalar_copy	4	0.136
 slots	evolved	buddy_roots	3	0.102
 slots	evolved	calculate	3	0.102
 slots	evolved	lisp_header_reserve	3	0.102
@@ -768,7 +768,7 @@ slots	evolved	print_number	1	0.034
 slots	evolved	name_string	1	0.034
 slots	evolved	lisp_list_op	1	0.034
 slots	evolved	word_aligned	1	0.034
-slots	evolved	cons32_buddy_alloc	1	0.034
+slots	evolved	aevum_buddy_alloc	1	0.034
 slots	evolved	lisp_two_values	1	0.034
 slots	evolved	lisp_assign	1	0.034
 slots	evolved	comparison	1	0.034
@@ -835,7 +835,7 @@ slots	training	lisp_integer_op	28	0.266
 slots	training	magnitude_product	28	0.266
 slots	training	alloc_frame	24	0.228
 slots	training	find_builtin	23	0.218
-slots	training	cons32_buddy_free	23	0.218
+slots	training	aevum_buddy_free	23	0.218
 slots	training	walk_merge	23	0.218
 slots	training	lisp_reserve	21	0.199
 slots	training	lisp_wake_waiters	21	0.199
@@ -867,7 +867,7 @@ slots	training	free	12	0.114
 slots	training	apply_primitive	11	0.104
 slots	training	lisp_device_service	11	0.104
 slots	training	connect_rooms	10	0.095
-slots	training	cons32_buddy_alloc	10	0.095
+slots	training	aevum_buddy_alloc	10	0.095
 slots	training	lisp_gc_poll	10	0.095
 slots	training	lisp_release_binding_names	10	0.095
 slots	training	lisp_lookup	10	0.095
@@ -899,7 +899,7 @@ slots	training	terrain	3	0.028
 slots	training	link_ok	3	0.028
 slots	training	memset	3	0.028
 slots	training	lisp_native_write_lexical	3	0.028
-slots	training	cons32_scalar_fill	2	0.019
+slots	training	aevum_scalar_fill	2	0.019
 slots	training	free_block	2	0.019
 slots	training	links	2	0.019
 slots	training	lisp_object_words	2	0.019
@@ -970,7 +970,7 @@ blocks	starter	emit	14	0.6
 blocks	starter	lisp_pair	13	0.557
 blocks	starter	lisp_take	13	0.557
 blocks	starter	lisp_gc_pending	13	0.557
-blocks	starter	cons32_vformat	13	0.557
+blocks	starter	aevum_vformat	13	0.557
 blocks	starter	lisp_frame_begin	12	0.514
 blocks	starter	gfx_scene_wait	12	0.514
 blocks	starter	lisp_dispatch_frame	11	0.471
@@ -1023,7 +1023,7 @@ blocks	starter	gfx_scene_guard	3	0.128
 blocks	starter	gfx_input_pointer	3	0.128
 blocks	starter	print_conversion	3	0.128
 blocks	starter	factory_generate	3	0.128
-blocks	starter	cons32_scalar_copy	2	0.086
+blocks	starter	aevum_scalar_copy	2	0.086
 blocks	starter	lisp_number	2	0.086
 blocks	starter	lisp_lookup	2	0.086
 blocks	starter	glyph_session	2	0.086
@@ -1050,7 +1050,7 @@ blocks	starter	rm_scene_draw	1	0.043
 blocks	starter	find_root	1	0.043
 blocks	starter	walk_merge	1	0.043
 blocks	starter	sprite	1	0.043
-blocks	starter	cons32_scalar_fill	1	0.043
+blocks	starter	aevum_scalar_fill	1	0.043
 blocks	starter	header_layout	1	0.043
 blocks	starter	__cc_copy4	1	0.043
 blocks	starter	print_string	1	0.043
@@ -1136,14 +1136,14 @@ blocks	evolved	magnitude_product	8	0.273
 blocks	evolved	lisp_return_values	8	0.273
 blocks	evolved	__cc_zero4	8	0.273
 blocks	evolved	gfx_copy_bytes	8	0.273
-blocks	evolved	cons32_vformat	8	0.273
+blocks	evolved	aevum_vformat	8	0.273
 blocks	evolved	lisp_gc_allocated	7	0.239
 blocks	evolved	apply_function	7	0.239
 blocks	evolved	lisp_gray_add	7	0.239
 blocks	evolved	gfx_irq_save	7	0.239
 blocks	evolved	find_root	7	0.239
 blocks	evolved	print_string	7	0.239
-blocks	evolved	cons32_buddy_free	6	0.205
+blocks	evolved	aevum_buddy_free	6	0.205
 blocks	evolved	header_layout	6	0.205
 blocks	evolved	buddy_slot_of	6	0.205
 blocks	evolved	name_matches	6	0.205
@@ -1208,7 +1208,7 @@ blocks	evolved	lisp_reader_scalar_width	1	0.034
 blocks	evolved	lisp_gc_poll	1	0.034
 blocks	evolved	gfx_scene_sprite	1	0.034
 blocks	evolved	gfx_input_pointer	1	0.034
-blocks	evolved	cons32_scalar_fill	1	0.034
+blocks	evolved	aevum_scalar_fill	1	0.034
 blocks	evolved	lisp_root_push	1	0.034
 blocks	evolved	lisp_module_enter	1	0.034
 blocks	evolved	begin_body	1	0.034
@@ -1223,7 +1223,7 @@ blocks	evolved	gfx_glyph_cells	1	0.034
 blocks	evolved	read_form	1	0.034
 blocks	evolved	copy_in	1	0.034
 blocks	evolved	gfx_irq_restore	1	0.034
-blocks	evolved	cons32_scalar_copy	1	0.034
+blocks	evolved	aevum_scalar_copy	1	0.034
 blocks	evolved	lisp_native_implicit_key	1	0.034
 blocks	evolved	memset	1	0.034
 blocks	evolved	lisp_arithmetic	1	0.034
@@ -1291,7 +1291,7 @@ blocks	training	lisp_apply_builtin	35	0.332
 blocks	training	lisp_native_read_slot	33	0.313
 blocks	training	find_builtin	29	0.275
 blocks	training	lisp_reserve	29	0.275
-blocks	training	cons32_buddy_free	27	0.256
+blocks	training	aevum_buddy_free	27	0.256
 blocks	training	lisp_integer_op	24	0.228
 blocks	training	lisp_number	23	0.218
 blocks	training	lisp_native_read_lexical	23	0.218
@@ -1339,7 +1339,7 @@ blocks	training	comparison	8	0.076
 blocks	training	shift	8	0.076
 blocks	training	lisp_gc_poll	7	0.066
 blocks	training	live_order	7	0.066
-blocks	training	cons32_buddy_alloc	7	0.066
+blocks	training	aevum_buddy_alloc	7	0.066
 blocks	training	connect_rooms	7	0.066
 blocks	training	strchr	7	0.066
 blocks	training	lisp_module_reap	6	0.057
@@ -1375,7 +1375,7 @@ blocks	training	malloc	1	0.009
 blocks	training	push	1	0.009
 blocks	training	rm_map	1	0.009
 blocks	training	factory_generate	1	0.009
-blocks	training	cons32_scalar_fill	1	0.009
+blocks	training	aevum_scalar_fill	1	0.009
 blocks	training	lisp_two_values	1	0.009
 blocks	training	lexical_cell	1	0.009
 blocks	training	draw	1	0.009
@@ -1438,7 +1438,7 @@ stack	starter	lisp_primitive_slots	8	0.351
 stack	starter	lisp_gc_allocated	8	0.351
 stack	starter	lisp_bitmap_set	7	0.307
 stack	starter	lisp_run_ready	7	0.307
-stack	starter	cons32_vformat	7	0.307
+stack	starter	aevum_vformat	7	0.307
 stack	starter	lisp_return_values	6	0.263
 stack	starter	transfer_call	6	0.263
 stack	starter	lisp_apply_builtin	6	0.263
@@ -1458,8 +1458,8 @@ stack	starter	lisp_reader_delimiter	4	0.175
 stack	starter	gfx_scene_sprite	4	0.175
 stack	starter	glyph_session	4	0.175
 stack	starter	line	4	0.175
-stack	starter	cons32_buddy_free	3	0.132
-stack	starter	cons32_scalar_copy	3	0.132
+stack	starter	aevum_buddy_free	3	0.132
+stack	starter	aevum_scalar_copy	3	0.132
 stack	starter	gfx_irq_save	3	0.132
 stack	starter	name_string	3	0.132
 stack	starter	sequence_ref	3	0.132
@@ -1606,7 +1606,7 @@ stack	evolved	magnitude_product	5	0.172
 stack	evolved	lisp_apply_builtin	5	0.172
 stack	evolved	__cc_copy4	5	0.172
 stack	evolved	print_conversion	5	0.172
-stack	evolved	cons32_vformat	5	0.172
+stack	evolved	aevum_vformat	5	0.172
 stack	evolved	lisp_reserve	5	0.172
 stack	evolved	gfx_irq_restore	5	0.172
 stack	evolved	find_root	4	0.138
@@ -1617,7 +1617,7 @@ stack	evolved	lisp_reader_token	4	0.138
 stack	evolved	find_slot	4	0.138
 stack	evolved	apply_function	4	0.138
 stack	evolved	gfx_irq_save	4	0.138
-stack	evolved	cons32_buddy_free	4	0.138
+stack	evolved	aevum_buddy_free	4	0.138
 stack	evolved	shift	4	0.138
 stack	evolved	space	4	0.138
 stack	evolved	slide	4	0.138
@@ -1628,7 +1628,7 @@ stack	evolved	buddy_entry	3	0.103
 stack	evolved	lisp_utf8_string	3	0.103
 stack	evolved	header_layout	3	0.103
 stack	evolved	copy_in	3	0.103
-stack	evolved	cons32_scalar_copy	3	0.103
+stack	evolved	aevum_scalar_copy	3	0.103
 stack	evolved	lisp_named	3	0.103
 stack	evolved	alloc_frame	2	0.069
 stack	evolved	bitwise	2	0.069
@@ -1742,7 +1742,7 @@ stack	training	lisp_native_read_lexical	29	0.281
 stack	training	free_white_pairs	29	0.281
 stack	training	magnitude_product	27	0.262
 stack	training	find_builtin	25	0.243
-stack	training	cons32_buddy_free	25	0.243
+stack	training	aevum_buddy_free	25	0.243
 stack	training	lisp_wake_waiters	25	0.243
 stack	training	walk_merge	25	0.243
 stack	training	lisp_reserve	25	0.243
@@ -1783,7 +1783,7 @@ stack	training	lisp_gc_root_step	9	0.087
 stack	training	lisp_push_apply	9	0.087
 stack	training	lisp_release_binding_names	9	0.087
 stack	training	lisp_gc_poll	8	0.078
-stack	training	cons32_buddy_alloc	8	0.078
+stack	training	aevum_buddy_alloc	8	0.078
 stack	training	read_global	8	0.078
 stack	training	lisp_native_descriptor	7	0.068
 stack	training	lisp_native_return	7	0.068
@@ -1888,7 +1888,7 @@ pair-control	starter	lisp_native_enter_slots	7	0.277
 pair-control	starter	take_scalar	6	0.237
 pair-control	starter	lisp_call_step	6	0.237
 pair-control	starter	lisp_reserve	6	0.237
-pair-control	starter	cons32_vformat	6	0.237
+pair-control	starter	aevum_vformat	6	0.237
 pair-control	starter	lisp_gc_trace_start	5	0.198
 pair-control	starter	gfx_irq_save	5	0.198
 pair-control	starter	print_conversion	5	0.198
@@ -1919,12 +1919,12 @@ pair-control	starter	store_next	3	0.119
 pair-control	starter	lisp_return_values	3	0.119
 pair-control	starter	find_root	3	0.119
 pair-control	starter	gfx_scene_sprite	3	0.119
-pair-control	starter	cons32_scalar_copy	3	0.119
+pair-control	starter	aevum_scalar_copy	3	0.119
 pair-control	starter	header_layout	3	0.119
 pair-control	starter	buddy_slot_of	3	0.119
 pair-control	starter	sequence_ref	3	0.119
 pair-control	starter	dynamic_slot	3	0.119
-pair-control	starter	cons32_buddy_free	3	0.119
+pair-control	starter	aevum_buddy_free	3	0.119
 pair-control	starter	lisp_native_read_slot	3	0.119
 pair-control	starter	intern	3	0.119
 pair-control	starter	lisp_run_ready	3	0.119
@@ -2058,7 +2058,7 @@ pair-control	evolved	lisp_push_apply	9	0.258
 pair-control	evolved	call_named	9	0.258
 pair-control	evolved	lisp_integer_op	9	0.258
 pair-control	evolved	lisp_native_read_slot	9	0.258
-pair-control	evolved	cons32_buddy_free	9	0.258
+pair-control	evolved	aevum_buddy_free	9	0.258
 pair-control	evolved	lisp_reserve	8	0.229
 pair-control	evolved	lisp_native_next	8	0.229
 pair-control	evolved	magnitude_product	8	0.229
@@ -2083,7 +2083,7 @@ pair-control	evolved	sweep_step	6	0.172
 pair-control	evolved	walk_merge	5	0.143
 pair-control	evolved	lisp_apply_builtin	5	0.143
 pair-control	evolved	lisp_wake_waiters	5	0.143
-pair-control	evolved	cons32_vformat	5	0.143
+pair-control	evolved	aevum_vformat	5	0.143
 pair-control	evolved	buddy_roots	5	0.143
 pair-control	evolved	strlen	5	0.143
 pair-control	evolved	native_frame	4	0.115
@@ -2121,7 +2121,7 @@ pair-control	evolved	sprite_valid	2	0.057
 pair-control	evolved	buddy_merge	2	0.057
 pair-control	evolved	put_field	2	0.057
 pair-control	evolved	lisp_root_push	2	0.057
-pair-control	evolved	cons32_scalar_copy	2	0.057
+pair-control	evolved	aevum_scalar_copy	2	0.057
 pair-control	evolved	name_string	2	0.057
 pair-control	evolved	gfx_glyph_cells	2	0.057
 pair-control	evolved	buddy_entry	2	0.057
@@ -2216,7 +2216,7 @@ pair-control	training	find_root	43	0.292
 pair-control	training	lisp_reserve	43	0.292
 pair-control	training	calculate	42	0.286
 pair-control	training	call_named	40	0.272
-pair-control	training	cons32_buddy_free	40	0.272
+pair-control	training	aevum_buddy_free	40	0.272
 pair-control	training	lisp_arithmetic	39	0.265
 pair-control	training	prepare_argument_pair	39	0.265
 pair-control	training	number	37	0.252
@@ -2267,7 +2267,7 @@ pair-control	training	connect_rooms	8	0.054
 pair-control	training	lisp_device_pending	8	0.054
 pair-control	training	buddy_merge	8	0.054
 pair-control	training	push	7	0.048
-pair-control	training	cons32_buddy_alloc	7	0.048
+pair-control	training	aevum_buddy_alloc	7	0.048
 pair-control	training	destination	7	0.048
 pair-control	training	lisp_root_mark	7	0.048
 pair-control	training	lisp_native_interpreted_env	6	0.041
@@ -2373,7 +2373,7 @@ pair	starter	format_number	7	0.279
 pair	starter	find_builtin	6	0.239
 pair	starter	number	6	0.239
 pair	starter	lisp_gc_pending	6	0.239
-pair	starter	cons32_vformat	6	0.239
+pair	starter	aevum_vformat	6	0.239
 pair	starter	pop_frame	6	0.239
 pair	starter	alloc_frame	6	0.239
 pair	starter	sweep_step	6	0.239
@@ -2381,7 +2381,7 @@ pair	starter	lisp_gc_trace_start	5	0.199
 pair	starter	apply_primitive	5	0.199
 pair	starter	lisp_sequence_op	5	0.199
 pair	starter	put_field	5	0.199
-pair	starter	cons32_buddy_free	5	0.199
+pair	starter	aevum_buddy_free	5	0.199
 pair	starter	take_scalar	5	0.199
 pair	starter	lisp_integer_op	5	0.199
 pair	starter	lisp_native_enter_slots	4	0.159
@@ -2404,7 +2404,7 @@ pair	starter	lisp_native_read_lexical	3	0.119
 pair	starter	__cc_zero4	3	0.119
 pair	starter	lisp_number	3	0.119
 pair	starter	prepare_argument_pair	3	0.119
-pair	starter	cons32_scalar_copy	3	0.119
+pair	starter	aevum_scalar_copy	3	0.119
 pair	starter	lisp_arithmetic	3	0.119
 pair	starter	free	3	0.119
 pair	starter	factory_generate	3	0.119
@@ -2534,7 +2534,7 @@ pair	evolved	comparison	9	0.259
 pair	evolved	lisp_apply_builtin	9	0.259
 pair	evolved	lisp_gray_add	9	0.259
 pair	evolved	lisp_integer_op	9	0.259
-pair	evolved	cons32_buddy_free	9	0.259
+pair	evolved	aevum_buddy_free	9	0.259
 pair	evolved	lisp_device_frame_drop	9	0.259
 pair	evolved	call_named	8	0.231
 pair	evolved	free	8	0.231
@@ -2550,7 +2550,7 @@ pair	evolved	lisp_number	7	0.202
 pair	evolved	number	7	0.202
 pair	evolved	apply_primitive	7	0.202
 pair	evolved	buddy_fits	7	0.202
-pair	evolved	cons32_vformat	7	0.202
+pair	evolved	aevum_vformat	7	0.202
 pair	evolved	lisp_call_step	7	0.202
 pair	evolved	free_white_pairs	7	0.202
 pair	evolved	magnitude_product	6	0.173
@@ -2615,7 +2615,7 @@ pair	evolved	link_ok	1	0.029
 pair	evolved	strcmp	1	0.029
 pair	evolved	unlink_block	1	0.029
 pair	evolved	start	1	0.029
-pair	evolved	cons32_scalar_fill	1	0.029
+pair	evolved	aevum_scalar_fill	1	0.029
 pair	evolved	decision_result	1	0.029
 pair	evolved	lisp_native_return	1	0.029
 pair	evolved	sprite_valid	1	0.029
@@ -2625,7 +2625,7 @@ pair	evolved	links_ok	1	0.029
 pair	evolved	sequence_ref	1	0.029
 pair	evolved	slide	1	0.029
 pair	evolved	lisp_module_enter	1	0.029
-pair	evolved	cons32_buddy_alloc	1	0.029
+pair	evolved	aevum_buddy_alloc	1	0.029
 pair	evolved	list_body	1	0.029
 pair	evolved	buddy_slot_of	1	0.029
 pair	evolved	copy_in	1	0.029
@@ -2639,7 +2639,7 @@ pair	evolved	gfx_scene_guard	1	0.029
 pair	evolved	dynamic_slot	1	0.029
 pair	evolved	push	1	0.029
 pair	evolved	lisp_wait_eval	1	0.029
-pair	evolved	cons32_scalar_copy	1	0.029
+pair	evolved	aevum_scalar_copy	1	0.029
 pair	evolved	write_global	1	0.029
 pair	evolved	skip_space	1	0.029
 pair	training	(outside ROBOMAZE ELF)	2068	14.237
@@ -2695,7 +2695,7 @@ pair	training	number	52	0.358
 pair	training	find_slot	49	0.337
 pair	training	free_white_pairs	49	0.337
 pair	training	lisp_native_next	47	0.324
-pair	training	cons32_buddy_free	45	0.31
+pair	training	aevum_buddy_free	45	0.31
 pair	training	find_root	44	0.303
 pair	training	lisp_sequence_op	43	0.296
 pair	training	apply_primitive	42	0.289
@@ -2767,9 +2767,9 @@ pair	training	compare_eq	4	0.028
 pair	training	shift	4	0.028
 pair	training	lisp_header_take	4	0.028
 pair	training	link_ok	4	0.028
-pair	training	cons32_buddy_alloc	3	0.021
+pair	training	aevum_buddy_alloc	3	0.021
 pair	training	memset	3	0.021
-pair	training	cons32_scalar_fill	3	0.021
+pair	training	aevum_scalar_fill	3	0.021
 pair	training	checked	2	0.014
 pair	training	lisp_header_free	2	0.014
 pair	training	write_global	2	0.014
@@ -2850,7 +2850,7 @@ guard-control	starter	strlen	7	0.278
 guard-control	starter	lisp_gc_trace_start	7	0.278
 guard-control	starter	decode	7	0.278
 guard-control	starter	gfx_hardware_idle	7	0.278
-guard-control	starter	cons32_vformat	6	0.238
+guard-control	starter	aevum_vformat	6	0.238
 guard-control	starter	name_matches	6	0.238
 guard-control	starter	scanner	6	0.238
 guard-control	starter	lisp_native_next	6	0.238
@@ -2869,7 +2869,7 @@ guard-control	starter	call_named	4	0.159
 guard-control	starter	lisp_native_read_slot	4	0.159
 guard-control	starter	pop_frame	4	0.159
 guard-control	starter	free	4	0.159
-guard-control	starter	cons32_scalar_copy	4	0.159
+guard-control	starter	aevum_scalar_copy	4	0.159
 guard-control	starter	lisp_reader_token	4	0.159
 guard-control	starter	store_next	4	0.159
 guard-control	starter	gfx_scene_sprite	4	0.159
@@ -2929,7 +2929,7 @@ guard-control	starter	lisp_root_mark	1	0.04
 guard-control	starter	__cc_zero4	1	0.04
 guard-control	starter	gfx_scene_submit	1	0.04
 guard-control	starter	lisp_header_take	1	0.04
-guard-control	starter	cons32_buddy_free	1	0.04
+guard-control	starter	aevum_buddy_free	1	0.04
 guard-control	starter	lisp_native_read_lexical	1	0.04
 guard-control	starter	link_ok	1	0.04
 guard-control	starter	compare	1	0.04
@@ -3009,7 +3009,7 @@ guard-control	evolved	find_builtin	13	0.375
 guard-control	evolved	lisp_native_call	12	0.346
 guard-control	evolved	comparison	12	0.346
 guard-control	evolved	lisp_native_next	12	0.346
-guard-control	evolved	cons32_vformat	12	0.346
+guard-control	evolved	aevum_vformat	12	0.346
 guard-control	evolved	lisp_pair	11	0.317
 guard-control	evolved	magnitude_product	11	0.317
 guard-control	evolved	decode	10	0.288
@@ -3038,7 +3038,7 @@ guard-control	evolved	alloc_frame	5	0.144
 guard-control	evolved	value_slot	5	0.144
 guard-control	evolved	lisp_number	5	0.144
 guard-control	evolved	walk_merge	5	0.144
-guard-control	evolved	cons32_buddy_free	5	0.144
+guard-control	evolved	aevum_buddy_free	5	0.144
 guard-control	evolved	find_root	4	0.115
 guard-control	evolved	compare	4	0.115
 guard-control	evolved	lisp_device_frame_drop	4	0.115
@@ -3060,7 +3060,7 @@ guard-control	evolved	buddy_merge	3	0.087
 guard-control	evolved	buddy_slot_of	3	0.087
 guard-control	evolved	print_conversion	3	0.087
 guard-control	evolved	put_field	3	0.087
-guard-control	evolved	cons32_buddy_alloc	3	0.087
+guard-control	evolved	aevum_buddy_alloc	3	0.087
 guard-control	evolved	buddy_roots	3	0.087
 guard-control	evolved	lisp_native_read_lexical	3	0.087
 guard-control	evolved	dynamic_slot	3	0.087
@@ -3084,7 +3084,7 @@ guard-control	evolved	lisp_module_enter	1	0.029
 guard-control	evolved	append	1	0.029
 guard-control	evolved	ensure_cell	1	0.029
 guard-control	evolved	slide	1	0.029
-guard-control	evolved	cons32_scalar_fill	1	0.029
+guard-control	evolved	aevum_scalar_fill	1	0.029
 guard-control	evolved	lisp_module_reap	1	0.029
 guard-control	evolved	lisp_utf8_string	1	0.029
 guard-control	evolved	sprite	1	0.029
@@ -3103,7 +3103,7 @@ guard-control	evolved	lisp_fixnum	1	0.029
 guard-control	evolved	eval_list	1	0.029
 guard-control	evolved	lisp_native_interpreted_env	1	0.029
 guard-control	evolved	gfx_scene_guard	1	0.029
-guard-control	evolved	cons32_scalar_copy	1	0.029
+guard-control	evolved	aevum_scalar_copy	1	0.029
 guard-control	evolved	lisp_native_implicit_key	1	0.029
 guard-control	evolved	lisp_gc_poll	1	0.029
 guard-control	evolved	gfx_scene_submit	1	0.029
@@ -3168,7 +3168,7 @@ guard-control	training	sweep_step	59	0.406
 guard-control	training	free_white_pairs	57	0.393
 guard-control	training	store_next	54	0.372
 guard-control	training	lisp_native_next	53	0.365
-guard-control	training	cons32_buddy_free	52	0.358
+guard-control	training	aevum_buddy_free	52	0.358
 guard-control	training	find_slot	52	0.358
 guard-control	training	lisp_integer_op	52	0.358
 guard-control	training	lisp_reserve	49	0.337
@@ -3233,7 +3233,7 @@ guard-control	training	strchr	6	0.041
 guard-control	training	lisp_list_length	6	0.041
 guard-control	training	root_order	6	0.041
 guard-control	training	push	5	0.034
-guard-control	training	cons32_buddy_alloc	5	0.034
+guard-control	training	aevum_buddy_alloc	5	0.034
 guard-control	training	destination	5	0.034
 guard-control	training	unlist	4	0.028
 guard-control	training	lisp_native_descriptor	4	0.028
@@ -3265,7 +3265,7 @@ guard-control	training	checked	1	0.007
 guard-control	training	write_global	1	0.007
 guard-control	training	method_body	1	0.007
 guard-control	training	lisp_native_make_closure	1	0.007
-guard-control	training	cons32_scalar_fill	1	0.007
+guard-control	training	aevum_scalar_fill	1	0.007
 guard-control	training	ensure_cell	1	0.007
 guard-control	training	free_block	1	0.007
 guard-control	training	shade_process	1	0.007
@@ -3329,7 +3329,7 @@ guard	starter	lisp_named	9	0.36
 guard	starter	lisp_gc_pending	9	0.36
 guard	starter	pop_frame	9	0.36
 guard	starter	lisp_return_values	9	0.36
-guard	starter	cons32_vformat	8	0.32
+guard	starter	aevum_vformat	8	0.32
 guard	starter	name_matches	8	0.32
 guard	starter	lisp_utf8_decode	7	0.28
 guard	starter	transfer_call	7	0.28
@@ -3363,13 +3363,13 @@ guard	starter	find_root	3	0.12
 guard	starter	store_next	3	0.12
 guard	starter	lisp_native_return	3	0.12
 guard	starter	gfx_scene_sprite	3	0.12
-guard	starter	cons32_scalar_copy	3	0.12
+guard	starter	aevum_scalar_copy	3	0.12
 guard	starter	lisp_reserve	3	0.12
 guard	starter	lisp_native_descriptor	3	0.12
 guard	starter	line	3	0.12
 guard	starter	lisp_integer_op	3	0.12
 guard	starter	lisp_native_enter_slots	3	0.12
-guard	starter	cons32_buddy_free	3	0.12
+guard	starter	aevum_buddy_free	3	0.12
 guard	starter	lisp_push_apply	3	0.12
 guard	starter	lisp_reader_token	3	0.12
 guard	starter	calculate	2	0.08
@@ -3401,7 +3401,7 @@ guard	starter	lisp_native_read_slot	1	0.04
 guard	starter	lisp_module_enter	1	0.04
 guard	starter	skip_space	1	0.04
 guard	starter	read_form	1	0.04
-guard	starter	cons32_buddy_alloc	1	0.04
+guard	starter	aevum_buddy_alloc	1	0.04
 guard	starter	memcpy	1	0.04
 guard	starter	alive	1	0.04
 guard	starter	lisp_header_take	1	0.04
@@ -3474,14 +3474,14 @@ guard	evolved	pop_frame	11	0.311
 guard	evolved	lisp_native_read_slot	11	0.311
 guard	evolved	gfx_scene_wait	11	0.311
 guard	evolved	comparison	11	0.311
-guard	evolved	cons32_buddy_free	10	0.283
+guard	evolved	aevum_buddy_free	10	0.283
 guard	evolved	decode	10	0.283
 guard	evolved	apply_function	10	0.283
 guard	evolved	lisp_integer_op	9	0.255
 guard	evolved	lisp_native_enter_slots	9	0.255
 guard	evolved	magnitude_product	9	0.255
 guard	evolved	alloc_frame	9	0.255
-guard	evolved	cons32_vformat	9	0.255
+guard	evolved	aevum_vformat	9	0.255
 guard	evolved	lisp_header_reserve	8	0.226
 guard	evolved	store_next	8	0.226
 guard	evolved	lisp_gray_add	8	0.226
@@ -3530,7 +3530,7 @@ guard	evolved	release_arena	2	0.057
 guard	evolved	compare	2	0.057
 guard	evolved	lisp_device_frame_drop	2	0.057
 guard	evolved	walk_merge	2	0.057
-guard	evolved	cons32_scalar_copy	2	0.057
+guard	evolved	aevum_scalar_copy	2	0.057
 guard	evolved	print_string	2	0.057
 guard	evolved	skip_space	2	0.057
 guard	evolved	copy_lexical_next	2	0.057
@@ -3637,7 +3637,7 @@ guard	training	call_named	42	0.289
 guard	training	buddy_fits	39	0.268
 guard	training	free_white_pairs	39	0.268
 guard	training	lisp_arithmetic	38	0.261
-guard	training	cons32_buddy_free	38	0.261
+guard	training	aevum_buddy_free	38	0.261
 guard	training	lisp_native_read_slot	38	0.261
 guard	training	free	38	0.261
 guard	training	number	37	0.255
@@ -3694,7 +3694,7 @@ guard	training	terrain	5	0.034
 guard	training	center	5	0.034
 guard	training	free_block	4	0.028
 guard	training	read_global	4	0.028
-guard	training	cons32_buddy_alloc	4	0.028
+guard	training	aevum_buddy_alloc	4	0.028
 guard	training	lisp_fixnum	4	0.028
 guard	training	bitwise	4	0.028
 guard	training	arithmetic	3	0.021
@@ -3702,7 +3702,7 @@ guard	training	links_ok	3	0.021
 guard	training	lisp_list_op	3	0.021
 guard	training	strcmp	3	0.021
 guard	training	glyph_row	2	0.014
-guard	training	cons32_scalar_fill	2	0.014
+guard	training	aevum_scalar_fill	2	0.014
 guard	training	malloc	2	0.014
 guard	training	large_slot	2	0.014
 guard	training	memset	2	0.014
@@ -3782,7 +3782,7 @@ vector-control	starter	transfer_call	8	0.338
 vector-control	starter	lisp_cons	7	0.296
 vector-control	starter	name_matches	7	0.296
 vector-control	starter	lisp_run_ready	7	0.296
-vector-control	starter	cons32_vformat	6	0.254
+vector-control	starter	aevum_vformat	6	0.254
 vector-control	starter	lisp_gray_add	6	0.254
 vector-control	starter	lisp_sequence_op	6	0.254
 vector-control	starter	lisp_reader_delimiter	6	0.254
@@ -3790,7 +3790,7 @@ vector-control	starter	lisp_named	5	0.211
 vector-control	starter	lisp_take	5	0.211
 vector-control	starter	format_number	5	0.211
 vector-control	starter	gfx_irq_save	5	0.211
-vector-control	starter	cons32_buddy_free	5	0.211
+vector-control	starter	aevum_buddy_free	5	0.211
 vector-control	starter	put_field	5	0.211
 vector-control	starter	gfx_glyph_cells	5	0.211
 vector-control	starter	buddy_fits	4	0.169
@@ -3845,7 +3845,7 @@ vector-control	starter	pop_frame	2	0.085
 vector-control	starter	lisp_integer_op	1	0.042
 vector-control	starter	lisp_reserve	1	0.042
 vector-control	starter	native_frame	1	0.042
-vector-control	starter	cons32_buddy_alloc	1	0.042
+vector-control	starter	aevum_buddy_alloc	1	0.042
 vector-control	starter	memset	1	0.042
 vector-control	starter	find_slot	1	0.042
 vector-control	starter	sprite_valid	1	0.042
@@ -3930,7 +3930,7 @@ vector-control	evolved	lisp_frame_begin	13	0.441
 vector-control	evolved	scene_current	12	0.407
 vector-control	evolved	lisp_gray_add	10	0.339
 vector-control	evolved	lisp_run_ready	10	0.339
-vector-control	evolved	cons32_vformat	10	0.339
+vector-control	evolved	aevum_vformat	10	0.339
 vector-control	evolved	name_matches	9	0.305
 vector-control	evolved	pop_frame	9	0.305
 vector-control	evolved	lisp_return_values	8	0.271
@@ -3953,7 +3953,7 @@ vector-control	evolved	buddy_fits	6	0.203
 vector-control	evolved	header_layout	6	0.203
 vector-control	evolved	call_named	6	0.203
 vector-control	evolved	sequence_ref	5	0.17
-vector-control	evolved	cons32_buddy_free	5	0.17
+vector-control	evolved	aevum_buddy_free	5	0.17
 vector-control	evolved	find_root	5	0.17
 vector-control	evolved	lisp_sequence_op	5	0.17
 vector-control	evolved	strlen	5	0.17
@@ -3985,7 +3985,7 @@ vector-control	evolved	__cc_copy4	3	0.102
 vector-control	evolved	gfx_scene_sprite	3	0.102
 vector-control	evolved	lisp_push_apply	3	0.102
 vector-control	evolved	copy_lexical_next	3	0.102
-vector-control	evolved	cons32_scalar_copy	3	0.102
+vector-control	evolved	aevum_scalar_copy	3	0.102
 vector-control	evolved	lisp_header_reserve	2	0.068
 vector-control	evolved	decide	2	0.068
 vector-control	evolved	buddy_entry	2	0.068
@@ -4035,7 +4035,7 @@ vector-control	evolved	rm_decision	1	0.034
 vector-control	evolved	start	1	0.034
 vector-control	evolved	lisp_alloc	1	0.034
 vector-control	evolved	line	1	0.034
-vector-control	evolved	cons32_scalar_fill	1	0.034
+vector-control	evolved	aevum_scalar_fill	1	0.034
 vector-control	evolved	unlink_block	1	0.034
 vector-control	training	(outside ROBOMAZE ELF)	1484	14.085
 vector-control	training	lisp_gc_shade	842	7.992
@@ -4090,7 +4090,7 @@ vector-control	training	call_named	41	0.389
 vector-control	training	lisp_gc_allocated	40	0.38
 vector-control	training	find_root	35	0.332
 vector-control	training	lisp_number	31	0.294
-vector-control	training	cons32_buddy_free	30	0.285
+vector-control	training	aevum_buddy_free	30	0.285
 vector-control	training	free_white_pairs	29	0.275
 vector-control	training	lisp_integer_op	27	0.256
 vector-control	training	lisp_native_read_lexical	27	0.256
@@ -4144,7 +4144,7 @@ vector-control	training	push	8	0.076
 vector-control	training	lisp_gc_root_step	7	0.066
 vector-control	training	lisp_device_service	7	0.066
 vector-control	training	lisp_native_descriptor	7	0.066
-vector-control	training	cons32_buddy_alloc	6	0.057
+vector-control	training	aevum_buddy_alloc	6	0.057
 vector-control	training	destination	6	0.057
 vector-control	training	lisp_header_take	5	0.047
 vector-control	training	unlink_block	5	0.047
@@ -4163,7 +4163,7 @@ vector-control	training	dynamic_slot	3	0.028
 vector-control	training	lisp_header_free	3	0.028
 vector-control	training	free_block	3	0.028
 vector-control	training	memset	3	0.028
-vector-control	training	cons32_scalar_fill	2	0.019
+vector-control	training	aevum_scalar_fill	2	0.019
 vector-control	training	lisp_list_length	2	0.019
 vector-control	training	draw	2	0.019
 vector-control	training	large_slot	2	0.019
@@ -4227,7 +4227,7 @@ vector	starter	gfx_hardware_idle	11	0.497
 vector	starter	lisp_frame_begin	11	0.497
 vector	starter	decode	9	0.406
 vector	starter	lisp_native_write_slot	9	0.406
-vector	starter	cons32_vformat	8	0.361
+vector	starter	aevum_vformat	8	0.361
 vector	starter	lisp_run_ready	7	0.316
 vector	starter	lisp_bitmap_set	7	0.316
 vector	starter	gfx_irq_save	7	0.316
@@ -4280,7 +4280,7 @@ vector	starter	lisp_list_length	2	0.09
 vector	starter	lisp_device_pending	2	0.09
 vector	starter	gfx_guard	2	0.09
 vector	starter	scene_upload	2	0.09
-vector	starter	cons32_buddy_alloc	1	0.045
+vector	starter	aevum_buddy_alloc	1	0.045
 vector	starter	lisp_enqueue	1	0.045
 vector	starter	classify	1	0.045
 vector	starter	rm_binding	1	0.045
@@ -4298,7 +4298,7 @@ vector	starter	header_layout	1	0.045
 vector	starter	live_order	1	0.045
 vector	starter	prepare_argument_pair	1	0.045
 vector	starter	buddy_roots	1	0.045
-vector	starter	cons32_buddy_free	1	0.045
+vector	starter	aevum_buddy_free	1	0.045
 vector	starter	lisp_gray_add	1	0.045
 vector	starter	call_named	1	0.045
 vector	starter	buddy_merge	1	0.045
@@ -4316,7 +4316,7 @@ vector	starter	lisp_gc_allocated	1	0.045
 vector	starter	lisp_root_push	1	0.045
 vector	starter	lisp_native_descriptor	1	0.045
 vector	starter	find_root	1	0.045
-vector	starter	cons32_scalar_copy	1	0.045
+vector	starter	aevum_scalar_copy	1	0.045
 vector	starter	free_block	1	0.045
 vector	starter	lisp_reader_delimiter	1	0.045
 vector	starter	lisp_utf8_string	1	0.045
@@ -4385,7 +4385,7 @@ vector	evolved	strlen	9	0.331
 vector	evolved	lisp_integer_op	9	0.331
 vector	evolved	lisp_native_read_slot	8	0.294
 vector	evolved	gfx_copy_bytes	8	0.294
-vector	evolved	cons32_vformat	8	0.294
+vector	evolved	aevum_vformat	8	0.294
 vector	evolved	buddy_fits	7	0.258
 vector	evolved	pop_frame	7	0.258
 vector	evolved	put_field	7	0.258
@@ -4402,7 +4402,7 @@ vector	evolved	lisp_bitmap_set	5	0.184
 vector	evolved	intern	5	0.184
 vector	evolved	lisp_number	5	0.184
 vector	evolved	__cc_zero4	5	0.184
-vector	evolved	cons32_buddy_free	5	0.184
+vector	evolved	aevum_buddy_free	5	0.184
 vector	evolved	lisp_enqueue	4	0.147
 vector	evolved	gfx_irq_save	4	0.147
 vector	evolved	decide	4	0.147
@@ -4425,7 +4425,7 @@ vector	evolved	unlink_block	2	0.074
 vector	evolved	gfx_scene_guard	2	0.074
 vector	evolved	line	2	0.074
 vector	evolved	memset	2	0.074
-vector	evolved	cons32_buddy_alloc	2	0.074
+vector	evolved	aevum_buddy_alloc	2	0.074
 vector	evolved	print_string	2	0.074
 vector	evolved	gfx_glyph_cells	2	0.074
 vector	evolved	buddy_merge	2	0.074
@@ -4446,7 +4446,7 @@ vector	evolved	format_number	2	0.074
 vector	evolved	walk_merge	2	0.074
 vector	evolved	slide	2	0.074
 vector	evolved	lisp_release_binding_names	2	0.074
-vector	evolved	cons32_scalar_copy	2	0.074
+vector	evolved	aevum_scalar_copy	2	0.074
 vector	evolved	alloc_frame	2	0.074
 vector	evolved	lisp_push_native	1	0.037
 vector	evolved	unlist	1	0.037
@@ -4550,7 +4550,7 @@ vector	training	lisp_wait_eval	19	0.217
 vector	training	apply_function	18	0.205
 vector	training	lisp_reserve	18	0.205
 vector	training	lisp_number	18	0.205
-vector	training	cons32_buddy_free	17	0.194
+vector	training	aevum_buddy_free	17	0.194
 vector	training	place_interior	16	0.183
 vector	training	free_white_pairs	16	0.183
 vector	training	free	16	0.183
@@ -4588,7 +4588,7 @@ vector	training	unlink_block	7	0.08
 vector	training	lisp_device_service	7	0.08
 vector	training	lisp_device_pending	7	0.08
 vector	training	live_order	7	0.08
-vector	training	cons32_buddy_alloc	6	0.068
+vector	training	aevum_buddy_alloc	6	0.068
 vector	training	lisp_header_reserve	6	0.068
 vector	training	lisp_gc_root_step	6	0.068
 vector	training	sequence_ref	6	0.068
@@ -4611,7 +4611,7 @@ vector	training	bitwise	3	0.034
 vector	training	free_block	3	0.034
 vector	training	lisp_module_enter	3	0.034
 vector	training	lisp_fixnum	3	0.034
-vector	training	cons32_scalar_fill	2	0.023
+vector	training	aevum_scalar_fill	2	0.023
 vector	training	lisp_native_make_closure	2	0.023
 vector	training	link_ok	2	0.023
 vector	training	primary_value	2	0.023
@@ -4681,7 +4681,7 @@ vector-stack	starter	step	11	0.498
 vector-stack	starter	scanner	10	0.453
 vector-stack	starter	lisp_primitive_slots	10	0.453
 vector-stack	starter	root_pages	9	0.407
-vector-stack	starter	cons32_vformat	9	0.407
+vector-stack	starter	aevum_vformat	9	0.407
 vector-stack	starter	emit	9	0.407
 vector-stack	starter	lisp_native_enter_slots	9	0.407
 vector-stack	starter	lisp_gc_pending	9	0.407
@@ -4701,7 +4701,7 @@ vector-stack	starter	name_matches	5	0.226
 vector-stack	starter	lisp_native_read_lexical	4	0.181
 vector-stack	starter	put_field	4	0.181
 vector-stack	starter	print_conversion	4	0.181
-vector-stack	starter	cons32_scalar_copy	4	0.181
+vector-stack	starter	aevum_scalar_copy	4	0.181
 vector-stack	starter	lisp_native_next	4	0.181
 vector-stack	starter	intern	4	0.181
 vector-stack	starter	gfx_scene_sprite	4	0.181
@@ -4755,11 +4755,11 @@ vector-stack	starter	find_builtin	1	0.045
 vector-stack	starter	lisp_list_scan_step	1	0.045
 vector-stack	starter	lisp_device_service	1	0.045
 vector-stack	starter	lisp_list_length	1	0.045
-vector-stack	starter	cons32_buddy_alloc	1	0.045
+vector-stack	starter	aevum_buddy_alloc	1	0.045
 vector-stack	starter	alive	1	0.045
 vector-stack	starter	decide	1	0.045
 vector-stack	starter	syntax_of	1	0.045
-vector-stack	starter	cons32_buddy_free	1	0.045
+vector-stack	starter	aevum_buddy_free	1	0.045
 vector-stack	starter	lisp_apply_builtin	1	0.045
 vector-stack	starter	skip_space	1	0.045
 vector-stack	starter	malloc	1	0.045
@@ -4827,7 +4827,7 @@ vector-stack	evolved	lisp_bitmap_set	13	0.48
 vector-stack	evolved	lisp_native_enter_slots	13	0.48
 vector-stack	evolved	gfx_hardware_idle	13	0.48
 vector-stack	evolved	transfer_call	12	0.443
-vector-stack	evolved	cons32_vformat	12	0.443
+vector-stack	evolved	aevum_vformat	12	0.443
 vector-stack	evolved	lisp_take	11	0.406
 vector-stack	evolved	decode	11	0.406
 vector-stack	evolved	lisp_dispatch_frame	10	0.369
@@ -4872,7 +4872,7 @@ vector-stack	evolved	free	3	0.111
 vector-stack	evolved	find_slot	3	0.111
 vector-stack	evolved	walk_merge	3	0.111
 vector-stack	evolved	lisp_device_service	3	0.111
-vector-stack	evolved	cons32_scalar_copy	3	0.111
+vector-stack	evolved	aevum_scalar_copy	3	0.111
 vector-stack	evolved	put_field	3	0.111
 vector-stack	evolved	copy_lexical_next	3	0.111
 vector-stack	evolved	compare	2	0.074
@@ -4912,7 +4912,7 @@ vector-stack	evolved	gfx_input_pointer	1	0.037
 vector-stack	evolved	lisp_root_mark	1	0.037
 vector-stack	evolved	push	1	0.037
 vector-stack	evolved	read_form	1	0.037
-vector-stack	evolved	cons32_buddy_free	1	0.037
+vector-stack	evolved	aevum_buddy_free	1	0.037
 vector-stack	evolved	__cc_zero4	1	0.037
 vector-stack	evolved	unlist	1	0.037
 vector-stack	evolved	ensure_cell	1	0.037
@@ -4998,7 +4998,7 @@ vector-stack	training	walk_merge	18	0.212
 vector-stack	training	find_builtin	17	0.2
 vector-stack	training	buddy_slot_of	17	0.2
 vector-stack	training	shade_frame	17	0.2
-vector-stack	training	cons32_buddy_free	17	0.2
+vector-stack	training	aevum_buddy_free	17	0.2
 vector-stack	training	lisp_reserve	16	0.188
 vector-stack	training	number	16	0.188
 vector-stack	training	lisp_root_mark	16	0.188
@@ -5022,7 +5022,7 @@ vector-stack	training	buddy_take_block	10	0.118
 vector-stack	training	lisp_push_apply	10	0.118
 vector-stack	training	shift	10	0.118
 vector-stack	training	lisp_named	9	0.106
-vector-stack	training	cons32_buddy_alloc	9	0.106
+vector-stack	training	aevum_buddy_alloc	9	0.106
 vector-stack	training	lisp_arithmetic	9	0.106
 vector-stack	training	lisp_header_reserve	9	0.106
 vector-stack	training	lisp_native_descriptor	9	0.106
@@ -5069,7 +5069,7 @@ vector-stack	training	gfx_glyph_cell	1	0.012
 vector-stack	training	read_form	1	0.012
 vector-stack	training	lisp_reader_token	1	0.012
 vector-stack	training	space	1	0.012
-vector-stack	training	cons32_scalar_fill	1	0.012
+vector-stack	training	aevum_scalar_fill	1	0.012
 vector-stack	training	lisp_method_resolve	1	0.012
 vector-stack	training	sequence_ref	1	0.012
 vector-stack	training	lisp_alloc	1	0.012
@@ -5128,7 +5128,7 @@ full-control	starter	emit	9	0.406
 full-control	starter	native_stack_room	8	0.361
 full-control	starter	step	7	0.316
 full-control	starter	lisp_gc_pending	7	0.316
-full-control	starter	cons32_vformat	7	0.316
+full-control	starter	aevum_vformat	7	0.316
 full-control	starter	prepare_argument_pair	7	0.316
 full-control	starter	lisp_frame_begin	7	0.316
 full-control	starter	lisp_take	6	0.271
@@ -5185,7 +5185,7 @@ full-control	starter	find_slot	2	0.09
 full-control	starter	lisp_gc_allocated	2	0.09
 full-control	starter	lisp_lookup	2	0.09
 full-control	starter	scene_upload	2	0.09
-full-control	starter	cons32_scalar_copy	1	0.045
+full-control	starter	aevum_scalar_copy	1	0.045
 full-control	starter	strcmp	1	0.045
 full-control	starter	buddy_roots	1	0.045
 full-control	starter	sprite	1	0.045
@@ -5203,7 +5203,7 @@ full-control	starter	lisp_native_return	1	0.045
 full-control	starter	value_slot	1	0.045
 full-control	starter	lisp_header_order	1	0.045
 full-control	starter	lisp_integer_op	1	0.045
-full-control	starter	cons32_buddy_free	1	0.045
+full-control	starter	aevum_buddy_free	1	0.045
 full-control	starter	skip_space	1	0.045
 full-control	starter	rm_scene_draw	1	0.045
 full-control	starter	word_aligned	1	0.045
@@ -5281,7 +5281,7 @@ full-control	evolved	scanner	7	0.264
 full-control	evolved	lisp_integer_op	6	0.226
 full-control	evolved	pop_frame	6	0.226
 full-control	evolved	call_named	6	0.226
-full-control	evolved	cons32_buddy_free	6	0.226
+full-control	evolved	aevum_buddy_free	6	0.226
 full-control	evolved	lisp_run_ready	6	0.226
 full-control	evolved	__cc_zero4	6	0.226
 full-control	evolved	strlen	6	0.226
@@ -5296,10 +5296,10 @@ full-control	evolved	find_slot	4	0.151
 full-control	evolved	print_conversion	4	0.151
 full-control	evolved	apply_primitive	4	0.151
 full-control	evolved	number	4	0.151
-full-control	evolved	cons32_scalar_copy	4	0.151
+full-control	evolved	aevum_scalar_copy	4	0.151
 full-control	evolved	apply_function	4	0.151
 full-control	evolved	lisp_return_values	4	0.151
-full-control	evolved	cons32_vformat	4	0.151
+full-control	evolved	aevum_vformat	4	0.151
 full-control	evolved	lisp_arithmetic	3	0.113
 full-control	evolved	gfx_irq_save	3	0.113
 full-control	evolved	put_field	3	0.113
@@ -5367,7 +5367,7 @@ full-control	evolved	integer	1	0.038
 full-control	evolved	slide	1	0.038
 full-control	evolved	lisp_method_resolve	1	0.038
 full-control	evolved	lisp_native_descriptor	1	0.038
-full-control	evolved	cons32_buddy_alloc	1	0.038
+full-control	evolved	aevum_buddy_alloc	1	0.038
 full-control	evolved	lisp_device_frame_drop	1	0.038
 full-control	evolved	root_order	1	0.038
 full-control	training	(outside ROBOMAZE ELF)	1212	14.204
@@ -5428,7 +5428,7 @@ full-control	training	buddy_roots	21	0.246
 full-control	training	lisp_number	21	0.246
 full-control	training	alloc_frame	21	0.246
 full-control	training	walk_merge	19	0.223
-full-control	training	cons32_buddy_free	18	0.211
+full-control	training	aevum_buddy_free	18	0.211
 full-control	training	lisp_gc_poll	18	0.211
 full-control	training	strlen	17	0.199
 full-control	training	number	17	0.199
@@ -5483,7 +5483,7 @@ full-control	training	lisp_module_reap	5	0.059
 full-control	training	lisp_header_reserve	4	0.047
 full-control	training	lisp_header_take	4	0.047
 full-control	training	lisp_fixnum	4	0.047
-full-control	training	cons32_buddy_alloc	4	0.047
+full-control	training	aevum_buddy_alloc	4	0.047
 full-control	training	lisp_sequence_op	4	0.047
 full-control	training	read_global	3	0.035
 full-control	training	memset	3	0.035
@@ -5513,7 +5513,7 @@ full-control	training	find_fit	1	0.012
 full-control	training	lisp_method_resolve	1	0.012
 full-control	training	lisp_module_enter	1	0.012
 full-control	training	nth	1	0.012
-full-control	training	cons32_scalar_fill	1	0.012
+full-control	training	aevum_scalar_fill	1	0.012
 full-control	training	write_global	1	0.012
 full-control	training	lisp_list_op	1	0.012
 full-control	training	lisp_assign	1	0.012
@@ -5571,7 +5571,7 @@ full	starter	intern	6	0.272
 full	starter	lisp_enqueue	6	0.272
 full	starter	find_root	6	0.272
 full	starter	gfx_scene_sprite	6	0.272
-full	starter	cons32_vformat	6	0.272
+full	starter	aevum_vformat	6	0.272
 full	starter	gfx_irq_save	5	0.226
 full	starter	print_conversion	5	0.226
 full	starter	take_scalar	5	0.226
@@ -5630,7 +5630,7 @@ full	starter	print_number	1	0.045
 full	starter	link_ok	1	0.045
 full	starter	root_order	1	0.045
 full	starter	gfx_word_pointer	1	0.045
-full	starter	cons32_scalar_copy	1	0.045
+full	starter	aevum_scalar_copy	1	0.045
 full	starter	lisp_native_interpreted_env	1	0.045
 full	starter	lisp_native_descriptor	1	0.045
 full	starter	lisp_wait_eval	1	0.045
@@ -5713,7 +5713,7 @@ full	evolved	prepare_argument_pair	10	0.377
 full	evolved	strlen	10	0.377
 full	evolved	store_next	9	0.34
 full	evolved	decode	9	0.34
-full	evolved	cons32_vformat	9	0.34
+full	evolved	aevum_vformat	9	0.34
 full	evolved	native_stack_room	8	0.302
 full	evolved	lisp_return_values	8	0.302
 full	evolved	lisp_native_read_slot	7	0.264
@@ -5777,7 +5777,7 @@ full	evolved	lisp_device_frame_drop	2	0.075
 full	evolved	decide	2	0.075
 full	evolved	release_arena	1	0.038
 full	evolved	shift	1	0.038
-full	evolved	cons32_buddy_alloc	1	0.038
+full	evolved	aevum_buddy_alloc	1	0.038
 full	evolved	gfx_signed_half	1	0.038
 full	evolved	factory_name	1	0.038
 full	evolved	lisp_header_order	1	0.038
@@ -5794,7 +5794,7 @@ full	evolved	memcpy	1	0.038
 full	evolved	gfx_word_buffer	1	0.038
 full	evolved	free	1	0.038
 full	evolved	__cc_copy4	1	0.038
-full	evolved	cons32_scalar_copy	1	0.038
+full	evolved	aevum_scalar_copy	1	0.038
 full	evolved	buddy_take_block	1	0.038
 full	evolved	rm_binding	1	0.038
 full	evolved	apply_primitive	1	0.038
@@ -5802,7 +5802,7 @@ full	evolved	lisp_native_return	1	0.038
 full	evolved	read_form	1	0.038
 full	evolved	begin_call	1	0.038
 full	evolved	unlink_block	1	0.038
-full	evolved	cons32_buddy_free	1	0.038
+full	evolved	aevum_buddy_free	1	0.038
 full	evolved	link_ok	1	0.038
 full	evolved	gfx_irq_restore	1	0.038
 full	evolved	lisp_header_reserve	1	0.038
@@ -5813,7 +5813,7 @@ full	evolved	comparison	1	0.038
 full	evolved	name_string	1	0.038
 full	evolved	gfx_scene_guard	1	0.038
 full	evolved	line	1	0.038
-full	evolved	cons32_scalar_fill	1	0.038
+full	evolved	aevum_scalar_fill	1	0.038
 full	evolved	live_order	1	0.038
 full	evolved	lisp_utf8_encode	1	0.038
 full	training	(outside ROBOMAZE ELF)	1173	13.911
@@ -5870,7 +5870,7 @@ full	training	lisp_number	28	0.332
 full	training	lisp_native_read_lexical	26	0.308
 full	training	walk_merge	24	0.285
 full	training	alloc_frame	23	0.273
-full	training	cons32_buddy_free	22	0.261
+full	training	aevum_buddy_free	22	0.261
 full	training	apply_function	21	0.249
 full	training	lisp_enqueue	20	0.237
 full	training	calculate	20	0.237
@@ -5896,7 +5896,7 @@ full	training	comparison	13	0.154
 full	training	buddy_slot_of	13	0.154
 full	training	free_white_pairs	13	0.154
 full	training	place_interior	12	0.142
-full	training	cons32_buddy_alloc	12	0.142
+full	training	aevum_buddy_alloc	12	0.142
 full	training	lisp_reserve	12	0.142
 full	training	lisp_wait_eval	12	0.142
 full	training	free	12	0.142
@@ -5933,7 +5933,7 @@ full	training	arithmetic	4	0.047
 full	training	lisp_sequence_op	4	0.047
 full	training	link_ok	4	0.047
 full	training	strcmp	4	0.047
-full	training	cons32_scalar_fill	3	0.036
+full	training	aevum_scalar_fill	3	0.036
 full	training	links	3	0.036
 full	training	read_global	3	0.036
 full	training	destination	3	0.036

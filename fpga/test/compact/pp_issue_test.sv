@@ -20,7 +20,7 @@ module pp_issue_test;
 	wire [3:0] req_mask, out_mask;
 	wire [95:0] req_offset;
 	wire [31:0] out_data;
-	cons32_pp pp (.table_index(),.table_data(32'd0),.vector_mode(1'b0),.texture_mode(1'b0),.*);
+	aevum_pp pp (.table_index(),.table_data(32'd0),.vector_mode(1'b0),.texture_mode(1'b0),.*);
 
 	function automatic logic [31:0] imm(input logic [5:0] op, input logic [2:0] rd, ra,
 		input logic [15:0] value);

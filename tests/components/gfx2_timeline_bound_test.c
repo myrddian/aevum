@@ -156,7 +156,7 @@ static void bound_on_machine(void)
     uint8_t *state = gfx2_machine_sized(GFX2_MIN_INPUT, GFX2_MIN_MAP, TRANSFER_OUTPUT,
                                         GFX2_MIN_VRAM);
     draw_set_put(&set, state);
-    uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_V2, GFX2_MIN_INPUT, GFX2_MIN_MAP,
+    uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_V2, GFX2_MIN_INPUT, GFX2_MIN_MAP,
                                           TRANSFER_OUTPUT, GFX2_MIN_VRAM);
     uint8_t *copy = malloc(bytes);
     assert(copy != NULL);
@@ -165,12 +165,12 @@ static void bound_on_machine(void)
     uint32_t total = 2 + 1024 * (1 + 64);
     assert(detail_all(state, SET_WORKING, 3, spans) == total);
     memset(other, 0x5a, 9 * SPAN_WORDS * 4);
-    uint32_t written = cons32_gfx_timeline_detail(state, SET_WORKING, 3, total - 2, other, 8);
+    uint32_t written = aevum_gfx_timeline_detail(state, SET_WORKING, 3, total - 2, other, 8);
     assert_window(total, total - 2, spans, written);
     memset(other, 0x5a, 9 * SPAN_WORDS * 4);
-    assert(cons32_gfx_timeline_detail(state, SET_WORKING, 3, total, other, 8) == total);
-    assert(cons32_gfx_timeline_detail(state, SET_WORKING, 3, 0xffffffff, other, 8) == total);
-    assert(cons32_gfx_timeline_detail(state, SET_WORKING, 3, 0, NULL, 0) == total);
+    assert(aevum_gfx_timeline_detail(state, SET_WORKING, 3, total, other, 8) == total);
+    assert(aevum_gfx_timeline_detail(state, SET_WORKING, 3, 0xffffffff, other, 8) == total);
+    assert(aevum_gfx_timeline_detail(state, SET_WORKING, 3, 0, NULL, 0) == total);
     assert(other[0] == 0x5a5a5a5a);
     assert(memcmp(state, copy, bytes) == 0);
     free(copy);

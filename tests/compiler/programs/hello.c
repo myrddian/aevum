@@ -5,14 +5,14 @@
  */
 
 // expect: 0x0
-// screen: Hello, CONS-32!
-// asm-not: cons32_affine_
-// asm-not: cons32_sprite_affine_box
-#include <cons32.h>
+// screen: Hello, AEVUM!
+// asm-not: aevum_affine_
+// asm-not: aevum_sprite_affine_box
+#include <aevum.h>
 
 int main(void)
 {
-    Print("Hello, CONS-32!");
+    Print("Hello, AEVUM!");
     return 0;
 }
 

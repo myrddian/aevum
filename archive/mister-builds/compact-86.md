@@ -6,7 +6,7 @@ A clean timing report alone did not establish the correct burst position.
 
 ## Cold start
 
-The [PHY](../../fpga/memory/compact/cons32_psx96.sv) clocks the 16 input registers
+The [PHY](../../fpga/memory/compact/aevum_psx96.sv) clocks the 16 input registers
 continuously at 96 MHz. Before handing the port to the RAM clear, it
 writes `963c 69c3` at row, bank and column zero on each chip and reads
 the pair back. The normal first assembly slot sees `963c` for a tick 4

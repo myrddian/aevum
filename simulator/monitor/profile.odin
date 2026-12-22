@@ -8,7 +8,7 @@ package monitor
 
 import "core:encoding/json"
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 start_profiles :: proc(system: ^machine.Machine, options: Options) -> bool {
 	if options.gfx_profile != "" && !machine.gfx_profile_start(system) {

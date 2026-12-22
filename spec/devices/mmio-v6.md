@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v6
+# ÆVUM peripherals v6
 
 Peripherals v6 extends [v5](mmio-v5.md) with the `RAM_SIZE` register of [bus memory v5](../bus/memory-v5.md) in the page at `F005D000`, which v5 leaves free: the v5 video registers, Copper and Blitter included, stay in `F005C000–F005C0FF`. Every other device keeps its v5 register and timing contract.
 

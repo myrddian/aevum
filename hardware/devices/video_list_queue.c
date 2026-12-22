@@ -49,7 +49,7 @@ uint64_t video_list_queue_start(uint8_t *state, VideoListOwner owner, uint32_t b
                                 uint32_t first)
 {
     if ((base & 3u) || (bytes & 3u) ||
-        !contains(CONS32_BLIT_SCRATCH_BASE, CONS32_BLIT_SCRATCH_BYTES, base, bytes) ||
+        !contains(AEVUM_BLIT_SCRATCH_BASE, AEVUM_BLIT_SCRATCH_BYTES, base, bytes) ||
         !descriptor_fits(base, bytes, first)) {
         return BUS_REFUSAL(VALUE);
     }
@@ -116,7 +116,7 @@ static bool queue_surface(const uint8_t *state, enum video_extension_word word,
     if (width == 0 || height == 0) {
         return true;
     }
-    uint32_t first = CONS32_BLIT_SCRATCH_BASE + operand.offset;
+    uint32_t first = AEVUM_BLIT_SCRATCH_BASE + operand.offset;
     uint32_t prefix = destination ? descriptor_bytes(bytes) : 0;
     /* The geometry check already bounded the whole operand inside scratch. */
     uint32_t footprint = (height - 1) * operand.stride + width;
@@ -165,7 +165,7 @@ bool video_list_queue_valid(const uint8_t *state)
                orphan == 0;
     }
     if ((base & 3u) || (bytes & 3u) ||
-        !contains(CONS32_BLIT_SCRATCH_BASE, CONS32_BLIT_SCRATCH_BYTES, base, bytes) ||
+        !contains(AEVUM_BLIT_SCRATCH_BASE, AEVUM_BLIT_SCRATCH_BYTES, base, bytes) ||
         !descriptor_fits(base, bytes, video_read(state, VIDEO_BLIT_QUEUE)) ||
         admitted > LIST_QUEUE_LIMIT || orphan > 1 || !video_blit_status_busy(state)) {
         return false;

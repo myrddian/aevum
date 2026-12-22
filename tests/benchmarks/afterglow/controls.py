@@ -106,7 +106,7 @@ def check(m):
 
 
 if __name__ == "__main__":
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/afterglow.img",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", "build/afterglow.img",
                  "--disk-volatile", *sys.argv[1:]) as machine:
         check(machine)
 

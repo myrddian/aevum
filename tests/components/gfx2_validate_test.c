@@ -43,36 +43,36 @@ static uint32_t list_cost(const uint32_t *list, uint32_t words)
 static void zero_commit(void)
 {
     uint8_t *state = gfx2_machine();
-    const uint8_t *pending = state + CONS32_V2_BANK_SETS_OFFSET;
+    const uint8_t *pending = state + AEVUM_V2_BANK_SETS_OFFSET;
     gfx2_put_list(state, 0, 0x01000002);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, 0x310) == 1);
     assert(gfx2_commit_state(state) == 1);
     assert(gfx2_le(pending) == 0x01000002);
 
     /* The pending set is frozen at the COMMIT: later working writes do not reach it. */
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == GFX2_COPY_EDGES);
-    assert(cons32_video_bus_profile(state, CONS32_BUS_WRITE, GFX2_LIST_BANK, 0xff000000, 15, 2,
-                                    CONS32_BUS_PROFILE_V5_1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(aevum_video_bus_profile(state, AEVUM_BUS_WRITE, GFX2_LIST_BANK, 0xff000000, 15, 2,
+                                    AEVUM_BUS_PROFILE_V5_1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
     gfx2_ticks(state, GFX2_COPY_EDGES - 1);
     assert(gfx2_commit_state(state) == 1);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == 1);
     assert(gfx2_reg(state, 0x314) == 0 && gfx2_reg(state, 0x318) == 0);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == 0);
     assert(gfx2_commit_state(state) == 2);
     assert(gfx2_reg(state, 0x314) == 0 && gfx2_reg(state, 0x318) == ZERO_COST + 1);
     assert(gfx2_le(pending) == 0x01000002);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 
     /* The zero list costs 64 + 1 + 4,096 and is PENDING exactly 5,120 edges after COMMIT. */
     gfx2_put_list(state, 0, 0);
     gfx2_put_list(state, 2, 0);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, GFX2_COPY_EDGES);
     assert(gfx2_commit_state(state) == 1);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_commit_state(state) == 2);
     assert(gfx2_reg(state, 0x310) == 2 && gfx2_reg(state, 0x314) == 0);
     assert(gfx2_reg(state, 0x318) == ZERO_COST);
@@ -83,39 +83,39 @@ static void zero_commit(void)
     assert(gfx2_commit(state) == RESULT(ENCODING, 1));
     assert(gfx2_commit_state(state) == 3 && gfx2_reg(state, 0x330) == 1);
     assert(gfx2_reg(state, 0x318) == ZERO_COST && gfx2_le(pending) == 0x01000001);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
 static void commit_busy(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
     gfx2_ticks(state, GFX2_COPY_EDGES - 1);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
     assert(gfx2_reg(state, 0x310) == 1);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
 
     /* A pending list occupies the producer slot until dispatch or release. */
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
-    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
+    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK, 1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
     assert(gfx2_reg(state, 0x310) == 1 && gfx2_commit_state(state) == 2);
     gfx2_free(state);
 }
 
 static uint64_t bank_read(uint8_t *state, uint32_t address, uint32_t waited)
 {
-    return cons32_video_bus(state, CONS32_BUS_READ, address, 0, 15, waited);
+    return aevum_video_bus(state, AEVUM_BUS_READ, address, 0, 15, waited);
 }
 
 static void window_wait(void)
 {
     uint8_t *state = gfx2_machine();
     gfx2_put_list(state, 1, 0x1234);
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
 
     /* First presented inside the window: two wait edges, for either working bank. */
     const uint32_t banks[] = {GFX2_LIST_BANK + 4, GFX2_DESCRIPTOR_BANK + 0x3ffc};
@@ -124,27 +124,27 @@ static void window_wait(void)
         assert(gfx2_le(gfx2_gfx_word(state, 18)) == 1);
         assert(bank_read(state, banks[i], 1) == 0);
         uint64_t reply = bank_read(state, banks[i], 2);
-        assert(reply == (CONS32_BUS_READY | (i == 0 ? 0x1234u : 0u)));
+        assert(reply == (AEVUM_BUS_READY | (i == 0 ? 0x1234u : 0u)));
         assert(gfx2_le(gfx2_gfx_word(state, 18)) == 0);
     }
     /* Other window memories keep one wait edge. */
     assert(bank_read(state, 0xf0252000, 0) == 0);
-    assert(bank_read(state, 0xf0252000, 1) == CONS32_BUS_READY);
+    assert(bank_read(state, 0xf0252000, 1) == AEVUM_BUS_READY);
 
     /* The decision holds when the window ends during the access. */
     gfx2_ticks(state, GFX2_COPY_EDGES - 1);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == 1);
     assert(bank_read(state, banks[0], 0) == 0);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_commit_state(state) == 2);
     assert(bank_read(state, banks[0], 1) == 0);
-    assert(cons32_video_bus_profile(state, CONS32_BUS_WRITE, banks[0], 7, 15, 2,
-                                    CONS32_BUS_PROFILE_V5_1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(aevum_video_bus_profile(state, AEVUM_BUS_WRITE, banks[0], 7, 15, 2,
+                                    AEVUM_BUS_PROFILE_V5_1) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
     assert(gfx2_le(gfx2_gfx_word(state, 18)) == 0);
 
     /* After the window one wait edge again. */
     assert(bank_read(state, banks[0], 0) == 0);
-    assert(bank_read(state, banks[0], 1) == (CONS32_BUS_READY | 0x1234));
+    assert(bank_read(state, banks[0], 1) == (AEVUM_BUS_READY | 0x1234));
     gfx2_free(state);
 }
 

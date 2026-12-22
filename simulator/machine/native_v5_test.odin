@@ -7,8 +7,8 @@
 package machine
 
 import "core:testing"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 @(private)
 install_pair_descriptor :: proc(b: ^Builder, at: u32, tuple: [3]u32) {

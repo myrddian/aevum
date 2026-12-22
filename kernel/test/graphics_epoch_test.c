@@ -28,13 +28,13 @@ static volatile uint32_t lender_checks, borrower_checks, woke_epoch, lend_epoch;
 
 static void mark_banks(void)
 {
-    CONS32_GFX2_SLOT(1)[0] = BANK_MARK;
-    CONS32_GFX2_LIST[1023] = BANK_MARK;
+    AEVUM_GFX2_SLOT(1)[0] = BANK_MARK;
+    AEVUM_GFX2_LIST[1023] = BANK_MARK;
 }
 
 static bool banks_zero(void)
 {
-    return CONS32_GFX2_SLOT(1)[0] == 0 && CONS32_GFX2_LIST[1023] == 0;
+    return AEVUM_GFX2_SLOT(1)[0] == 0 && AEVUM_GFX2_LIST[1023] == 0;
 }
 
 /* Each check that fails sets its bit in *checks. */
@@ -60,10 +60,10 @@ static void lender(void)
     check(&lender_checks, 8, SceneLease(lessee) == 0 && GraphicsEpoch() == lend_epoch);
     if (gfx_device_v2) {
         mark_banks();
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE; /* no frame starts */
+        *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE; /* no frame starts */
     }
     lender_ready = 1;
-    GraphicsWait(gfx_device_v2 ? *CONS32_GFX2_FRAME_PUBLISHED : 0);
+    GraphicsWait(gfx_device_v2 ? *AEVUM_GFX2_FRAME_PUBLISHED : 0);
     woke_epoch = GraphicsEpoch();
     check(&lender_checks, 4, SUBTYPE(lend_fx_event(EVENT_MS)) == LEND_LENT);
     check(&lender_checks, 5, GraphicsOwned() == 0);
@@ -83,7 +83,7 @@ static void borrower(void)
     check(&borrower_checks, 1, GraphicsAcquire() == 0 && GraphicsOwned() == 1);
     if (gfx_device_v2) {
         check(&borrower_checks, 2,
-              banks_zero() && *CONS32_GFX2_CONTROL == CONS32_GFX2_STOP); /* ONCE released */
+              banks_zero() && *AEVUM_GFX2_CONTROL == AEVUM_GFX2_STOP); /* ONCE released */
         mark_banks();
     }
     borrower_ready = 1;
@@ -162,7 +162,7 @@ static volatile int32_t frame_owner_ready;
 
 static void frame_owner(void)
 {
-    if (GraphicsAcquire() != 0 || !gfx2_fill_commit(CONS32_GFX2_ONCE)) {
+    if (GraphicsAcquire() != 0 || !gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         TaskExit(90);
     }
     WaitFrame();
@@ -182,17 +182,17 @@ bool test_graphics_owner_end_mid_frame(void)
     }
     frame_owner_ready = 0;
     lend_fx_console_display();
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     int32_t id = TaskSpawnFn(&frame_owner, "frameown", TASK_INTERACTIVE, 1);
     bool running = id > 0 && lend_fx_wait(&frame_owner_ready, EVENT_MS) && !gfx_device_quiet();
     bool killed = TaskKill(id) == 0 && TaskWait(id) == -1;
-    bool at_once = (*CONS32_GFX2_CONTROL & CONS32_GFX2_STOP) != 0 && *CONS32_MODE == 1 &&
-                   *CONS32_VIDEO_RASTER == 0 && *CONS32_GFX2_FRAME_PUBLISHED == published;
+    bool at_once = (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0 && *AEVUM_MODE == 1 &&
+                   *AEVUM_VIDEO_RASTER == 0 && *AEVUM_GFX2_FRAME_PUBLISHED == published;
     gfx_device_settle_on();
-    bool published_once = *CONS32_GFX2_FRAME_PUBLISHED == published + 1u;
+    bool published_once = *AEVUM_GFX2_FRAME_PUBLISHED == published + 1u;
     WaitFrame();
     WaitFrame();
-    bool stopped = gfx_device_quiet() && *CONS32_GFX2_FRAME_PUBLISHED == published + 1u;
+    bool stopped = gfx_device_quiet() && *AEVUM_GFX2_FRAME_PUBLISHED == published + 1u;
     int32_t next = TaskSpawnFn(&lend_fx_acquire_exit, "acquirer", TASK_INTERACTIVE, 1);
     bool claimed = next > 0 && TaskWait(next) == 0;
     gfx_device_zero_set();

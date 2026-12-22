@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v14: Graphics V2
+# ÆVUM peripherals v14: Graphics V2
 
 **Status:** Implemented. It specifies the device side of
 [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). On the only current hardware, the [compact V2 profile](mister-compact-v2.md) narrows it.
@@ -323,7 +323,7 @@ Interrupt source 9, FRAME_START, is set in step 6 of the tick that starts a fram
 Interrupt source 10, FRAME_PUBLISHED, is set in step 5 of the tick that publishes a frame
 (*ruling R11*). PENDING, ENABLE and ACK widen to 11 bits, so `IRQ_MASK` becomes `7FF`. Sources 0
 to 8 keep their rules. Source 7, BLIT, never rises in v14. Guest headers name the new bits
-`CONS32_IRQ_FRAME_START` (`0x200`) and `CONS32_IRQ_FRAME_PUBLISHED` (`0x400`).
+`AEVUM_IRQ_FRAME_START` (`0x200`) and `AEVUM_IRQ_FRAME_PUBLISHED` (`0x400`).
 
 - **Every publication raises source 10**: one with no flip bit set, one of a frame that was in
   flight when STOP or GRAPHICS_RELEASE was written, and one of a restart of the same list.
@@ -365,7 +365,7 @@ both profiles.
 | `0A4–0AC`, `0B4`, `0B8` | Buffered raster control, flip and flip counts | Retired. Publication replaces the flip |
 | `0C0–0EC`, `100–110` | Blitter and queue registers | Retired. Transfer commands replace them |
 
-**Composition.** `cons32_video_compose` stays the reference for the composed picture. Its steps are
+**Composition.** `aevum_video_compose` stays the reference for the composed picture. Its steps are
 those of v4, v10 and v11, with two changed sources:
 
 - the raster index of pixel `(x, y)` is the VRAM byte at `raster_front + W × y + x`, where W is

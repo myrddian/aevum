@@ -19,14 +19,14 @@ static void stack_push_pop_basic(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 100);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 10);
-    assert(bench_observe(&bench, CONS32_DS_LIMIT) == STACK_LIMIT);
-    assert(bench_observe(&bench, CONS32_DS_BASE) == STACK_BASE);
-    assert(bench_observe(&bench, CONS32_TOS) == 2);
-    assert(bench_observe(&bench, CONS32_NOS) == 0);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 10);
+    assert(bench_observe(&bench, AEVUM_DS_LIMIT) == STACK_LIMIT);
+    assert(bench_observe(&bench, AEVUM_DS_BASE) == STACK_BASE);
+    assert(bench_observe(&bench, AEVUM_TOS) == 2);
+    assert(bench_observe(&bench, AEVUM_NOS) == 0);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
     assert(bench.logged == 0);
     bench_free(&bench);
 }
@@ -54,20 +54,20 @@ static void deep_push_spills_and_refills(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 5000);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(bench_a(&bench, 5) == 5050);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
-    assert(bench_observe(&bench, CONS32_TOS) == 100);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_TOS) == 100);
 
     BusEvent events[40];
-    assert(bench_ready(&bench, CONS32_BUS_WRITE, events, 40) == 36);
+    assert(bench_ready(&bench, AEVUM_BUS_WRITE, events, 40) == 36);
     for (uint32_t i = 0; i < 36; i++) {
         assert(events[i].address == 0x3EFFFC - 4 * i);
         assert(events[i].data == 100 - i);
         assert(events[i].lanes == 0xF);
     }
-    assert(bench_ready(&bench, CONS32_BUS_READ, events, 40) == 36);
+    assert(bench_ready(&bench, AEVUM_BUS_READ, events, 40) == 36);
     for (uint32_t i = 0; i < 36; i++) {
         assert(events[i].address == 0x3EFF70 + 4 * i);
         assert((uint32_t)events[i].response == 65 + i);
@@ -80,21 +80,21 @@ static void deep_push_spills_and_refills(void)
 }
 
 typedef struct {
-    uint64_t signals[CONS32_IR_ADDRESS + 1];
-    uint32_t a[CONS32_A_WORDS], m[CONS32_M_WORDS];
+    uint64_t signals[AEVUM_IR_ADDRESS + 1];
+    uint32_t a[AEVUM_A_WORDS], m[AEVUM_M_WORDS];
 } Visible;
 
 static void capture(const Bench *bench, Visible *out)
 {
-    for (uint32_t s = 0; s <= CONS32_IR_ADDRESS; s++) {
-        bool moves = s == CONS32_MICRO_PC || s == CONS32_CLOCKS || s == CONS32_INSTRUCTION;
+    for (uint32_t s = 0; s <= AEVUM_IR_ADDRESS; s++) {
+        bool moves = s == AEVUM_MICRO_PC || s == AEVUM_CLOCKS || s == AEVUM_INSTRUCTION;
         out->signals[s] = moves ? 0 : bench_observe(bench, s);
     }
-    for (uint32_t i = 0; i < CONS32_A_WORDS; i++) {
-        out->a[i] = cons32_cpu_read_scratch(bench->cpu, CONS32_A, i);
+    for (uint32_t i = 0; i < AEVUM_A_WORDS; i++) {
+        out->a[i] = aevum_cpu_read_scratch(bench->cpu, AEVUM_A, i);
     }
-    for (uint32_t i = 0; i < CONS32_M_WORDS; i++) {
-        out->m[i] = cons32_cpu_read_scratch(bench->cpu, CONS32_M, i);
+    for (uint32_t i = 0; i < AEVUM_M_WORDS; i++) {
+        out->m[i] = aevum_cpu_read_scratch(bench->cpu, AEVUM_M, i);
     }
 }
 
@@ -107,12 +107,12 @@ static void expect_vector(Program *program, uint32_t vector, uint64_t edges_befo
     capture(&bench, &before);
     assert(run_edges(&bench, 1) == 1);
     capture(&bench, &after);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == vector);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == edges_before + 1);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == vector);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == edges_before + 1);
     assert(memcmp(&before, &after, sizeof before) == 0);
     run_edges(&bench, 10);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == vector);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == vector);
     assert(bench.logged == 0);
     bench_free(&bench);
 }

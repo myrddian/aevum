@@ -3,9 +3,9 @@
 
 # One failing path per endpoint per check at each corner, across all clocks.
 package require ::quartus::project
-if {$argc != 1} {error "supply the fitted CONS32 directory"}
+if {$argc != 1} {error "supply the fitted AEVUM directory"}
 cd [lindex $argv 0]
-project_open CONS32
+project_open AEVUM
 create_timing_netlist
 read_sdc
 update_timing_netlist

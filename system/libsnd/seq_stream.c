@@ -7,7 +7,7 @@
 #include "effect_queue.h"
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 #if SND_SEQ_RESIDENT_TRIAL
 
@@ -39,7 +39,7 @@ static uint32_t dry_pair(int32_t point, const SndSamplePlay *play)
 static void prepare_dry_pcm(uint32_t *out, const SndSamplePlay *play, uint32_t address,
                             uint32_t width)
 {
-    uint32_t saved = *CONS32_SOUND_SRAM_ADDR;
+    uint32_t saved = *AEVUM_SOUND_SRAM_ADDR;
     uint32_t remaining = play->length;
     uint32_t shift = (address & 3u) * 8u;
     uint32_t bits = width * 8u;
@@ -47,9 +47,9 @@ static void prepare_dry_pcm(uint32_t *out, const SndSamplePlay *play, uint32_t a
     uint32_t mask = (1u << bits) - 1u;
     int32_t gain = width == SND_SAMPLE_S8 ? 256 : 1;
 
-    *CONS32_SOUND_SRAM_ADDR = address & ~3u;
+    *AEVUM_SOUND_SRAM_ADDR = address & ~3u;
     while (remaining != 0) {
-        uint32_t word = *CONS32_SOUND_SRAM_DATA;
+        uint32_t word = *AEVUM_SOUND_SRAM_DATA;
 
         for (; shift < 32u && remaining != 0; shift += bits) {
             uint32_t encoded = (word >> shift) & mask;
@@ -60,7 +60,7 @@ static void prepare_dry_pcm(uint32_t *out, const SndSamplePlay *play, uint32_t a
         }
         shift = 0;
     }
-    *CONS32_SOUND_SRAM_ADDR = saved;
+    *AEVUM_SOUND_SRAM_ADDR = saved;
 }
 
 void snd_pcm_prepare(SndEffect *effect, const SndChannelSetup *setup)

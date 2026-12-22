@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 #assert(MAX_BREAKPOINTS <= cpu.WATCH_MAX_BREAKPOINTS)
 
@@ -31,7 +31,7 @@ watched_edges :: proc(
 	period := sampler.period if sampler.active else 0
 	for clocks < limit {
 		results: [cpu.WATCH_RESULT_WORDS]u32
-		event = cpu.cons32_machine_run_watched_profile(
+		event = cpu.aevum_machine_run_watched_profile(
 			machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
 			limit - clocks, u32(stop_at_terminal), &points.addresses[0], count, period, &sampler.countdown,
 			&sampler.buffer[0], PROFILE_SAMPLE_BUFFER, &results, machine.gfx_profile,
@@ -60,7 +60,7 @@ watched_edges :: proc(
 
 @(private)
 terminal_phase :: proc(machine: ^Machine) -> bool {
-	phase := cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+	phase := cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 	return phase == .Halted || phase == .Faulted
 }
 

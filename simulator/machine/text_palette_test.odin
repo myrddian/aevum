@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 palette_rgb :: proc(machine: ^Machine, index: int) -> [3]u8 {
 	entry := machine.devices[cpu.PALETTE_OFFSET + 4 * index:][:4]

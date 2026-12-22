@@ -9,8 +9,8 @@ package mcp
 import "core:encoding/json"
 import "core:fmt"
 import "core:strconv"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 Tool :: struct {
 	name: string,

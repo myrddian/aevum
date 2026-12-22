@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import "cons32:native"
+import "aevum:native"
 
 // The stack exchanges of ADR 0033 (spec/isa/native-v6.md#stack-exchange): PICK n, XCH n and
 // PUT n, with n counted from TOS = 0. Only live registers are accessible.

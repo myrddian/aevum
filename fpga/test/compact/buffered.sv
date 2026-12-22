@@ -23,7 +23,7 @@ module buffered #(parameter bit CACHE = 1);
 		#3.90625 cpu_clk = 1;
 		forever #15.625 cpu_clk = !cpu_clk;
 	end
-	cons32_sdram #(.RAM_BITS(15), .SOUND_BITS(18), .ROM_BITS(17), .BUS_AGE(1), .CACHE(CACHE)) ram (
+	aevum_sdram #(.RAM_BITS(15), .SOUND_BITS(18), .ROM_BITS(17), .BUS_AGE(1), .CACHE(CACHE)) ram (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n), .SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n),
 		.SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(19)) chip0 (.*);

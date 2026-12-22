@@ -7,7 +7,7 @@
 package debugview
 
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 PACKED_CALLS :: [?]byte{
 	'C', '3', '2', 'N', 7, 0, 0, 0,

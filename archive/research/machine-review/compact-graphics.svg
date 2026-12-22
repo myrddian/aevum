@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1320" viewBox="0 0 1760 1320"
      role="img" aria-labelledby="title desc">
-  <title id="title">CONS-32 Graphics V2 on MiSTer · Build 51</title>
+  <title id="title">AEVUM Graphics V2 on MiSTer · Build 51</title>
   <desc id="desc">One shared issue register dispatches to a four-lane pixel processor or the
     blitter. Both engines access local TRAM. For a managed input miss the refill unit reads
     VRAM. ENDB makes the blitter export a band from TRAM to VRAM. Upload, refill, blitter and
@@ -57,7 +57,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
       <path d="M0 0L5 2.5 0 5Z" fill="#52697d"/></marker>
   </defs>
   <rect class="paper" width="1760" height="1320"/>
-  <text x="48" y="55" class="title">CONS-32  /  Graphics V2</text>
+  <text x="48" y="55" class="title">AEVUM  /  Graphics V2</text>
   <text x="50" y="86" class="small">MiSTer Compact V2   ·   Cyclone V   ·   64 MHz graphics clock   ·   Build 51   ·   33b5caff</text>
   <path d="M902 48h46" class="ctl"/><text x="962" y="54">Control</text>
   <path d="M1070 48h46" class="ack"/><text x="1130" y="54">Feedback</text>
@@ -73,7 +73,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
     <path d="M378 143l10 7-10 7" stroke="#fff" stroke-width="2" fill="none"/>
     <text x="410" y="145" class="name white">Registered video port + controller</text>
     <text x="410" y="171" class="small white">MMIO decode, slot ownership, upload locks, display protection and publication</text>
-    <text x="1685" y="145" class="mono white end">cons32_video_port · vr_control</text>
+    <text x="1685" y="145" class="mono white end">aevum_video_port · vr_control</text>
     <text x="1685" y="171" class="small white end">IRQ 6 blank  /  9 start  /  10 publish</text>
     <path d="M180 188V268" class="ctl"/>
     <text x="197" y="233" class="mono blue">PUSH</text>
@@ -90,7 +90,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <g id="cp">
     <rect x="367" y="271" width="974" height="133" rx="9" class="engine"/>
     <text x="389" y="304" class="name">CP · Command processor</text>
-    <text x="1319" y="303" class="mono blue end">vr_cp / cons32_cp</text>
+    <text x="1319" y="303" class="mono blue end">vr_cp / aevum_cp</text>
     <rect x="389" y="320" width="245" height="65" rx="4" class="paper"/>
     <text x="407" y="346" class="bold">List slots A and B</text>
     <text x="407" y="370" class="small">16 + 4 KiB per slot</text>

@@ -87,7 +87,7 @@ static uint32_t buffer_need(const Cpu *cpu, const Microinstruction *ins)
 
 static bool needs_spill(const StackState *stack, const Microinstruction *ins)
 {
-    return pushed(ins) && stack->count == CONS32_STACK_BUFFER_WORDS;
+    return pushed(ins) && stack->count == AEVUM_STACK_BUFFER_WORDS;
 }
 
 uint32_t stack_vector(const Cpu *cpu, const Microinstruction *ins)
@@ -99,7 +99,7 @@ uint32_t stack_vector(const Cpu *cpu, const Microinstruction *ins)
         if (invalid || stack->count < ins->stack_depth) {
             return 1;
         }
-        return pushed(ins) && stack->count == CONS32_STACK_BUFFER_WORDS ? 2 : 0;
+        return pushed(ins) && stack->count == AEVUM_STACK_BUFFER_WORDS ? 2 : 0;
     }
     if (depth(stack) < logical_need(cpu, ins)) {
         return 1;
@@ -120,7 +120,7 @@ static void spill_deepest(Cpu *cpu)
 {
     const StackState *stack = &cpu->stack;
     uint32_t deepest = stack->count - 1;
-    bus_latch(cpu, BUS_SPILL, CONS32_BUS_WRITE, home(stack, deepest),
+    bus_latch(cpu, BUS_SPILL, AEVUM_BUS_WRITE, home(stack, deepest),
               stack->entries[stack_slot(stack, deepest)], FULL_LANES);
 }
 
@@ -128,7 +128,7 @@ void stack_request(Cpu *cpu, const Microinstruction *ins)
 {
     const StackState *stack = &cpu->stack;
     if (stack->count < buffer_need(cpu, ins)) {
-        bus_latch(cpu, BUS_FILL, CONS32_BUS_READ, home(stack, stack->count), 0, FULL_LANES);
+        bus_latch(cpu, BUS_FILL, AEVUM_BUS_READ, home(stack, stack->count), 0, FULL_LANES);
     } else if (needs_spill(stack, ins)) {
         spill_deepest(cpu);
     }
@@ -173,7 +173,7 @@ bool stack_write_back(Cpu *cpu, uint32_t address)
 void stack_settle(Cpu *cpu, uint32_t purpose, uint32_t data)
 {
     StackState *stack = &cpu->stack;
-    if (purpose == BUS_FILL && stack->count < CONS32_STACK_BUFFER_WORDS) {
+    if (purpose == BUS_FILL && stack->count < AEVUM_STACK_BUFFER_WORDS) {
         stack->entries[stack_slot(stack, stack->count)] = data;
         stack->count++;
     } else if (purpose == BUS_SPILL && stack->count > 0) {

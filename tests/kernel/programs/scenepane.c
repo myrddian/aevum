@@ -4,9 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 #include <kernel.h>
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 /* A normal pixel console is the interface between the producer and the
@@ -104,7 +104,7 @@ int main(int argc, char **argv)
         return result;
     }
     TRY(ConFree(console));
-    cons32_print("SCENEPANE surface published\n");
+    aevum_print("SCENEPANE surface published\n");
     GetChar();
     return core_close(ctx);
 }

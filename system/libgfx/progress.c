@@ -28,23 +28,23 @@ bool gfx_word_pointer(const void *pointer)
     return gfx_word_buffer(pointer, 4u);
 }
 
-Cons32DeviceStatus gfx_access(void)
+AevumDeviceStatus gfx_access(void)
 {
     if (gfx_state.owner == 0 || gfx_state.owner != program_task_id()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* An open session of the caller's with no operation admitted. A scene session has no raster,
  * bitmaps or Blitter, so every call that asks this is refused there. */
-Cons32DeviceStatus gfx_idle(void)
+AevumDeviceStatus gfx_idle(void)
 {
     if (!gfx_state.opened || gfx_state.owner != program_task_id()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_state.scene) {
-        return CONS32_GFX_REFUSED;
+        return AEVUM_GFX_REFUSED;
     }
     if (GFX_V2() && gfx_state.job.kind == GFX_NONE) {
         return gfx2_recover(true);
@@ -52,20 +52,20 @@ Cons32DeviceStatus gfx_idle(void)
     if (gfx_state.queue_job != 0 && !gfx_blitter_busy()) {
         gfx_queue_close_seq();
     }
-    return gfx_state.job.kind == GFX_NONE ? CONS32_DEVICE_OK : CONS32_DEVICE_BUSY;
+    return gfx_state.job.kind == GFX_NONE ? AEVUM_DEVICE_OK : AEVUM_DEVICE_BUSY;
 }
 
 /* A step admission cannot run a replay. Keep the ordinary idle path for synchronous
  * calls and for sessions that have no persistent device state to rebuild. */
-Cons32DeviceStatus gfx_admit(bool sleeps)
+AevumDeviceStatus gfx_admit(bool sleeps)
 {
     if (sleeps || !GFX_V2() || gfx_state.scene) {
         return gfx_idle();
     }
     if (!gfx_state.opened || gfx_state.owner != program_task_id()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return gfx_state.job.kind == GFX_NONE ? gfx2_recover(false) : CONS32_DEVICE_BUSY;
+    return gfx_state.job.kind == GFX_NONE ? gfx2_recover(false) : AEVUM_DEVICE_BUSY;
 }
 
 void gfx_job_begin(uint32_t kind)
@@ -74,10 +74,10 @@ void gfx_job_begin(uint32_t kind)
     gfx_state.job.kind = kind;
 }
 
-static Cons32GfxProgress progress(void)
+static AevumGfxProgress progress(void)
 {
     const GfxJob *job = &gfx_state.job;
-    Cons32GfxProgress next = {job->wait, 0, 0};
+    AevumGfxProgress next = {job->wait, 0, 0};
     if (!job->cancel && job->kind == GFX_UPLOAD) {
         next.offset = gfx_upload_offset();
         next.length = gfx_upload_length();
@@ -89,17 +89,17 @@ static Cons32GfxProgress progress(void)
     return next;
 }
 
-Cons32DeviceStatus gfx_progress(Cons32GfxProgress *next)
+AevumDeviceStatus gfx_progress(AevumGfxProgress *next)
 {
-    if (!gfx_word_buffer(next, sizeof(*next)) || gfx_access() != CONS32_DEVICE_OK ||
+    if (!gfx_word_buffer(next, sizeof(*next)) || gfx_access() != AEVUM_DEVICE_OK ||
         gfx_state.job.kind == GFX_NONE) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *next = progress();
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-static Cons32DeviceStatus advance(const uint8_t *slice)
+static AevumDeviceStatus advance(const uint8_t *slice)
 {
     switch (gfx_state.job.kind) {
     case GFX_OPEN:
@@ -123,25 +123,25 @@ static Cons32DeviceStatus advance(const uint8_t *slice)
     case GFX_DRAW2:
         return gfx2_draw_step();
     }
-    return CONS32_DEVICE_INVALID;
+    return AEVUM_DEVICE_INVALID;
 }
 
-Cons32DeviceStatus gfx_step(const uint8_t *slice, uint32_t length, uint32_t *result)
+AevumDeviceStatus gfx_step(const uint8_t *slice, uint32_t length, uint32_t *result)
 {
     if (gfx_state.job.kind == GFX_NONE || gfx_state.owner != program_task_id() ||
         (result && !gfx_word_pointer(result))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32GfxProgress next = progress();
+    AevumGfxProgress next = progress();
     if (length != next.length || (length && !gfx_input_pointer(slice, length))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
     GfxJob *job = &gfx_state.job;
-    job->wait = CONS32_GFX_WAIT_NONE;
-    Cons32DeviceStatus status = advance(slice);
-    if (status != CONS32_DEVICE_PENDING) {
-        if (status == CONS32_DEVICE_OK && result) {
+    job->wait = AEVUM_GFX_WAIT_NONE;
+    AevumDeviceStatus status = advance(slice);
+    if (status != AEVUM_DEVICE_PENDING) {
+        if (status == AEVUM_DEVICE_OK && result) {
             *result = job->result;
         }
         job->kind = GFX_NONE;
@@ -153,12 +153,12 @@ Cons32DeviceStatus gfx_step(const uint8_t *slice, uint32_t length, uint32_t *res
  * has interrupts enabled. */
 void gfx_wait(uint32_t wait)
 {
-#if __CONS32_PROFILE__
-    if (wait == CONS32_GFX_WAIT_FRAME) {
+#if __AEVUM_PROFILE__
+    if (wait == AEVUM_GFX_WAIT_FRAME) {
         WaitFrame();
         return;
     }
-    if (wait == CONS32_GFX_WAIT_BLIT) {
+    if (wait == AEVUM_GFX_WAIT_BLIT) {
         BlitWait();
         return;
     }
@@ -166,45 +166,45 @@ void gfx_wait(uint32_t wait)
     TaskYield();
 }
 
-Cons32DeviceStatus gfx_run(const uint8_t *bytes, uint32_t *result)
+AevumDeviceStatus gfx_run(const uint8_t *bytes, uint32_t *result)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
-        Cons32GfxProgress next = progress();
+        AevumGfxProgress next = progress();
         const uint8_t *slice = next.length ? bytes + next.offset : NULL;
         status = gfx_step(slice, next.length, result);
-        if (status == CONS32_DEVICE_PENDING && gfx_state.job.wait != CONS32_GFX_WAIT_NONE) {
+        if (status == AEVUM_DEVICE_PENDING && gfx_state.job.wait != AEVUM_GFX_WAIT_NONE) {
             if (GFX_CAN_SLEEP()) {
                 gfx_wait(gfx_state.job.wait);
             } else if (gfx_state.job.kind == GFX_DRAW2 && !gfx_state.job.admitted) {
                 /* The V2 driver's drawing waits for a frame, which a caller with interrupts off
                  * cannot do: nothing was recorded, and the call is busy (ruling G13). */
                 gfx_state.job.kind = GFX_NONE;
-                return CONS32_DEVICE_BUSY;
+                return AEVUM_DEVICE_BUSY;
             }
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
-Cons32DeviceStatus gfx_cancel(void)
+AevumDeviceStatus gfx_cancel(void)
 {
-    if (gfx_access() != CONS32_DEVICE_OK || gfx_state.job.kind == GFX_NONE) {
-        return CONS32_DEVICE_INVALID;
+    if (gfx_access() != AEVUM_DEVICE_OK || gfx_state.job.kind == GFX_NONE) {
+        return AEVUM_DEVICE_INVALID;
     }
     GfxJob *job = &gfx_state.job;
     if (job->kind == GFX_CLOSE) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (job->kind == GFX_OPEN) {
         return gfx_close_begin();
     }
     if (job->admitted) {
         job->cancel = true;
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     job->kind = GFX_NONE;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

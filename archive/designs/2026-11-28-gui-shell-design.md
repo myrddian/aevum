@@ -5,13 +5,13 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# The CONS-32 GUI shell — design
+# The ÆVUM GUI shell — design
 
 **Status:** approved by the owner on 2026-11-28. Items marked *call* are the writer's choices. The owner accepted the writer's picks on the builder check's four open questions. Concept: [2026-11-28-gui-shell-concept.svg](2026-11-28-gui-shell-concept.svg).
 
 ## Intent
 
-CONS-32 gets one GUI shell that a person lives in, with no separate "pro mode". It plays the role X plays on Unix: the kernel boots it directly as the session program from `/SYS/BOOT.CFG`, and it owns the screen, keyboard and mouse. SHELL stays as the text-mode fallback.
+ÆVUM gets one GUI shell that a person lives in, with no separate "pro mode". It plays the role X plays on Unix: the kernel boots it directly as the session program from `/SYS/BOOT.CFG`, and it owns the screen, keyboard and mouse. SHELL stays as the text-mode fallback.
 
 The experience is a Lisp machine's: several things on screen at once, keyboard-first, a live Lisp world as the main command line. It is also meant to be friendly and inviting for kids, in the spirit of PICO-8 and the owner's MicroOS concept art: colour, icons and creative tools.
 
@@ -86,7 +86,7 @@ These would count as failures even if everything else worked:
 
 - **The model.**
   - A virtual console is a kernel object: a character grid of cells (character plus attribute, the text-mode cell format) with its own size, cursor and attribute, plus an input event queue.
-  - Every task writes through its console. The existing console calls act on the calling task's console: `Print`, `cons32_*`, `ConGoto`, `ConClear`, `ConPutAt`, `ConSize`, `GetEvent`, `GetChar`, `KeyAvail`, `EventAvail`.
+  - Every task writes through its console. The existing console calls act on the calling task's console: `Print`, `aevum_*`, `ConGoto`, `ConClear`, `ConPutAt`, `ConSize`, `GetEvent`, `GetChar`, `KeyAvail`, `EventAvail`.
 - **Inheritance.**
   - A task started by another task gets the parent's console unless the starter gives it a new one.
   - The kernel calls for this are additive: create a console of W × H, attach one to a task being started, read a console's cells, push input into it, and learn which cells changed.
@@ -188,7 +188,7 @@ These would count as failures even if everything else worked:
   - Programs that ignore the event keep working, clipped to the pane.
 - **MCP.** It gets tools to list, read and type into virtual consoles, through a new documented, versioned console record, as an extension of ADR 0011's MCP rules. Tests can then drive the GUI session.
 - **Rescue key.** A key combination switches the physical text screen to SHELL's console, a rescue path while the GUI runs. The kernel keeps a foreground console and routes raw input to the session program, and it now delivers pointer events to the GUI shell.
-- **The HolyC world, first version.** Each input is compiled and run as a throwaway program through the on-machine `cons32cc` and `ld`, and nothing persists between inputs. Persistent definitions are a later ADR, the Phase 5d work.
+- **The HolyC world, first version.** Each input is compiled and run as a throwaway program through the on-machine `aevumcc` and `ld`, and nothing persists between inputs. Persistent definitions are a later ADR, the Phase 5d work.
 
 ## Order
 

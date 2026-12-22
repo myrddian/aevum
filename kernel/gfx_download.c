@@ -8,7 +8,7 @@
 #include "gfx_device.h"
 #include "seq_internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* The graphics driver's DOWNLOAD (ADR 0076): PP job data into the caller's memory. The kernel
  * owns the compact DMA banks (ADR 0075), so no program drives them, and the kernel pops the PP's
@@ -31,8 +31,8 @@ static int32_t pop_words(uint32_t out, uint32_t words)
     while (done < words && idle < DOWNLOAD_IDLE_POLLS) {
         uint32_t n = 0;
 
-        while (n < POP_WORDS && done + n < words && *CONS32_GFX2_JOB_AVAILABLE != 0) {
-            block[n++] = *CONS32_GFX2_JOB_DATA;
+        while (n < POP_WORDS && done + n < words && *AEVUM_GFX2_JOB_AVAILABLE != 0) {
+            block[n++] = *AEVUM_GFX2_JOB_DATA;
         }
         if (n == 0) {
             idle++;

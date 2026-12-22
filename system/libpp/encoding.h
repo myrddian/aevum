@@ -5,10 +5,10 @@
  * redistribution.
  */
 
-#ifndef CONS32_PP_ENCODING_H
-#define CONS32_PP_ENCODING_H
+#ifndef AEVUM_PP_ENCODING_H
+#define AEVUM_PP_ENCODING_H
 
-#include <cons32_pp.h>
+#include <aevum_pp.h>
 #include <stdbool.h>
 
 /* Static PP v1 checks shared by the builder and CORE. Surface and table

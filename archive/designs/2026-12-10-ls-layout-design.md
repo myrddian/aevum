@@ -30,7 +30,7 @@ Status: proposed, 2026-12-10.
 
 The open choice was how `ls` should behave when its output is not the console.
 
-- **A, chosen by the owner: a kernel call that says whether the caller's output is attached to a pipe.** It is the output twin of `PipeInput()` and the CONS-32 form of Unix's `isatty(1)`. It costs one new export and a kernel ABI revision.
+- **A, chosen by the owner: a kernel call that says whether the caller's output is attached to a pipe.** It is the output twin of `PipeInput()` and the ÆVUM form of Unix's `isatty(1)`. It costs one new export and a kernel ABI revision.
 - **B, rejected: columns always, with `-1` for pipes.** It needs no kernel change, but every script and pipeline that reads `ls` would have to add `-1`.
 - **Rejected: a file-descriptor kernel abstraction.** It is far larger than this change and needs its own ADR.
 

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #define REQUIRE(x) do { if (!(x)) { Print("gq fail %d\n", __LINE__); return 1; } } while (0)
@@ -40,9 +40,9 @@ static bool enqueue(uint32_t n)
         return false;
     }
     for (uint32_t i = 0; i < n; i++) {
-        Cons32GfxBlit r = {0, CONS32_GFX_RASTER, 0, 0, (i % 16u) * 32u,
+        AevumGfxBlit r = {0, AEVUM_GFX_RASTER, 0, 0, (i % 16u) * 32u,
                          (i / 16u) * 24u, 16u, 16u, 5u};
-        if (gfx_queue_add(&r, CONS32_GFX_QUEUE_FILL) != 0) {
+        if (gfx_queue_add(&r, AEVUM_GFX_QUEUE_FILL) != 0) {
             return false;
         }
     }
@@ -56,7 +56,7 @@ static int32_t measure(uint32_t n, uint32_t repeat, bool seq, bool peer)
         generations[i] = SEQ_GENERATION(i);
     }
     REQUIRE(enqueue(n));
-    uint8_t color = CONS32_FRAMEBUFFER[0];
+    uint8_t color = AEVUM_FRAMEBUFFER[0];
     uint32_t w0 = work;
     if (peer) {
         worker_state = WORKER_ACTIVE;
@@ -78,16 +78,16 @@ static int32_t measure(uint32_t n, uint32_t repeat, bool seq, bool peer)
         }
     }
     REQUIRE(changed == (seq ? 1u : 0u));
-    REQUIRE(CONS32_QUEUE_COUNT(*CONS32_BLIT_QUEUE_STATUS) == n);
-    REQUIRE(CONS32_QUEUE_RESULT(*CONS32_BLIT_QUEUE_STATUS) == 0);
+    REQUIRE(AEVUM_QUEUE_COUNT(*AEVUM_BLIT_QUEUE_STATUS) == n);
+    REQUIRE(AEVUM_QUEUE_RESULT(*AEVUM_BLIT_QUEUE_STATUS) == 0);
     uint8_t dst = color ^ 5u;
     for (uint32_t i = 0; i < n; i++) {
         uint32_t first = byte_offset(i);
         for (uint32_t row = 0; row < 16; row++) {
             for (uint32_t col = 0; col < 16; col++) {
-                REQUIRE(CONS32_FRAMEBUFFER[first + row * 640u + col] == dst);
+                REQUIRE(AEVUM_FRAMEBUFFER[first + row * 640u + col] == dst);
             }
-            REQUIRE(CONS32_FRAMEBUFFER[first + row * 640u + 16] == 0);
+            REQUIRE(AEVUM_FRAMEBUFFER[first + row * 640u + 16] == 0);
         }
     }
     if (repeat != 0) {
@@ -100,17 +100,17 @@ static int32_t measure(uint32_t n, uint32_t repeat, bool seq, bool peer)
 static int32_t sweep(bool seq, bool peer)
 {
     uint32_t sizes[] = {1, 8, 64};
-    REQUIRE(gfx_blit_mode(CONS32_GFX_REPLACE) == 0);
+    REQUIRE(gfx_blit_mode(AEVUM_GFX_REPLACE) == 0);
     REQUIRE(gfx_fill(0, 0, 640, 128, 0) == 0);
-    REQUIRE(gfx_blit_mode(CONS32_GFX_XOR) == 0);
+    REQUIRE(gfx_blit_mode(AEVUM_GFX_XOR) == 0);
     REQUIRE(measure(1, 0, seq, peer) == 0);
     for (uint32_t i = 0; i < 3; i++) {
         for (uint32_t repeat = 1; repeat <= 3; repeat++) {
             REQUIRE(measure(sizes[i], repeat, seq, peer) == 0);
         }
-        REQUIRE(gfx_blit_mode(CONS32_GFX_REPLACE) == 0);
+        REQUIRE(gfx_blit_mode(AEVUM_GFX_REPLACE) == 0);
         REQUIRE(gfx_fill(0, 0, 640, 128, 0) == 0);
-        REQUIRE(gfx_blit_mode(CONS32_GFX_XOR) == 0);
+        REQUIRE(gfx_blit_mode(AEVUM_GFX_XOR) == 0);
     }
     return 0;
 }
@@ -118,8 +118,8 @@ static int32_t sweep(bool seq, bool peer)
 int main(int argc, char **argv)
 {
     bool seq = argc > 1 && argv[1][0] == 's';
-    REQUIRE((*CONS32_IRQ_ENABLE & (1u << 8)) != 0);
-    REQUIRE(gfx_open(CONS32_GFX_BUFFERED_640, 0) == 0);
+    REQUIRE((*AEVUM_IRQ_ENABLE & (1u << 8)) != 0);
+    REQUIRE(gfx_open(AEVUM_GFX_BUFFERED_640, 0) == 0);
     REQUIRE(sweep(seq, false) == 0);
     int32_t peer = TaskSpawnFn(worker, "queue-work", TASK_INTERACTIVE, 1);
     REQUIRE(peer > 0);

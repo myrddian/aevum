@@ -7,8 +7,8 @@
 package monitor
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 run_video :: proc(system: ^machine.Machine, count: u32, audio: ^[dynamic]byte) -> (machine.State, bool) {
 	// A vblank interval produces at most 736 samples, below the ring capacity.

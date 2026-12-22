@@ -28,13 +28,13 @@ static Sector sector;
 /* One v9 READ of lba into sector, bypassing disk_read, which uses the adapter where it exists. */
 static bool v9_read(uint32_t lba)
 {
-    volatile uint32_t *buffer = (volatile uint32_t *)CONS32_DISK_BUFFER;
+    volatile uint32_t *buffer = (volatile uint32_t *)AEVUM_DISK_BUFFER;
     bool acquired = disk_lock();
     bool good = disk_idle_locked() == 0;
     if (good) {
-        *CONS32_DISK_LBA = lba;
-        *CONS32_DISK_COMMAND = 1; /* READ */
-        good = disk_settle(CONS32_DISK_STATUS) == 2; /* COMPLETE */
+        *AEVUM_DISK_LBA = lba;
+        *AEVUM_DISK_COMMAND = 1; /* READ */
+        good = disk_settle(AEVUM_DISK_STATUS) == 2; /* COMPLETE */
     }
     for (uint32_t i = 0; good && i < 128u; i++) {
         sector.words[i] = buffer[i];
@@ -60,7 +60,7 @@ bool test_scsi_detect(void)
     if (seq_available()) {
         __builtin_mmio_read32((const volatile uint32_t *)0xF005E018u, &features);
     }
-    CHECK(machine_adapter == ((features & CONS32_FEATURE_ADAPTER) != 0));
+    CHECK(machine_adapter == ((features & AEVUM_FEATURE_ADAPTER) != 0));
     /* Every machine with SYSTEM_FEATURES has the adapter, the compact MiSTer profile too. */
     CHECK(!seq_available() || machine_adapter);
     if (!machine_adapter) {
@@ -80,7 +80,7 @@ bool test_scsi_target0(void)
     }
     CHECK(scsi_test_unit_ready(0) == 0);
     CHECK(scsi_inquiry(0, inquiry) == 0);
-    CHECK(inquiry[0] == 0 && inquiry[1] == 0x80 && memcmp(inquiry + 8, "CONS-32 ", 8) == 0);
+    CHECK(inquiry[0] == 0 && inquiry[1] == 0x80 && memcmp(inquiry + 8, "AEVUM   ", 8) == 0);
     CHECK(scsi_capacity(0, &blocks) == 0 && blocks == disk_sectors());
     CHECK(scsi_read(0, 0, BLOCKS, through_adapter) == 0);
     CHECK(same_as_v9(0, through_adapter, BLOCKS));
@@ -114,7 +114,7 @@ bool test_scsi_errors(void)
     CHECK(scsi_read(0, 0, 0, through_adapter) == KERR_INVALID);
     CHECK(scsi_read(0, 0, SCSI_MAX_BLOCKS + 1, through_adapter) == KERR_INVALID);
     /* The adapter is idle again, so both paths still work. */
-    CHECK(v9_read(0) && *CONS32_DISK_STATUS == 0);
+    CHECK(v9_read(0) && *AEVUM_DISK_STATUS == 0);
     CHECK(disk_read(0, &sector) == 0);
     return true;
 }

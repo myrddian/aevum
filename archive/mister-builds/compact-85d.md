@@ -49,7 +49,7 @@ of utilization headroom and 1,019 physically empty ALMs.
 
 Quartus replicated synth address bit `dst3[1]` on seeds 2 and 4.
 The original check for exactly one physical register stopped SDC loading.
-The [constraint](../../fpga/mister/cons32.sdc) now requires a nonempty collection and
+The [constraint](../../fpga/mister/aevum.sdc) now requires a nonempty collection and
 applies the same 0.100 ns minimum delay to every matched copy. The post-fit
 rechecks used copies of the original routed databases. Both seed 4
 sources reach 24 bank A endpoints each. Worst hold slack on the two
@@ -92,7 +92,7 @@ With all numbers in hexadecimal, the first eight halfwords were
 The second line showed the same displacement. This reproduces the
 failure independently of the native loader and the guest software.
 
-In a separate [PHY](../../fpga/memory/compact/cons32_psx96.sv) simulation,
+In a separate [PHY](../../fpga/memory/compact/aevum_psx96.sv) simulation,
 modelling SDRAM response delays of 2.50, 3.50 or 3.90 ns skipped the
 first beat. The undriven final sample resolved to zero in the model.
 Delays of 3.98, 6.00 and 7.50 ns returned the correct line. This
@@ -112,7 +112,7 @@ worker, four fitter workers, split native execution and eight PP groups.
 
 The [startup controller](../../fpga/graphic/compact/vr_control.sv) samples six
 completion levels in INITIALISING. The RUNNING bit enables MMIO and frame
-ticks. The [port](../../fpga/graphic/compact/cons32_video_port.sv) uses that
+ticks. The [port](../../fpga/graphic/compact/aevum_video_port.sv) uses that
 registered indication directly. Its clock marker is independent of reset.
 See the [CSC contract](../../fpga/mister/csc-io.md) for initialization order and cancellation.
 
@@ -155,8 +155,8 @@ All 62 failing setup endpoints were in the MiSTer HDMI scaler. The worst
 slack was −0.462 ns for 47 endpoints grouped under `o_hcpt`, −0.104 ns
 for eight under `o_v_poly_t.b1` and −0.181 ns for seven under `o_vacpt`.
 The single hold endpoint missed in every corner. It spans the 32 MHz
-[slot_data bus](../../fpga/memory/compact/cons32_psx_port.sv) and the 96 MHz
-[PHY saved_data register](../../fpga/memory/compact/cons32_psx96.sv) on bit 27.
+[slot_data bus](../../fpga/memory/compact/aevum_psx_port.sv) and the 96 MHz
+[PHY saved_data register](../../fpga/memory/compact/aevum_psx96.sv) on bit 27.
 All 128 external SDRAM edge checks passed. Recovery and removal passed.
 
 The existing device isolation failures remain. Sequencer registers reach

@@ -36,7 +36,7 @@ Everything is tested with hand-written native programs. The compiler is Plan B, 
   - taking it enters **vector 6** in place of the dispatch, without consuming the opcode, and hardware clears `IE`
   - M-space DEST **26** writes `IE` from bit 0 of the result, and M source **27** reads `IE`
   - no other change to the sequencer or timing
-- **ABI version 6.** New observe signals are appended after 24: `IE` 25 and `IRQ` 26. The host sets the IRQ level before each edge with `void cons32_cpu_set_irq(void *state, uint32_t level)`.
+- **ABI version 6.** New observe signals are appended after 24: `IE` 25 and `IRQ` 26. The host sets the IRQ level before each edge with `void aevum_cpu_set_irq(void *state, uint32_t level)`.
 - **RAM** is `00000000–00FFFFFF` (16 MiB). The address `01000000` is unmapped and is the new "unmapped" test address. ROM and device ranges are unchanged.
 - **Disk** has 16,384 sectors of 512 bytes (8 MiB). The register interface is unchanged.
 - **Device map additions:**
@@ -142,8 +142,8 @@ Everything is tested with hand-written native programs. The compiler is Plan B, 
 ### Task 2: 16 MiB RAM and 8 MiB disk
 
 **Files:**
-- Modify: `hardware/include/cons32.h` (`CONS32_RAM_BYTES` = 0x01000000)
-- Modify: `hardware/include/cons32_devices.h` (`CONS32_SECTOR_COUNT` = 16384)
+- Modify: `hardware/include/aevum.h` (`AEVUM_RAM_BYTES` = 0x01000000)
+- Modify: `hardware/include/aevum_devices.h` (`AEVUM_SECTOR_COUNT` = 16384)
 - Modify: the Odin bindings and constants
 - Modify: every test that used `0x400000` or `00400000` as unmapped, moving it to `0x01000000`
 - Modify: `simulator/machine/devices.odin`, so `load_disk` accepts up to 8 MiB
@@ -162,11 +162,11 @@ Everything is tested with hand-written native programs. The compiler is Plan B, 
 ### Task 3: CPU interrupt amendment (ABI v6)
 
 **Files:**
-- Modify: `hardware/cpu/{cpu_state.h,sequencer.c,fetch.c,units.c,microinstruction.c,cpu.c}` and `hardware/include/cons32.h` (ABI 6, signals 25–26, `cons32_cpu_set_irq`)
+- Modify: `hardware/cpu/{cpu_state.h,sequencer.c,fetch.c,units.c,microinstruction.c,cpu.c}` and `hardware/include/aevum.h` (ABI 6, signals 25–26, `aevum_cpu_set_irq`)
 - Test: `tests/components/cpu_irq_test.c`
 
 **Interfaces:**
-- Produces: `void cons32_cpu_set_irq(void *state, uint32_t level)`, signals `CONS32_IE` = 25 and `CONS32_IRQ` = 26, DEST 26 = IE, M source 27 = IE.
+- Produces: `void aevum_cpu_set_irq(void *state, uint32_t level)`, signals `AEVUM_IE` = 25 and `AEVUM_IRQ` = 26, DEST 26 = IE, M source 27 = IE.
 
 - [ ] **Step 1: Write the failing tests.**
   - `irq_only_at_native_boundary`: a native program on the Bench harness, with IRQ raised mid-handler while the CPU waits on prefetch. The interrupted instruction completes exactly once. Vector 6 is entered at the next NATIVE dispatch with NPC equal to the next opcode's address, and IE becomes 0.
@@ -181,7 +181,7 @@ Everything is tested with hand-written native programs. The compiler is Plan B, 
 **Files:**
 - Create: `assets/font8x16.txt`. This is an original 8 × 16 CP437 font as text art: 256 glyphs, each 16 rows of 8 characters (`#` set, `.` clear), headed by the code in hex.
 - Create: `tools/fontgen/main.odin`, a build tool that turns the text art into `build/font8x16.h`.
-- Modify: the Makefile (generate the header, and have device objects depend on it), `hardware/devices/*` (MODE, CURSOR, CURSOR_STYLE, text RAM, font RAM, reset loading the boot font), `hardware/include/cons32_devices.h`, `simulator/machine/devices.odin` (`frame_rgb` composes the text plane per MODE), and `docs/provenance/sources.md` (record the font as original work).
+- Modify: the Makefile (generate the header, and have device objects depend on it), `hardware/devices/*` (MODE, CURSOR, CURSOR_STYLE, text RAM, font RAM, reset loading the boot font), `hardware/include/aevum_devices.h`, `simulator/machine/devices.odin` (`frame_rgb` composes the text plane per MODE), and `docs/provenance/sources.md` (record the font as original work).
 - Test: `tests/components/test_devices.c` and `simulator/machine/machine_test.odin`
 
 **Interfaces:**
@@ -197,11 +197,11 @@ Everything is tested with hand-written native programs. The compiler is Plan B, 
 ### Task 5: Interrupt controller and character events
 
 **Files:**
-- Modify: `hardware/devices/*` (PENDING, ENABLE and ACK, and source latching from the timers, input, disk and mailbox), `hardware/include/cons32_devices.h` (`uint32_t cons32_devices_irq(const uint8_t *state)`), `simulator/machine/machine.odin` (the run loop calls `cons32_cpu_set_irq(cpu, cons32_devices_irq(devices))` before each tick), and `simulator/desktop/input.odin` (SDL text input → type 7 events).
+- Modify: `hardware/devices/*` (PENDING, ENABLE and ACK, and source latching from the timers, input, disk and mailbox), `hardware/include/aevum_devices.h` (`uint32_t aevum_devices_irq(const uint8_t *state)`), `simulator/machine/machine.odin` (the run loop calls `aevum_cpu_set_irq(cpu, aevum_devices_irq(devices))` before each tick), and `simulator/desktop/input.odin` (SDL text input → type 7 events).
 - Test: `tests/components/test_devices.c` and `simulator/machine/machine_test.odin`
 
 - [ ] **Step 1: Write the failing tests.**
-  - `irq_sources_latch_and_ack`: timer 0 expiry sets PENDING bit 0. With ENABLE bit 0 set, `cons32_devices_irq` returns 1. ACK writing 1 clears it. Do the same for the input, disk and mailbox bits.
+  - `irq_sources_latch_and_ack`: timer 0 expiry sets PENDING bit 0. With ENABLE bit 0 set, `aevum_devices_irq` returns 1. ACK writing 1 clears it. Do the same for the input, disk and mailbox bits.
   - `char_event_push`: `push_input(machine, 0x07000041)` is read back unchanged from the FIFO.
   - The machine test `irq_reaches_cpu`: a microprogram enables IE and a timer, and the IRQ level is seen at the edge after the device raised it, per the Task 1 spec.
 - [ ] **Step 2:** Implement and run `make test`, expecting a pass. Commit with `devices: interrupt controller and character events`.

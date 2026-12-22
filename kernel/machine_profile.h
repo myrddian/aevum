@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef CONS32_MACHINE_PROFILE_H
-#define CONS32_MACHINE_PROFILE_H
+#ifndef AEVUM_MACHINE_PROFILE_H
+#define AEVUM_MACHINE_PROFILE_H
 
 #include <stdbool.h>
 

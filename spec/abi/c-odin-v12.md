@@ -8,30 +8,30 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # C/Odin ABI v12
 
 ABI v12 extends [v11](c-odin-v11.md) with the native v5.1 bus profile. Odin checks
-`cons32_cpu_abi_version() == 12` before allocating the CPU. The state stays opaque and its size
+`aevum_cpu_abi_version() == 12` before allocating the CPU. The state stays opaque and its size
 and alignment come from C. The device payload and the signatures of the v11 entry points stay
 the same.
 
 ```c
-uint32_t cons32_cpu_load_program_profile(void *state, const uint64_t *control,
+uint32_t aevum_cpu_load_program_profile(void *state, const uint64_t *control,
                                         const uint16_t *dispatch, uint32_t profile);
-uint64_t cons32_devices_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_devices_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
                                     uint32_t data, uint32_t lanes, uint32_t profile);
-uint64_t cons32_video_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_video_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
                                   uint32_t data, uint32_t lanes, uint32_t waited, uint32_t profile);
 ```
 
-The flags are 0 (`CONS32_BUS_PROFILE_LEGACY`) and 1 (`CONS32_BUS_PROFILE_V5_1`). The profiled CPU
+The flags are 0 (`AEVUM_BUS_PROFILE_LEGACY`) and 1 (`AEVUM_BUS_PROFILE_V5_1`). The profiled CPU
 loader validates both stores under the selected profile before installing either. It rejects
 unknown profiles. Warm reset preserves the selected profile and both stores. The unprofiled
 loader selects legacy semantics. Direct control-store writes validate with the installed profile.
 
 Both profiled device functions return the [bus response word](../bus/memory-v6.md).
-Callers route by the CPU's `CONS32_BUS_PROFILE` signal. Their original unprofiled forms always
-return legacy bus responses. `cons32_memory_cycle`, `cons32_cpu_tick_bus` and the outgoing request
+Callers route by the CPU's `AEVUM_BUS_PROFILE` signal. Their original unprofiled forms always
+return legacy bus responses. `aevum_memory_cycle`, `aevum_cpu_tick_bus` and the outgoing request
 keep their v11 signatures.
 
-The new `cons32_cpu_observe` selectors follow the existing fault-vector selector:
+The new `aevum_cpu_observe` selectors follow the existing fault-vector selector:
 
 | Selector | Signal | Value |
 | --- | --- | --- |

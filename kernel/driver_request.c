@@ -8,8 +8,8 @@
 #include "timing.h"
 #include "seq_internal.h"
 #include "machine_profile.h"
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 
 #include <string.h>
 
@@ -49,11 +49,11 @@ static int32_t sound_step(uint32_t voice, uint32_t frequency, uint32_t level)
     }
     __builtin_di();
     if (!machine_compact && sound_owned(sched_current())) {
-        uint32_t control = *CONS32_VOICE_CONTROL(voice) & ~CONS32_VOICE_GATE;
+        uint32_t control = *AEVUM_VOICE_CONTROL(voice) & ~AEVUM_VOICE_GATE;
 
-        *CONS32_VOICE_FREQ(voice) = frequency;
-        *CONS32_VOICE_VOLUME(voice) = level & 255u;
-        *CONS32_VOICE_CONTROL(voice) = control | (level >> 8);
+        *AEVUM_VOICE_FREQ(voice) = frequency;
+        *AEVUM_VOICE_VOLUME(voice) = level & 255u;
+        *AEVUM_VOICE_CONTROL(voice) = control | (level >> 8);
         result = 0;
     }
     if (enabled) {
@@ -109,15 +109,15 @@ static int32_t sound_note(uint32_t voice, uint32_t address, uint32_t reserved)
         kernel_unlock();
         return KERR_REFUSED;
     }
-    *CONS32_VOICE_CONTROL(voice) = note.control;
-    *CONS32_VOICE_FREQ(voice) = note.frequency;
-    *CONS32_VOICE_PULSE_WIDTH(voice) = note.pulse_width;
-    *CONS32_VOICE_ATTACK_DECAY(voice) = note.attack_decay;
-    *CONS32_VOICE_SUSTAIN_RELEASE(voice) = note.sustain_release;
-    *CONS32_VOICE_VOLUME(voice) = note.volume;
-    *CONS32_VOICE_PAN(voice) = note.pan;
-    *CONS32_VOICE_ROUTE(voice) = note.route;
-    *CONS32_VOICE_CONTROL(voice) = note.control | CONS32_VOICE_GATE;
+    *AEVUM_VOICE_CONTROL(voice) = note.control;
+    *AEVUM_VOICE_FREQ(voice) = note.frequency;
+    *AEVUM_VOICE_PULSE_WIDTH(voice) = note.pulse_width;
+    *AEVUM_VOICE_ATTACK_DECAY(voice) = note.attack_decay;
+    *AEVUM_VOICE_SUSTAIN_RELEASE(voice) = note.sustain_release;
+    *AEVUM_VOICE_VOLUME(voice) = note.volume;
+    *AEVUM_VOICE_PAN(voice) = note.pan;
+    *AEVUM_VOICE_ROUTE(voice) = note.route;
+    *AEVUM_VOICE_CONTROL(voice) = note.control | AEVUM_VOICE_GATE;
     kernel_unlock();
     return 0;
 }

@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <cons32.h>
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <kernel.h>
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #define COUNT 256
 #define BIAS 0x8f7f80ffu
 

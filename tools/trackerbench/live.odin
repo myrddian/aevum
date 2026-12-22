@@ -9,8 +9,8 @@ package trackerbench
 import "core:encoding/endian"
 import "core:fmt"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 SEQ_BASE :: 0xf005e100
 SEQ_WINDOW :: 0x80
@@ -30,7 +30,7 @@ Live_Trace :: struct {
 seq_peek :: proc(system: ^machine.Machine, channel, offset: u32) -> u32 {
 	value: u32
 	address := SEQ_BASE + channel * SEQ_WINDOW + offset
-	cpu.cons32_machine_seq_peek(system.cpu_state, &system.devices[0], address, &value)
+	cpu.aevum_machine_seq_peek(system.cpu_state, &system.devices[0], address, &value)
 	return value
 }
 

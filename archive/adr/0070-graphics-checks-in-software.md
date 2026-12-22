@@ -71,7 +71,7 @@ committed by other tasks, such as the kernel console or a scene lessee.
    until reset today. On one, the hardware does not try to recover the frame. It stops and
    resets its own engines, raises a sticky LOST status and an interrupt, and refuses work until
    software acknowledges it. The kernel treats LOST as an epoch change, so every LIBG2 call
-   returns `CONS32_DEVICE_LOST` until `g2_restore` sends the session's content again, as it
+   returns `AEVUM_DEVICE_LOST` until `g2_restore` sends the session's content again, as it
    already does after a screen loan. The hardware does not clear VRAM, but nothing in it is
    promised: the library marks every asset lost, as for any epoch change. After an engine fault
    scanout keeps the shown raster. After a scanout fault it restarts on VRAM 0, because the

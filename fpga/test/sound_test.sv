@@ -19,9 +19,9 @@ module sound_test #(parameter integer RAM_BITS = 15, SOUND_BITS = 15, CHIP_BITS 
 	bit [1:0] command;
 	bit [31:0] address, wdata;
 	bit [3:0] lanes;
-	cons32_audio_bus audio (.*, .pcm_ingress(32'd0), .device_events(9'd0), .frame(), .sample_phase(),
+	aevum_audio_bus audio (.*, .pcm_ingress(32'd0), .device_events(9'd0), .frame(), .sample_phase(),
 		.clk(cpu_clk), .advance(!reset && !stopped));
-	cons32_sdram #(.RAM_BITS(RAM_BITS), .SOUND_BITS(SOUND_BITS)) ram (.*, .power_reset(cold),
+	aevum_sdram #(.RAM_BITS(RAM_BITS), .SOUND_BITS(SOUND_BITS)) ram (.*, .power_reset(cold),
 		.external_age(1'b0), .age(2'd0),
 		.rom_upload(1'b0), .cpu_reset(reset),
 		.host_hold(1'b0), .command(selected ? 2'd0 : command), .error(ram_error), .ready(ram_ready),

@@ -12,7 +12,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 ## Decision
 
 SSA initially shipped as an opt-in backend. Both `--ssa` for an individual translation and
-`CONS32CC_SSA=1` for a whole system explicitly select it.
+`AEVUMCC_SSA=1` for a whole system explicitly select it.
 `--no-ssa` selects the tree walker, stack-resident locals and straight-line value reuse.
 The flags work for relocatable ELF and native images. Both paths use the same calling convention.
 

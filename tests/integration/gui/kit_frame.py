@@ -170,7 +170,7 @@ def check(desk, name):
 
 
 def main():
-    with tempfile.TemporaryDirectory() as tmp, Machine("build/cons32-mcp", "build/kernel.c32n",
+    with tempfile.TemporaryDirectory() as tmp, Machine("build/aevum-mcp", "build/kernel.c32n",
                                                        broken_image(Path(tmp)), "--graphics", "v2",
                                                        "--disk-volatile") as m:
         desk = Desk(m)

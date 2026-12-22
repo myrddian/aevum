@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 /* A dense scrolling workload, plus all 256 text attributes for checking
@@ -23,7 +23,7 @@ int main(void)
     }
     for (int32_t i = 1; i <= 600; i++) {
         WaitFrame();
-        cons32_print("%u 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWX\n", i);
+        aevum_print("%u 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWX\n", i);
     }
     return 0;
 }

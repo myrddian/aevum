@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -252,7 +252,7 @@ int main(void)
         !utf8_reader_checks_raw_scalars() || !symbols_publish_atomically()) {
         return 5;
     }
-    cons32_puts("Lisp seed tags, roots and failed allocations passed.\n");
+    aevum_puts("Lisp seed tags, roots and failed allocations passed.\n");
     return 0;
 }
 

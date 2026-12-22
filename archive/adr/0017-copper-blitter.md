@@ -12,7 +12,7 @@ page flips. Formal acceptance of this record is pending.
 
 ## Context
 
-CONS-32 has indexed rasters, an affine scene engine and a single C compositor. The scene renderer
+ÆVUM has indexed rasters, an affine scene engine and a single C compositor. The scene renderer
 freezes its inputs at SUBMIT and publishes completed scenes at vertical blank. Adding a live beam
 to that contract would make common effects depend on the guest's write position within a physical
 frame. Drawing a wide bitmap with the CPU costs about 31 edges per word.
@@ -35,7 +35,7 @@ to use one system bus master. A peripheral can operate in its own memory, as sou
   draws into the hidden page and can issue several blits before sealing that page for publication.
   Exiting buffered mode exposes the original direct framebuffer.
 - Snapshots encode frozen inputs, completed hidden results and edge counters. They can be taken
-  between any two edges. All hosts use `cons32_video_compose` for RGB and the same side-effect-free
+  between any two edges. All hosts use `aevum_video_compose` for RGB and the same side-effect-free
   machine procedures for inspection.
 - Cooperative kernel ownership restores the display settings on task exit, kill or trap. Cleanup
   cancels pending flips and schedules both display Copper disable and direct raster routing.

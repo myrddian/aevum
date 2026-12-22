@@ -42,8 +42,8 @@ static void work(void)
     uint32_t done = 0, fence = 0;
 
     (void)g2_asset_upload(asset, 0, image, UPLOAD_BYTES, &done);
-    if (epoch_long_part(&fence) == CONS32_DEVICE_OK) {
-        (void)g2_frame_wait(fence, CONS32_G2_PUBLISHED, EPOCH_FOREVER);
+    if (epoch_long_part(&fence) == AEVUM_DEVICE_OK) {
+        (void)g2_frame_wait(fence, AEVUM_G2_PUBLISHED, EPOCH_FOREVER);
     }
 }
 
@@ -76,8 +76,8 @@ static int32_t race_at(uint32_t span)
     }
     g2_probe_before_span(0, NULL);
     CHECK(racer > 0);
-    uint32_t start = *CONS32_VIDEO_FRAME;
-    while (*CONS32_VIDEO_FRAME - start < AFTER_BLANKS) {
+    uint32_t start = *AEVUM_VIDEO_FRAME;
+    while (*AEVUM_VIDEO_FRAME - start < AFTER_BLANKS) {
         work(); /* every call is CONFLICT now, and writes nothing */
         TaskSleep(1);
     }
@@ -107,8 +107,8 @@ int32_t epoch_race(uint32_t first, uint32_t last)
     uint32_t spans = 0;
 
     memset(image, 0x5A, sizeof(image));
-    OK(g2_open(CONS32_G2_1024, 0));
-    OK(g2_asset_alloc(UPLOAD_BYTES, CONS32_G2_ASSET_PAGE, &asset));
+    OK(g2_open(AEVUM_G2_1024, 0));
+    OK(g2_asset_alloc(UPLOAD_BYTES, AEVUM_G2_ASSET_PAGE, &asset));
     int32_t result = count_spans(&spans);
     if (result != 0) {
         return result;
@@ -159,7 +159,7 @@ int32_t epoch_racer(void)
 {
     uint32_t before[SNAPSHOT_WORDS], after[SNAPSHOT_WORDS];
 
-    if (g2_open(CONS32_G2_640, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_640, 0) != AEVUM_DEVICE_OK) {
         return 2;
     }
     snapshot(before);

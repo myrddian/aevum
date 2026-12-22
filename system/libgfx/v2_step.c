@@ -10,18 +10,18 @@
  * is recorded at once when the batch can take it. When the batch must wait for an earlier frame
  * it becomes a GFX_DRAW2 operation, whose steps try again and never sleep: gfx_step for a _begin
  * form, and gfx_run for a synchronous call, which sleeps a frame between two steps and, with
- * interrupts off, gives up with CONS32_DEVICE_BUSY while nothing is recorded. The call is
+ * interrupts off, gives up with AEVUM_DEVICE_BUSY while nothing is recorded. The call is
  * job.phase, and it keeps its arguments in the job. */
 
 /* A step that finds the batch busy asks for another. A cancelled operation ends: what a long
  * line had recorded stays drawn, as the pixels of a cancelled V1 line do. */
-Cons32DeviceStatus gfx2_draw_step(void)
+AevumDeviceStatus gfx2_draw_step(void)
 {
     const GfxJob *job = &gfx_state.job;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     if (job->cancel) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     switch (job->phase) {
     case GFX_LINE:
@@ -34,16 +34,16 @@ Cons32DeviceStatus gfx2_draw_step(void)
         status = gfx2_raster_step();
         break;
     }
-    return status == CONS32_DEVICE_BUSY ? gfx_waiting(GFX2_WAIT_HINT()) : status;
+    return status == AEVUM_DEVICE_BUSY ? gfx_waiting(GFX2_WAIT_HINT()) : status;
 }
 
 /* The first step of the call that the caller set up in the job. One that ends at once leaves no
  * operation behind. */
-Cons32DeviceStatus gfx2_draw_start(void)
+AevumDeviceStatus gfx2_draw_start(void)
 {
-    Cons32DeviceStatus status = gfx2_draw_step();
+    AevumDeviceStatus status = gfx2_draw_step();
 
-    if (status != CONS32_DEVICE_PENDING) {
+    if (status != AEVUM_DEVICE_PENDING) {
         gfx_state.job.kind = GFX_NONE;
     }
     return status;

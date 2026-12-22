@@ -51,7 +51,7 @@ def add(counts, row):
 def replay(root, case, results):
     path = root / (case + ".csv")
     with path.open("w") as stream:
-        subprocess.run(["build/cons32-bankbench", root / (case + ".bnk")], stdout=stream, check=True)
+        subprocess.run(["build/aevum-bankbench", root / (case + ".bnk")], stdout=stream, check=True)
     with (root / (case + ".jsonl")).open() as stream:
         profiles = {p["frame"]: p for p in map(json.loads, stream)}
     if not profiles or len(profiles) != max(p["captured"] for p in profiles.values()):

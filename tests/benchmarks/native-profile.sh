@@ -10,10 +10,10 @@ set -eu
 build=$1
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 output=$build/native-profile
-monitor=$build/cons32-monitor
-mcp=$build/cons32-mcp
+monitor=$build/aevum-monitor
+mcp=$build/aevum-mcp
 kernel=$build/kernel.c32n
-disk_tool=$build/cons32-disk
+disk_tool=$build/aevum-disk
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -69,7 +69,7 @@ run_lisp() {
     lisp_ready discover
     call task_list
     finish
-    expect_lines 1 '/> run lisp --seed /LISP/BENCH.LSP' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+    expect_lines 1 '/> run lisp --seed /LISP/BENCH.LSP' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     entry=$(jq -er 'select(.id == 2001).result.structuredContent.tasks[] | select(.name == "LISP").entry' "$out")
     "$build/ld-symbols" "$build/programs/LISP" >"$scratch/lisp-symbols"
     print_offset=$(awk '$3 == 1 && $5 == "lisp_print" { print $4 }' "$scratch/lisp-symbols")

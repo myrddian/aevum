@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 object desktop
+# ÆVUM object desktop
 
 The object desktop lives in the V2 GUI. The [desktop object format](../../spec/abi/libgui-v1.md#v2-desktop-objects)
 defines what ships. The sections under **Proposed extensions** describe future work.
@@ -41,10 +41,10 @@ The make target runs a volatile disk. To keep work between sessions, copy the bu
 a new personal image and launch that image without `--disk-volatile`. For example, from the repo root
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/desktop-v2.img
-mkdir -p "$HOME/.cons32"
-cp -n build/desktop-v2.img "$HOME/.cons32/objects.img"
-build/cons32-desktop --graphics v2 --disk "$HOME/.cons32/objects.img" build/kernel.c32n
+make build/aevum-desktop build/kernel.c32n build/desktop-v2.img
+mkdir -p "$HOME/.aevum"
+cp -n build/desktop-v2.img "$HOME/.aevum/objects.img"
+build/aevum-desktop --graphics v2 --disk "$HOME/.aevum/objects.img" build/kernel.c32n
 ```
 
 ## Object model

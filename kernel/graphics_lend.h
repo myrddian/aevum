@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_GRAPHICS_LEND_H
-#define CONS32_KERNEL_GRAPHICS_LEND_H
+#ifndef AEVUM_KERNEL_GRAPHICS_LEND_H
+#define AEVUM_KERNEL_GRAPHICS_LEND_H
 
 /* Graphics ownership and screen lending inside the kernel (archive/adr/0028-gui-session-support.md
  * §3 and Amendment 1, spec/abi/kernel-v6.md#lending-the-screen). graphics.c keeps the owner and

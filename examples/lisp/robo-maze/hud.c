@@ -12,8 +12,8 @@
 #include "music.h"
 #include "slots.h"
 #include "view.h"
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -47,7 +47,7 @@ bool rm_glyph_row(int col, int row, int width, int ink, int paper, bool transpar
     if (length < width) {
         __builtin_fillw(cells + length, style | ' ', width - length);
     }
-    return rm_cells(col, row, cells, (uint32_t)width) == CONS32_DEVICE_OK;
+    return rm_cells(col, row, cells, (uint32_t)width) == AEVUM_DEVICE_OK;
 }
 
 static bool line(int col, int row, int width, int color, const char *fmt, ...)
@@ -55,14 +55,14 @@ static bool line(int col, int row, int width, int color, const char *fmt, ...)
     va_list args;
     va_start(args, fmt);
     used = 0;
-    cons32_vformat(append, 32, fmt, args);
+    aevum_vformat(append, 32, fmt, args);
     va_end(args);
     return rm_glyph_row(col, row, width, color, INK, true, formatted);
 }
 
 static bool fill(int x, int y, int w, int h, int ink)
 {
-    return gfx_fill(x, y, (uint32_t)w, (uint32_t)h, (uint32_t)ink) == CONS32_DEVICE_OK;
+    return gfx_fill(x, y, (uint32_t)w, (uint32_t)h, (uint32_t)ink) == AEVUM_DEVICE_OK;
 }
 
 static bool wordmark(void)
@@ -113,9 +113,9 @@ bool rm_hud_open(void)
 {
     static const uint32_t colors[] = {0x101823, 0x1b2838, 0x384961, 0xf1f1e1, 0xb0bdd1,
                                       0x7ce9cc, 0xffce78, 0xff92a3, 0x151e2b, 0x273747};
-    Cons32GfxGlyphs config = {1, CONS32_GFX_GLYPH_8X16, 0, 0, 0};
+    AevumGfxGlyphs config = {1, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
     for (uint32_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
-        if (gfx_palette_set(INK + i, colors[i]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(INK + i, colors[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -124,7 +124,7 @@ bool rm_hud_open(void)
         empty[i] = gfx_glyph_cell(' ', TYPE, INK, 1);
     }
     for (int y = 0; y < 48; y++) {
-        if (rm_cells(0, y, empty, 128) != CONS32_DEVICE_OK) {
+        if (rm_cells(0, y, empty, 128) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -132,7 +132,7 @@ bool rm_hud_open(void)
            fill(36, 140, 648, 488, LINE) && fill(BAY_X, BAY_Y, 640, 480, BAY_KEY) &&
            fill(704, 140, 280, 488, PANEL) && fill(720, 289, 248, 1, LINE) &&
            fill(720, 459, 248, 1, LINE) && fill(40, 644, 944, 52, DEEP) && wordmark() &&
-           (rm_compact || gfx_glyphs(&config) == CONS32_DEVICE_OK) && rm_button_font() && rm_board_keys(false) &&
+           (rm_compact || gfx_glyphs(&config) == AEVUM_DEVICE_OK) && rm_button_font() && rm_board_keys(false) &&
            rm_notice("Tag the relay, then ride the lift. Press E to program your bot.");
 }
 
@@ -152,7 +152,7 @@ static bool scanner_row(int top, int row, int selected)
         cells[2 * col] = gfx_glyph_cell(center ? '@' : marks[tile], fg, bg, 0);
         cells[2 * col + 1] = gfx_glyph_cell(' ', fg, bg, 0);
     }
-    return rm_cells(SCAN_X, top + row, cells, 2 * SCAN_SIDE) == CONS32_DEVICE_OK;
+    return rm_cells(SCAN_X, top + row, cells, 2 * SCAN_SIDE) == AEVUM_DEVICE_OK;
 }
 
 static bool scanner(const FactoryView *v)

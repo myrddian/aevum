@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_TEST_LEND_FIXTURE_H
-#define CONS32_KERNEL_TEST_LEND_FIXTURE_H
+#ifndef AEVUM_KERNEL_TEST_LEND_FIXTURE_H
+#define AEVUM_KERNEL_TEST_LEND_FIXTURE_H
 
 /* What the screen-lending tests share (the graphics_lend and graphics_hold test files): a lender
  * task on a console of its own, its type-9 events, the hold key and the pool's use. */

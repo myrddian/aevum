@@ -41,7 +41,7 @@ def shift(key):
 def idle(m):
     """Idle, the desktop publishes no frame; the pointer moving publishes them; idle again, none."""
     settle(m, 8)
-    assert top(m) == "CONS"
+    assert top(m) == "AEVU"
     published = settle(m)["v2"]["frame_published"]
     assert settle(m)["v2"]["frame_published"] == published, "idle feedback loop"
     for i in frames(m, 150):

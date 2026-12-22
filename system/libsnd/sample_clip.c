@@ -8,7 +8,7 @@
 
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 #define SAMPLE_CLIP_HANDLE_INDEX (SND_CHANNELS + 1u)
 
@@ -60,7 +60,7 @@ static bool resolve_event(const SndSampleEvent *event, uint32_t control, SndSamp
         return event->value <= 255u;
     case SND_SAMPLE_CLIP_RETRIGGER:
         write->reg = SAMPLE_CLIP_CONTROL_REG;
-        write->value = control | CONS32_CHANNEL_PLAY;
+        write->value = control | AEVUM_CHANNEL_PLAY;
         return event->value == 0;
     case SND_SAMPLE_CLIP_STOP:
         write->reg = SAMPLE_CLIP_CONTROL_REG;
@@ -102,28 +102,28 @@ static bool prepare_clip(const SndSampleClip *source, const SndEdge *origin)
     return snd_edge_compare(&clip.finish, origin) > 0;
 }
 
-Cons32DeviceStatus snd_sample_clip_at(const SndSampleClip *source, uint32_t priority,
+AevumDeviceStatus snd_sample_clip_at(const SndSampleClip *source, uint32_t priority,
                                      const SndEdge *origin, uint32_t *out)
 {
-    Cons32DeviceStatus status = snd_owner();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = snd_owner();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_buffer(source, sizeof(*source), 4) || !snd_buffer(origin, sizeof(*origin), 4) ||
         !snd_buffer(out, sizeof(*out), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (clip.handle != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (clip.generation == SND_GEN_MAX) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     SndSampleClip input = *source;
     SndEdge start = *origin;
     status = snd_prepare_channel(&input.play, &clip.setup);
-    if (status != CONS32_DEVICE_OK || !prepare_clip(&input, &start)) {
-        return CONS32_DEVICE_INVALID;
+    if (status != AEVUM_DEVICE_OK || !prepare_clip(&input, &start)) {
+        return AEVUM_DEVICE_INVALID;
     }
     clip.play = input.play;
     clip.origin = start;
@@ -134,20 +134,20 @@ Cons32DeviceStatus snd_sample_clip_at(const SndSampleClip *source, uint32_t prio
     clip.handle = snd_handle(SND_HANDLE_EFFECT, SAMPLE_CLIP_HANDLE_INDEX, clip.generation);
     snd_session.pending_sample_refs[clip.setup.sample_slot]++;
     *out = clip.handle;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_sample_clip_cancel(uint32_t handle)
+AevumDeviceStatus snd_sample_clip_cancel(uint32_t handle)
 {
-    Cons32DeviceStatus status = snd_owner();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = snd_owner();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (handle == 0 || handle != clip.handle) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     release_clip(true);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 bool snd_sample_clip_due(SndEdge *out)
@@ -164,24 +164,24 @@ bool snd_sample_clip_due(SndEdge *out)
     return true;
 }
 
-static Cons32DeviceStatus start_clip(void)
+static AevumDeviceStatus start_clip(void)
 {
     snd_reap_channels();
     int32_t lane = snd_lane_choose(snd_session.channels, clip.priority);
     if (lane < 0) {
         release_clip(false);
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     snd_start_channel((uint32_t)lane, &clip.play, &clip.setup);
     snd_lane_claim(snd_session.channels, (uint32_t)lane, SND_LANE_CLIP, clip.priority);
     clip.lane = (uint32_t)lane + 1u;
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
     clip.job = snd_sample_clip_seq_open(&clip);
     clip.wait_reported[0] = 0;
     clip.wait_reported[1] = 0;
     clip.wait_reported[2] = 0;
 #endif
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static uint32_t next_write_group(uint32_t cursor)
@@ -193,22 +193,22 @@ static uint32_t next_write_group(uint32_t cursor)
     return cursor;
 }
 
-Cons32DeviceStatus snd_sample_clip_refresh(bool cutoff)
+AevumDeviceStatus snd_sample_clip_refresh(bool cutoff)
 {
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
     if (clip.job != 0 && (cutoff || snd_seq_terminal(clip.job))) {
         SeqStatusInfo terminal;
         if (!snd_seq_stop_sample(clip.job, &terminal)) {
             /* Unknown progress can include a retrigger that must not be replayed. */
             release_clip(true);
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         }
         clip.job = 0;
         if (terminal.progress == clip.batches) {
             release_clip(false);
         } else if (terminal.progress > clip.batches) {
             release_clip(true);
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         } else {
             for (uint32_t i = 0; i < terminal.progress; i++) {
                 clip.cursor = next_write_group(clip.cursor);
@@ -218,10 +218,10 @@ Cons32DeviceStatus snd_sample_clip_refresh(bool cutoff)
 #else
     (void)cutoff;
 #endif
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus snd_sample_clip_service(void)
+AevumDeviceStatus snd_sample_clip_service(void)
 {
     if (clip.lane == 0) {
         return start_clip();
@@ -229,7 +229,7 @@ Cons32DeviceStatus snd_sample_clip_service(void)
     if (clip.job != 0) {
         return snd_sample_clip_refresh(true);
     }
-    uint32_t base = (uint32_t)CONS32_CHANNEL_START(clip.lane - 1u);
+    uint32_t base = (uint32_t)AEVUM_CHANNEL_START(clip.lane - 1u);
     uint32_t end = next_write_group(clip.cursor);
     for (; clip.cursor < end; clip.cursor++) {
         const SndSampleWrite *write = &clip.writes[clip.cursor];
@@ -243,20 +243,20 @@ Cons32DeviceStatus snd_sample_clip_service(void)
     if (clip.cursor == clip.count) {
         release_clip(false);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 uint32_t snd_sample_clip_ended(void)
 {
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
-    return clip.job != 0 && snd_owner() == CONS32_DEVICE_OK && snd_seq_terminal(clip.job);
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
+    return clip.job != 0 && snd_owner() == AEVUM_DEVICE_OK && snd_seq_terminal(clip.job);
 #else
     return 0;
 #endif
 }
 
-#if SND_SEQ_SAMPLE_CLIP && __CONS32_PROFILE__
-bool snd_sample_clip_wait(const SndEdge *deadline, const SndEdge *now, Cons32DeviceStatus *status)
+#if SND_SEQ_SAMPLE_CLIP && __AEVUM_PROFILE__
+bool snd_sample_clip_wait(const SndEdge *deadline, const SndEdge *now, AevumDeviceStatus *status)
 {
     if (clip.job == 0 || clip.wait_reported[0] == clip.job) {
         return false;

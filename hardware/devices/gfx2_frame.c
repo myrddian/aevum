@@ -19,8 +19,8 @@ static void finish(uint8_t *state)
         gfx2_word(state, GFX2_FRAME_REMAINING) || gfx2_word(state, GFX2_READY)) {
         return;
     }
-    memcpy(gfx2_set(state, GFX2_PRESENTATION) + CONS32_V2_LIST_BYTES,
-           gfx2_set(state, GFX2_ACTIVE) + CONS32_V2_LIST_BYTES, GFX2_PRESENTATION_BYTES);
+    memcpy(gfx2_set(state, GFX2_PRESENTATION) + AEVUM_V2_LIST_BYTES,
+           gfx2_set(state, GFX2_ACTIVE) + AEVUM_V2_LIST_BYTES, GFX2_PRESENTATION_BYTES);
     gfx2_word_write(state, GFX2_READY_COMMIT, gfx2_word(state, GFX2_FRAME_COMMIT));
     gfx2_word_write(state, GFX2_READY, 1);
     gfx2_word_write(state, GFX2_FRAME_STATE, GFX2_FRAME_COMPLETE);
@@ -53,14 +53,14 @@ static void publish(uint8_t *state, void *profile)
     }
     uint8_t *ready = gfx2_set(state, GFX2_PRESENTATION);
     if (graphics_is_compact(state) && gfx2_word(state, GFX2_PALETTE_PENDING)) {
-        memcpy(state + CONS32_PALETTE_OFFSET, state + GFX2_STAGED_OFFSET, 1024);
+        memcpy(state + AEVUM_PALETTE_OFFSET, state + GFX2_STAGED_OFFSET, 1024);
         gfx2_word_write(state, GFX2_PALETTE_PENDING, 0);
     }
     publish_pair(state, ready, 0);
     if (!graphics_is_compact(state)) {
         publish_pair(state, ready, 1);
     }
-    memset(ready + CONS32_V2_LIST_BYTES, 0, GFX2_PRESENTATION_BYTES);
+    memset(ready + AEVUM_V2_LIST_BYTES, 0, GFX2_PRESENTATION_BYTES);
     gfx2_word_write(state, GFX2_PUBLISHED_COMMIT, gfx2_word(state, GFX2_READY_COMMIT));
     gfx2_word_write(state, GFX2_READY_COMMIT, 0);
     gfx2_word_write(state, GFX2_READY, 0);
@@ -115,11 +115,11 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
     if (pending) {
         /* Canonical storage by role. The returned slot inherits the submitted bytes
          * so an incremental producer needs only a single shadow. */
-        memcpy(gfx2_set(state, GFX2_ACTIVE), set, CONS32_V2_SET_BYTES);
+        memcpy(gfx2_set(state, GFX2_ACTIVE), set, AEVUM_V2_SET_BYTES);
         if (compact) {
             /* Inheritance takes two graphics clocks per word, four per CPU edge.
              * The canonical edit slot already holds the inherited bytes. */
-            gfx2_word_write(state, GFX2_COPY_BACKGROUND, CONS32_V2_SET_BYTES / 8);
+            gfx2_word_write(state, GFX2_COPY_BACKGROUND, AEVUM_V2_SET_BYTES / 8);
             gfx2_word_write(state, GFX2_HAVE_ACTIVE, 1);
         }
         gfx2_word_write(state, GFX2_FRAME_COMMIT, gfx2_word(state, GFX2_COMMIT_SEQ));

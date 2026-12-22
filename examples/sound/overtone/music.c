@@ -47,7 +47,7 @@ static void choose(int preset)
     }
 }
 
-static Cons32DeviceStatus program(int voice, bool trigger)
+static AevumDeviceStatus program(int voice, bool trigger)
 {
     static const int left[8] = {8200, 4600, 1900, 3700, 8500, 6200, 7600, 5800};
     static const int right[8] = {8200, 1800, 4750, 3600, 6200, 8500, 5800, 7600};
@@ -91,7 +91,7 @@ static Cons32DeviceStatus program(int voice, bool trigger)
     return snd_dsp_apply(batch, n);
 }
 
-static Cons32DeviceStatus refresh(void)
+static AevumDeviceStatus refresh(void)
 {
     SndDspEdit mix[2];
     mix[0].index = 28;
@@ -104,10 +104,10 @@ static Cons32DeviceStatus refresh(void)
             TRY(program(v, false));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus strike(int v, int midi, uint32_t end)
+static AevumDeviceStatus strike(int v, int midi, uint32_t end)
 {
     pitch[v] = midi;
     synth.note[v] = midi;
@@ -116,7 +116,7 @@ static Cons32DeviceStatus strike(int v, int midi, uint32_t end)
     return program(v, true);
 }
 
-static Cons32DeviceStatus release(int v)
+static AevumDeviceStatus release(int v)
 {
     SndDspEdit off;
     off.index = v * 32 + 4;
@@ -134,7 +134,7 @@ const int melody[4][16] = {
 };
 const int bass[16] = {1, 0, 0, 0, 0, 8, 0, 13, 1, 0, 0, 8, 0, 0, 13, 0};
 
-static Cons32DeviceStatus advance(void)
+static AevumDeviceStatus advance(void)
 {
     static const int chords[4][4] = {
         {42, 57, 64, 68}, {38, 57, 61, 64}, {33, 56, 61, 64}, {40, 56, 61, 66}
@@ -159,14 +159,14 @@ static Cons32DeviceStatus advance(void)
         TRY(strike(4 + lead, melody[bar][i], next_step + 10900));
     }
     next_step += STEP;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus update(void)
+AevumDeviceStatus update(void)
 {
-    uint32_t now = *CONS32_DSP_FRAME;
-    if ((*CONS32_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
-        return CONS32_DEVICE_LOST;
+    uint32_t now = *AEVUM_DSP_FRAME;
+    if ((*AEVUM_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
+        return AEVUM_DEVICE_LOST;
     }
     for (int v = 0; v < 8; v++) {
         if (synth.note[v] && (int32_t)(now - ending[v]) >= 0) {
@@ -176,7 +176,7 @@ Cons32DeviceStatus update(void)
     if (synth.running && (int32_t)(now - next_step) >= 0) {
         TRY(advance());
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static int piano(int ch)
@@ -190,7 +190,7 @@ static int piano(int ch)
     return 0;
 }
 
-Cons32DeviceStatus key_up(int key)
+AevumDeviceStatus key_up(int key)
 {
     int midi = piano(key);
     for (int i = synth.running ? 6 : 4; i < 8; i++) {
@@ -198,10 +198,10 @@ Cons32DeviceStatus key_up(int key)
             TRY(release(i));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus control(int ch)
+AevumDeviceStatus control(int ch)
 {
     int midi = piano(ch);
     if (midi) {
@@ -219,17 +219,17 @@ Cons32DeviceStatus control(int ch)
                 v = i;
             }
         }
-        return strike(v, midi, *CONS32_DSP_FRAME + 44100*4);
+        return strike(v, midi, *AEVUM_DSP_FRAME + 44100*4);
     }
     if (ch == ' ') {
         for (int i = 0; i < 8; i++) {
             TRY(release(i));
         }
         synth.running = !synth.running;
-        next_step = *CONS32_DSP_FRAME;
+        next_step = *AEVUM_DSP_FRAME;
         toured = false;
         synth.step = -1;
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (ch >= '1' && ch <= '6') {
         choose(ch - '1');
@@ -245,21 +245,21 @@ Cons32DeviceStatus control(int ch)
     } else if (ch == 'z' || ch == 'x' || ch == 'c' || ch == 'v') {
         synth.bypass ^= ch == 'z' ? FM_OFF : ch == 'x' ? LP_OFF : ch == 'c' ? ECHO_OFF : ROOM_OFF;
     } else {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     return refresh();
 }
 
-Cons32DeviceStatus sound_start(void)
+AevumDeviceStatus sound_start(void)
 {
     SndDspInfo info;
     if (FileRead("/DEMO/OVER.DSP", (uint8_t *)patch, sizeof(patch)) != sizeof(patch)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     TRY(snd_dsp_load(patch, sizeof(patch)));
     TRY(snd_dsp_info(&info));
     if (info.patch_id != 0x4f565402) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     TRY(snd_dsp_play(info.patch_id, info.generation));
     TRY(snd_set_master(245, 245));
@@ -268,6 +268,6 @@ Cons32DeviceStatus sound_start(void)
     synth.running = true;
     synth.step = -1;
     TRY(refresh());
-    next_step = *CONS32_DSP_FRAME;
+    next_step = *AEVUM_DSP_FRAME;
     return update();
 }

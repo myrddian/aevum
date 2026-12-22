@@ -46,8 +46,8 @@ end, §Lending the screen and its subsections, §Console switching, §The scene 
 [command-list ISA v1](../../spec/graphics/command-list-v1.md) (§Descriptors, §Transfers, §Frame
 cost). Master plan: [Graphics V2 implementation](2026-12-10-graphics-v2-impl.md). It builds on
 [Stage 6](2026-12-10-graphics-v2-stage6-hosts.md) (the `--graphics v2` options) and
-[Stage 7](2026-12-10-graphics-v2-stage7-libgfx.md) (`cons32_gfx2.h`, `gfx2_heap_base`,
-`gfx2_heap_bytes`, `gfx2_residency_reset`, `gfx2_set_init`, `cons32-gfxdiff`, `GRAPHICS_ARGS`).
+[Stage 7](2026-12-10-graphics-v2-stage7-libgfx.md) (`aevum_gfx2.h`, `gfx2_heap_base`,
+`gfx2_heap_bytes`, `gfx2_residency_reset`, `gfx2_set_init`, `aevum-gfxdiff`, `GRAPHICS_ARGS`).
 
 ## Rulings
 
@@ -77,11 +77,11 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 | K12 | A task that receives the screen without a working set the kernel kept for it finds the working set zero: the kernel zeroes both working banks at a borrow, at a hold and at a return to the lender. A resumed borrower finds its own banks restored. LIBGFX tells the two apart after an epoch change by frame-descriptor word 5: zero means the set was lost, so it runs `gfx2_set_init`, rewrites its programs and drops the open batch | A lender's drawing recorded since its last flush is lost at a handover. Kernel v6 already makes a lender redraw after the held and returned events |
 | K13 | The kernel builds its own command lists only while it is the sole writer: after the release and the settle, with the borrower held or not yet started and the lender not yet the owner. A kernel list has a frame descriptor with no valid pair, so it changes no display binding and may read and write any VRAM page as a plain surface | None; nothing else can commit in that window |
 | K14 | *Replaced by [kernel v9](../../spec/abi/kernel-v9.md#rulings) (owner, 2026-12-11).* The pages are saved by logical role: the front index is read from GFX_STATUS at the hold, and at the resume the saved front page is copied to whichever physical page the current front index names. The resume then publishes one bind frame: an empty list whose frame descriptor names the raster pair of the borrower's RASTER mode and the scene pair, both valid, no flips, with the SCENE_SIZE of the borrower's saved slot 0, or 640 × 480 if that is zero | Without the bind frame a borrower of the other raster mode shows the lender's pages until its next present |
-| K15 | Work in flight at a V2 hold: a frame that is running completes and is published before the save; a commit that has not started is discarded by the release and nothing re-arms it. The program's `gfx_frame_wait` for it returns `CONS32_DEVICE_CONFLICT` or, if later commits passed its stamp, OK. This is V1's rule for a cancelled queue | A held program may believe a discarded frame was shown; it redraws on its next frame as on V1 |
+| K15 | Work in flight at a V2 hold: a frame that is running completes and is published before the save; a commit that has not started is discarded by the release and nothing re-arms it. The program's `gfx_frame_wait` for it returns `AEVUM_DEVICE_CONFLICT` or, if later commits passed its stamp, OK. This is V1's rule for a cancelled queue | A held program may believe a discarded frame was shown; it redraws on its next frame as on V1 |
 | K16 | The scene lease keeps its three calls and its rules. On V2 "a return writes no register" also means the kernel writes no bank: the lessee's scene part stays as it is, and the owner disarms it, as the frame builder states. A lease still ends at a borrow, a hold and a resume, and the epoch change tells both sessions | None beyond K11 |
 | K17 | `SeqOpen` on a V2 machine returns -4 for a configuration that claims graphics scratch, and the device refuses the retired endpoints itself. The lending rules for sequencer jobs are unchanged | A job that named scratch fails at open instead of at its first beat |
 | K18 | LIBGFX gains two read calls in shared code, `gfx_font_read` and `gfx_glyph_read`, because two programs read Font RAM and glyph RAM to build fonts and LIBGFX has no call for it. They work in any session and on both devices | Two more exports; the alternative is a second copy of the system font in each program |
-| K19 | The value macros that programs pass to LIBGFX (`CONS32_BG_CTRL`, `CONS32_SPRITE_SIZE`, `CONS32_SPRITE_CTRL`, `CONS32_PACK_XY`, `CONS32_COPPER_MOVE` and the Copper target codes) move to a new header, `cons32_gfx_values.h`, which `cons32_gfx.h`, `cons32.h` and `cons32_copper_blitter.h` include. A program then needs no device header | A program that included only `cons32.h` for them keeps compiling |
+| K19 | The value macros that programs pass to LIBGFX (`AEVUM_BG_CTRL`, `AEVUM_SPRITE_SIZE`, `AEVUM_SPRITE_CTRL`, `AEVUM_PACK_XY`, `AEVUM_COPPER_MOVE` and the Copper target codes) move to a new header, `aevum_gfx_values.h`, which `aevum_gfx.h`, `aevum.h` and `aevum_copper_blitter.h` include. A program then needs no device header | A program that included only `aevum.h` for them keeps compiling |
 | K20 | Bare-metal images and V1 device fixtures are not system software and cannot use LIBGFX, which needs the kernel. They stay as they are, run on the V1 selection only, and are listed in `scripts/graphics-v1-only.txt` for removal at the cut-over. The text plane (MODE, CURSOR, Text RAM, Font RAM writes by the kernel's consoles) is not a graphics access | The cut-over deletes more files than "about eight" |
 | K21 | The V2 runs of the kernel-level suites are make targets with a `-v2` suffix that pass `GRAPHICS_ARGS`, as in Stage 7. Those that measure under 60 seconds join `make test`; the rest join `make test-slow` | `make test` grows; the split is by measurement |
 
@@ -109,7 +109,7 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 2. No kernel path touches a retired address on V2: the V2 kernel suites boot, lend, hold, resume, switch consoles and end tasks without a kernel trap (Tasks 2, 5 and 6).
 3. A hold and a resume are exact for what K6 and K7 list: the composed frame after `GraphicsResume` equals the frame before the hold, with the lender having overwritten both raster pages, the tile store, the map store, the palettes and the glyph plane in between, whichever way the front index ended (Task 5).
 4. The kernel never commits a list while another writer exists, and never leaves its own list behind: after a save and after a restore the working set is zero or the borrower's, byte for byte (Tasks 4 and 5).
-5. The access check fails on a new direct access: adding `*CONS32_VIDEO_RASTER` to a file under `system/gui` makes `make check` fail and name the file and line (Task 8).
+5. The access check fails on a new direct access: adding `*AEVUM_VIDEO_RASTER` to a file under `system/gui` makes `make check` fail and name the file and line (Task 8).
 
 ---
 
@@ -122,8 +122,8 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 **Interfaces:**
 - Produces, as specified text that the later tasks implement:
   `U32 GraphicsEpoch(void)` and `U32 GraphicsPartition(void)`, appended after the last kernel v8 export so no earlier shim moves;
-  `Cons32DeviceStatus gfx_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);`
-  `Cons32DeviceStatus gfx_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);`
+  `AevumDeviceStatus gfx_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);`
+  `AevumDeviceStatus gfx_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);`
 - Kernel v9 has these sections, each stating the V1 rule it replaces and marking its rulings: **Detection** (K1); **Interrupts** (K3: the ENABLE value, sources 7 and 9); **BlitWait** (K2); **Graphics task end** (K4, and that the working set is left as it is); **Borrowing** (the six steps of kernel v6 with the V2 step 3, 4 and 5: the release, the settle, the zero working set, the reset regions and the glyph plane off); **The hold** and **GraphicsResume** (K5, K13, K14, K15, with the step order of Task 5); **The save list** (K6, K7, K9, in a table of memory, address, bytes and where it is kept); **The reserve** (K8); **The bitmap partitions** (K10); **The epoch** (K11, K12); **Arbitration of the working set** (who may write which words and slots and who may write COMMIT in each state: owner alone, owner with a lessee, kernel during a save or restore, nobody while lent away); **The scene lease** (K16); **The sequencer** (K17); **Console switching** (MODE, RASTER and the palette are kept registers, so kernel v6's rules hold unchanged; a text console over a V2 owner shows text and stops nothing); **Exports**; **Rulings**.
 
 - [ ] Write `spec/abi/kernel-v9.md` with status "Draft" and every ruling K1 to K21 in its Rulings table with the cost column of this plan.
@@ -135,10 +135,10 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 
 **Files:**
 - Create: `kernel/gfx_device.h`, `kernel/gfx_device.c` (detection and dispatch), `kernel/gfx_device_v1.c` (today's register writes, moved), `kernel/gfx_device_v2.c`, `kernel/test/gfx_device_test.c`
-- Modify: `kernel/main.c` (call `gfx_device_init` before the scheduler starts), `kernel/graphics.c`, `kernel/graphics_hold.c`, `kernel/graphics_lend.c`, `kernel/graphics_resume.c` (every `CONS32_BLIT_*`, `CONS32_GRAPHICS_RELEASE` and `BlitWait` use becomes a layer call), `kernel/graphics_save.c` (`save_settle` calls `gfx_device_settle`), `kernel/timing/events.c` (`BlitWait`, K2), `kernel/seq_open.c` (K17), `kernel/test/main_test.c` (register the test; V1-only tests skip on V2), `Makefile` (kernel sources; `test-kernel-v2`)
+- Modify: `kernel/main.c` (call `gfx_device_init` before the scheduler starts), `kernel/graphics.c`, `kernel/graphics_hold.c`, `kernel/graphics_lend.c`, `kernel/graphics_resume.c` (every `AEVUM_BLIT_*`, `AEVUM_GRAPHICS_RELEASE` and `BlitWait` use becomes a layer call), `kernel/graphics_save.c` (`save_settle` calls `gfx_device_settle`), `kernel/timing/events.c` (`BlitWait`, K2), `kernel/seq_open.c` (K17), `kernel/test/main_test.c` (register the test; V1-only tests skip on V2), `Makefile` (kernel sources; `test-kernel-v2`)
 
 **Interfaces:**
-- Consumes: `cons32_gfx2.h` (Stage 7 ruling L2).
+- Consumes: `aevum_gfx2.h` (Stage 7 ruling L2).
 - Produces:
   `extern bool gfx_device_v2;`
   `void gfx_device_init(void);` (reads SYSTEM_FEATURES once);
@@ -150,7 +150,7 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 - `BlitWait` on V2 returns 0 before it takes the lock or reads a register.
 
 - [ ] Test `detect` (in-kernel): on a V1 machine `gfx_device_v2` is false; on a V2 machine true. ENABLE reads `E7` on both.
-- [ ] Test `boot_v2` (`test-kernel-v2`): `build/kernel-test.c32n` runs its suite on `cons32-monitor --graphics v2` with no kernel trap; the tests that drive V1 registers (`blit_queue_test`, `blit_wait_test`, the V1 halves of `graphics_test`) report `skipped on V2` and the count of skipped tests is printed.
+- [ ] Test `boot_v2` (`test-kernel-v2`): `build/kernel-test.c32n` runs its suite on `aevum-monitor --graphics v2` with no kernel trap; the tests that drive V1 registers (`blit_queue_test`, `blit_wait_test`, the V1 halves of `graphics_test`) report `skipped on V2` and the count of skipped tests is printed.
 - [ ] Test `blitwait_v2`: `BlitWait()` returns 0 within the call, with the idle task and with an ordinary task, while a V2 frame is RUNNING.
 - [ ] Test `release_v2`: after a task that owns graphics ends on a V2 machine, GFX_CONTROL bit 0 is set, GLYPH_CONTROL is 0, region 0 is the 1024 × 768 identity, the seven display registers are the console's, and the next `GraphicsAcquire` returns 0.
 - [ ] Test `settle_v2`: with a frame of cost 600,000 edges running, `gfx_device_settle` returns after its publication (FRAME_PUBLISHED advanced by 1) and not before; with the device stopped it returns after one `WaitFrame`.
@@ -173,9 +173,9 @@ kernel ABI v9, where the owner can correct it before Task 2 starts.
 
 - [ ] Test `epoch_counts` (in-kernel, both devices): the epoch rises by 1 at a first `GraphicsAcquire`, at a borrow, at a hold, at a `GraphicsResume`, at a borrower's end and at an owner's end, and by 0 at a `SceneLease`, a `SceneReturn` and a console switch.
 - [ ] Test `partitions` (in-kernel, V2): an owner reads partition 0; three borrowers in turn (each held before the next borrows) read 1, 2 and 3; a fourth borrow returns -6; after the borrower with partition 2 ends, the next borrower reads 2. On V1 every task reads 0 and the fourth borrow is not refused for a partition.
-- [ ] Test `heap_partition` (guest, V2): a borrower's first `gfx_bitmap_alloc` of 4,096 bytes lands at VRAM `540000`: after a fill of colour 9 into the bitmap and a present, a snapshot saved by `cons32-monitor --save` holds byte 9 at VRAM offset `540000`, and the lender's bitmap at `500000` is unchanged; an allocation of 262,148 bytes returns `CONS32_DEVICE_NO_SPACE`.
+- [ ] Test `heap_partition` (guest, V2): a borrower's first `gfx_bitmap_alloc` of 4,096 bytes lands at VRAM `540000`: after a fill of colour 9 into the bitmap and a present, a snapshot saved by `aevum-monitor --save` holds byte 9 at VRAM offset `540000`, and the lender's bitmap at `500000` is unchanged; an allocation of 262,148 bytes returns `AEVUM_DEVICE_NO_SPACE`.
 - [ ] Test `epoch_resets_residency` (guest, V2): a lessee's scene is resident; the owner's screen is borrowed and returned; the lessee leases again and its next scene's frame carries `LOAD`s again (FRAME_COST equals the first scene's, not the lower resident cost).
-- [ ] Test `lost_set_reinit` (guest, V2): after the kernel zeroes the working set at a handover, the lender's next `gfx_present` returns OK and publishes; its `gfx_frame_wait` on a fence issued before the handover returns `CONS32_DEVICE_CONFLICT`.
+- [ ] Test `lost_set_reinit` (guest, V2): after the kernel zeroes the working set at a handover, the lender's next `gfx_present` returns OK and publishes; its `gfx_frame_wait` on a fence issued before the handover returns `AEVUM_DEVICE_CONFLICT`.
 - [ ] Implement.
 - [ ] `make test`; commit.
 
@@ -222,7 +222,7 @@ and the host script checks the exported frame.
 - The resume on V2, in the caller's time: (1) release and settle; (2) CPU-copy the K6 memories back, except the two working banks; (3) `kernel_copy_frame` back, the saved front page to the page the current front index names; (4) `kernel_bind_frame`; (5) copy the two working banks back; (6) the register words, then ownership, the epoch, the lent event and the hold's tasks, as on V1; (7) give the reserve extents and the RAM runs back.
 
 - [ ] Test `hold_sizes` (in-kernel, V2): a 1024 borrower's hold takes 137,472 bytes in eight RAM runs (36 pool pages of 4,096 bytes: 1, 8, 4, 1, 12, 8, 1 and 1) and 1,900,544 bytes of the reserve; a 640 borrower's takes 942,080.
-- [ ] Test `hold_resume_exact` (`lend.sh` with the V2 options): the borrower draws a pattern on both pages of a buffered 1024 session (two presents), uploads tiles and a map, sets palettes, glyph cells and a Display Copper list, and shows a scene; the script records `frame_read` samples at eight fixed 64 × 64 rectangles; the hold key holds it; the lender fills both of its raster pages, uploads other tiles and a map, sets other palettes and glyph cells, and presents an odd number of times; `GraphicsResume` returns 0; the eight samples are equal to the recorded ones; the borrower's next present and its next scene, drawn without re-uploading, give the frames a run without a hold gives (compared with `cons32-gfxdiff --self` against a build of the program that is never held).
+- [ ] Test `hold_resume_exact` (`lend.sh` with the V2 options): the borrower draws a pattern on both pages of a buffered 1024 session (two presents), uploads tiles and a map, sets palettes, glyph cells and a Display Copper list, and shows a scene; the script records `frame_read` samples at eight fixed 64 × 64 rectangles; the hold key holds it; the lender fills both of its raster pages, uploads other tiles and a map, sets other palettes and glyph cells, and presents an odd number of times; `GraphicsResume` returns 0; the eight samples are equal to the recorded ones; the borrower's next present and its next scene, drawn without re-uploading, give the frames a run without a hold gives (compared with `aevum-gfxdiff --self` against a build of the program that is never held).
 - [ ] Test `hold_resume_even`: the same with the lender presenting an even number of times, so the front index is as it was.
 - [ ] Test `hold_640_twice`: two 640 × 480 borrowers are held at once and each resumes exactly; a third hold ends its borrower with the no-space event `0901xx02` and frees nothing of the other two.
 - [ ] Test `hold_1024_second`: with one 1024 hold kept, a second borrower's hold takes the no-space path (K8), and the first still resumes exactly.
@@ -243,11 +243,11 @@ and the host script checks the exported frame.
 - Consumes: Tasks 2 to 5.
 - The borrow on V2 keeps kernel v6's six steps: step 3 is `gfx_device_release`, step 4 `gfx_device_settle` and `kernel_set_zero`, step 5 the reset region table and the glyph plane off.
 
-- [ ] Test `borrow_v2`: after a borrow both working banks read zero, GFX_CONTROL is 1, the borrower's `gfx_open` returns OK and its first present publishes; the lender's `gfx_present` meanwhile returns `CONS32_DEVICE_CONFLICT`.
+- [ ] Test `borrow_v2`: after a borrow both working banks read zero, GFX_CONTROL is 1, the borrower's `gfx_open` returns OK and its first present publishes; the lender's `gfx_present` meanwhile returns `AEVUM_DEVICE_CONFLICT`.
 - [ ] Test `return_v2`: when the borrower exits, the lender gets `0900xx03`, finds frame-descriptor word 5 zero, re-initialises (K12) and its redraw is shown; the borrower's partition is free again.
 - [ ] Test `owner_end_mid_frame`: an owner killed while its frame of 600,000 edges runs leaves the device stopped after that frame's publication; the shell's text console is shown at once; the next owner's `gfx_open` returns OK.
 - [ ] Test `console_switch_v2`: `console_switch.sh` on the V2 machine: Ctrl+Alt+F2 over a running V2 graphics program shows the text console, the program keeps committing frames (FRAME_STARTED rises), and Ctrl+Alt+F12 shows its picture again, equal to the picture a run without the switch shows.
-- [ ] Test `lease_across_lend`: a lessee holds the scene part; the owner's screen is borrowed; `SceneLessee()` reads 0; the lessee's `gfx_scene_submit` returns `CONS32_DEVICE_CONFLICT`; after the return and a new `SceneLease` its scene is shown.
+- [ ] Test `lease_across_lend`: a lessee holds the scene part; the owner's screen is borrowed; `SceneLessee()` reads 0; the lessee's `gfx_scene_submit` returns `AEVUM_DEVICE_CONFLICT`; after the return and a new `SceneLease` its scene is shown.
 - [ ] Test `v1_unchanged`: `make test-console-switch test-scene-lease test-vcon test-pixels` pass unedited on V1.
 - [ ] Implement.
 - [ ] `make test`; commit.
@@ -255,26 +255,26 @@ and the host script checks the exported frame.
 ### Task 7: The remaining user files behind LIBGFX
 
 **Files:**
-- Create: `compiler/runtime/include/cons32_gfx_values.h` (K19), `system/libgfx/font_read.c` (K18)
-- Modify: `compiler/runtime/include/cons32.h`, `cons32_copper_blitter.h`, `cons32_gfx.h` (include the values header; the two prototypes), `Makefile` (`LIBGFX_NAMES`), and the programs:
-  - `examples/lisp/robo-maze/button.c`: its read of `CONS32_GLYPH_RAM` becomes `gfx_glyph_read`; drop `<cons32.h>`.
-  - `system/gui/look.HC`: its read of `CONS32_FONT_RAM` becomes `gfx_font_read`.
-  - `examples/lisp/robo-maze/title-art.c`, `system/graphics/copper.c`, `system/graphics/logo.c`: no access remains; they include `<cons32.h>` only for value macros, so the include goes.
-  - `examples/graphics/guest/desktop.c`: its read of `CONS32_VIDEO_FRAME` becomes `gfx_wait_frame`.
-  - `examples/graphics/guest/prepared.c`: `CONS32_PRESENT_ORIGIN`, `CONS32_SCENE_PALETTE` and `CONS32_VIDEO_FRAME` become `gfx_scene_compose`, `gfx_scene_palette_get` and `gfx_wait_frame`; the prepared tile upload that names `CONS32_TILE_RAM` runs only when `gfx_caps` reports the V1 driver.
+- Create: `compiler/runtime/include/aevum_gfx_values.h` (K19), `system/libgfx/font_read.c` (K18)
+- Modify: `compiler/runtime/include/aevum.h`, `aevum_copper_blitter.h`, `aevum_gfx.h` (include the values header; the two prototypes), `Makefile` (`LIBGFX_NAMES`), and the programs:
+  - `examples/lisp/robo-maze/button.c`: its read of `AEVUM_GLYPH_RAM` becomes `gfx_glyph_read`; drop `<aevum.h>`.
+  - `system/gui/look.HC`: its read of `AEVUM_FONT_RAM` becomes `gfx_font_read`.
+  - `examples/lisp/robo-maze/title-art.c`, `system/graphics/copper.c`, `system/graphics/logo.c`: no access remains; they include `<aevum.h>` only for value macros, so the include goes.
+  - `examples/graphics/guest/desktop.c`: its read of `AEVUM_VIDEO_FRAME` becomes `gfx_wait_frame`.
+  - `examples/graphics/guest/prepared.c`: `AEVUM_PRESENT_ORIGIN`, `AEVUM_SCENE_PALETTE` and `AEVUM_VIDEO_FRAME` become `gfx_scene_compose`, `gfx_scene_palette_get` and `gfx_wait_frame`; the prepared tile upload that names `AEVUM_TILE_RAM` runs only when `gfx_caps` reports the V1 driver.
   - `tests/kernel/programs/screen.c`, `vcon.c`, `lispgc.c`: a FRAME read becomes `WaitFrame`'s return value.
 - Test: `tests/integration/kernel/libgfx/text.c` (extend), the suites that run the programs
 
 **Interfaces:**
 - Produces:
-  `Cons32DeviceStatus gfx_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);` copies `16 × glyphs` bytes of Font RAM from glyph `first`; `CONS32_DEVICE_INVALID` when `first + glyphs` passes 256, `glyphs` is 0 or the pointer is NULL;
-  `Cons32DeviceStatus gfx_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);` copies glyph RAM bytes; `CONS32_DEVICE_INVALID` when `offset + length` passes 32,768 or `length` is 0.
+  `AevumDeviceStatus gfx_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);` copies `16 × glyphs` bytes of Font RAM from glyph `first`; `AEVUM_DEVICE_INVALID` when `first + glyphs` passes 256, `glyphs` is 0 or the pointer is NULL;
+  `AevumDeviceStatus gfx_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);` copies glyph RAM bytes; `AEVUM_DEVICE_INVALID` when `offset + length` passes 32,768 or `length` is 0.
   Neither needs a session or a claim, and neither binds a driver.
 
-- [ ] Test `font_read`: glyph 65's 16 rows equal the bytes of `build/font8x16.bin` at offset 1,040; `gfx_font_read(255, rows, 2)` returns `CONS32_DEVICE_INVALID` and leaves `rows`.
+- [ ] Test `font_read`: glyph 65's 16 rows equal the bytes of `build/font8x16.bin` at offset 1,040; `gfx_font_read(255, rows, 2)` returns `AEVUM_DEVICE_INVALID` and leaves `rows`.
 - [ ] Test `glyph_read`: after `gfx_glyph_load` of 32 known bytes at glyph 4, `gfx_glyph_read(64, bytes, 32)` returns them; offset 32,767 with length 2 is invalid.
 - [ ] Test `programs_unchanged_v1`: `make test-gui test-robo-maze test-copper-blitter test-gfx-demos test-libgfx` pass on V1 with no expectation edited, and the GUI's large-font frame and Robo Maze's button row are pixel-equal to the frames before the port (compare `frame_read` samples recorded before the change).
-- [ ] Test `programs_identity_v2`: the GUI's first frame with the large theme, and Robo Maze's title screen, are identity checkpoints under `cons32-gfxdiff`.
+- [ ] Test `programs_identity_v2`: the GUI's first frame with the large theme, and Robo Maze's title screen, are identity checkpoints under `aevum-gfxdiff`.
 - [ ] Implement.
 - [ ] `make test`; commit.
 
@@ -282,18 +282,18 @@ and the host script checks the exported frame.
 
 **Files:**
 - Create: `scripts/check-graphics-access.sh`, `scripts/graphics-v1-only.txt`
-- Modify: `Makefile` (`check` runs the script after `check-structure.sh`), `docs/coding-standard.md` (one bullet under "CONS-32 software in C and HolyC32": graphics hardware is reached only through LIBGFX)
+- Modify: `Makefile` (`check` runs the script after `check-structure.sh`), `docs/coding-standard.md` (one bullet under "ÆVUM software in C and HolyC32": graphics hardware is reached only through LIBGFX)
 
 **Interfaces:**
 - The script fails, naming file and line, when a C, header or HolyC32 file under `kernel`, `system`, `examples`, `compiler/runtime`, `boot` or `tests` names a graphics device symbol and is in none of the three allowed sets.
-- Graphics device symbols: `CONS32_FRAMEBUFFER`, `CONS32_HIRES_FRAMEBUFFER`, `CONS32_TILE_RAM`, `CONS32_MAP(`, `CONS32_SPRITE(`, `CONS32_SCENE_PALETTE`, `CONS32_PALETTE`, `CONS32_VIDEO_*`, `CONS32_BG_CONTROL`, `CONS32_BG_SCROLL`, `CONS32_BG1_MATRIX`, `CONS32_BG1_REF_*`, `CONS32_PRESENT_*`, `CONS32_GLYPH_CONTROL`, `CONS32_GLYPH_FONT`, `CONS32_GLYPH_ORIGIN`, `CONS32_GLYPH_MAP`, `CONS32_GLYPH_RAM`, `CONS32_SCENE_COPPER*`, `CONS32_DISPLAY_COPPER*`, `CONS32_RASTER_BUFFER_*`, `CONS32_RASTER_FLIP*`, `CONS32_GRAPHICS_RELEASE`, the `CONS32_BLIT_*` register pointers, `CONS32_REGION(`, `CONS32_GFX2_*`, and a literal address in `F0000000–F004AFFF`, `F005C000–F005CFFF` or `F0100000–F02FFFFF`. `CONS32_FONT_RAM` counts outside the kernel's console files.
+- Graphics device symbols: `AEVUM_FRAMEBUFFER`, `AEVUM_HIRES_FRAMEBUFFER`, `AEVUM_TILE_RAM`, `AEVUM_MAP(`, `AEVUM_SPRITE(`, `AEVUM_SCENE_PALETTE`, `AEVUM_PALETTE`, `AEVUM_VIDEO_*`, `AEVUM_BG_CONTROL`, `AEVUM_BG_SCROLL`, `AEVUM_BG1_MATRIX`, `AEVUM_BG1_REF_*`, `AEVUM_PRESENT_*`, `AEVUM_GLYPH_CONTROL`, `AEVUM_GLYPH_FONT`, `AEVUM_GLYPH_ORIGIN`, `AEVUM_GLYPH_MAP`, `AEVUM_GLYPH_RAM`, `AEVUM_SCENE_COPPER*`, `AEVUM_DISPLAY_COPPER*`, `AEVUM_RASTER_BUFFER_*`, `AEVUM_RASTER_FLIP*`, `AEVUM_GRAPHICS_RELEASE`, the `AEVUM_BLIT_*` register pointers, `AEVUM_REGION(`, `AEVUM_GFX2_*`, and a literal address in `F0000000–F004AFFF`, `F005C000–F005CFFF` or `F0100000–F02FFFFF`. `AEVUM_FONT_RAM` counts outside the kernel's console files.
 - Allowed set 1, LIBGFX: `system/libgfx/`.
 - Allowed set 2, the kernel's device files: `kernel/gfx_device.h`, `gfx_device.c`, `gfx_device_v1.c`, `gfx_device_v2.c`, `graphics.c` (the seven display registers, the palette and the regions), `graphics_save.c`, `graphics_save_v2.c`, `graphics_pages.c`, `graphics_vram.c`, `graphics_list.c`, `console_switch.c` (MODE, RASTER, the palette), `console.c` (the palette), `timing/events.c` (FRAME), `trap_guard.c` (the device address ranges), `boot/stage.c` (the palette), and the headers under `compiler/runtime/include`.
 - Allowed set 3, `scripts/graphics-v1-only.txt`, one path a line: `examples/graphics/desktop.c`; `tests/integration/graphics/fixture.c`, `queue.c`, `blit_wait.c`, `rubber_band.c`, `glyphs.h`, `prepared_lease.c`; `tests/integration/kernel/gfx-seq/client.c`, `device-profile.c`, `libgfx/probe.h`, `libgfx/scene.c`, `libgfx/sessions.c`, `libgfx/transfers.c`; `tests/benchmarks/gfx-text.c`, `sequencer-gfx.c`, `sequencer-present.c`, `sequencer-upload.c`, `sequencer-av-data.c`, `sequencer-av-data.h`; `tests/kernel/programs/scenepane.c` and `lender.c` if a guarded V1 assert remains; every file under `kernel/test/` that drives V1 registers (`blit_queue_test.c`, `blit_wait_test.c`, `graphics_test.c`, `graphics_lend_test.c`, `graphics_lend_edge_test.c`, `graphics_hold_test.c`, `graphics_hold_wake_test.c`, `hold_filler.c`, `lend_fixture.c`, `console_switch_test.c`, `console_switch_job_test.c`, `scene_lease_test.c`, `vcon_pixels_test.c`, `vcon_rows_test.c`, `vcon_cursor_test.c`) and the new `kernel/test/gfx*_test.c` and `graphics_*_v2_test.c`; `tests/components/` and `tests/compiler/` are outside the scan. Assembly fixtures (`*.s32`) and `tools/videobench` are V1-only too and are listed in the file's header comment, since the scan covers C and HolyC32 only.
-- The text plane is not scanned: `CONS32_MODE`, `CONS32_CURSOR`, `CONS32_CURSOR_STYLE` and `CONS32_TEXT_RAM` in `kernel/panic.c`, `kernel/vcon_*.c` and `compiler/runtime/console.c` (K20).
+- The text plane is not scanned: `AEVUM_MODE`, `AEVUM_CURSOR`, `AEVUM_CURSOR_STYLE` and `AEVUM_TEXT_RAM` in `kernel/panic.c`, `kernel/vcon_*.c` and `compiler/runtime/console.c` (K20).
 
 - [ ] Test `check_passes`: `make check` passes on the tree as Task 7 left it. If it names a file this plan did not list, port the file or add it to the V1-only list with a reason in the commit message.
-- [ ] Test `check_catches`: a scratch copy of the tree with `*CONS32_VIDEO_RASTER = 1;` added to `system/gui/gui.HC` fails naming that file and line; with `0xF0100000` written in `examples/railball/arena.c` it fails; with the same line added to `system/libgfx/session.c` it passes. The test is a shell script under `tests/integration` run by `make test`, working on a temporary copy of the two files.
+- [ ] Test `check_catches`: a scratch copy of the tree with `*AEVUM_VIDEO_RASTER = 1;` added to `system/gui/gui.HC` fails naming that file and line; with `0xF0100000` written in `examples/railball/arena.c` it fails; with the same line added to `system/libgfx/session.c` it passes. The test is a shell script under `tests/integration` run by `make test`, working on a temporary copy of the two files.
 - [ ] Test `list_is_live`: the script also fails when a path in `graphics-v1-only.txt` no longer exists or no longer names a graphics symbol, so the list cannot rot.
 - [ ] Implement.
 - [ ] `make test`; commit.
@@ -308,11 +308,11 @@ and the host script checks the exported frame.
 
 - [ ] Test `gui_v2`: the eight scripts of `test-gui` pass on the V2 machine with the oracle sizes. Where a script asserts a frame count or an edge count, the V2 run asserts the count the V2 device gives, recorded in the script beside the V1 value; no pixel expectation differs.
 - [ ] Test `gui_fullscreen_v2`: the GUI lends its screen to a full-screen program, the hold key returns to the GUI, the GUI redraws, and the resume shows the program's picture again (`fullscreen.sh`).
-- [ ] Test `gui_identity`: three GUI states (the empty desktop, two text panes with the command line, a scene pane with a lessee game) are identity checkpoints under `cons32-gfxdiff`.
+- [ ] Test `gui_identity`: three GUI states (the empty desktop, two text panes with the command line, a scene pane with a lessee game) are identity checkpoints under `aevum-gfxdiff`.
 - [ ] Test `games_v2`: `test-railball-v2` and `test-robo-soccer-v2` pass; Robo Maze's guest suite on V2 joins `make test-slow`.
-- [ ] Test `minimum_machine`: the GUI boots and shows its desktop on the minimum V2 sizes; a scene pane whose game needs more TRAM than the machine has reports `CONS32_DEVICE_NO_SPACE` in its pane and the GUI keeps running.
+- [ ] Test `minimum_machine`: the GUI boots and shows its desktop on the minimum V2 sizes; a scene pane whose game needs more TRAM than the machine has reports `AEVUM_DEVICE_NO_SPACE` in its pane and the GUI keeps running.
 - [ ] Measure, do not assert: `make bench-gui`, `bench-gui-v2`, `bench-lend` on both selections (the hold's save and the resume, in edges and in vertical blanks), `bench-emulator-v2`, and the GUI's present cost for one damaged 8 × 16 cell and for a full pane on V2. Log them in `archive/research/perf-log.md` with the V1 figures beside them.
-- [ ] Update the specification status lines, the ADR's Consequences notes and `README.md` (how to run the GUI on V2: `cons32-desktop --graphics v2 --tram-input-kib 512 --tram-map-kib 64 --disk build/gui.img --disk-volatile build/kernel.c32n`).
+- [ ] Update the specification status lines, the ADR's Consequences notes and `README.md` (how to run the GUI on V2: `aevum-desktop --graphics v2 --tram-input-kib 512 --tram-map-kib 64 --disk build/gui.img --disk-volatile build/kernel.c32n`).
 - [ ] `make test`, `make test-desktop`, then `PATH="/usr/bin:$PATH" make test-all` once before the stage is offered for merge; commit.
 
 <!--

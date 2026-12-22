@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_PIPE_H
-#define CONS32_PIPE_H
+#ifndef AEVUM_PIPE_H
+#define AEVUM_PIPE_H
 
 #include "kernel.h"
 

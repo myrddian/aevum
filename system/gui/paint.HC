@@ -58,7 +58,7 @@ static U0 Text(I32 x, I32 y, const U8 *s, U8 fg, U8 bg)
     while (*s && x <= WIDTH - 8) {
         U32 code = *s++;
         const volatile U8 *bits = rows + code * 16;
-        if (rows == CONS32_FONT_RAM) {
+        if (rows == AEVUM_FONT_RAM) {
             U32 bit = 1u << (code & 31u);
             if (!(sampled[code / 32] & bit)) {
                 for (I32 n = 0; n < 4; n++) {

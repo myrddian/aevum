@@ -6,7 +6,7 @@
 
 #include "score.h"
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 
 #define EDGES_PER_MS 16000u
 
@@ -43,7 +43,7 @@ bool rm_score_effect(int32_t event)
     clip.events = events;
     clip.capacity = 5;
     uint32_t period = cue->ms * EDGES_PER_MS;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     if (cue->count == 0) {
         snd_voice_freq_note(cue->notes[0], &patch.frequency);
         status = snd_clip_tone_noise(&patch, period, period * 2u, &clip);
@@ -51,12 +51,12 @@ bool rm_score_effect(int32_t event)
         status = snd_clip_arpeggio(&patch, cue->notes, cue->count, 1, period, &clip);
     }
     SndEdge now;
-    if (status == CONS32_DEVICE_OK && snd_time(&now) == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK && snd_time(&now) == AEVUM_DEVICE_OK) {
         if (active_cue != 0) {
             snd_synth_clip_cancel(active_cue);
             active_cue = 0;
         }
-        return snd_synth_clip_at(&clip, 1, &now, &active_cue) == CONS32_DEVICE_OK;
+        return snd_synth_clip_at(&clip, 1, &now, &active_cue) == AEVUM_DEVICE_OK;
     }
     return false;
 }

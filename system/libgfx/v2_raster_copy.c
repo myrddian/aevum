@@ -45,11 +45,11 @@ static Layout layout(const uint8_t *source, uint32_t stride, uint32_t width, uin
     return l;
 }
 
-static Cons32DeviceStatus rows_upload(uint32_t vram, const uint8_t *source, uint32_t stride,
+static AevumDeviceStatus rows_upload(uint32_t vram, const uint8_t *source, uint32_t stride,
                                       uint32_t width, uint32_t height, const Layout *l)
 {
     const uint8_t *first = source - l->lead;
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     if (!l->direct) {
         return gfx2_upload_rows(vram, source, stride, width, height, l->pitch);
@@ -57,7 +57,7 @@ static Cons32DeviceStatus rows_upload(uint32_t vram, const uint8_t *source, uint
     if (l->pitch == stride) {
         return gfx2_upload(vram, first, l->bytes, NULL);
     }
-    for (uint32_t row = 0; row < height && status == CONS32_DEVICE_OK; row++) {
+    for (uint32_t row = 0; row < height && status == AEVUM_DEVICE_OK; row++) {
         status = gfx2_upload(vram + row * l->pitch, first + row * stride, l->row, NULL);
     }
     return status;
@@ -66,19 +66,19 @@ static Cons32DeviceStatus rows_upload(uint32_t vram, const uint8_t *source, uint
 /* gfx_raster_copy after its checks. The transfer, its staging and its surface are taken in one
  * batch before any byte is uploaded: a batch without room for them is flushed, and staging that
  * the frame in flight still locks is free after one more frame. */
-Cons32DeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source, uint32_t stride,
+AevumDeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source, uint32_t stride,
                                     uint32_t width, uint32_t height)
 {
     Layout l = layout(source, stride, width, height);
     GfxSurface staged = {0, l.pitch, l.lead + width, height, false};
-    Gfx2Transfer copy = {GFX2_OP_COPY, 0, GFX2_SLOT_RASTER, CONS32_PACK_XY(l.lead, 0),
-                         CONS32_PACK_XY(x, y), CONS32_PACK_XY(width, height), 0,
-                         CONS32_GFX_REPLACE, 0};
+    Gfx2Transfer copy = {GFX2_OP_COPY, 0, GFX2_SLOT_RASTER, AEVUM_PACK_XY(l.lead, 0),
+                         AEVUM_PACK_XY(x, y), AEVUM_PACK_XY(width, height), 0,
+                         AEVUM_GFX_REPLACE, 0};
 
     uint32_t charge = gfx2_charge(&copy);
     for (uint32_t attempt = 0; attempt < ATTEMPTS && copy.source == 0; attempt++) {
-        Cons32DeviceStatus status = gfx2_reserve(1, charge, true);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = gfx2_reserve(1, charge, true);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         staged.base = gfx2_stage(l.bytes);
@@ -87,16 +87,16 @@ Cons32DeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source,
         }
         if (copy.source == 0) {
             status = gfx2_flush_full(true);
-            if (status != CONS32_DEVICE_OK) {
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         }
     }
     if (copy.source == 0) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    Cons32DeviceStatus status = rows_upload(staged.base, source, stride, width, height, &l);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = rows_upload(staged.base, source, stride, width, height, &l);
+    if (status == AEVUM_DEVICE_OK) {
         gfx2_append(&copy, charge);
     }
     return status;

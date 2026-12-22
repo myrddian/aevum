@@ -6,7 +6,7 @@
 
 #include "raster.h"
 #include "practice-robot.h"
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <string.h>
 
 /* A top-down rover. The nose and dark visor make its heading visible during a pivot. */
@@ -39,7 +39,7 @@ bool rm_robot_pose(int angle, int offset_y)
             }
         }
     }
-    return rm_font_load(RM_ROBOT_GLYPH, bits[0][0], sizeof(bits)) == CONS32_DEVICE_OK;
+    return rm_font_load(RM_ROBOT_GLYPH, bits[0][0], sizeof(bits)) == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -3,7 +3,7 @@
 ; Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
-; The word loop of libc memcpy (compiler/runtime/string.c) as cons32cc emits it today, from the
+; The word loop of libc memcpy (compiler/runtime/string.c) as aevumcc emits it today, from the
 ; codegen study: n, sw and dw in the frame. N words from 00100000 to 00180000.
 .version 7
     LIT.long 10

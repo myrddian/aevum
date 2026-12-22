@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBG2_ATLAS_H
-#define CONS32_LIBG2_ATLAS_H
+#ifndef AEVUM_LIBG2_ATLAS_H
+#define AEVUM_LIBG2_ATLAS_H
 
 /* Text commands (spec/abi/libg2-v1.md#text-commands): the font cache, the atlas and the TEXT
  * emit. */
@@ -55,17 +55,17 @@ extern G2Atlas g2_atlas;
 void g2_atlas_reset(void);
 void g2_atlas_changed(void);
 void g2_atlas_begin(void);
-Cons32DeviceStatus g2_atlas_place(Cons32G2Cmd *cmd, uint32_t capacity, uint32_t count,
+AevumDeviceStatus g2_atlas_place(AevumG2Cmd *cmd, uint32_t capacity, uint32_t count,
                                   const G2Place **out);
-Cons32DeviceStatus g2_atlas_upload(uint32_t *bytes);
+AevumDeviceStatus g2_atlas_upload(uint32_t *bytes);
 void g2_atlas_committed(void);
-Cons32DeviceStatus g2_upload_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+AevumDeviceStatus g2_upload_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
                                   uint32_t rows, uint32_t stride, uint32_t *sent);
 
 /* list_text.c: a TEXT command as its transfers, a FILL under it for opaque text in a logic mode
  * and an EXPAND from its place in the current atlas copy; NO_SPACE without an atlas or room,
  * INVALID when its glyphs are not bytes in RAM. */
-Cons32DeviceStatus g2_text_emit(const Cons32G2Cmd *cmd, const G2Clip *clip, G2Emit *out);
+AevumDeviceStatus g2_text_emit(const AevumG2Cmd *cmd, const G2Clip *clip, G2Emit *out);
 
 #endif
 

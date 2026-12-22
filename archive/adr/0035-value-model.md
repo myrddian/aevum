@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# 0035 · The value model in cons32cc: storage classes, source tags and reuse
+# 0035 · The value model in aevumcc: storage classes, source tags and reuse
 
 **Status:** Accepted. Phase 1 is implemented on branch `codegen-reload-cse`; phase 2 is open
 (§9). It amends the [C calling convention](../../spec/abi/c-calling-v1.md#value-reuse), the
@@ -103,7 +103,7 @@ They are kinds of volatile. The type keeps which kinds were written (`QUAL_*` in
   (`extern volatile int t;` then `__shared int t;`). An untagged and a tagged declaration of
   one object conflict, as `int` and `volatile int` do.
 - **HolyC32 device declarations** (`device U32 MODE @ ADDR;`) are `__device` objects.
-- **Other compilers.** `cons32.h` defines both tags as `volatile` when `__CONS32__` is not
+- **Other compilers.** `aevum.h` defines both tags as `volatile` when `__AEVUM__` is not
   defined, for host builds of shared headers.
 
 *Ruling:* `__shared` and `__device` are reserved identifiers in both dialects, beside
@@ -244,10 +244,10 @@ Tagged `__shared`:
 | `Workspace.state` | `kernel/workspace.h` | was `volatile`; the host writes it |
 | `GraphicsHold.abandoned` | `kernel/graphics_lend.h` | was `volatile`; the copier reads it between steps without the lock |
 
-Tagged `__device`: every register macro in `compiler/runtime/include/cons32.h` and
-`cons32_copper_blitter.h` (input FIFO, timers, disk, mailbox, text mode and cursor, interrupt
-controller, sound, voices, video, scene, Copper selects, raster, Blitter, `CONS32_REGION`,
-`CONS32_RAM_SIZE`), the sequencer banks `SEQ_BANK` (`kernel/seq_internal.h`), its pending word
+Tagged `__device`: every register macro in `compiler/runtime/include/aevum.h` and
+`aevum_copper_blitter.h` (input FIFO, timers, disk, mailbox, text mode and cursor, interrupt
+controller, sound, voices, video, scene, Copper selects, raster, Blitter, `AEVUM_REGION`,
+`AEVUM_RAM_SIZE`), the sequencer banks `SEQ_BANK` (`kernel/seq_internal.h`), its pending word
 (`kernel/seq_wait.c`), `SEQ_FEATURES` and `SEQ_STATE` (`system/libsnd/mod_sequence.c`),
 `SEQ_CHANNEL_BASE` (`system/libgfx/queue_seq.c`), the hold's register table
 (`kernel/graphics_save.c`) and the voice register a clip writes (`system/libsnd/synth_clip.c`).
@@ -345,7 +345,7 @@ The sweep ran over every source of the kernel, `kernel/test/`, `tests/kernel/` (
 `programs/`), LIBGFX, LIBSND, the Lisp runtime and its device layer, the C library, the shell and
 the tools. No function in them was refused for a reason a later step may lift (`jmpi`, `effect`,
 `depth`), so the diagnostic saw every function the optimiser will touch. Three were refused as
-variadic, which stays on the old path: `Print` and `cons32_print` (`compiler/runtime/print.c`)
+variadic, which stays on the old path: `Print` and `aevum_print` (`compiler/runtime/print.c`)
 and `console_print` (`kernel/console.c`), formatters that poll nothing. A search for empty-bodied
 `while` loops found none. The loops it listed are bounded scans and walks; none waits on another
 context.
@@ -420,7 +420,7 @@ assertion. Instructions executed come from an exact native opcode profile.
 | DUEL `elf_parse`, clocks | 5,599,537 | 5,539,145 | −1.08 % |
 | DUEL `elf_parse`, instructions executed | 2,787,943 | 2,755,421 | −1.17 % |
 | Boot to the console bench's first phase, clocks | 11,281,740 | 11,249,501 | −0.29 % |
-| `cons32_puts` of 40 characters, clocks | 7,171 | 7,458 | +4.0 % |
+| `aevum_puts` of 40 characters, clocks | 7,171 | 7,458 | +4.0 % |
 | Lisp REPL form, edges | 27,810,000 | 27,670,000 | −0.50 % |
 | Lisp REPL form, instructions executed | 15,536,318 | 15,470,795 | −0.42 % |
 | REPL: dispatches deeper than the 64-entry buffer | 11.8 % | 15.2 % | |

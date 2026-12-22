@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v12
+# ÆVUM peripherals v12
 
 [ADR 0032](../../archive/adr/0032-sequencer.md) adds four command-list channels owned by the
 CPU bus unit. [Peripherals v11](mmio-v11.md) and [bus v8](../bus/memory-v8.md) specify

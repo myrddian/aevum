@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 graphics design · LIBGFXCORE and the G2 driver
+# ÆVUM graphics design · LIBGFXCORE and the G2 driver
 
 13 December 2026 · [ADR 0040](../adr/0040-graphics-core-and-g2.md) accepts the
 architecture. The [managed ABI](../../spec/abi/libgfxcore-v1.md) and
@@ -188,7 +188,7 @@ patch operations are internal to CORE and its specialists.
 
 ### Specialist recording contract
 
-The `<cons32_gfxcore.h>` includes `<cons32_device.h>` and declares
+The `<aevum_gfxcore.h>` includes `<aevum_device.h>` and declares
 these shared types. Each handle occupies one 32-bit word. Zero is invalid.
 The handle identifies its kind, owning context and generation through CORE's
 tables. Copying a handle grants no ownership. The frame and fence tokens are
@@ -205,15 +205,15 @@ typedef struct { uint32_t fg, bg, opaque, logic; } CoreInk;
 #define CORE_STARTED 1u
 #define CORE_PUBLISHED 2u
 
-Cons32DeviceStatus core_subview(CoreContext ctx, CoreView parent,
+AevumDeviceStatus core_subview(CoreContext ctx, CoreView parent,
                                 CoreRect bounds, CoreView *out);
-Cons32DeviceStatus core_drop_view(CoreContext ctx, CoreView view);
-Cons32DeviceStatus core_begin(CoreContext ctx, CoreFrame *frame);
-Cons32DeviceStatus core_discard(CoreFrame *frame);
-Cons32DeviceStatus core_submit(CoreFrame *frame, CoreFence *fence);
-Cons32DeviceStatus core_wait(CoreContext ctx, CoreFence fence,
+AevumDeviceStatus core_drop_view(CoreContext ctx, CoreView view);
+AevumDeviceStatus core_begin(CoreContext ctx, CoreFrame *frame);
+AevumDeviceStatus core_discard(CoreFrame *frame);
+AevumDeviceStatus core_submit(CoreFrame *frame, CoreFence *fence);
+AevumDeviceStatus core_wait(CoreContext ctx, CoreFence fence,
                              uint32_t event, uint32_t timeout_ms);
-Cons32DeviceStatus core_load(CoreFrame *frame, CoreView dst, CoreView src);
+AevumDeviceStatus core_load(CoreFrame *frame, CoreView dst, CoreView src);
 ```
 
 All signatures follow the [guest C calling convention](../../spec/abi/c-calling-v1.md).
@@ -222,7 +222,7 @@ and have their element alignment. Required pointers cannot be NULL. A caller
 keeps input memory stable through the call. Output fields change only on success.
 Unless specified, inputs are copied or consumed before return. A managed call
 from a different task, with an expired token or with a foreign handle is INVALID.
-Status names below abbreviate `CONS32_DEVICE_*`.
+Status names below abbreviate `AEVUM_DEVICE_*`.
 
 - **Geometry.** Coordinates are pixels relative to a view's top left, X right
   and Y down. Rectangles exclude the right and bottom edges. A subview retains
@@ -321,26 +321,26 @@ and a raster back view from the same context. The panel and score must be
 redrawn over each new world, even if the glyphs are unchanged.
 
 ```c
-Cons32DeviceStatus render_score(CoreContext ctx, CoreView screen, SceneId world,
+AevumDeviceStatus render_score(CoreContext ctx, CoreView screen, SceneId world,
                                 CoreRect panel, TextRun score, CoreFence *fence)
 {
     CoreFrame frame;
     CoreInk ink = {15, 0, 0, 0};
-    Cons32DeviceStatus status = core_begin(ctx, &frame);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = core_begin(ctx, &frame);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = scene_render(&frame, screen, world);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = draw_fill(&frame, screen, panel, 0, 0);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = text_draw(&frame, screen, score, 16, 8, ink);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = core_submit(&frame, fence);
     }
-    if (status != CONS32_DEVICE_OK && status != CONS32_DEVICE_LOST) {
+    if (status != AEVUM_DEVICE_OK && status != AEVUM_DEVICE_LOST) {
         core_discard(&frame);
     }
     return status;

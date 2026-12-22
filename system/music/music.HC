@@ -5,11 +5,11 @@
  */
 
 // MUSIC. A four-voice piano roll and a standalone game score player.
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 #include <string.h>
 #include "score.h"
-#include "../include/cons32_block.h"
+#include "../include/aevum_block.h"
 
 #define WIDTH 488
 #define HEIGHT 596

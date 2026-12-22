@@ -14,8 +14,8 @@ import "core:fmt"
 import "core:os"
 import "core:strconv"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 LISP_STEP_BLANKS :: 30
 LISP_BLANK_LIMIT :: 3600

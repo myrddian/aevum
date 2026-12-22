@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 **Placement and routing passed. Setup timing and device isolation failed.
 Keep the RBF off the board.** Compare with [78c](compact-78.md).
 
-The [data path](../../fpga/processor/compact/cons32_data_path.sv) captures the
+The [data path](../../fpga/processor/compact/aevum_data_path.sv) captures the
 response word and valid bit on the rising edge. The microinstruction holds
 until it can consume the result. Native RET routes the captured return
 address directly to the PC selection mux and drives zero into the ALU M

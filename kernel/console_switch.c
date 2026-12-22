@@ -51,9 +51,9 @@ static bool write_raster(uint32_t raster)
 {
     int32_t strict = DeviceFaultStrict(0);
 
-    *CONS32_VIDEO_RASTER = raster;
+    *AEVUM_VIDEO_RASTER = raster;
     DeviceFaultStrict((uint32_t)strict);
-    return *CONS32_VIDEO_RASTER == raster;
+    return *AEVUM_VIDEO_RASTER == raster;
 }
 
 /* Copies the 16 theme entries, in one MOVEW: the raster palette is on the device path, where a
@@ -62,7 +62,7 @@ static void copy_theme(volatile uint32_t *to, const volatile uint32_t *from)
 {
     uint32_t left = THEME_ENTRIES;
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     left = __builtin_movew(to, from, THEME_ENTRIES);
 #endif
     for (uint32_t i = THEME_ENTRIES - left; i < THEME_ENTRIES; i++) {
@@ -73,18 +73,18 @@ static void copy_theme(volatile uint32_t *to, const volatile uint32_t *from)
 /* Keeps the owner's display and shows text mode. False, changing nothing, when RASTER refused. */
 static bool enter_text(void)
 {
-    uint32_t raster = *CONS32_VIDEO_RASTER;
+    uint32_t raster = *AEVUM_VIDEO_RASTER;
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     vcon_seq_cancel(); /* a console row's claim refuses MODE and RASTER writes */
 #endif
     if (!write_raster(TEXT_RASTER)) {
         return false;
     }
     kept.raster = raster;
-    kept.mode = *CONS32_MODE;
-    copy_theme(kept.palette, CONS32_PALETTE);
-    *CONS32_MODE = TEXT_MODE;
+    kept.mode = *AEVUM_MODE;
+    copy_theme(kept.palette, AEVUM_PALETTE);
+    *AEVUM_MODE = TEXT_MODE;
     console_palette_init();
     kept.kept = true;
     return true;
@@ -94,13 +94,13 @@ static bool enter_text(void)
  * that wrote them itself meanwhile keeps its own. False, still switched, when RASTER refused. */
 static bool leave_text(void)
 {
-    if (*CONS32_MODE == TEXT_MODE && *CONS32_VIDEO_RASTER == TEXT_RASTER) {
+    if (*AEVUM_MODE == TEXT_MODE && *AEVUM_VIDEO_RASTER == TEXT_RASTER) {
         if (!write_raster(kept.raster)) {
             return false;
         }
-        *CONS32_MODE = kept.mode;
+        *AEVUM_MODE = kept.mode;
     }
-    copy_theme(CONS32_PALETTE, kept.palette);
+    copy_theme(AEVUM_PALETTE, kept.palette);
     kept.kept = false;
     return true;
 }
@@ -185,7 +185,7 @@ static void enter_pending(void)
         pending = 0;
         return;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (seq_graphics_draining()) {
         return;
     }
@@ -241,7 +241,7 @@ static void show_text(int32_t id)
     if (pending == 0 && display_busy()) {
         return;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     seq_task_hold(owner, SEQ_AUTH_GRAPHICS);
 #endif
     pending = id;

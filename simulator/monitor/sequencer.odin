@@ -7,7 +7,7 @@
 package monitor
 
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 @(private)
 print_sequencer :: proc(system: ^machine.Machine) {

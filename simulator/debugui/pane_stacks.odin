@@ -7,7 +7,7 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 // The Stacks pane: the data stack from the top, on-chip entries included, then the caller chain
 // from the return stack as a backtrace, innermost first, each with its symbol. A function without

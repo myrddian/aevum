@@ -5,7 +5,7 @@
 
 ; Guest Lisp compiler. Instructions are machine words. An operand of the form
 ; (kind target) describes a C32M relocation; kind 0 uses a block-local word index.
-; Each block uses the CONS-32 C ABI and returns the next logical action.
+; Each block uses the AEVUM C ABI and returns the next logical action.
 ; State slots: packed blocks, block count, literals, literal count, next frame slot,
 ; accumulated declarations, and the first entry index of the current definition.
 ; ENTER 12; save frame, process, and world in the three local words.

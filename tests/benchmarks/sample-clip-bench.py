@@ -38,17 +38,17 @@ def run(*command, stdout=None):
 def build_fixtures(scratch):
     runner = scratch / 'trace'
     obj = scratch / 'guest.o'
-    run(BUILD / 'cons32cc', '--isa=7', '-I', 'kernel/include', '-o', obj, HERE / 'sample-clip-guest.c')
-    run(os.environ.get('ODIN', 'odin'), 'build', 'tools/trackerbench', '-collection:cons32=.',
+    run(BUILD / 'aevumcc', '--isa=7', '-I', 'kernel/include', '-o', obj, HERE / 'sample-clip-guest.c')
+    run(os.environ.get('ODIN', 'odin'), 'build', 'tools/trackerbench', '-collection:aevum=.',
         '-o:speed', '-warnings-as-errors', '-strict-style', '-vet-tabs', '-disallow-do', '-vet',
         f'-out:{runner}')
     images = {}
     for policy, library in (('cpu', 'libsnd-sample-cpu.o'), ('list', 'libsnd.o')):
         program = scratch / 'SAMPLECL'
-        run(BUILD / 'cons32-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / library)
+        run(BUILD / 'aevum-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / library)
         disk = scratch / f'{policy}.img'
         shutil.copyfile(BUILD / 'shell.img', disk)
-        run(BUILD / 'cons32-disk', disk, 'put', program, '/BIN/SAMPLECL')
+        run(BUILD / 'aevum-disk', disk, 'put', program, '/BIN/SAMPLECL')
         images[policy] = disk
     return runner, images
 

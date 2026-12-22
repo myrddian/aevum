@@ -11,7 +11,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ## Context
 
-Phase 5a gave CONS-32 interrupts, native ISA v2, text mode, a 16 MiB address space, an 8 MiB disk and MCP console access. Phase 5b gave it `cons32cc`, which compiles C and HolyC32 into whole-program C32N v2 images. Phase 5c is the kernel that the machine boots into. The HolyC32 REPL (5d) and Lisp (5e) run on top of it.
+Phase 5a gave ÆVUM interrupts, native ISA v2, text mode, a 16 MiB address space, an 8 MiB disk and MCP console access. Phase 5b gave it `aevumcc`, which compiles C and HolyC32 into whole-program C32N v2 images. Phase 5c is the kernel that the machine boots into. The HolyC32 REPL (5d) and Lisp (5e) run on top of it.
 
 The owner decided the following:
 
@@ -33,7 +33,7 @@ The owner decided the following:
 - The machine boots the kernel, mounts the disk and shows a shell. From the shell a user lists and changes directories, runs ELF programs, lists and kills tasks, peeks and pokes memory and looks up symbols.
 - Several programs run at once under preemption. A task that traps is killed with a crash report and the rest of the system keeps running.
 - An agent can do everything the shell can through MCP. It can also step, set breakpoints, read and write memory, list tasks, resolve symbols and read the crash report.
-- `cons32cc` produces the ELF objects the kernel loads, and the kernel itself is C compiled by `cons32cc`. The few machine operations the kernel needs (trap handler, context switch, interrupt control, interrupt handlers) are reserved-name builtins in C mode, `__builtin_…` and `__interrupt`, so no HolyC32 syntax enters C.
+- `aevumcc` produces the ELF objects the kernel loads, and the kernel itself is C compiled by `aevumcc`. The few machine operations the kernel needs (trap handler, context switch, interrupt control, interrupt handlers) are reserved-name builtins in C mode, `__builtin_…` and `__interrupt`, so no HolyC32 syntax enters C.
 
 ### Non-goals and anti-goals
 
@@ -72,7 +72,7 @@ Native ISA v3 is a superset of v2 written in microcode. It adds the instruction 
 
 ### Relocatable objects
 
-- `cons32cc -c` writes one **ELF32 relocatable object** per program from all of its source files at once. Whole-program compilation is unchanged from ADR 0010.
+- `aevumcc -c` writes one **ELF32 relocatable object** per program from all of its source files at once. Whole-program compilation is unchanged from ADR 0010.
 - **What the object holds:** sections for code, data and zeroed data, a symbol table and relocations.
 - **Relocations.** Native branch, call and literal operands are absolute words, so a single relocation type, a 32-bit absolute word, covers every reference. Defining that type, an `e_machine` value (no official one exists, so an unused value is chosen and recorded) and the subset is a new spec, `spec/abi/elf-v1.md`.
 - **Linking.**
@@ -80,7 +80,7 @@ Native ISA v3 is a superset of v2 written in microcode. It adds the instruction 
   - Symbols a program exports go into the system symbol table, through shims of their own, so the REPL and Lisp can call them later.
   - The program's entry runs its top-level statements and then `main`, as in ADR 0010.
 - **Runtime.** Inside the kernel, the C runtime functions (`malloc`, `free`, the string functions, printing) are kernel exports. A program object carries only its own code, and `malloc` allocates from the calling task's heap.
-- **Kernel image.** The kernel remains a C32N image, which the existing `cons32cc` output already builds.
+- **Kernel image.** The kernel remains a C32N image, which the existing `aevumcc` output already builds.
 
 ### The kernel
 
@@ -117,7 +117,7 @@ Native ISA v3 is a superset of v2 written in microcode. It adds the instruction 
 - subdirectories stored as ordinary files
 - 8.3 names
 
-There is no journaling and no long filenames. A host tool, `cons32-disk`, written in Odin like the other host tools, creates, packs and unpacks disk images. Its implementation and the kernel's cross-check each other in tests.
+There is no journaling and no long filenames. A host tool, `aevum-disk`, written in Odin like the other host tools, creates, packs and unpacks disk images. Its implementation and the kernel's cross-check each other in tests.
 
 **Shell.** The text-mode shell is a HolyC32 program, `/BIN/SHELL`, which the kernel runs at boot as an interactive-priority task and restarts if it exits. It uses only the kernel's exported interface:
 
@@ -159,7 +159,7 @@ The MCP server's tool code splits by responsibility, so no file outgrows the cod
 - **Compiler:** objects from `-c` are well formed by the ELF subset (checked by a host test and by `readelf` where available), and their relocations resolve to the same behavior as the C32N build of the same program.
 - **Kernel:**
   - HolyC32 test programs on the shipped disk image check task switching, priorities, sleep, per-task heap release, ELF loading and shims, file creation, growth and deletion, directories and crash delivery
-  - `cons32-disk` and the kernel must agree on the same images
+  - `aevum-disk` and the kernel must agree on the same images
 - **End to end through MCP:**
   - boot, list the disk and run a program
   - run a program that dereferences an unmapped address, then read `crash_report`, resolve the faulting PC with `symbol_lookup`, confirm the shell still answers, patch memory with `memory_write` and continue
@@ -167,7 +167,7 @@ The MCP server's tool code splits by responsibility, so no file outgrows the cod
 ## Consequences
 
 - ABI v7, native ISA v3, C32N v3, snapshot format v5, the ELF subset, the kernel interface and the FAT-simple disk format are new specifications. The 5c branch reviews them together.
-- The kernel becomes the second large body of CONS-32 software and falls under the same portability and size rules as the compiler.
+- The kernel becomes the second large body of ÆVUM software and falls under the same portability and size rules as the compiler.
 - Programs depend on kernel symbol names rather than addresses. The shim layer, which is one extra `JMP` per call, buys relocation, redefinition and a future protected kernel.
 - With faults catchable, the REPL in 5d and Lisp in 5e can report errors instead of losing the machine.
 

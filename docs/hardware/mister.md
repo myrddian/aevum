@@ -27,18 +27,18 @@ The HPS (hard processor system) is the ARM side of the chip. ALM (adaptive logic
 
 ## Structure of the core
 
-The MiSTer template's `sys_top` holds the framework: `hps_io`, the HDMI scaler (`ascal`), the audio output, the DDR3 bridge (`sysmem`) and the HDMI and audio PLLs. It instantiates `emu`, which is ÆVUM's board wrapper. `emu` owns the core PLL, the cold-reset pipeline, the input adapters, the board synchronisers and the menu definition. It instantiates `cons32_machine`, the machine itself.
+The MiSTer template's `sys_top` holds the framework: `hps_io`, the HDMI scaler (`ascal`), the audio output, the DDR3 bridge (`sysmem`) and the HDMI and audio PLLs. It instantiates `emu`, which is ÆVUM's board wrapper. `emu` owns the core PLL, the cold-reset pipeline, the input adapters, the board synchronisers and the menu definition. It instantiates `aevum_machine`, the machine itself.
 
-Inside `cons32_machine`:
+Inside `aevum_machine`:
 
-- **CPU** (`cons32_csc_cpu`): the microcoded CPU with its instruction and data caches and, in the split build, the MMU (memory management unit). See [CPU](cpu.md).
-- **CSC** (`cons32_csc`): physical address decode, the shared 8 KiB write-through RAM cache, the two DMA list engines and four peripheral slots. Every CPU reply is registered. See [memory and bus](memory-and-bus.md) and [the CSC serves the bus](../decisions.md#the-csc-serves-the-bus-owner).
-- **Loaders**: `cons32_download` writes microcode into the CPU's control store. Two `cons32_native_loader` instances write the native image into RAM and the ROM image into the ROM region of SDRAM.
-- **Slot 0, graphics** (`cons32_csc_graphics`): the V2 engine with its command processor (CP), pixel processor (PP), blitter, Copper, scanout and DDR3 bridge. See [graphics](graphics.md).
-- **Slot 1, sound** (`cons32_csc_sound`): twelve PCM voices and the programmable synthesizer. See [sound](sound.md).
-- **Slot 2, storage** (`cons32_csc_disk`): the block medium page, with the I/O adapter, the v9 alias and their shared 512-byte buffer, over ten `hps_io` disk slots. See [devices](devices.md#the-io-adapter).
-- **Slot 3, system** (`cons32_csc_system`): timers, the 64-bit machine timebase, the input event FIFO, the interrupt controller and the startup text console. The timebase reaches the CPU over its own 64-bit TIME link. See [devices](devices.md).
-- **SDRAM port** (`cons32_psx_port` and `cons32_psx96`): one ordered request slot to the SDRAM controller, plus a separate port for PCM sample reads.
+- **CPU** (`aevum_csc_cpu`): the microcoded CPU with its instruction and data caches and, in the split build, the MMU (memory management unit). See [CPU](cpu.md).
+- **CSC** (`aevum_csc`): physical address decode, the shared 8 KiB write-through RAM cache, the two DMA list engines and four peripheral slots. Every CPU reply is registered. See [memory and bus](memory-and-bus.md) and [the CSC serves the bus](../decisions.md#the-csc-serves-the-bus-owner).
+- **Loaders**: `aevum_download` writes microcode into the CPU's control store. Two `aevum_native_loader` instances write the native image into RAM and the ROM image into the ROM region of SDRAM.
+- **Slot 0, graphics** (`aevum_csc_graphics`): the V2 engine with its command processor (CP), pixel processor (PP), blitter, Copper, scanout and DDR3 bridge. See [graphics](graphics.md).
+- **Slot 1, sound** (`aevum_csc_sound`): twelve PCM voices and the programmable synthesizer. See [sound](sound.md).
+- **Slot 2, storage** (`aevum_csc_disk`): the block medium page, with the I/O adapter, the v9 alias and their shared 512-byte buffer, over ten `hps_io` disk slots. See [devices](devices.md#the-io-adapter).
+- **Slot 3, system** (`aevum_csc_system`): timers, the 64-bit machine timebase, the input event FIFO, the interrupt controller and the startup text console. The timebase reaches the CPU over its own 64-bit TIME link. See [devices](devices.md).
+- **SDRAM port** (`aevum_psx_port` and `aevum_psx96`): one ordered request slot to the SDRAM controller, plus a separate port for PCM sample reads.
 
 ### Physical memory on the board
 
@@ -61,7 +61,7 @@ The profile is chosen at build time with switches to [build.ps1](../../fpga/mist
 | Switch | Effect |
 |---|---|
 | `-CompactV2` | Selects the compact V2 board. Required for everything below |
-| `-SplitNative` | Builds the split CPU: the native pipeline, write-back caches and MMU. Sets the `CONS32_SPLIT_NATIVE` macro. This is the current board CPU |
+| `-SplitNative` | Builds the split CPU: the native pipeline, write-back caches and MMU. Sets the `AEVUM_SPLIT_NATIVE` macro. This is the current board CPU |
 | `-PpGroups 8` or `12` | Number of PP execution groups. 8 is the default and sets `PP_EIGHT`. Both sizes give software the same interface ([decision](../decisions.md#four-lane-pp64)) |
 | `-PlacementSeed N` | Changes only the Quartus placement seed. Compare seeds with everything else fixed |
 | `-FastFit` | Uses the Quartus fast fitter. The standard fitter is the default |
@@ -82,9 +82,9 @@ You need PowerShell, Git, tar, Python 3 on `PATH`, Quartus Prime Lite 23.1std fo
 `build.ps1` does the following, in order:
 
 1. Exports the pinned template revision `d6324f23` (`sys/`, the PLL files and `Template.qsf`) into a fresh build directory. The source checkout is never changed.
-2. Writes `CONS32.qsf` from `Template.qsf`. For compact V2 it turns on the MiSTer framebuffer (`MISTER_FB=1`), turns off register retiming to keep the CP's registered issue boundary, adds the profile macros and sets the seed.
-3. Runs [compact.py](../../fpga/mister/compact.py), which stages the compact source set into `core/` and `gfx/`, copies [cons32.sdc](../../fpga/mister/cons32.sdc) and [files.qip](../../fpga/mister/files.qip), writes the boot font as `boot_font.hex`, and calls [board_scaler.py](../../fpga/mister/board_scaler.py). That script checks the build copy of the scaler against a pinned SHA-256 and splits its arithmetic across extra pipeline stages without changing pixel latency ([decision](../decisions.md#board-synchronisers-and-the-scaler)).
-4. Compiles `output_files/CONS32.rbf` with Quartus.
+2. Writes `AEVUM.qsf` from `Template.qsf`. For compact V2 it turns on the MiSTer framebuffer (`MISTER_FB=1`), turns off register retiming to keep the CP's registered issue boundary, adds the profile macros and sets the seed.
+3. Runs [compact.py](../../fpga/mister/compact.py), which stages the compact source set into `core/` and `gfx/`, copies [aevum.sdc](../../fpga/mister/aevum.sdc) and [files.qip](../../fpga/mister/files.qip), writes the boot font as `boot_font.hex`, and calls [board_scaler.py](../../fpga/mister/board_scaler.py). That script checks the build copy of the scaler against a pinned SHA-256 and splits its arithmetic across extra pipeline stages without changing pixel latency ([decision](../decisions.md#board-synchronisers-and-the-scaler)).
+4. Compiles `output_files/AEVUM.rbf` with Quartus.
 5. Runs the board checks: the pin audit ([check-board-pins.tcl](../../fpga/mister/check-board-pins.tcl)), the timing endpoint report ([report-violations.tcl](../../fpga/mister/report-violations.tcl) and [violations.py](../../fpga/mister/violations.py)), the audio paths ([report-audio.tcl](../../fpga/mister/report-audio.tcl)), device isolation ([report-isolation.tcl](../../fpga/mister/report-isolation.tcl)) and the SDRAM pins ([report-sdram.tcl](../../fpga/mister/report-sdram.tcl)).
 
 The script keeps the RBF but exits nonzero if any check fails. A generated RBF alone does not show that timing closed. Read `output_files/violation-groups.tsv`, `isolation.tsv`, `audio-paths.tsv`, `sdram-pins.tsv` and `sdram-paths.rpt` before putting an image on a board.
@@ -132,7 +132,7 @@ The reference emulator times the CPU at 16 MHz. The board runs it at 32 MHz ([de
 
 ### The SDRAM pin clock
 
-`clk_pin` is the 96 MHz clock shifted by 1302 ps (eight VCO phase steps). An `altddio_out` register in [cons32_psx96.sv](../../fpga/memory/compact/cons32_psx96.sv) drives `SDRAM_CLK` with the inverse of it, so the chips sample commands on the inverted, shifted edge. The 16 DQ input registers sample on `mem_clk`. Read data launched on one pin clock edge is captured on the second controller edge after it. [cons32.sdc](../../fpga/mister/cons32.sdc) states this with a two-cycle multicycle path and checks hold against the earlier edge.
+`clk_pin` is the 96 MHz clock shifted by 1302 ps (eight VCO phase steps). An `altddio_out` register in [aevum_psx96.sv](../../fpga/memory/compact/aevum_psx96.sv) drives `SDRAM_CLK` with the inverse of it, so the chips sample commands on the inverted, shifted edge. The 16 DQ input registers sample on `mem_clk`. Read data launched on one pin clock edge is captured on the second controller edge after it. [aevum.sdc](../../fpga/mister/aevum.sdc) states this with a two-cycle multicycle path and checks hold against the earlier edge.
 
 The SDC assumes 0–0.75 ns one-way board flight for each path. These are design assumptions, not board measurements.
 
@@ -150,11 +150,11 @@ These crossings are timed paths. They are registered on both sides and need no s
 
 | From | To | How |
 |---|---|---|
-| CPU 32 MHz | Graphics 64 MHz | [cons32_video_port.sv](../../fpga/graphic/compact/cons32_video_port.sv). Two graphics ticks per CPU tick. The CPU request is stable through the falling CPU edge, a toggled falling-edge marker tells graphics where the CPU tick is, and the reply is registered before the next rising CPU edge |
-| CPU 32 MHz | SDRAM 96 MHz | [cons32_psx_port.sv](../../fpga/memory/compact/cons32_psx_port.sv). One request slot handed over by a `sent`/`ack` toggle pair. Three controller ticks per CPU tick |
+| CPU 32 MHz | Graphics 64 MHz | [aevum_video_port.sv](../../fpga/graphic/compact/aevum_video_port.sv). Two graphics ticks per CPU tick. The CPU request is stable through the falling CPU edge, a toggled falling-edge marker tells graphics where the CPU tick is, and the reply is registered before the next rising CPU edge |
+| CPU 32 MHz | SDRAM 96 MHz | [aevum_psx_port.sv](../../fpga/memory/compact/aevum_psx_port.sv). One request slot handed over by a `sent`/`ack` toggle pair. Three controller ticks per CPU tick |
 | Sound 32 MHz | SDRAM 96 MHz | `gus_port` in [fpga/sound/compact](../../fpga/sound/compact/gus_port.sv). One PCM word in flight, with two-register toggle handshakes in each direction |
-| CPU 32 MHz | Synthesizer 64 MHz | [cons32_audio_endpoint.sv](../../fpga/sound/compact/cons32_audio_endpoint.sv). Register writes are staged on CPU edges and handed to the 64 MHz DSP. The DSP's output samples are captured back on the CPU clock at each sample tick, where the PCM mixer runs |
-| CPU 32 MHz | Video 25.6 MHz | [cons32_boot_video.sv](../../fpga/io/compact/cons32_boot_video.sv). Text bytes are written into a dual-clock RAM and read on the video clock |
+| CPU 32 MHz | Synthesizer 64 MHz | [aevum_audio_endpoint.sv](../../fpga/sound/compact/aevum_audio_endpoint.sv). Register writes are staged on CPU edges and handed to the 64 MHz DSP. The DSP's output samples are captured back on the CPU clock at each sample tick, where the PCM mixer runs |
+| CPU 32 MHz | Video 25.6 MHz | [aevum_boot_video.sv](../../fpga/io/compact/aevum_boot_video.sv). Text bytes are written into a dual-clock RAM and read on the video clock |
 
 ### Asynchronous edges
 
@@ -162,7 +162,7 @@ The MiSTer framework's HDMI and audio PLLs, the HPS user clock, the HPS SPI cloc
 
 | Signal | Synchroniser |
 |---|---|
-| Host reset request (`RESET`) | `warm_catch` catches even a short pulse with an asynchronous preset, then `warm_pipe` passes it through two CPU-clock registers ([cons32_board_sync.sv](../../fpga/mister/compact/cons32_board_sync.sv)) |
+| Host reset request (`RESET`) | `warm_catch` catches even a short pulse with an asynchronous preset, then `warm_pipe` passes it through two CPU-clock registers ([aevum_board_sync.sv](../../fpga/mister/compact/aevum_board_sync.sv)) |
 | User and disk LEDs | Registered on the CPU clock, then two 50 MHz registers. The delay is bounded to 12 ns by the SDC |
 | Scaler blank (`FB_VBL`) and text mode select | Two graphics-clock registers each. The scaler input switches between the startup console and the framebuffer only at a scaler blank |
 | Scaler reset | The adapted scaler adds a second reset register (`i_reset_meta`) |
@@ -184,7 +184,7 @@ There is one cold reset and one warm reset.
 
 | Menu item | Index | Extension | Goes to |
 |---|---|---|---|
-| Load microcode | 1 | `.uco` | `cons32_download`: a C32U v4 image into the writable control store and dispatch RAM |
+| Load microcode | 1 | `.uco` | `aevum_download`: a C32U v4 image into the writable control store and dispatch RAM |
 | Load native image | 2 | `.c3n` | Native loader: a C32N v7 image into main RAM. The rest of RAM is cleared |
 | Load ROM | 3 | `.rom` | ROM loader: a raw 128 KiB image to `FFFE0000` |
 | Boot disk | S0 | `.img`, `.vhd` | I/O adapter target 0 |
@@ -207,7 +207,7 @@ At start Main_MiSTer sends `boot0.rom` and `boot1.rom` from the core's folder, a
 
 The board has two independent isolation checks. Both must pass before an image goes on a board ([decision](../decisions.md#every-boundary-is-registered)).
 
-**At elaboration.** [bus.sh](../../fpga/test/compact/bus.sh) stages the compact sources, elaborates `cons32_machine` with Verilator for 16 MiB and 32 MiB RAM, and runs [isolation.py](../../fpga/test/compact/isolation.py) over the XML. It traces the true sources of machine inputs, grant registers, DMA configuration and graphics request and reply registers through logic and enables, so a matching port list alone cannot pass. It also compares the port list against [compact-ports.md](../../fpga/mister/compact-ports.md).
+**At elaboration.** [bus.sh](../../fpga/test/compact/bus.sh) stages the compact sources, elaborates `aevum_machine` with Verilator for 16 MiB and 32 MiB RAM, and runs [isolation.py](../../fpga/test/compact/isolation.py) over the XML. It traces the true sources of machine inputs, grant registers, DMA configuration and graphics request and reply registers through logic and enables, so a matching port list alone cannot pass. It also compares the port list against [compact-ports.md](../../fpga/mister/compact-ports.md).
 
 **After fit.** [report-isolation.tcl](../../fpga/mister/report-isolation.tcl) asks TimeQuest for the worst direct register path in each direction between each pair of devices, with no timing exceptions. It writes `output_files/isolation.tsv`. `NONE` means no direct path. `PATH` gives the worst slack of an allowed path. `UNEXPECTED` marks a forbidden path and fails the check even when its slack is positive.
 
@@ -226,11 +226,11 @@ None of these measures real setup or hold times. Check placement and TimeQuest b
 
 ## Installing on a MiSTer
 
-The core names itself `CONS32` in its menu string, so the MiSTer menu looks for its files under `games/CONS32`. Copy `output_files/CONS32.rbf` to `_Computer/CONS32.rbf`, or to another name that starts with `CONS32`. Use a fresh folder for each build, because the kernel, microcode and disks must come from the same software build. Never rebuild over a user disk in use.
+The core names itself `AEVUM` in its menu string, so the MiSTer menu looks for its files under `games/AEVUM`. Copy `output_files/AEVUM.rbf` to `_Computer/AEVUM.rbf`, or to another name that starts with `AEVUM`. Use a fresh folder for each build, because the kernel, microcode and disks must come from the same software build. Never rebuild over a user disk in use.
 
 **Automatic disk boot.** This is the normal way to run the protected system.
 
-| Build output | Copy to `games/CONS32` as | Role |
+| Build output | Copy to `games/AEVUM` as | Role |
 |---|---|---|
 | `build/boot0.rom` | `boot0.rom` | Native disk loader. Reads `/KERNEL` from target 0, or `/KERNEL.OLD` if that fails |
 | `build/boot1.rom` | `boot1.rom` | The MMU microcode |
@@ -255,7 +255,7 @@ Type `ver` in the shell to check the system. *Warm reset* restarts the loaded mi
 
 Approved and in progress, not yet in the board build:
 
-- A branch predictor, a radix-4 divider and a five-stage CPU pipeline. The board's split CPU already instantiates a first branch predictor (`cons32_predict.sv`) and radix-4 divider (`cons32_radix4.sv`), but neither upgrade is finished, and the five-stage pipeline is not in the board build. See [fpga/processor/split](../../fpga/processor/split/README.md) and [CPU](cpu.md).
+- A branch predictor, a radix-4 divider and a five-stage CPU pipeline. The board's split CPU already instantiates a first branch predictor (`aevum_predict.sv`) and radix-4 divider (`aevum_radix4.sv`), but neither upgrade is finished, and the five-stage pipeline is not in the board build. See [fpga/processor/split](../../fpga/processor/split/README.md) and [CPU](cpu.md).
 - The hardware specification freezes once the SDRAM work is finished ([decision](../decisions.md#clock-and-approved-cpu-upgrades-owner)).
 
 ## Where it lives
@@ -264,12 +264,12 @@ Approved and in progress, not yet in the board build:
 |---|---|
 | Board hardware contract | [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md) |
 | Board wrapper, PLL and menu | [fpga/mister/compact/emu.sv](../../fpga/mister/compact/emu.sv) |
-| Storage slot and I/O adapter | [fpga/io/compact/cons32_csc_system.sv](../../fpga/io/compact/cons32_csc_system.sv) (`cons32_csc_disk`), [fpga/io/cons32_disk.sv](../../fpga/io/cons32_disk.sv), [fpga/io/cons32_adapter.sv](../../fpga/io/cons32_adapter.sv) |
-| Machine interconnect | [fpga/mister/compact/cons32_machine.sv](../../fpga/mister/compact/cons32_machine.sv) |
-| Board synchronisers | [fpga/mister/compact/cons32_board_sync.sv](../../fpga/mister/compact/cons32_board_sync.sv) |
-| Microcode loader | [fpga/mister/cons32_download.sv](../../fpga/mister/cons32_download.sv) |
+| Storage slot and I/O adapter | [fpga/io/compact/aevum_csc_system.sv](../../fpga/io/compact/aevum_csc_system.sv) (`aevum_csc_disk`), [fpga/io/aevum_disk.sv](../../fpga/io/aevum_disk.sv), [fpga/io/aevum_adapter.sv](../../fpga/io/aevum_adapter.sv) |
+| Machine interconnect | [fpga/mister/compact/aevum_machine.sv](../../fpga/mister/compact/aevum_machine.sv) |
+| Board synchronisers | [fpga/mister/compact/aevum_board_sync.sv](../../fpga/mister/compact/aevum_board_sync.sv) |
+| Microcode loader | [fpga/mister/aevum_download.sv](../../fpga/mister/aevum_download.sv) |
 | Build script and staging | [fpga/mister/build.ps1](../../fpga/mister/build.ps1), [fpga/mister/compact.py](../../fpga/mister/compact.py), [fpga/mister/files.qip](../../fpga/mister/files.qip) |
-| Timing constraints | [fpga/mister/cons32.sdc](../../fpga/mister/cons32.sdc) |
+| Timing constraints | [fpga/mister/aevum.sdc](../../fpga/mister/aevum.sdc) |
 | Post-fit reports | [fpga/mister/report-isolation.tcl](../../fpga/mister/report-isolation.tcl), [report-sdram.tcl](../../fpga/mister/report-sdram.tcl), [report-violations.tcl](../../fpga/mister/report-violations.tcl), [report-audio.tcl](../../fpga/mister/report-audio.tcl) |
 | Scaler adaptation | [fpga/mister/board_scaler.py](../../fpga/mister/board_scaler.py) |
 | Board build reference | [fpga/mister/README.md](../../fpga/mister/README.md) |
@@ -284,9 +284,9 @@ Approved and in progress, not yet in the board build:
 
 | Folder | Holds | Staged for the board |
 |---|---|---|
-| [fpga/processor](../../fpga/processor) | CPU | `compact/` (CPU, CSC, caches, MMU, DMA dispatch), `split/` (native pipeline, execution unit, multiplier, branch predictor, radix-4 divider), and `cons32_context.sv`, `cons32_word_valid.sv` |
-| [fpga/memory](../../fpga/memory) | SDRAM | `compact/` (the PSX-derived 96 MHz controller and its port) and `cons32_ram_bus.sv` |
+| [fpga/processor](../../fpga/processor) | CPU | `compact/` (CPU, CSC, caches, MMU, DMA dispatch), `split/` (native pipeline, execution unit, multiplier, branch predictor, radix-4 divider), and `aevum_context.sv`, `aevum_word_valid.sv` |
+| [fpga/memory](../../fpga/memory) | SDRAM | `compact/` (the PSX-derived 96 MHz controller and its port) and `aevum_ram_bus.sv` |
 | [fpga/graphic](../../fpga/graphic) | V2 graphics | `compact/`, staged as `gfx/` |
 | [fpga/sound](../../fpga/sound) | Sound | `compact/` (PCM voices and the audio endpoint) and `synth/` (the 64 MHz synthesizer) |
 | [fpga/io](../../fpga/io) | Devices and loaders | `compact/` (system slot, storage slot, interrupts, boot console, DMA lists) and the shared I/O adapter, disk, input, timer, text and loader files |
-| [fpga/mister](../../fpga/mister) | Board | `compact/` (wrapper, machine, synchronisers), `cons32_download.sv`, the SDC and the build scripts |
+| [fpga/mister](../../fpga/mister) | Board | `compact/` (wrapper, machine, synchronisers), `aevum_download.sv`, the SDC and the build scripts |

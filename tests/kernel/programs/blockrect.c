@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_block.h>
+#include <aevum.h>
+#include <aevum_block.h>
 #include <kernel.h>
 #include <stddef.h>
 
-/* The rectangle operations through cons32_block.h (ADR 0029), run as a program under the kernel so
+/* The rectangle operations through aevum_block.h (ADR 0029), run as a program under the kernel so
  * timer interrupts land inside the transfers. A 64 x 48 sprite is drawn onto a 320 x 200 surface
  * with a transparent key, then copied and filled on the word and byte paths. Each result is
  * compared with a byte loop over a second surface. Prints the passing line and exits 86, or
@@ -91,16 +91,16 @@ static uint8_t *at(uint32_t x, uint32_t y)
 
 static int check_layout(void)
 {
-    Cons32Rect r;
+    AevumRect r;
 
-    CHECK(sizeof(Cons32Rect) == 32u);
-    CHECK(offsetof(Cons32Rect, dst) == 0u && offsetof(Cons32Rect, src) == 4u);
-    CHECK(offsetof(Cons32Rect, dst_stride) == 8u && offsetof(Cons32Rect, src_stride) == 12u);
-    CHECK(offsetof(Cons32Rect, width) == 16u && offsetof(Cons32Rect, rows) == 20u);
-    CHECK(offsetof(Cons32Rect, done) == 24u && offsetof(Cons32Rect, key) == 28u);
+    CHECK(sizeof(AevumRect) == 32u);
+    CHECK(offsetof(AevumRect, dst) == 0u && offsetof(AevumRect, src) == 4u);
+    CHECK(offsetof(AevumRect, dst_stride) == 8u && offsetof(AevumRect, src_stride) == 12u);
+    CHECK(offsetof(AevumRect, width) == 16u && offsetof(AevumRect, rows) == 20u);
+    CHECK(offsetof(AevumRect, done) == 24u && offsetof(AevumRect, key) == 28u);
     r.done = 9u;
     r.key = 0x5Au;
-    cons32_rect_set(&r, surface, sprite, SURFACE_W, SPRITE_W, 3u, 4u);
+    aevum_rect_set(&r, surface, sprite, SURFACE_W, SPRITE_W, 3u, 4u);
     CHECK(r.dst == (uint32_t)surface && r.src == (uint32_t)sprite);
     CHECK(r.dst_stride == SURFACE_W && r.src_stride == SPRITE_W);
     CHECK(r.width == 3u && r.rows == 4u && r.done == 0u && r.key == 0x5Au);
@@ -110,11 +110,11 @@ static int check_layout(void)
 /* The brief's case: the whole sprite, keyed, at an odd column. */
 static int check_keyed_sprite(void)
 {
-    Cons32Rect r;
+    AevumRect r;
 
-    cons32_rect_set(&r, at(37u, 21u), sprite, SURFACE_W, SPRITE_W, SPRITE_W, SPRITE_H);
+    aevum_rect_set(&r, at(37u, 21u), sprite, SURFACE_W, SPRITE_W, SPRITE_W, SPRITE_H);
     r.key = KEY;
-    CHECK(cons32_copy_rect_key(&r) == 0);
+    CHECK(aevum_copy_rect_key(&r) == 0);
     reference_copy(37u, 21u, SPRITE_W, SPRITE_H, 1);
     CHECK(same_surfaces());
     return 0;
@@ -122,14 +122,14 @@ static int check_keyed_sprite(void)
 
 static int check_copies(void)
 {
-    Cons32Rect r;
+    AevumRect r;
 
-    cons32_rect_set(&r, at(100u, 120u), sprite, SURFACE_W, SPRITE_W, SPRITE_W, SPRITE_H);
-    CHECK(cons32_copy_rect(&r) == 0);
+    aevum_rect_set(&r, at(100u, 120u), sprite, SURFACE_W, SPRITE_W, SPRITE_W, SPRITE_H);
+    CHECK(aevum_copy_rect(&r) == 0);
     reference_copy(100u, 120u, SPRITE_W, SPRITE_H, 0);
     CHECK(same_surfaces());
-    cons32_rect_set(&r, at(201u, 3u), sprite, SURFACE_W, SPRITE_W, 17u, 9u);
-    CHECK(cons32_copy_rect(&r) == 0);
+    aevum_rect_set(&r, at(201u, 3u), sprite, SURFACE_W, SPRITE_W, 17u, 9u);
+    CHECK(aevum_copy_rect(&r) == 0);
     reference_copy(201u, 3u, 17u, 9u, 0);
     CHECK(same_surfaces());
     return 0;
@@ -137,16 +137,16 @@ static int check_copies(void)
 
 static int check_fills(void)
 {
-    Cons32Rect r;
+    AevumRect r;
 
-    cons32_rect_set(&r, at(0u, 180u), NULL, SURFACE_W, 0u, SURFACE_W, 20u);
+    aevum_rect_set(&r, at(0u, 180u), NULL, SURFACE_W, 0u, SURFACE_W, 20u);
     r.src = 0x1234A7u; /* only bits 7:0 are the value */
-    CHECK(cons32_fill_rect(&r) == 0);
+    CHECK(aevum_fill_rect(&r) == 0);
     reference_fill(0u, 180u, SURFACE_W, 20u, 0xA7u);
     CHECK(same_surfaces());
-    cons32_rect_set(&r, at(9u, 77u), NULL, SURFACE_W, 0u, 5u, 31u);
+    aevum_rect_set(&r, at(9u, 77u), NULL, SURFACE_W, 0u, 5u, 31u);
     r.src = 0x3Cu;
-    CHECK(cons32_fill_rect(&r) == 0);
+    CHECK(aevum_fill_rect(&r) == 0);
     reference_fill(9u, 77u, 5u, 31u, 0x3Cu);
     CHECK(same_surfaces());
     return 0;
@@ -155,13 +155,13 @@ static int check_fills(void)
 /* A zero width or zero rows writes nothing and returns 0. */
 static int check_empty(void)
 {
-    Cons32Rect r;
+    AevumRect r;
 
-    cons32_rect_set(&r, at(1u, 1u), sprite, SURFACE_W, SPRITE_W, 0u, 7u);
-    CHECK(cons32_copy_rect(&r) == 0 && cons32_fill_rect(&r) == 0);
-    cons32_rect_set(&r, at(1u, 1u), sprite, SURFACE_W, SPRITE_W, 7u, 0u);
+    aevum_rect_set(&r, at(1u, 1u), sprite, SURFACE_W, SPRITE_W, 0u, 7u);
+    CHECK(aevum_copy_rect(&r) == 0 && aevum_fill_rect(&r) == 0);
+    aevum_rect_set(&r, at(1u, 1u), sprite, SURFACE_W, SPRITE_W, 7u, 0u);
     r.key = 1u;
-    CHECK(cons32_copy_rect_key(&r) == 0);
+    CHECK(aevum_copy_rect_key(&r) == 0);
     CHECK(same_surfaces());
     return 0;
 }

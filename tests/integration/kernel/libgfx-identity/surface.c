@@ -39,7 +39,7 @@ static int32_t session(void)
 
     CHECK(console > 0);
     CHECK(ConSurface(console, &pixels, NULL, NULL) == 0);
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(identity_palette());
     for (int32_t n = 1; n <= 4; n++) {
         char mode[2] = {'0' + n, 0};
@@ -47,9 +47,9 @@ static int32_t session(void)
         int32_t id = TaskRunWith("/BIN/TST/GFXID", mode, TASK_INTERACTIVE, 0);
         CHECK(ConChildren(0) == 0 && id > 0);
         if (n == 4) {
-            uint32_t start = *CONS32_VIDEO_FRAME;
+            uint32_t start = *AEVUM_VIDEO_FRAME;
             while (ConDamageTake(console, dirty) != 1) {
-                CHECK(*CONS32_VIDEO_FRAME - start < 120u);
+                CHECK(*AEVUM_VIDEO_FRAME - start < 120u);
                 WaitFrame();
             }
             CHECK(TaskKill(id) == 0);

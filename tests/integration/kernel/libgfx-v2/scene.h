@@ -4,18 +4,18 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_V2_SCENE_H
-#define CONS32_TEST_LIBGFX_V2_SCENE_H
+#ifndef AEVUM_TEST_LIBGFX_V2_SCENE_H
+#define AEVUM_TEST_LIBGFX_V2_SCENE_H
 
-#include <cons32.h>
-#include <cons32_gfx.h>
-#include <cons32_gfx2.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 
 /* The scene probe uses LIBGFX's public calls alone and is linked with /SYS/LIB/LIBGFX.O's own
  * object. What only the V2 device has is read at addresses written out here. */
 
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 /* A part of a test, which reports the line where it stopped. */
 #define PART(call) do { int32_t line_ = (call); if (line_ != 0) return line_; } while (0)
@@ -33,19 +33,19 @@ static inline uint32_t scene_hint_bytes(void)
 {
     uint32_t bytes = 0, repeat = 1;
     for (uint32_t i = 513; i < 1023;) {
-        uint32_t header = CONS32_GFX2_LIST[i];
+        uint32_t header = AEVUM_GFX2_LIST[i];
         uint32_t op = header >> 24;
         if (op <= 1u) {
             break;
         }
         if (op == 0x22u) {
-            uint32_t height = CONS32_GFX2_SLOT(header & 255u)[1] >> 16;
-            uint32_t rows = CONS32_GFX2_LIST[i + 1u];
+            uint32_t height = AEVUM_GFX2_SLOT(header & 255u)[1] >> 16;
+            uint32_t rows = AEVUM_GFX2_LIST[i + 1u];
             repeat = (height + rows - 1u) / rows;
         } else if (op == 0x23u) {
             repeat = 1;
         } else if (op == 0x30u) {
-            uint32_t size = CONS32_GFX2_SLOT(header & 255u)[6];
+            uint32_t size = AEVUM_GFX2_SLOT(header & 255u)[6];
             bytes += (size >> 16) * (size & 65535u) * repeat;
         }
         i += 1u + ((header >> 16) & 255u);

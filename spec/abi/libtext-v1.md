@@ -20,7 +20,7 @@ to CORE. LIBTEXT depends on CORE alone.
 
 ## Interface
 
-The `<cons32_text.h>` includes `<cons32_gfxcore.h>`. Link LIBTEXT
+The `<aevum_text.h>` includes `<aevum_gfxcore.h>`. Link LIBTEXT
 with CORE. TextFont and TextRun are nonzero, generation-checked handles.
 A TextMask occupies six words. It is a borrowed result for one draft.
 
@@ -34,18 +34,18 @@ typedef struct {
     uint32_t revision;
 } TextMask;
 
-Cons32DeviceStatus text_open(CoreContext ctx, const uint8_t *rows,
+AevumDeviceStatus text_open(CoreContext ctx, const uint8_t *rows,
                              uint32_t lines, TextFont *out);
-Cons32DeviceStatus text_reload(TextFont font, const uint8_t *rows);
-Cons32DeviceStatus text_reserve(TextFont font, uint32_t capacity, TextRun *out);
-Cons32DeviceStatus text_set(TextRun run, const uint8_t *glyphs, uint32_t count);
-Cons32DeviceStatus text_measure(TextRun run, CoreRect *bounds);
-Cons32DeviceStatus text_revision(TextRun run, uint32_t *out);
-Cons32DeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun run,
+AevumDeviceStatus text_reload(TextFont font, const uint8_t *rows);
+AevumDeviceStatus text_reserve(TextFont font, uint32_t capacity, TextRun *out);
+AevumDeviceStatus text_set(TextRun run, const uint8_t *glyphs, uint32_t count);
+AevumDeviceStatus text_measure(TextRun run, CoreRect *bounds);
+AevumDeviceStatus text_revision(TextRun run, uint32_t *out);
+AevumDeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun run,
                              int32_t x, int32_t y, CoreInk ink);
-Cons32DeviceStatus text_mask(CoreFrame *frame, TextRun run, TextMask *out);
-Cons32DeviceStatus text_release(TextRun run);
-Cons32DeviceStatus text_close(TextFont font);
+AevumDeviceStatus text_mask(CoreFrame *frame, TextRun run, TextMask *out);
+AevumDeviceStatus text_release(TextRun run);
+AevumDeviceStatus text_close(TextFont font);
 ```
 
 ## Font and run lifetime
@@ -163,20 +163,20 @@ matching 8 bpp input TRAM view. Each takes 2,048 bytes. The source has
 256 useful bytes spread over 16 atlas rows.
 
 ```c
-Cons32DeviceStatus title_texture(CoreFrame *frame, TextRun title,
+AevumDeviceStatus title_texture(CoreFrame *frame, TextRun title,
                                  CoreView scratch, CoreView texture)
 {
     TextMask mask;
     CoreInk ink = {1, 0, 1, 0};
-    Cons32DeviceStatus status = text_mask(frame, title, &mask);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = text_mask(frame, title, &mask);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (mask.area.w != 128) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = draw_expand(frame, scratch, 0, 0, mask.view, mask.area, ink);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     return core_load(frame, texture, scratch);
@@ -190,16 +190,16 @@ the same draft. This draws the strip at the top left of a
 [LIBSCENE world](libscene-v2.md#drawing-over-the-world).
 
 ```c
-Cons32DeviceStatus title_overlay(CoreFrame *frame, SceneId world,
+AevumDeviceStatus title_overlay(CoreFrame *frame, SceneId world,
                                  CoreView target, CoreBinding effect)
 {
     CoreRect area = {0, 0, 128, 16};
-    Cons32DeviceStatus status = scene_begin_bands(frame, target, world);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = scene_begin_bands(frame, target, world);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = core_draw(frame, effect, area);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     return core_end_bands(frame);

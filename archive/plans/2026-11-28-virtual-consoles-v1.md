@@ -74,7 +74,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   Each task has `Task.console`, an id, inherited at spawn.
 
 - [ ] **Step 1: Write failing tests.**
-  - A task writes `"AB\n"` through `cons32_puts`. Its console's grid holds `A` and `B` with attribute 07, and the cursor is at (0, 1).
+  - A task writes `"AB\n"` through `aevum_puts`. Its console's grid holds `A` and `B` with attribute 07, and the cursor is at (0, 1).
   - Text RAM matches the grid, because the console is the shown one.
   - A child task spawned by that task writes to the same console.
   - `ConWhere` returns the cursor.

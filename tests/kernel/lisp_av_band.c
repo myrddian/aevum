@@ -6,7 +6,7 @@
 
 #include "lispband_module.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <module.h>
 #include <stdlib.h>
 

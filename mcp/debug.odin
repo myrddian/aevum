@@ -8,9 +8,9 @@ package mcp
 
 import "core:encoding/json"
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // Machine-level debugging tools (ADR 0011 "Debugging through MCP"). Memory access is RAM only,
 // 00000000 to RAM_SIZE - 1: a read of the device range has side effects, such as popping a FIFO.

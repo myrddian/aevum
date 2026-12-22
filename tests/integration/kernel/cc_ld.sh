@@ -5,15 +5,15 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: cc_ld.sh MCP MONITOR KERNEL.c32n CC LD DISK-TOOL SYSTEM-IMG LIBC
-# The compiler and ld as CONS-32 programs (ADR 0015), /BIN/CC and /BIN/LD on the system disk.
+# The compiler and ld as AEVUM programs (ADR 0015), /BIN/CC and /BIN/LD on the system disk.
 # Session 1 drives the shell through MCP, as shell.sh does: in /SRC/T it compiles hello.c, whose
 # headers come from /SYS/INCLUDE and the current directory, and util_with_long_name.HC, a FAT v2
 # name with a header found through -I, links them with LD and runs the result. The MCP disk is
 # read-only, so the monitor then runs the same steps from a session program, CCBUILD, and writes
 # its disk out. The objects and the program that CC and LD wrote on the machine must equal, byte
-# for byte, what the host's cons32cc and cons32-ld, with the C library LIBC, write for the same
+# for byte, what the host's aevumcc and aevum-ld, with the C library LIBC, write for the same
 # files. Session 3 runs LD and
-# CC out of memory and asks CC for an image, which it cannot build on CONS-32. Session 4 links with
+# CC out of memory and asks CC for an image, which it cannot build on AEVUM. Session 4 links with
 # --nostdlib, and the program is refused at load for the library name it needs first.
 set -eu
 
@@ -93,7 +93,7 @@ jq -e -s 'map(select(.id == 2001))[0].result.structuredContent.tasks |
 expect_lines 2 '/SRC/T> run CC hello.c' '/SRC/T>' "exit 0"
 expect_lines 3 '/SRC/T> run CC -I INC util_with_long_name.HC' '/SRC/T>' "exit 0"
 expect_lines 4 '/SRC/T> run LD -o HELLO hello.o util_with_long_name.o' '/SRC/T>' "exit 0"
-expect_lines 5 '/SRC/T> run ./HELLO' '/SRC/T>' "Hello from ./HELLO, linked on CONS-32" \
+expect_lines 5 '/SRC/T> run ./HELLO' '/SRC/T>' "Hello from ./HELLO, linked on AEVUM" \
     "twice 6, argc 1" "exit 7"
 expect 6 '/SRC/T> ls -1' 'any(.[]; startswith("hello.o")) and any(.[]; startswith("util_with_long_name.o")) and
     any(.[]; startswith("HELLO"))'
@@ -132,7 +132,7 @@ done
 # heap request of 64 pages and then little more. A 3.2 MiB input exists but cannot be held, which
 # LD reports as out of memory rather than as a file it cannot read. A 420 KB source fits in what
 # is left but leaves CC too little to compile in, and CC names itself CC in its message. CC builds
-# no image on CONS-32, which has no runtime sources, and says so.
+# no image on AEVUM, which has no runtime sources, and says so.
 cp "$system_img" "$scratch/oom.img"
 # This session uses HOG to fill RAM. Leave disk space for both large files.
 "$disk_tool" "$scratch/oom.img" ls /BIN/TST >"$scratch/oom-tests"
@@ -168,7 +168,7 @@ expect_lines 2 '/SRC/T> run /BIN/TST/HOG 400 &' '/SRC/T>' "task 3 started"
 expect_lines 3 '/SRC/T> run LD -o BIG BIG.o' '/SRC/T>' "ld: BIG.o: out of memory" "exit 1"
 expect_lines 4 '/SRC/T> run CC BIG.c' '/SRC/T>' "CC: error: out of memory" "exit 1"
 expect_lines 5 '/SRC/T> run CC --compile-all hello.c' '/SRC/T>' \
-    "cons32cc: error: --compile-all without -c is not supported on CONS-32" "exit 1"
+    "aevumcc: error: --compile-all without -c is not supported on AEVUM" "exit 1"
 
 # Session 4: --nostdlib links no library, and the kernel exports none of its names, so the program
 # that results is refused at load. It imports __cc_libc_init, so the message says to link it.

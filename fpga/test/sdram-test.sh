@@ -16,9 +16,9 @@ trap 'rm -rf -- "$work"' EXIT
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -I"$root/hardware/include" \
     -DRAM_BITS="$bits" "$tests/sdram_vectors.c" "$root/hardware/memory/bus.c" -o "$work/oracle"
 "$work/oracle" > "$work/vectors"
-make -s -C "$root" CC="${CC:-clang}" ODIN="${ODIN:-odin}" build/libcons32.a
+make -s -C "$root" CC="${CC:-clang}" ODIN="${ODIN:-odin}" build/libaevum.a
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -I"$root/hardware/include" \
-    "$tests/sdram_cpu_trace.c" "$root/build/libcons32.a" -o "$work/cpu-trace"
+    "$tests/sdram_cpu_trace.c" "$root/build/libaevum.a" -o "$work/cpu-trace"
 "$work/cpu-trace" > "$work/trace"
 if [ "$bits" -gt 15 ]; then
     verilator --binary --timing -j 4 -Wno-fatal --top-module sdram_test --Mdir "$work/obj" \

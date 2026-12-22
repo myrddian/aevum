@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* GFXCON, for tests/integration/kernel/console_switch.sh: a graphics program that the console
  * keys (spec/abi/kernel-v6.md#console-switching) switch away from and back to. Run from SHELL in
@@ -27,30 +27,30 @@ static uint32_t theme(int32_t i)
 
 static void take_display(void)
 {
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
     for (int32_t i = 0; i < 16; i++) {
         PaletteSet(i, theme(i));
     }
-    *CONS32_GLYPH_FONT = 7u;
-    *CONS32_GLYPH_ORIGIN = CONS32_PACK_XY(3, 4);
-    *CONS32_GLYPH_CONTROL = 1u;
-    *CONS32_REGION(3, 0) = CONS32_PACK_XY(10, 20);
-    *CONS32_REGION(3, 3) = CONS32_PACK_XY(5, 6);
-    *CONS32_PRESENT_KEY = PRESENT_KEY;
+    *AEVUM_GLYPH_FONT = 7u;
+    *AEVUM_GLYPH_ORIGIN = AEVUM_PACK_XY(3, 4);
+    *AEVUM_GLYPH_CONTROL = 1u;
+    *AEVUM_REGION(3, 0) = AEVUM_PACK_XY(10, 20);
+    *AEVUM_REGION(3, 3) = AEVUM_PACK_XY(5, 6);
+    *AEVUM_PRESENT_KEY = PRESENT_KEY;
 }
 
 static bool display_holds(void)
 {
-    bool same = *CONS32_MODE == 0 && *CONS32_VIDEO_RASTER == 1;
+    bool same = *AEVUM_MODE == 0 && *AEVUM_VIDEO_RASTER == 1;
 
     for (int32_t i = 0; i < 16; i++) {
-        same = same && CONS32_PALETTE[i] == theme(i);
+        same = same && AEVUM_PALETTE[i] == theme(i);
     }
-    return same && *CONS32_GLYPH_CONTROL == 1u && *CONS32_GLYPH_FONT == 7u &&
-           *CONS32_GLYPH_ORIGIN == CONS32_PACK_XY(3, 4) &&
-           *CONS32_REGION(3, 0) == CONS32_PACK_XY(10, 20) &&
-           *CONS32_REGION(3, 3) == CONS32_PACK_XY(5, 6) && *CONS32_PRESENT_KEY == PRESENT_KEY;
+    return same && *AEVUM_GLYPH_CONTROL == 1u && *AEVUM_GLYPH_FONT == 7u &&
+           *AEVUM_GLYPH_ORIGIN == AEVUM_PACK_XY(3, 4) &&
+           *AEVUM_REGION(3, 0) == AEVUM_PACK_XY(10, 20) &&
+           *AEVUM_REGION(3, 3) == AEVUM_PACK_XY(5, 6) && *AEVUM_PRESENT_KEY == PRESENT_KEY;
 }
 
 /* The thread: it counts the frames it waits for while a text console is shown, so "ran 1" means
@@ -61,20 +61,20 @@ static void drawer(void)
     uint32_t frames = 0;
 
     if (GraphicsAcquire() != 0) {
-        cons32_print("GFXCON no graphics\n");
+        aevum_print("GFXCON no graphics\n");
         TaskExit(90);
     }
     take_display();
-    cons32_print("GFXCON drawing\n");
+    aevum_print("GFXCON drawing\n");
     for (;;) {
         WaitFrame();
-        if (!text && *CONS32_VIDEO_RASTER == 0) {
+        if (!text && *AEVUM_VIDEO_RASTER == 0) {
             text = true;
             frames = 0;
-            cons32_print("GFXCON text shown\n");
-        } else if (text && *CONS32_VIDEO_RASTER == 1) {
+            aevum_print("GFXCON text shown\n");
+        } else if (text && *AEVUM_VIDEO_RASTER == 1) {
             text = false;
-            cons32_print("GFXCON back, display %d ran %d\n", display_holds(), frames > 10u);
+            aevum_print("GFXCON back, display %d ran %d\n", display_holds(), frames > 10u);
         }
         frames++;
     }
@@ -88,9 +88,9 @@ int main(void)
     ConChildren(console);
     thread = TaskSpawnFn(&drawer, "gfxcon", TASK_INTERACTIVE, 0);
     ConChildren(0);
-    cons32_print("GFXCON console %d task %d\n", console, thread);
+    aevum_print("GFXCON console %d task %d\n", console, thread);
     TaskWait(thread);
-    cons32_print("GFXCON ended\n");
+    aevum_print("GFXCON ended\n");
     return 0;
 }
 

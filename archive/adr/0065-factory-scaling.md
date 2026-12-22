@@ -11,7 +11,7 @@ The public synthesis interface, user instruction timing and audio deadlines stay
 Build 69b had eight failing setup endpoints at 64 MHz. The longest ran from odd_wave
 through the mode selector and shared product to the factory right sum, with −0.300 ns
 slack. The two modes never use this route together, but the shared hardware connects
-them. Keep the path timed and separate the arithmetic inside cons32_synth.
+them. Keep the path timed and separate the arithmetic inside aevum_synth.
 
 The programmable engine retains the 24 × 24 multiplier for user arithmetic and interpolation.
 One narrow product serves all eight factory voices. Its operands are a signed 16-bit

@@ -165,13 +165,13 @@ def live(m):
 with tempfile.TemporaryDirectory() as tmp:
     image = Path(tmp) / "desktop.img"
     shutil.copyfile(os.environ.get("GUI_DESKTOP_IMAGE", "build/gui.img"), image)
-    subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
+    subprocess.run(["build/aevum-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
     for test in (desktop, patch, painter, live):
         if test == live:
             cfg = Path(tmp) / "boot.cfg"
             cfg.write_text("SESSION=/BIN/GUI\nDESKTOP=ON\nTHEME=WORK\nDRAG=LIVE\nRESIZE=LIVE\n")
-            subprocess.run(["build/cons32-disk", image, "write", cfg, "/SYS/BOOT.CFG"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+            subprocess.run(["build/aevum-disk", image, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2", "--disk-volatile") as guest:
             test(guest)
             print(test.__name__, "damage checks passed")

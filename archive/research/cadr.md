@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CADR and the CONS-32 design
+# CADR and the ÆVUM design
 
-MIT's 1977 progress report documents the early personal Lisp machine project, including systems programming in Lisp, a dedicated machine per user, tagged data, an editor and storage management. The CONS preceded CADR. MIT AI Memo 528 describes CADR as a revised processor intended to interpret the compiler's compact 16-bit Lisp order code. Its datapath and microinstruction classes are the precedent for CONS-32. [MIT AI Memo 444](https://hdl.handle.net/1721.1/5751) · [MIT AI Memo 528](https://hdl.handle.net/1721.1/5718)
+MIT's 1977 progress report documents the early personal Lisp machine project, including systems programming in Lisp, a dedicated machine per user, tagged data, an editor and storage management. The CONS preceded CADR. MIT AI Memo 528 describes CADR as a revised processor intended to interpret the compiler's compact 16-bit Lisp order code. Its datapath and microinstruction classes are the precedent for ÆVUM. [MIT AI Memo 444](https://hdl.handle.net/1721.1/5751) · [MIT AI Memo 528](https://hdl.handle.net/1721.1/5718)
 
 ## Datapath and sequencing
 
@@ -21,11 +21,11 @@ MIT's 1977 progress report documents the early personal Lisp machine project, in
 
 ## Related machines and implementations
 
-| Reference | Lesson for CONS-32 |
+| Reference | Lesson for ÆVUM |
 | --- | --- |
 | Historical CADR microcode and Brad Parker's preserved tape release | The Lisp order code and the microcode executable are separate artifacts. Preserve that distinction so macroinstruction semantics can evolve without changing the hardware interface. [Tape release](https://unlambda.com/mit/index.html) |
 | Brad Parker's FPGA ports | Parker describes cpus-cadr as a direct, problematic netlist port. His cpus-caddr rewrite uses synchronous RAM and revised clocking and is reported by its author to boot a Lisp load band. This supports making clock edges and memory latency visible early. [cpus-cadr](https://github.com/lisper/cpus-cadr) · [cpus-caddr](https://github.com/lisper/cpus-caddr) |
-| usim | The emulator models the CADR and enough peripherals for a Lisp Machine environment. Use it for historical observations if a later investigation needs one. CONS-32 vectors must be derived from its own semantics. [usim](https://tumbleweed.nu/r/usim/doc/trunk/README.md) |
+| usim | The emulator models the CADR and enough peripherals for a Lisp Machine environment. Use it for historical observations if a later investigation needs one. ÆVUM vectors must be derived from its own semantics. [usim](https://tumbleweed.nu/r/usim/doc/trunk/README.md) |
 | Symbolics 3600 | The later design uses tagged data and hardware stack support. Tag checks can be useful throughout the instruction set, but the 3600's 36-bit representation would require a different memory and ABI. [3600 technical summary](https://www.bitsavers.org/pdf/symbolics/3600_series/3600_TechnicalSummary_Feb83.pdf) |
 | Bowman's J1 Forth processor | Small stack processors benefit from explicit, bounded stack state. A future guest stack buffer and the micro-return stack have separate responsibilities. [EuroForth 2010](https://www.complang.tuwien.ac.at/anton/euroforth/ef10/proceedings.html) |
 | TempleOS and HolyC | Immediate top-level execution, interactive native compilation and a single-address-space environment inform HolyC32 and the guest OS. [TempleOS archives](https://templeos.info/) · [TempleOS documentation](https://tinkeros.github.io/WbTempleOS/Doc/FAQ.html) |

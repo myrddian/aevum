@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(test)
 glyph_plane_draws_boot_font :: proc(t: ^testing.T) {
@@ -16,7 +16,7 @@ glyph_plane_draws_boot_font :: proc(t: ^testing.T) {
 	// Reset copies the boot font into glyphs 0–255.
 	for row in 0..<u32(16) {
 		word := GLYPH_RAM + 16 * 65 + (row &~ 3)
-		reply := cpu.cons32_video_bus(&rig.devices[0], .Read, word, 0, 15, 1)
+		reply := cpu.aevum_video_bus(&rig.devices[0], .Read, word, 0, 15, 1)
 		testing.expect_value(t, u8(reply >> (8 * (row & 3))), glyph_font_row(&rig, 65, row))
 	}
 	glyph_hires(t, &rig, 1)

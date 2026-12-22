@@ -6,10 +6,10 @@
 
 #include <string.h>
 
-#ifdef CONS32_BLOCK_LIBC
-#define memcpy cons32_scalar_copy
-#define memmove cons32_scalar_move
-#define memset cons32_scalar_fill
+#ifdef AEVUM_BLOCK_LIBC
+#define memcpy aevum_scalar_copy
+#define memmove aevum_scalar_move
+#define memset aevum_scalar_fill
 #endif
 
 /* The freestanding string.h. Byte loops, with a word loop when source and destination are both
@@ -82,7 +82,7 @@ void *memset(void *dst, int c, size_t n)
     return dst;
 }
 
-#ifdef CONS32_BLOCK_LIBC
+#ifdef AEVUM_BLOCK_LIBC
 #undef memcpy
 #undef memmove
 #undef memset

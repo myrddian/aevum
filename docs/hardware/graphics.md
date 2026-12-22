@@ -221,10 +221,10 @@ A program links either LIBGFX or the V2-native stack, and uses one library per g
 | Command lists and the PP | [spec/graphics/command-list-v1.md](../../spec/graphics/command-list-v1.md), [spec/graphics/pixel-processor-v1.md](../../spec/graphics/pixel-processor-v1.md), [spec/graphics/pp-compute.md](../../spec/graphics/pp-compute.md) |
 | Address map | [spec/bus/memory-v9.md](../../spec/bus/memory-v9.md) |
 | C17 model | `hardware/devices/gfx2_*.c` (for example [gfx2_pp_run.c](../../hardware/devices/gfx2_pp_run.c), [gfx2_cache.c](../../hardware/devices/gfx2_cache.c)) |
-| RTL | [fpga/graphic/compact/](../../fpga/graphic/compact/): `v2_review.sv` top, `vr_cp.sv`, `vr_pp.sv`, `cons32_pp.sv`, `vr_blitter.sv`, `vr_scratch.sv`, `vr_refill.sv`, `vr_scanout.sv`, `vr_palette.sv`, `stream_copper.sv` |
-| Startup console RTL | [fpga/io/compact/cons32_boot_video.sv](../../fpga/io/compact/cons32_boot_video.sv) |
+| RTL | [fpga/graphic/compact/](../../fpga/graphic/compact/): `v2_review.sv` top, `vr_cp.sv`, `vr_pp.sv`, `aevum_pp.sv`, `vr_blitter.sv`, `vr_scratch.sv`, `vr_refill.sv`, `vr_scanout.sv`, `vr_palette.sv`, `stream_copper.sv` |
+| Startup console RTL | [fpga/io/compact/aevum_boot_video.sv](../../fpga/io/compact/aevum_boot_video.sv) |
 | Board ports and build | [fpga/mister/compact-ports.md](../../fpga/mister/compact-ports.md), [fpga/mister/build.ps1](../../fpga/mister/build.ps1) |
-| Guest headers | [cons32_gfx2.h](../../compiler/runtime/include/cons32_gfx2.h), [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) |
+| Guest headers | [aevum_gfx2.h](../../compiler/runtime/include/aevum_gfx2.h), [aevum_compact.h](../../compiler/runtime/include/aevum_compact.h) |
 | Libraries | [system/libgfxcore/](../../system/libgfxcore/), [system/libg2/](../../system/libg2/), [system/libpp/](../../system/libpp/), [system/libgfx/](../../system/libgfx/) |
 | Host timeline and display | [simulator/machine/gfx_profile.odin](../../simulator/machine/gfx_profile.odin), [simulator/desktop/video.odin](../../simulator/desktop/video.odin) |
 | Tests | `tests/components/gfx2_*.c` (for example [gfx2_compute_test.c](../../tests/components/gfx2_compute_test.c), [gfx2_probes_test.c](../../tests/components/gfx2_probes_test.c)), RTL benches in [fpga/test/compact/](../../fpga/test/compact/) |

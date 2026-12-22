@@ -24,7 +24,7 @@ the inspection calls below, and keep that logic in Odin.
 ## V2 hardware profile
 
 [ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md) adds the
-host selector `CONS32_GRAPHICS_COMPACT` (51) to the existing five-word
+host selector `AEVUM_GRAPHICS_COMPACT` (51) to the existing five-word
 configuration with fixed sizes 65536, 16384, 32768 and 16777216.
 The public signatures and allocation size at those dimensions stay
 unchanged. The guest still sees version 2 and CPU bus contract 9.
@@ -45,43 +45,43 @@ A *machine configuration* is five words: the graphics selection and the four siz
 [peripherals v14](../devices/mmio-v14.md#machine-parameters) reports to the guest.
 
 ```c
-#define CONS32_GRAPHICS_V1 UINT32_C(1)
-#define CONS32_GRAPHICS_V2 UINT32_C(2)
+#define AEVUM_GRAPHICS_V1 UINT32_C(1)
+#define AEVUM_GRAPHICS_V2 UINT32_C(2)
 
-uint32_t cons32_devices_bytes(uint32_t graphics, uint32_t tram_input, uint32_t tram_map,
+uint32_t aevum_devices_bytes(uint32_t graphics, uint32_t tram_input, uint32_t tram_map,
                               uint32_t tram_output, uint32_t vram);
-uint32_t cons32_devices_configure(uint8_t *state, uint32_t capacity, uint32_t graphics,
+uint32_t aevum_devices_configure(uint8_t *state, uint32_t capacity, uint32_t graphics,
                                   uint32_t tram_input, uint32_t tram_map,
                                   uint32_t tram_output, uint32_t vram);
-uint32_t cons32_devices_config(const uint8_t *state, uint32_t *words);
-uint32_t cons32_cpu_configure(void *state, uint32_t bus_contract);
+uint32_t aevum_devices_config(const uint8_t *state, uint32_t *words);
+uint32_t aevum_cpu_configure(void *state, uint32_t bus_contract);
 ```
 
-- **`cons32_devices_bytes`** returns the canonical device-state size of a configuration, or 0 for
-  an invalid one. It reads no state. `CONS32_GRAPHICS_V1` requires the four sizes to be zero.
-  `CONS32_GRAPHICS_V2` requires each to be a power of two inside its v14 range.
-- **`cons32_devices_configure`** writes a configuration into zero-initialized storage of at least
+- **`aevum_devices_bytes`** returns the canonical device-state size of a configuration, or 0 for
+  an invalid one. It reads no state. `AEVUM_GRAPHICS_V1` requires the four sizes to be zero.
+  `AEVUM_GRAPHICS_V2` requires each to be a power of two inside its v14 range.
+- **`aevum_devices_configure`** writes a configuration into zero-initialized storage of at least
   that size and returns the size. With an invalid configuration, or a capacity below the size, it
   writes nothing and returns 0. It is called once, at cold creation, before
-  `cons32_devices_reset`. The configuration is then fixed for the life of the machine: no entry
-  point changes it, and `cons32_devices_reset` preserves it as it preserves the disk and sample
+  `aevum_devices_reset`. The configuration is then fixed for the life of the machine: no entry
+  point changes it, and `aevum_devices_reset` preserves it as it preserves the disk and sample
   RAM (*ruling A1*).
-- **`cons32_devices_config`** writes the five words, selection first, and returns 1. It reads only
+- **`aevum_devices_config`** writes the five words, selection first, and returns 1. It reads only
   bytes below offset 35,986,944, so a host may call it on a staged payload before it knows the
   payload's size. It returns 0, writing nothing, when the words are not a valid configuration.
-- **`cons32_cpu_configure`** sets the CPU's bus contract to 8 or 9 and returns 1, or returns 0 for
+- **`aevum_cpu_configure`** sets the CPU's bus contract to 8 or 9 and returns 1, or returns 0 for
   another value. Contract 9 selects the [bus memory v9](../bus/memory-v9.md) map and refresh rule
   and makes SYSTEM_FEATURES read bit 3 set. Contract 8 is the default of a reset CPU.
-  `cons32_cpu_reset` and a program load preserve it.
+  `aevum_cpu_reset` and a program load preserve it.
 
-**The order of creation.** The host allocates CPU storage as before, calls `cons32_cpu_reset` and
-`cons32_cpu_configure`, asks `cons32_devices_bytes` for the device size, allocates and zeroes that
-many bytes, calls `cons32_devices_configure` and then `cons32_devices_reset(state, ram_bytes)`.
-Storage that is zeroed and reset without `cons32_devices_configure` is a V1 machine, because a
+**The order of creation.** The host allocates CPU storage as before, calls `aevum_cpu_reset` and
+`aevum_cpu_configure`, asks `aevum_devices_bytes` for the device size, allocates and zeroes that
+many bytes, calls `aevum_devices_configure` and then `aevum_devices_reset(state, ram_bytes)`.
+Storage that is zeroed and reset without `aevum_devices_configure` is a V1 machine, because a
 zero selection word means V1 (*ruling A2*).
 
 **Agreement.** The CPU contract and the device selection must agree: 8 with V1, 9 with V2.
-`cons32_machine_state_valid` returns 0 when they differ, and the machine entry points must not be
+`aevum_machine_state_valid` returns 0 when they differ, and the machine entry points must not be
 called on such a pair.
 
 **Host default.** The desktop, monitor and standalone MCP server select V2 by default.
@@ -95,8 +95,8 @@ zero initialization retain the V1 contract. See [ADR 0059](../../archive/adr/005
 The V2 payload reuses [retired bytes](../snapshots/format-v19.md#part-1-the-devices-outside-graphics)
 for cache tags. The array size, five configuration fields and host offsets stay
 unchanged. Two additive host functions control simulator policy. Both return
-`uint32_t`. `cons32_gfx_cache_ways(const uint8_t *state)` returns zero for V1
-and one or two for V2. `cons32_gfx_set_cache_ways(uint8_t *state, uint32_t ways)`
+`uint32_t`. `aevum_gfx_cache_ways(const uint8_t *state)` returns zero for V1
+and one or two for V2. `aevum_gfx_set_cache_ways(uint8_t *state, uint32_t ways)`
 selects one or two ways on a fresh V2 machine before submitting any list.
 It clears tags and returns one on success, zero on rejection. New V2 machines
 default to two. Reset retains this choice. Snapshot restore takes it from
@@ -114,10 +114,10 @@ Device state stays one canonical byte array that the caller owns.
 
 | Selection | Size | Layout |
 | --- | ---: | --- |
-| V1 | `CONS32_DEVICE_BYTES`, 40,294,272 | Unchanged from v19 to v21 |
-| V2 | `CONS32_DEVICE_V2_BASE_BYTES` + I + M + 2 × O + V | [Payload v11](../snapshots/format-v19.md#device-payload-v11) |
+| V1 | `AEVUM_DEVICE_BYTES`, 40,294,272 | Unchanged from v19 to v21 |
+| V2 | `AEVUM_DEVICE_V2_BASE_BYTES` + I + M + 2 × O + V | [Payload v11](../snapshots/format-v19.md#device-payload-v11) |
 
-`CONS32_DEVICE_V2_BASE_BYTES` is 36,170,624. With the guaranteed minimum sizes the V2 array is
+`AEVUM_DEVICE_V2_BASE_BYTES` is 36,170,624. With the guaranteed minimum sizes the V2 array is
 53,095,296 bytes. With the largest sizes v14 permits it is 306,441,088 bytes, so every size fits a
 `uint32_t`.
 
@@ -125,18 +125,18 @@ Device state stays one canonical byte array that the caller owns.
   offset for offset. The host still encodes the container and the CPU block field by field.
 - **The configuration** is general register words 25 to 29, at offsets 33,872,164–33,872,183 in
   both layouts. Every device entry point reads the selection there and uses the matching layout.
-- **V2 offsets.** The header names the V2 sections `CONS32_V2_*_OFFSET`, with the values of the
+- **V2 offsets.** The header names the V2 sections `AEVUM_V2_*_OFFSET`, with the values of the
   format v19 table. The offsets of TRAM and VRAM depend on the sizes and are computed from the
   configuration, not named by constants.
 - **V1 names.** The v21 offset constants for the hires framebuffer, tile RAM, the maps, the sprite
   table, the scene buffers, scratch and the buffered pages describe the V1 layout only. A host
   must not apply them to a V2 array.
-- **`CONS32_CPU_SNAPSHOT_WORDS`** is 6,024 for both selections.
+- **`AEVUM_CPU_SNAPSHOT_WORDS`** is 6,024 for both selections.
   [CPU block v8](../snapshots/format-v19.md#cpu-block-v8) appends the bus contract and
-  REFRESH_AGE. `cons32_cpu_size()` grows to match.
-- **`cons32_devices_valid`** validates the layout its selection word names, under the format v19
-  rules. The caller guarantees that the buffer holds at least `cons32_devices_bytes` of that
-  configuration, which it learns from `cons32_devices_config`.
+  REFRESH_AGE. `aevum_cpu_size()` grows to match.
+- **`aevum_devices_valid`** validates the layout its selection word names, under the format v19
+  rules. The caller guarantees that the buffer holds at least `aevum_devices_bytes` of that
+  configuration, which it learns from `aevum_devices_config`.
 
 ## Bus routing
 
@@ -144,45 +144,45 @@ No bus entry point changes its signature. Each routes by the machine's selection
 
 | Address range | V1 machine | V2 machine |
 | --- | --- | --- |
-| `F0000000–F004AFFF` | The legacy framebuffer, through `cons32_devices_bus` | Unmapped: ERROR |
-| `F004B000–F005FFFF` | Peripherals v13, through `cons32_devices_bus` | Peripherals v14, through `cons32_devices_bus`. `F005C300–F005C3FF` is the Graphics V2 page, and the retired V1 register offsets return ERROR |
-| `F0100000–F024FFFF` | The graphics window, through `cons32_video_bus` | Unmapped: ERROR |
-| `F0250000–F02BFFFF` | The graphics window, through `cons32_video_bus` | The [graphics block-RAM window](../bus/memory-v9.md#graphics-block-ram-window), through `cons32_video_bus` |
-| `F02C0000–F02FFFFF` | The graphics window, through `cons32_video_bus` | Unmapped: ERROR |
+| `F0000000–F004AFFF` | The legacy framebuffer, through `aevum_devices_bus` | Unmapped: ERROR |
+| `F004B000–F005FFFF` | Peripherals v13, through `aevum_devices_bus` | Peripherals v14, through `aevum_devices_bus`. `F005C300–F005C3FF` is the Graphics V2 page, and the retired V1 register offsets return ERROR |
+| `F0100000–F024FFFF` | The graphics window, through `aevum_video_bus` | Unmapped: ERROR |
+| `F0250000–F02BFFFF` | The graphics window, through `aevum_video_bus` | The [graphics block-RAM window](../bus/memory-v9.md#graphics-block-ram-window), through `aevum_video_bus` |
+| `F02C0000–F02FFFFF` | The graphics window, through `aevum_video_bus` | Unmapped: ERROR |
 
-- **`cons32_video_bus` and `cons32_video_bus_profile`** take the same `waited` count as before. On
+- **`aevum_video_bus` and `aevum_video_bus_profile`** take the same `waited` count as before. On
   a V2 machine they serve the palette, the Copper banks, the glyph memories, the two working banks
   and the upload window, and answer every other address with ERROR. They return the not-ready
   reply, 0, while a working-bank access that was first presented inside a copy window still owes
   its second wait edge, and for a push held by the FIFO-full wait. They never return LOCK_WAIT.
-- **`cons32_devices_bus` and `cons32_devices_bus_profile`** serve the v14 register page under the
+- **`aevum_devices_bus` and `aevum_devices_bus_profile`** serve the v14 register page under the
   refusal rows of [peripherals v14](../devices/mmio-v14.md#refusals) and the
   [upload window](../devices/mmio-v14-upload.md#refusals).
-- **`cons32_devices_tick`** runs the per-edge and vertical-blank steps of
+- **`aevum_devices_tick`** runs the per-edge and vertical-blank steps of
   [peripherals v14](../devices/mmio-v14.md#per-edge-steps) after the timer, disk and sound ticks.
   The atomic effect walk runs at dispatch or when a pending flip releases the page.
-- **Interrupts.** On a V2 machine PENDING, ENABLE and ACK hold 11 bits. `cons32_devices_irq` and
-  `cons32_devices_seq_irq_access` use the mask `7FF`, source 9 is FRAME_START and source 10 is
+- **Interrupts.** On a V2 machine PENDING, ENABLE and ACK hold 11 bits. `aevum_devices_irq` and
+  `aevum_devices_seq_irq_access` use the mask `7FF`, source 9 is FRAME_START and source 10 is
   FRAME_PUBLISHED. The sequencer reads and acknowledges bit 10 through its interrupt endpoint as
   it does bit 9, and gains no WAIT on it. A V1 machine keeps its 9-bit machine mask and never
   sees bits 9 or 10.
-- **The machine loop.** `cons32_machine_run`, `cons32_machine_step` and
-  `cons32_machine_run_watched` apply the bus contract of the CPU they are given: the v9 map, the
+- **The machine loop.** `aevum_machine_run`, `aevum_machine_step` and
+  `aevum_machine_run_watched` apply the bus contract of the CPU they are given: the v9 map, the
   refresh rule and the retired certified retry. The quiet-edge skip treats a drain edge, a frame's
   completion edge, the end of a copy window and a refresh deadline as scheduled events and never
   skips one.
-- **The sequencer.** `cons32_machine_seq_peek` and `cons32_machine_seq_channel` are unchanged. On
+- **The sequencer.** `aevum_machine_seq_peek` and `aevum_machine_seq_channel` are unchanged. On
   a V2 machine a list that names a retired endpoint fails as for any unlisted target.
 
 ## Composition
 
 ```c
-uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
+uint32_t aevum_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
                               uint32_t *width, uint32_t *height);
 ```
 
-`cons32_video_compose` stays the single composition path for both devices, with its v21 signature
-and `CONS32_COMPOSE_MAX_BYTES` (*ruling A4*). Every host frame, screenshot, headless export and
+`aevum_video_compose` stays the single composition path for both devices, with its v21 signature
+and `AEVUM_COMPOSE_MAX_BYTES` (*ruling A4*). Every host frame, screenshot, headless export and
 pixel test goes through it. There is no second compositor for V2 and no host-side reimplementation.
 
 - **A V1 array** composes exactly as under v21.
@@ -204,28 +204,28 @@ All inspection is side-effect free. It changes no device state, counter or refus
 debugger, a screenshot or a test can run it between any two edges without altering a replay.
 
 ```c
-uint32_t cons32_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
-uint32_t cons32_gfx_read(const uint8_t *state, uint32_t space, uint32_t address,
+uint32_t aevum_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
+uint32_t aevum_gfx_read(const uint8_t *state, uint32_t space, uint32_t address,
                          uint8_t *bytes, uint32_t count);
-uint32_t cons32_gfx_frame(const uint8_t *state, uint32_t *words);
+uint32_t aevum_gfx_frame(const uint8_t *state, uint32_t *words);
 
-#define CONS32_GFX_TIMELINE_SUMMARY_WORDS UINT32_C(8)
-#define CONS32_GFX_TIMELINE_EVENT_WORDS UINT32_C(8)
-#define CONS32_GFX_TIMELINE_EVENTS_MAX UINT32_C(4099)
-uint32_t cons32_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first,
+#define AEVUM_GFX_TIMELINE_SUMMARY_WORDS UINT32_C(8)
+#define AEVUM_GFX_TIMELINE_EVENT_WORDS UINT32_C(8)
+#define AEVUM_GFX_TIMELINE_EVENTS_MAX UINT32_C(4099)
+uint32_t aevum_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first,
                              uint32_t *words, uint32_t capacity, uint32_t *summary);
 
-#define CONS32_GFX_TIMELINE_SPAN_WORDS UINT32_C(4)
-#define CONS32_GFX_TIMELINE_SPANS_MAX UINT32_C(263170)
-uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
+#define AEVUM_GFX_TIMELINE_SPAN_WORDS UINT32_C(4)
+#define AEVUM_GFX_TIMELINE_SPANS_MAX UINT32_C(263170)
+uint32_t aevum_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
                                     uint32_t first, uint32_t *words, uint32_t capacity);
 ```
 
-- **`cons32_video_peek`** keeps its meaning. On a V2 array it reads every readable register that
+- **`aevum_video_peek`** keeps its meaning. On a V2 array it reads every readable register that
   v14 keeps, and the Graphics V2 page: GFX_VERSION through PUBLISHED_COMMIT, the readable upload
   registers and the four size registers. It returns 0 for a write-only register (COMMIT,
   UPLOAD_CONTROL), a retired offset and an unmapped one.
-- **`cons32_gfx_read`** copies `count` bytes from a graphics memory, starting at byte `address` of
+- **`aevum_gfx_read`** copies `count` bytes from a graphics memory, starting at byte `address` of
   the space, and returns `count`. It returns 0 and writes nothing when the range leaves the
   space, the space is unknown or the array is a V1 array. No guest path reads these memories, so
   this is how hosts examine them.
@@ -242,7 +242,7 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   Spaces 0 to 4 are the space codes of a
   [surface descriptor](../graphics/command-list-v1.md#surface-descriptor). The pending banks read
   as zero while no commit is VALIDATING or PENDING.
-- **`cons32_gfx_frame`** writes sixteen words and returns 1, or returns 0 on a V1 array.
+- **`aevum_gfx_frame`** writes sixteen words and returns 1, or returns 0 on a V1 array.
 
   | Word | Value |
   | --- | --- |
@@ -258,7 +258,7 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   | 14 | Edges until the next drain |
   | 15 | Reserved, zero |
 
-- **`cons32_gfx_timeline`** reads a command set's frame cost C as a timeline: one event per
+- **`aevum_gfx_timeline`** reads a command set's frame cost C as a timeline: one event per
   decoded command, between a `FRAME_BASE` span and two memory spans, placed at edge offsets from
   the frame's start edge (*rulings A8 to A10*). It re-walks the set with the
   machine's configuration words and no memory attached. For the active set it
@@ -266,13 +266,13 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   dispatch. The [frame model](../devices/mmio-v14.md#frame-model) can defer the atomic
   memory effects until a display page is free.
 
-  `set` names a bank set by the list-bank code of `cons32_gfx_read`: 8 working, 10 pending, 12
+  `set` names a bank set by the list-bank code of `aevum_gfx_read`: 8 working, 10 pending, 12
   active. The pending set exists only while a commit is VALIDATING or PENDING. On a V1 array,
   for any other code and for an absent pending set the call returns 0, writes eight zero summary
   words and writes no event. A set that does not validate has no timeline: the call returns 0,
   writes no event, and the summary holds the validation code and index that the COMMIT pre-pass
   would report, then six zeros. Otherwise it returns the event count, always the decoded commands
-  plus 3 and at most `CONS32_GFX_TIMELINE_EVENTS_MAX` (4,096 + 3).
+  plus 3 and at most `AEVUM_GFX_TIMELINE_EVENTS_MAX` (4,096 + 3).
 
   The call writes the eight summary words (`summary` must not be NULL), and `min(count − first, capacity)` events of eight
   words each to `words`, starting with event `first` (none when `first` is at least the count).
@@ -299,7 +299,7 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   | 4 | The command's header word; 0 for the frame spans |
   | 5 | The band open before the command ran, or `FFFFFFFF` outside a band body |
   | 6 | Bytes the command added; the total for `MEM_TRANSFER`; 0 otherwise |
-  | 7 | Detail span count: what `cons32_gfx_timeline_detail` returns for the event |
+  | 7 | Detail span count: what `aevum_gfx_timeline_detail` returns for the event |
 
   Event 0 is `FRAME_BASE`, 64 edges at offset 0. The command events follow in decode order, each
   lasting the `c` it charged and starting where the previous one ended. `MEM_LATENCY`
@@ -315,17 +315,17 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   `MEM_TRANSFER` at 47,732 for 38,400, ending at C = 86,132.
 
   While the frame state is RUNNING and the active set's C equals FRAME_COST, a host may place
-  "now" at edge `FRAME_COST − FRAME_REMAINING` (`cons32_gfx_frame` words 9 and 10). The call does
+  "now" at edge `FRAME_COST − FRAME_REMAINING` (`aevum_gfx_frame` words 9 and 10). The call does
   not report this cursor. This cursor can stay at C while the presentation latch is occupied.
-- **`cons32_gfx_timeline_detail`** gives level 2 of the timeline: the spans inside one event,
-  chosen by its ordinal, for the set code of `cons32_gfx_timeline` (*rulings A11 to A15*). It
+- **`aevum_gfx_timeline_detail`** gives level 2 of the timeline: the spans inside one event,
+  chosen by its ordinal, for the set code of `aevum_gfx_timeline` (*rulings A11 to A15*). It
   returns the event's span count, and writes `min(count − first, capacity)` spans of four words
   each to `words`, starting with span `first` (none when `first` is at least the count; `words`
   may be NULL when `capacity` is 0). It returns 0 and writes nothing for an event without
   detail, for an ordinal past the last command event (the two memory spans included) and for
-  every call `cons32_gfx_timeline` would refuse. Each span is computed from its index alone, so
+  every call `aevum_gfx_timeline` would refuse. Each span is computed from its index alone, so
   a window costs its own size wherever it starts. A count never exceeds
-  `CONS32_GFX_TIMELINE_SPANS_MAX` (`2 + 1,024 × 257`, a draw of 1,024 rows of 256 groups). That
+  `AEVUM_GFX_TIMELINE_SPANS_MAX` (`2 + 1,024 × 257`, a draw of 1,024 rows of 256 groups). That
   is a bound, not a reachable count: the largest band buffer, 256 KiB, holds at most 65,536 pixel
   groups a band, so no valid set exceeds 66,562 spans in one event today.
 
@@ -353,11 +353,11 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   `GROUP` spans of 2 from 324, `ROW` 1 at 644, and a `PAD` of 0 at 16,060. Event 4, its `ENDB`,
   has 49: `SETUP` at 16,060 for 128, then `ROW` r at `16,188 + 32 × r` for 32, ending at 17,724
   = `4 × 4,431`.
-- **`cons32_cpu_observe`** gains four host-only signals after the last v21 signal:
-  `CONS32_BUS_CONTRACT`, `CONS32_REFRESH_AGE`, `CONS32_REFRESH_EDGES` and
-  `CONS32_REFRESH_STALL_EDGES`. The first two are architectural state. The last two count refresh
+- **`aevum_cpu_observe`** gains four host-only signals after the last v21 signal:
+  `AEVUM_BUS_CONTRACT`, `AEVUM_REFRESH_AGE`, `AEVUM_REFRESH_EDGES` and
+  `AEVUM_REFRESH_STALL_EDGES`. The first two are architectural state. The last two count refresh
   edges and stall edges since reset and are not architectural: guests cannot read them, snapshots
-  do not store them, and `cons32_cpu_reset`, a program load and `cons32_cpu_restore` zero them,
+  do not store them, and `aevum_cpu_reset`, a program load and `aevum_cpu_restore` zero them,
   as for the idle counters of [v18](c-odin-v18.md).
 - **Physical counters have no C entry point.** The C17 model has no physical work and never
   stalls. Stall counts, stalled time, VRAM latency and scanout underflow belong to the FPGA's
@@ -373,16 +373,16 @@ The existing entry points, version check, device state and snapshot format stay 
 
 ## Version check
 
-- `cons32_cpu_abi_version()` reports 22. `CONS32_ABI_VERSION` is 22.
+- `aevum_cpu_abi_version()` reports 22. `AEVUM_ABI_VERSION` is 22.
 - Odin checks for 22 before it allocates CPU or device storage and refuses to run against any
   other value.
-- Odin then requires `cons32_devices_bytes` to be nonzero for its configuration before it
-  allocates device storage, and requires `cons32_machine_state_valid` to return 1 for a staged
+- Odin then requires `aevum_devices_bytes` to be nonzero for its configuration before it
+  allocates device storage, and requires `aevum_machine_state_valid` to return 1 for a staged
   CPU and device pair before it replaces a running machine's state.
 - The Odin bindings add `GRAPHICS_V1`, `GRAPHICS_V2`, `DEVICE_V2_BASE_BYTES`,
   `CPU_SNAPSHOT_WORDS` = 6,024, the four procedures of [Creating a machine](#creating-a-machine),
-  `cons32_gfx_read`, `cons32_gfx_frame`, `cons32_gfx_timeline` and
-  `cons32_gfx_timeline_detail` with their `GFX_TIMELINE_*` constants, and the four signals.
+  `aevum_gfx_read`, `aevum_gfx_frame`, `aevum_gfx_timeline` and
+  `aevum_gfx_timeline_detail` with their `GFX_TIMELINE_*` constants, and the four signals.
   `DEVICE_BYTES` keeps its v21 value and names the V1 size.
 - A host built for v21 is not compatible: its CPU snapshot buffer is too small. It must be rebuilt
   even if it creates only V1 machines.
@@ -391,14 +391,14 @@ The existing entry points, version check, device state and snapshot format stay 
 
 | Ruling | Decision |
 | --- | --- |
-| A1 | The configuration is written once by `cons32_devices_configure` and lives in the device array, in the reserved general register words 25 to 29. No structure crosses the ABI: the five values are scalars |
+| A1 | The configuration is written once by `aevum_devices_configure` and lives in the device array, in the reserved general register words 25 to 29. No structure crosses the ABI: the five values are scalars |
 | A2 | A zero selection word means V1, so storage prepared as under v21 is a valid V1 machine and no V1 host path changes |
-| A3 | The CPU carries its own bus contract, set by `cons32_cpu_configure`, and `cons32_machine_state_valid` checks that it agrees with the device selection. ADR 0045 changes the host default to V2 and retains explicit V1 |
-| A4 | `cons32_video_compose` keeps one signature and one implementation of the shared steps for both devices |
+| A3 | The CPU carries its own bus contract, set by `aevum_cpu_configure`, and `aevum_machine_state_valid` checks that it agrees with the device selection. ADR 0045 changes the host default to V2 and retains explicit V1 |
+| A4 | `aevum_video_compose` keeps one signature and one implementation of the shared steps for both devices |
 | A5 | The C model exposes refresh counts as host-only signals. Stall and latency counters are FPGA-only and have no C entry point |
-| A6 | `cons32_gfx_read` uses the surface-descriptor space codes for VRAM and TRAM and codes 8 to 13 for the banks by role. No host write path is added |
-| A7 | `CONS32_DEVICE_BYTES` keeps naming the V1 size. The V2 size is always computed by `cons32_devices_bytes` |
-| A8 | The frame timeline is computed on demand, never recorded. Each call re-walks the named set with no memory attached and takes each event's duration from the walker's own charge, giving COMMIT_COST before the active set’s managed fill charges. It takes `const` state, writes only caller buffers and is called from no tick, bus or snapshot path: it has no guest-visible effect, nothing of it is in a snapshot, and the same set, configuration and charged fill count give the same words for batched and single-edge runs. Snapshot format v19 and `CONS32_ABI_VERSION` 22 are unchanged |
+| A6 | `aevum_gfx_read` uses the surface-descriptor space codes for VRAM and TRAM and codes 8 to 13 for the banks by role. No host write path is added |
+| A7 | `AEVUM_DEVICE_BYTES` keeps naming the V1 size. The V2 size is always computed by `aevum_devices_bytes` |
+| A8 | The frame timeline is computed on demand, never recorded. Each call re-walks the named set with no memory attached and takes each event's duration from the walker's own charge, giving COMMIT_COST before the active set’s managed fill charges. It takes `const` state, writes only caller buffers and is called from no tick, bus or snapshot path: it has no guest-visible effect, nothing of it is in a snapshot, and the same set, configuration and charged fill count give the same words for batched and single-edge runs. Snapshot format v19 and `AEVUM_ABI_VERSION` 22 are unchanged |
 | A9 | Timeline order: `FRAME_BASE` at 0, the commands back to back in decode order, then `MEM_LATENCY` and `MEM_TRANSFER` at the tail. The memory term is never spread over commands: an event's bytes are an annotation with no duration. One event per decode, a skipped command is a `SKIPPED` event of no duration, and the band word is the band open before the command ran. The order presents an additive bound and claims nothing about hardware overlap |
 | A10 | No structures cross the ABI for the timeline: an event is eight `uint32_t` words. The caller passes `first` and `capacity` and gets the total back, so a window never writes past `capacity` events. A set that does not validate has no partial timeline |
 | A11 | Level 2 is in PP cycles, a quarter of an edge. A group costs `N × r` PP cycles, not a whole number of edges, so detail starts and durations are in quarter edges from the frame's start edge. C is at most 16,000,000, so every value fits 32 bits. Level 1 stays in edges |

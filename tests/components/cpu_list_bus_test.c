@@ -22,7 +22,7 @@ static uint32_t blit_fill(Bench *bench, uint32_t address)
     video_extension_write(devices, VIDEO_BLIT_DST_STRIDE, address == FB640 ? 0 : 4);
     video_extension_write(devices, VIDEO_BLIT_SIZE, 0x00010004);
     video_extension_write(devices, VIDEO_BLIT_COLOR, 0x5a);
-    assert(video_blit_start(devices, VIDEO_BLIT_FILL) == CONS32_BUS_READY);
+    assert(video_blit_start(devices, VIDEO_BLIT_FILL) == AEVUM_BUS_READY);
     assert(video_blit_status_busy(devices));
     uint32_t relative = 0;
     enum video_surface surface = video_surface_resolve(devices, address, &relative);
@@ -40,37 +40,37 @@ static void locked_store(uint32_t address)
     uint32_t surface = blit_fill(&bench, address);
     cpu->exec.a[0] = address;
     cpu->exec.m[0] = COPY_VALUE;
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, address, 1);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, address, 1);
 
     list_bench_timed(cpu, 0, cpu->exec.clocks + 1);
     uint32_t words[8];
     if (address != FB640) {
-        assert(list_bench_step(&bench, words) == CONS32_ADVANCED);
+        assert(list_bench_step(&bench, words) == AEVUM_ADVANCED);
         assert(words[5] == 1 && words[4] == 0 && words[7] == 0);
-        list_bench_expect_port(&bench, CONS32_BUS_WRITE, address, 1);
+        list_bench_expect_port(&bench, AEVUM_BUS_WRITE, address, 1);
     }
     /* The certified wait happens before the device retires its fill on this same edge. */
     video_extension_write(bench.devices, VIDEO_BLIT_REMAINING, 1);
-    assert(list_bench_step(&bench, words) == CONS32_ADVANCED);
+    assert(list_bench_step(&bench, words) == AEVUM_ADVANCED);
     assert(words[1] == address && words[5] == 1 && words[6] == 0 && words[7] == 2);
     assert(le_read(bench.devices + surface) == 0x5a5a5a5a);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 2);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 2);
     uint32_t logical_address, data, lanes, waited;
-    assert(cons32_cpu_bus_request(cpu, &logical_address, &data, &lanes, &waited) ==
-           CONS32_BUS_WRITE);
+    assert(aevum_cpu_bus_request(cpu, &logical_address, &data, &lanes, &waited) ==
+           AEVUM_BUS_WRITE);
     assert(logical_address == address && data == COPY_VALUE && lanes == 15);
     assert(waited == (address == FB640 ? 1u : 2u));
     /* Block word 5,552 bit 0: a CPU request parked behind the list request. Only contract 8. */
     snapshot_contract_9_refuses(&bench, 5552, 3);
     list_snapshot_replay(&bench, 1);
     assert(le_read(bench.devices + surface) == 0x5a5a5a5a);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, address, 1);
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, address, 1);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[4] == waited + 1 && words[5] == 1 && words[7] == 1);
     assert(le_read(bench.devices + surface) == COPY_VALUE);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    assert(list_bench_step(&bench, words) == CONS32_IDLE);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_IDLE);
     assert(words[0] == 0 && words[5] == 0 && words[7] == 0);
     bench_free(&bench);
 }
@@ -92,20 +92,20 @@ static void cancel_parked_prefetch(bool waitirq)
     cpu->exec.ie = 1;
     cpu->fetch.native_mode = 1;
     cpu->fetch.npc = FB640;
-    cpu->bus = (BusState){.command = CONS32_BUS_READ, .address = FB640, .lanes = 15,
+    cpu->bus = (BusState){.command = AEVUM_BUS_READ, .address = FB640, .lanes = 15,
                           .purpose = BUS_PREFETCH};
     list_bench_timed(cpu, 2, 2);
     uint32_t words[8];
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED && words[7] == 2);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 4);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED && words[7] == 2);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 4);
     assert(cpu->bus.purpose == BUS_PREFETCH && cpu->bus.address == FB640);
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[1] == VOICE && words[5] == 4 && words[7] == 1);
     assert(cpu->list.timed_channel == 0);
     if (waitirq) {
-        assert(cpu->exec.phase == CONS32_INTERRUPT_WAIT && cpu->bus.command == CONS32_BUS_IDLE);
+        assert(cpu->exec.phase == AEVUM_INTERRUPT_WAIT && cpu->bus.command == AEVUM_BUS_IDLE);
     } else {
-        list_bench_expect_port(&bench, CONS32_BUS_READ, 4, 1);
+        list_bench_expect_port(&bench, AEVUM_BUS_READ, 4, 1);
     }
     bench_free(&bench);
 }
@@ -126,16 +126,16 @@ static void denied_spill_preserves_cursor(void)
     cpu->stack.entries[stack_slot(&cpu->stack, 0)] = 5;
     cpu->stack.entries[stack_slot(&cpu->stack, 1)] = 6;
     list_bench_timed(cpu, 0, 2);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
     assert(cpu->stack.write_back == WRITE_BACK_PENDING && cpu->stack.count == 2);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 2);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 2);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
     assert(cpu->stack.write_back == WRITE_BACK_ACTIVE && cpu->stack.count == 2);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, 0x2004, 1);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, 0x2004, 1);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
     assert(le_read(bench.ram + 0x2004) == 6);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, 0x2000, 1);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, 0x2000, 1);
     bench_free(&bench);
 }
 
@@ -165,10 +165,10 @@ static void ram_copy_snoops_before_cpu(void)
     assert(list_request(&cpu->list, 0, &cpu->list_bus.request));
     cpu->list_bus.waited = 1;
     uint32_t words[8];
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED && words[5] == 2 && words[7] == 1);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED && words[5] == 2 && words[7] == 1);
     assert(cpu->exec.a[0] == COPY_VALUE && le_read(bench.ram + 0x2000) == COPY_VALUE);
     assert(cpu->fetch.queued == 0 && cpu->fetch.words[0] == 0);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, 0x2000, 1);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, 0x2000, 1);
     bench_free(&bench);
 }
 
@@ -186,14 +186,14 @@ static void locked_list_read_fails(void)
         .phase = LIST_PHASE_COPY_READ, .generation = 1, .state = LIST_RUNNING,
         .desc = {0x2000, SCRATCH, 1, 1},
     };
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, SCRATCH, 2);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, SCRATCH, 2);
     uint32_t words[8];
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[4] == 0 && words[7] == 0);
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[4] == 1 && words[5] == 2 && words[6] == UINT32_MAX);
-    assert(words[7] == (CONS32_REFUSAL_LOCKED << 8 | 5));
+    assert(words[7] == (AEVUM_REFUSAL_LOCKED << 8 | 5));
     assert(cpu->list.channels[0].state == LIST_ERROR &&
            cpu->list.channels[0].error == LIST_ENDPOINT);
     assert(le_read(bench.ram + 0x2000) == 0 && cpu->exec.fault_count == 0);
@@ -207,19 +207,19 @@ static void frozen_terminal_request(void)
     program.control[0] = MICRO_HALT_WORD;
     Bench bench;
     bench_init(&bench, &program);
-    cons32_machine_seq_reset(bench.cpu, bench.devices);
+    aevum_machine_seq_reset(bench.cpu, bench.devices);
     Cpu *cpu = bench.cpu;
     cpu->list.channels[0].config = (ListConfig){.list_base = LIST_WORD, .list_count = 1};
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
-    assert(list_control_access(&cpu->list, bench.devices, &view, CONS32_BUS_WRITE,
-                               LIST_CONTROL_BASE + 0x124, 1, 15, CONS32_BUS_PROFILE_V5_1) ==
-           CONS32_BUS_READY);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, LIST_WORD, 2);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    assert(cpu->exec.phase == CONS32_HALTED && cpu->list_bus.waited == 1);
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
+    assert(list_control_access(&cpu->list, bench.devices, &view, AEVUM_BUS_WRITE,
+                               LIST_CONTROL_BASE + 0x124, 1, 15, AEVUM_BUS_PROFILE_V5_1) ==
+           AEVUM_BUS_READY);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, LIST_WORD, 2);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    assert(cpu->exec.phase == AEVUM_HALTED && cpu->list_bus.waited == 1);
     list_snapshot_replay(&bench, 3);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, LIST_WORD, 2);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, LIST_WORD, 2);
     bench_free(&bench);
 }
 

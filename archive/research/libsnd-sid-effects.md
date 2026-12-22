@@ -13,10 +13,10 @@ GoatTracker's manual describes its 50/60 Hz software ticks, pitch slides and
 vibrato, and separately sequenced waveform and pulse tables. It describes
 skipping some pitch and pulse updates on busy ticks to save raster time.
 That is an example of recurring CPU work that can move to prepared voice
-events on CONS-32. [Commodore sound chapter](https://www.commodore.ca/manuals/c64_programmers_reference/c64-programmers_reference_guide-04-programming_sound.pdf) ·
+events on ÆVUM. [Commodore sound chapter](https://www.commodore.ca/manuals/c64_programmers_reference/c64-programmers_reference_guide-04-programming_sound.pdf) ·
 [GoatTracker v2.72 manual, playback and tables](https://github.com/leafo/goattracker2/blob/master/readme.txt)
 
-CONS-32's oscillators, ADSR, hard sync and ring modulation advance on their
+ÆVUM's oscillators, ADSR, hard sync and ring modulation advance on their
 own. The effect catalog schedules control changes such as pitch, pulse width,
 volume, waveform and gate. A reusable clip can carry musical notes or a
 sound effect. The library owns voice allocation, timed list admission,
@@ -55,11 +55,11 @@ clip.capacity = 12;
 
 SndEdge origin;
 uint32_t handle;
-Cons32DeviceStatus status = snd_clip_arpeggio(&patch, notes, 3, 4, 320000, &clip);
-if (status == CONS32_DEVICE_OK) {
+AevumDeviceStatus status = snd_clip_arpeggio(&patch, notes, 3, 4, 320000, &clip);
+if (status == AEVUM_DEVICE_OK) {
     status = snd_time(&origin);
 }
-if (status == CONS32_DEVICE_OK) {
+if (status == AEVUM_DEVICE_OK) {
     status = snd_synth_clip_at(&clip, 0, &origin, &handle);
 }
 ```
@@ -74,7 +74,7 @@ can still use the existing sample and voice APIs. [Prepared synth clip ABI](../.
 
 The benchmark runs the same compiled catalog and scheduled events through
 both paths. It checks physical register writes and captures 44.1 kHz stereo
-audio. Its clock and retirement counts describe CONS-32. [Reproduction and raw results](sequencer-sid-catalog.md)
+audio. Its clock and retirement counts describe ÆVUM. [Reproduction and raw results](sequencer-sid-catalog.md)
 
 Recurring pitch, pulse-width, and volume changes used 43–54% fewer retired
 microwords when the list was admitted. The two-event tone-to-noise clip used

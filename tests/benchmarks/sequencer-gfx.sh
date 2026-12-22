@@ -7,7 +7,7 @@
 # Run from the repository root with the normal LIBGFX and kernel build available.
 set -eu
 
-mcp=build/cons32-mcp
+mcp=build/aevum-mcp
 kernel=build/kernel.c32n
 system_img=build/shell.img
 scratch=$(mktemp -d)
@@ -24,26 +24,26 @@ cat > "$scratch/queue_trial.c" <<'C'
 #define GFX_SEQ_QUEUE_TRIAL 1
 #include "queue_seq.c"
 C
-build/cons32cc --isa=7 -I kernel/include -I system/libgfx \
+build/aevumcc --isa=7 -I kernel/include -I system/libgfx \
     -o "$scratch/queue_seq.o" "$scratch/queue_trial.c"
 # Use the packaged object's order and export list for the private comparison library.
 make --no-print-directory -f Makefile -f - SEQ_GFX_BENCH="$scratch" "$scratch/libgfx-trial.o" >&2 <<'MAKE'
 trial_objects = $(patsubst build/libgfx-objs/queue_seq.o,$(SEQ_GFX_BENCH)/queue_seq.o,$(LIBGFX_COMPAT))
-$(SEQ_GFX_BENCH)/libgfx-trial.o: $(trial_objects) build/cons32-ld
-	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES)) -o $@ $(trial_objects)
+$(SEQ_GFX_BENCH)/libgfx-trial.o: $(trial_objects) build/aevum-ld
+	build/aevum-ld --library $(addprefix --export ,$(LIBGFX_NAMES)) -o $@ $(trial_objects)
 MAKE
 
-sh tests/integration/kernel/gfx_seq.sh "$mcp" "$kernel" build/cons32cc build/cons32-ld \
-    build/cons32-disk "$system_img" build/libc.o "$scratch/libgfx-trial.o" trial >&2
-build/cons32cc --isa=7 -I kernel/include -o "$scratch/queue-bench.o" \
+sh tests/integration/kernel/gfx_seq.sh "$mcp" "$kernel" build/aevumcc build/aevum-ld \
+    build/aevum-disk "$system_img" build/libc.o "$scratch/libgfx-trial.o" trial >&2
+build/aevumcc --isa=7 -I kernel/include -o "$scratch/queue-bench.o" \
     tests/benchmarks/sequencer-gfx.c
 
 run_queue() {
     mode=$1
     libgfx=$2
-    build/cons32-ld --libc build/libc.o -o "$scratch/QBENCH" "$scratch/queue-bench.o" "$libgfx"
+    build/aevum-ld --libc build/libc.o -o "$scratch/QBENCH" "$scratch/queue-bench.o" "$libgfx"
     cp "$system_img" "$scratch/gfx.img"
-    build/cons32-disk "$scratch/gfx.img" put "$scratch/QBENCH" /BIN/QBENCH
+    build/aevum-disk "$scratch/gfx.img" put "$scratch/QBENCH" /BIN/QBENCH
     start "$mode"
     keys "run qbench $mode\n"
     clocks "$STEP_CLOCKS"

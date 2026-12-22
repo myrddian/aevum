@@ -106,7 +106,7 @@ def run(m):
 
 def verify(image, folder):
     path = Path(folder) / "loop.mus"
-    subprocess.run(["build/cons32-disk", image, "get", "/WORK/LOOP.MUS", str(path)], check=True)
+    subprocess.run(["build/aevum-disk", image, "get", "/WORK/LOOP.MUS", str(path)], check=True)
     data = path.read_bytes()
     assert len(data) == 280
     assert struct.unpack("<4sIII", data[:16]) == (b"MUS1", 125, 1, 2)
@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as folder:
     for device in ("v1", "v2"):
         image = str(Path(folder) / f"{device}.img")
         disk = "build/gui-v2.img" if device == "v2" else "build/gui-v1.img"
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk,
                      "--graphics", "emulator_2" if device == "v2" else "emulator_1", "--disk-out", image) as machine:
             run(machine)
         verify(image, folder)

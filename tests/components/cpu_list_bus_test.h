@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_LIST_BUS_TEST_H
-#define CONS32_CPU_LIST_BUS_TEST_H
+#ifndef AEVUM_CPU_LIST_BUS_TEST_H
+#define AEVUM_CPU_LIST_BUS_TEST_H
 
 #include "cpu_test.h"
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "cpu_state.h"
 #include "../../hardware/devices/internal.h"
 #include "../../hardware/devices/sound_pcm.h"
@@ -22,7 +22,7 @@
 
 static inline uint32_t list_bench_step(Bench *bench, uint32_t words[8])
 {
-    return cons32_machine_step(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    return aevum_machine_step(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                                 bench->devices, words);
 }
 
@@ -31,7 +31,7 @@ static inline void list_bench_init(Bench *bench, const Program *program)
     bench_init(bench, program);
     Cpu *cpu = bench->cpu;
     cpu->list_bus.enabled = true;
-    assert(list_bench_step(bench, NULL) == CONS32_ADVANCED);
+    assert(list_bench_step(bench, NULL) == AEVUM_ADVANCED);
 }
 
 static inline void list_loop(Program *program)
@@ -70,10 +70,10 @@ static inline void list_bench_start_timed(Bench *bench, uint32_t channel, uint32
     le_write(bench->ram + base + 4, target);
     le_write(bench->ram + base + 8, UINT32_C(0x10000000) | (address & 0x0fffffffu));
     le_write(bench->ram + base + 12, value);
-    const ListDeviceView view = {.ram_bytes = CONS32_RAM_BYTES};
-    assert(list_control_access(&cpu->list, NULL, &view, CONS32_BUS_WRITE,
+    const ListDeviceView view = {.ram_bytes = AEVUM_RAM_BYTES};
+    assert(list_control_access(&cpu->list, NULL, &view, AEVUM_BUS_WRITE,
                                LIST_CONTROL_BASE + 0x124 + 0x80 * channel, 1, 15,
-                               CONS32_BUS_PROFILE_V5_1) == CONS32_BUS_READY);
+                               AEVUM_BUS_PROFILE_V5_1) == AEVUM_BUS_READY);
 }
 
 static inline void list_bench_await_timed(Bench *bench, uint32_t channel)
@@ -90,39 +90,39 @@ static inline void list_bench_await_timed(Bench *bench, uint32_t channel)
 static inline void list_bench_expect_port(Bench *bench, uint32_t command, uint32_t address, uint32_t source)
 {
     uint32_t port[8];
-    assert(cons32_machine_bus_request(bench->cpu, port) == command);
+    assert(aevum_machine_bus_request(bench->cpu, port) == command);
     assert(port[0] == command && port[1] == address && port[5] == source);
     assert(port[6] == 0 && port[7] == 0);
 }
 
 static inline void list_snapshot_replay(Bench *source, uint32_t budget)
 {
-    uint64_t words[CONS32_CPU_SNAPSHOT_WORDS];
-    uint64_t resumed[CONS32_CPU_SNAPSHOT_WORDS];
+    uint64_t words[AEVUM_CPU_SNAPSHOT_WORDS];
+    uint64_t resumed[AEVUM_CPU_SNAPSHOT_WORDS];
     Cpu *fork = malloc(sizeof *fork);
-    uint8_t *ram = malloc(CONS32_RAM_BYTES);
-    uint8_t *devices = malloc(CONS32_DEVICE_BYTES);
+    uint8_t *ram = malloc(AEVUM_RAM_BYTES);
+    uint8_t *devices = malloc(AEVUM_DEVICE_BYTES);
     assert(fork != NULL && ram != NULL && devices != NULL);
-    memcpy(ram, source->ram, CONS32_RAM_BYTES);
-    memcpy(devices, source->devices, CONS32_DEVICE_BYTES);
-    cons32_cpu_save(source->cpu, words);
-    assert(cons32_cpu_restore(fork, words));
-    assert(cons32_machine_state_valid(fork, devices, CONS32_RAM_BYTES));
-    cons32_cpu_save(fork, resumed);
+    memcpy(ram, source->ram, AEVUM_RAM_BYTES);
+    memcpy(devices, source->devices, AEVUM_DEVICE_BYTES);
+    aevum_cpu_save(source->cpu, words);
+    assert(aevum_cpu_restore(fork, words));
+    assert(aevum_machine_state_valid(fork, devices, AEVUM_RAM_BYTES));
+    aevum_cpu_save(fork, resumed);
     assert(memcmp(words, resumed, sizeof words) == 0);
 
     uint32_t from[8], replay[8];
     for (uint32_t edge = 0; edge < budget; edge++) {
         uint32_t original = list_bench_step(source, from);
-        uint32_t restored = cons32_machine_step(fork, ram, source->rom, CONS32_RAM_BYTES,
+        uint32_t restored = aevum_machine_step(fork, ram, source->rom, AEVUM_RAM_BYTES,
                                                 devices, replay);
         assert(original == restored && memcmp(from, replay, sizeof from) == 0);
     }
-    cons32_cpu_save(source->cpu, words);
-    cons32_cpu_save(fork, resumed);
+    aevum_cpu_save(source->cpu, words);
+    aevum_cpu_save(fork, resumed);
     assert(memcmp(words, resumed, sizeof words) == 0);
-    assert(memcmp(source->ram, ram, CONS32_RAM_BYTES) == 0);
-    assert(memcmp(source->devices, devices, CONS32_DEVICE_BYTES) == 0);
+    assert(memcmp(source->ram, ram, AEVUM_RAM_BYTES) == 0);
+    assert(memcmp(source->devices, devices, AEVUM_DEVICE_BYTES) == 0);
     free(devices);
     free(ram);
     free(fork);

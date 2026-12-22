@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_PP_TILES_TEST_H
-#define CONS32_GFX2_PP_TILES_TEST_H
+#ifndef AEVUM_GFX2_PP_TILES_TEST_H
+#define AEVUM_GFX2_PP_TILES_TEST_H
 
 #include "gfx2_draw_test.h"
 
@@ -67,7 +67,7 @@ static inline void tiles_run(uint8_t *state)
     uint32_t committed = gfx2_reg(state, COMMIT_COST);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_COST) == committed);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static inline uint8_t tiles_pixel(uint8_t *state, uint32_t x, uint32_t y)

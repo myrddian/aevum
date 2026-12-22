@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # quartus_sta -t report-sdram.tcl BUILD_DIRECTORY
 package require ::quartus::project
-if {$argc != 1} {error "supply the fitted CONS32 build directory"}
+if {$argc != 1} {error "supply the fitted AEVUM build directory"}
 cd [lindex $argv 0]
-project_open CONS32
+project_open AEVUM
 create_timing_netlist
 read_sdc
 update_timing_netlist
@@ -33,7 +33,7 @@ if {[file exists gfx/v2_review.sv]} {
     }
     if {[llength $guest] != 1} {error "expected one 32 MHz CPU PLL output"}
 } else {
-    lappend required cons32_cpu
+    lappend required aevum_cpu
 }
 foreach clock $required {
     if {[get_collection_size [get_clocks $clock]] != 1} {error "missing generated clock $clock"}

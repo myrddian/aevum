@@ -40,7 +40,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 <rect width="100%" height="100%" fill="#fbfcfe"/>
 
 <text x="40" y="56" class="title">ÆVUM 32 · Pixel processor (PP64)</text>
-<text x="40" y="86" class="sub">Four SIMD lanes share one program · graphics clock 64 MHz · vr_pp and cons32_pp</text>
+<text x="40" y="86" class="sub">Four SIMD lanes share one program · graphics clock 64 MHz · vr_pp and aevum_pp</text>
 
 <!-- Legend -->
 <path d="M1000 46 H1046" class="link"/><text x="1058" y="52" class="sub">Instructions and issue</text>

@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TERM_H
-#define CONS32_TERM_H
+#ifndef AEVUM_TERM_H
+#define AEVUM_TERM_H
 
 /* TERM, the LIBKIT terminal (archive/designs/2026-12-19-terminal-app-design.md): it owns a
  * virtual console (ADR 0027), runs a program on it, draws the console's cells as draw lists and

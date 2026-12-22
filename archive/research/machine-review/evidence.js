@@ -39,7 +39,7 @@ notes(fit,[
  ['Local storage · lower bound','Minimum TRAM needs 64 + 16 + 2 × 32 KiB. Two list slots add 40 KiB. Those 184 KiB alone require at least 148 M10Ks if packed ideally. Add tags, display memories, buffers and port replication separately.'],
  ['Open software boundary','The compact path polls events. IRQ enable bit 8 can read back even though SYSTEM_FEATURES is absent. The kernel expects four banks. Resolve discovery and prove a real kernel boot.']
 ])
-refs(fit,[['Board report','fpga/mister/README.md#earlier-copyend-image'],['Compact fit','fpga/mister/sequencer-area.md'],['Read bypass','fpga/memory/cons32_sdram.sv#L54-L60'],['IRQ probe','kernel/seq_jobs.c#L16-L26'],['Clock constraints','fpga/mister/cons32.sdc']])
+refs(fit,[['Board report','fpga/mister/README.md#earlier-copyend-image'],['Compact fit','fpga/mister/sequencer-area.md'],['Read bypass','fpga/memory/aevum_sdram.sv#L54-L60'],['IRQ probe','kernel/seq_jobs.c#L16-L26'],['Clock constraints','fpga/mister/aevum.sdc']])
 
 const reuse=sheet('cores','MiSTer cores','Start from a proven circuit pattern',
  'Inspect the pinned module and its caller. Separate the mechanism worth testing from the guest behaviour that belongs to the other machine. This review imports no RTL.')
@@ -53,7 +53,7 @@ const repos=[
 const up=(id,file)=>'https://github.com/MiSTer-devel/'+repos[id]+file
 const source=(label,id,file)=>`<a target="_blank" rel="noopener" href="${up(id,file)}">${label} ↗</a>`
 const voice=txt(24,28,'GRAVIS ULTRASOUND   /   GF1 TABLES','tiny',mint,'start')+
- txt(659,28,'CONS-32   /   ONE PREDICTOR, EIGHT INDEPENDENT RECORDS','tiny',blue,'start')+
+ txt(659,28,'AEVUM   /   ONE PREDICTOR, EIGHT INDEPENDENT RECORDS','tiny',blue,'start')+
  line('M628 20V217','#365267')+
  stage(125,117,'Voice index','5 bits · 32 voices',blue,188)+
  stage(423,78,'Voice RAM 1','32 × 128 bits',mint,255)+stage(423,161,'Voice RAM 2','32 × 20 bits',mint,255)+
@@ -64,8 +64,8 @@ const voice=txt(24,28,'GRAVIS ULTRASOUND   /   GF1 TABLES','tiny',mint,'start')+
  line('M886 117H928V78H977M1100 108V131M978 161H928V117',blue,2)+
  txt(927,108,'3','pin')+txt(950,154,'←','pin')+
  txt(26,221,'Independent state records preserve software-visible concurrency. Arithmetic can be shared if each deadline is met.','note',gray,'start')
-add(reuse,`<div class="board" style="margin-top:18px">${svg('voices',241,'GF1 and CONS-32 voice organization',voice)}</div>
- <div class="scroll">${table(['Pinned reference','Mechanism to inspect','Decision for CONS-32','Source terms observed'],[
+add(reuse,`<div class="board" style="margin-top:18px">${svg('voices',241,'GF1 and AEVUM voice organization',voice)}</div>
+ <div class="scroll">${table(['Pinned reference','Mechanism to inspect','Decision for AEVUM','Source terms observed'],[
   [source('PSX SDRAM',0,'rtl/sdram.sv#L228-L301'),'Capture DQ in a register and assemble client words in later phases.',
   '<strong>First comparison.</strong> Adapt the capture schedule to x16 XS-DS wiring and 128/16 MHz. PSX uses about 100/33 MHz. Test late READY and refresh.','File GPL-3.0-or-later'],
   [source('Minimig SDRAM',3,'rtl/sdram_ctrl.v#L216-L235'),'Schedule a chipset slot and forward registered data.',
@@ -77,7 +77,7 @@ add(reuse,`<div class="board" style="margin-top:18px">${svg('voices',241,'GF1 an
   [source('ao486 L2',1,'rtl/cache/l2_cache.v#L48-L72'),'Four ways with tags, dirty state and LRU.',
   'Use as a tag-RAM comparison. Managed TRAM has two read-only ways in simulation. Drop CPU writeback and PC memory decoding.','RTL tree · BSD 2-clause'],
   [source('ao486 GF1',1,'rtl/soc/gus/gf1.v#L2657-L2672'),'Two voice RAMs share an index. The isolated fit used 1,141 ALMs, 8 M10Ks and one DSP.',
-  'Reference for table walking. Keep the CONS-32 staged segments, bypass and 44.1 kHz contract. Compare like-for-like controller scope.','RTL tree · BSD 2-clause'],
+  'Reference for table walking. Keep the AEVUM staged segments, bypass and 44.1 kHz contract. Compare like-for-like controller scope.','RTL tree · BSD 2-clause'],
   [source('Saturn SCSP',2,'rtl/Saturn/SCSP/SCSP.sv#L285-L329'),'Carry a 5-bit slot number through shared stages.',
   'Study identity and dependency tracking for shared units. Keep as a design reference until terms are verified.','Terms unverified']
  ])}</div>`)

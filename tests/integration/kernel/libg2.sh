@@ -11,8 +11,8 @@
 # (tests/integration/kernel/libg2/session.c), run on a V1 machine and on a V2 machine with the
 # oracle sizes. BOTH is the program linked with both libraries, which only has to exist. FRAMES
 # is the frames probe (tests/integration/kernel/libg2/frames.c), DISPLAY the palette and display
-# probe (libg2/display.c), FONT build/font8x16.bin and CC build/cons32cc. ASSETS is the asset
-# probe (libg2/assets.c), run as the boot session under MONITOR (build/cons32-monitor), which
+# probe (libg2/display.c), FONT build/font8x16.bin and CC build/aevumcc. ASSETS is the asset
+# probe (libg2/assets.c), run as the boot session under MONITOR (build/aevum-monitor), which
 # saves a snapshot for its VRAM. RAW is the raw list mode probe (libg2/raw.c), run the same way
 # with the monitor's last frame for its picture, and so is LIST, the draw list probe
 # (libg2/list.c), linked with the debug build. PASSES is the passes and incremental writes probe
@@ -152,24 +152,24 @@ expect_lines 1 '/> run /BIN/TST/G2FRAME' '/>' 'LIBG2 frame checks passed' 'exit 
 expect_lines 2 '/> run /BIN/TST/G2FRAME guard' '/>' 'LIBG2 frame checks passed' 'exit 0'
 echo "libg2: frames, fences and waits passed"
 
-# values_header: <cons32_gfx.h> and <cons32_g2.h> give the value macros the same values, from
-# cons32_gfx_values.h (Stage 8 ruling K19).
+# values_header: <aevum_gfx.h> and <aevum_g2.h> give the value macros the same values, from
+# aevum_gfx_values.h (Stage 8 ruling K19).
 includes=$(dirname "$0")/../../../compiler/runtime/include
-for header in cons32_gfx cons32_g2; do
+for header in aevum_gfx aevum_g2; do
     printf '#include <%s.h>\n' "$header" >"$scratch/$header.c"
-    printf 'move=CONS32_COPPER_MOVE(767, CONS32_COPPER_SCENE_RGB(255))\n' >>"$scratch/$header.c"
-    printf 'xy=CONS32_PACK_XY(-4, 2) region=CONS32_COPPER_REGION(15, 3)\n' >>"$scratch/$header.c"
-    printf 'glyph=CONS32_COPPER_GLYPH_ORIGIN key=CONS32_COPPER_PRESENT_KEY\n' >>"$scratch/$header.c"
+    printf 'move=AEVUM_COPPER_MOVE(767, AEVUM_COPPER_SCENE_RGB(255))\n' >>"$scratch/$header.c"
+    printf 'xy=AEVUM_PACK_XY(-4, 2) region=AEVUM_COPPER_REGION(15, 3)\n' >>"$scratch/$header.c"
+    printf 'glyph=AEVUM_COPPER_GLYPH_ORIGIN key=AEVUM_COPPER_PRESENT_KEY\n' >>"$scratch/$header.c"
     "$cc" -E -I "$includes" -o "$scratch/$header.i" "$scratch/$header.c" ||
         fail "cannot preprocess $header.h"
     grep -E '^(move|xy|glyph) =' "$scratch/$header.i" >"$scratch/$header.values"
     values=$scratch/$header.values
-    ! grep -q CONS32_ "$values" || fail "$header.h leaves a macro: $(cat "$values")"
+    ! grep -q AEVUM_ "$values" || fail "$header.h leaves a macro: $(cat "$values")"
 done
-values=$scratch/cons32_g2.values
+values=$scratch/aevum_g2.values
 [ "$(wc -l <"$values")" -eq 3 ] || fail "values_header: $(cat "$values")"
-cmp -s "$scratch/cons32_gfx.values" "$values" ||
-    fail "the two headers' values differ: $(cat "$scratch/cons32_gfx.values" "$values")"
+cmp -s "$scratch/aevum_gfx.values" "$values" ||
+    fail "the two headers' values differ: $(cat "$scratch/aevum_gfx.values" "$values")"
 echo "libg2: values_header passed"
 
 # The palette and display calls: palette, present, region, glyphs, copper_latch, lent and reads.
@@ -194,7 +194,7 @@ printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
 "$monitor" --native "$kernel" --disk "$scratch/assets.img" --disk-volatile --graphics emulator_2 \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 300 --save "$scratch/assets.c32s" \
     --text "$scratch/assets.txt" >"$scratch/assets.log" ||
-    fail "cons32-monitor failed: $(cat "$scratch/assets.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/assets.log")"
 grep -F -q 'LIBG2 asset checks passed' "$scratch/assets.txt" ||
     fail "the asset probe did not pass: $(grep -v '^ *$' "$scratch/assets.txt")"
 snapshot_bytes=$(wc -c <"$scratch/assets.c32s" | tr -d '[:space:]')
@@ -217,7 +217,7 @@ printf 'SESSION=/BIN/TST/G2RAW\n' >"$scratch/boot.cfg"
 "$monitor" --native "$kernel" --disk "$scratch/raw.img" --disk-volatile --graphics emulator_2 \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 600 --frame "$scratch/raw.ppm" \
     --text "$scratch/raw.txt" >"$scratch/raw.log" ||
-    fail "cons32-monitor failed: $(cat "$scratch/raw.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/raw.log")"
 grep -F -q 'LIBG2 raw checks passed' "$scratch/raw.txt" ||
     fail "the raw probe did not pass: $(grep -v '^ *$' "$scratch/raw.txt")"
 pixel() {
@@ -243,7 +243,7 @@ printf 'SESSION=/BIN/TST/G2LIST\n' >"$scratch/boot.cfg"
 "$monitor" --native "$kernel" --disk "$scratch/list.img" --disk-volatile --graphics emulator_2 \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 900 --frame "$scratch/list.ppm" \
     --text "$scratch/list.txt" >"$scratch/list.log" ||
-    fail "cons32-monitor failed: $(cat "$scratch/list.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/list.log")"
 grep -F -q 'LIBG2 list checks passed' "$scratch/list.txt" ||
     fail "the list probe did not pass: $(grep -v '^ *$' "$scratch/list.txt")"
 list_pixel() {
@@ -266,7 +266,7 @@ boot_probe() {
     "$monitor" --native "$kernel" --disk "$scratch/$1.img" --disk-volatile --graphics emulator_2 \
         --tram-input-kib 512 --tram-map-kib 64 --vblanks "$4" \
         --text "$scratch/$1.txt" >"$scratch/$1.log" ||
-        fail "cons32-monitor failed: $(cat "$scratch/$1.log")"
+        fail "aevum-monitor failed: $(cat "$scratch/$1.log")"
     grep -F -q "$3" "$scratch/$1.txt" ||
         fail "the $1 probe did not pass: $(grep -v '^ *$' "$scratch/$1.txt")"
 }

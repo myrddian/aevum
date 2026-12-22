@@ -8,7 +8,7 @@
 #include "arena_address.h"
 #include "hash.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -21,7 +21,7 @@ static bool init_arenas(LispWorld *world, uint32_t pages, bool pin)
     if (pages == 0 || pages > LISP_MAX_PAIR_PAGES) {
         return false;
     }
-#ifdef __CONS32__
+#ifdef __AEVUM__
     uint32_t base = PagesTake(pages | PAGES_FOR_PAIRS);
 #else
     uint32_t base = PagesTake(pages);
@@ -32,12 +32,12 @@ static bool init_arenas(LispWorld *world, uint32_t pages, bool pin)
     uint32_t slots = pages * PAIR_SLOTS_PER_PAGE;
     /* Virtual page numbers cover the full address space. Fresh PagesTake
      * reservations are sparse zero pages, including the owner table. */
-#ifdef __CONS32__
+#ifdef __AEVUM__
     bool sparse = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
 #else
     bool sparse = false;
 #endif
-    uint32_t owner_count = sparse ? 0x100000u : *CONS32_RAM_SIZE / LISP_PAGE_BYTES;
+    uint32_t owner_count = sparse ? 0x100000u : *AEVUM_RAM_SIZE / LISP_PAGE_BYTES;
     uint32_t bytes = sizeof(LispHeap) + 4u * lisp_mark_words(slots) + owner_count;
     uint32_t metadata_pages = (bytes + LISP_PAGE_BYTES - 1u) / LISP_PAGE_BYTES;
     uint32_t metadata = PagesTake(metadata_pages);

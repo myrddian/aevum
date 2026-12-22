@@ -74,36 +74,36 @@ uint64_t sound_dsp_read(const uint8_t *state, uint32_t offset)
     uint32_t installed = dsp_get(state, DSP_INSTALLED);
     if (offset < DSP_ID_REG) {
         if (mode != DSP_FACTORY) {
-            return CONS32_BUS_READY;
+            return AEVUM_BUS_READY;
         }
         uint32_t voice = (offset - 0x400) / 64;
         uint32_t reg = offset % 64 / 4;
         if (reg < VOICE_ENV) {
-            return CONS32_BUS_READY | sound_voice_read(state, voice, reg);
+            return AEVUM_BUS_READY | sound_voice_read(state, voice, reg);
         }
         uint32_t view = dsp_get(state, DSP_READBACK + voice);
-        return CONS32_BUS_READY | ((view >> (8 * (reg - VOICE_ENV))) & 255);
+        return AEVUM_BUS_READY | ((view >> (8 * (reg - VOICE_ENV))) & 255);
     }
     switch (offset) {
     case DSP_ID_REG:
-        return CONS32_BUS_READY | 0x44535002;
+        return AEVUM_BUS_READY | 0x44535002;
     case STATUS:
-        return CONS32_BUS_READY | mode | installed << 3 | (pending ? 16u : 0u) |
+        return AEVUM_BUS_READY | mode | installed << 3 | (pending ? 16u : 0u) |
                (pending == DSP_APPLY ? 32u : 0u) | dsp_get(state, DSP_SERIAL) << 16;
     case GENERATION:
-        return CONS32_BUS_READY | (installed ? dsp_get(state, DSP_GENERATION) : 0);
+        return AEVUM_BUS_READY | (installed ? dsp_get(state, DSP_GENERATION) : 0);
     case SHAPE:
-        return CONS32_BUS_READY | dsp_get(state, DSP_SHAPE);
+        return AEVUM_BUS_READY | dsp_get(state, DSP_SHAPE);
     case COUNTS:
-        return CONS32_BUS_READY | dsp_get(state, DSP_CURSOR) | dsp_get(state, DSP_STAGED) << 16;
+        return AEVUM_BUS_READY | dsp_get(state, DSP_CURSOR) | dsp_get(state, DSP_STAGED) << 16;
     case COST:
-        return CONS32_BUS_READY | (dsp_get(state, DSP_COST) * 65537u);
+        return AEVUM_BUS_READY | (dsp_get(state, DSP_COST) * 65537u);
     case FAULT:
-        return CONS32_BUS_READY | dsp_get(state, DSP_FAULT);
+        return AEVUM_BUS_READY | dsp_get(state, DSP_FAULT);
     case FRAME:
-        return CONS32_BUS_READY | dsp_get(state, DSP_FRAME);
+        return AEVUM_BUS_READY | dsp_get(state, DSP_FRAME);
     case PATCH_ID:
-        return CONS32_BUS_READY | dsp_get(state, DSP_PATCH);
+        return AEVUM_BUS_READY | dsp_get(state, DSP_PATCH);
     default:
         return BUS_REFUSAL(DIRECTION);
     }
@@ -139,7 +139,7 @@ static uint64_t check_command(const uint8_t *state, uint32_t mode, uint32_t cmd)
         busy = mode != DSP_RUNNING;
         break;
     }
-    return busy ? BUS_REFUSAL(BUSY) : CONS32_BUS_READY;
+    return busy ? BUS_REFUSAL(BUSY) : AEVUM_BUS_READY;
 }
 
 static uint64_t check_write(const uint8_t *state, uint32_t offset, uint32_t data)
@@ -156,7 +156,7 @@ static uint64_t check_write(const uint8_t *state, uint32_t offset, uint32_t data
         if (!sound_voice_value_valid(reg, data)) {
             return BUS_REFUSAL(VALUE);
         }
-        return mode == DSP_FACTORY && !pending ? CONS32_BUS_READY : BUS_REFUSAL(BUSY);
+        return mode == DSP_FACTORY && !pending ? AEVUM_BUS_READY : BUS_REFUSAL(BUSY);
     }
     switch (offset) {
     case COMMAND:
@@ -165,17 +165,17 @@ static uint64_t check_write(const uint8_t *state, uint32_t offset, uint32_t data
         if (!legal_shape(data)) {
             return BUS_REFUSAL(VALUE);
         }
-        return loading && !shape ? CONS32_BUS_READY : BUS_REFUSAL(BUSY);
+        return loading && !shape ? AEVUM_BUS_READY : BUS_REFUSAL(BUSY);
     case PATCH_ID:
         if (!data) {
             return BUS_REFUSAL(VALUE);
         }
-        return loading && shape && !dsp_get(state, DSP_PATCH) ? CONS32_BUS_READY : BUS_REFUSAL(BUSY);
+        return loading && shape && !dsp_get(state, DSP_PATCH) ? AEVUM_BUS_READY : BUS_REFUSAL(BUSY);
     case IMAGE:
         if (mode == DSP_LOADING && dsp_get(state, DSP_CURSOR) == image_words(shape)) {
             return BUS_REFUSAL(VALUE);
         }
-        return loading && dsp_get(state, DSP_PATCH) ? CONS32_BUS_READY : BUS_REFUSAL(BUSY);
+        return loading && dsp_get(state, DSP_PATCH) ? AEVUM_BUS_READY : BUS_REFUSAL(BUSY);
     case PARAM: {
         DspShape config = dsp_shape(shape);
         if (mode == DSP_RUNNING && !config.control && !config.effects &&
@@ -185,7 +185,7 @@ static uint64_t check_write(const uint8_t *state, uint32_t offset, uint32_t data
         if (mode != DSP_RUNNING || pending) {
             return BUS_REFUSAL(BUSY);
         }
-        return dsp_get(state, DSP_STAGED) == 32 ? BUS_REFUSAL(FULL) : CONS32_BUS_READY;
+        return dsp_get(state, DSP_STAGED) == 32 ? BUS_REFUSAL(FULL) : AEVUM_BUS_READY;
     }
     default:
         return BUS_REFUSAL(DIRECTION);
@@ -249,7 +249,7 @@ void sound_dsp_apply_write(uint8_t *state, uint32_t offset, uint32_t data)
 uint64_t sound_dsp_write(uint8_t *state, uint32_t offset, uint32_t data)
 {
     uint64_t reply = check_write(state, offset, data);
-    if (reply == CONS32_BUS_READY) {
+    if (reply == AEVUM_BUS_READY) {
         /* Bus validation sees pre-edge state. A write accepted exactly on a tick
          * enters the new interval only after the previous interval retires. */
         if (sound_pcm_due(state)) {

@@ -6,14 +6,14 @@
 
 #include "timing.h"
 #include "machine_profile.h"
-#include <cons32_compact.h>
-#include <cons32_dsp.h>
+#include <aevum_compact.h>
+#include <aevum_dsp.h>
 
 /* The owner holds a cooperative claim until task_release. MMIO remains available to standalone
  * programs. The kernel keeps no pointers to guest code and runs the cleanup with the lock held. */
 static Task *owner;
 static uint32_t dsp_id;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 static __shared bool cleanup;
 #endif
 
@@ -22,7 +22,7 @@ uint32_t SoundDspVersion(void)
     return dsp_id;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* Upper bits are ignored by build 51. Both writes leave every W1C bit clear.
  * Only a matching signature makes the otherwise unmapped ID address safe. */
 void sound_probe(void)
@@ -30,13 +30,13 @@ void sound_probe(void)
     uint32_t reply;
 
     if (!machine_compact ||
-        __builtin_mmio_write32(CONS32_COMPACT_RAMP_STATUS, 0x44535000u) ||
-        __builtin_mmio_write32(CONS32_COMPACT_RAMP_STATUS, 0xba5e1000u) ||
-        __builtin_mmio_read32(CONS32_COMPACT_RAMP_STATUS, &reply) ||
+        __builtin_mmio_write32(AEVUM_COMPACT_RAMP_STATUS, 0x44535000u) ||
+        __builtin_mmio_write32(AEVUM_COMPACT_RAMP_STATUS, 0xba5e1000u) ||
+        __builtin_mmio_read32(AEVUM_COMPACT_RAMP_STATUS, &reply) ||
         (reply & 0xfffff000u) != 0x44531000u) {
         return;
     }
-    if (!__builtin_mmio_read32(CONS32_DSP_ID, &reply) &&
+    if (!__builtin_mmio_read32(AEVUM_DSP_ID, &reply) &&
         (reply == 0x44535001u || reply == 0x44535002u)) {
         dsp_id = reply;
     }
@@ -46,7 +46,7 @@ void sound_probe(void)
  * A kill during this call goes through sound_task_end and rearms QUIET. */
 static int32_t finish_cleanup(void)
 {
-    uint32_t state = *CONS32_DSP_STATUS;
+    uint32_t state = *AEVUM_DSP_STATUS;
 
     if ((state & DSP_PENDING) != 0) {
         return KERR_BUSY;
@@ -55,11 +55,11 @@ static int32_t finish_cleanup(void)
         return 0;
     }
     if ((state & DSP_STATE) != DSP_STOPPED ||
-        __builtin_mmio_write32(CONS32_DSP_COMMAND, DSP_RESTORE) != 0) {
+        __builtin_mmio_write32(AEVUM_DSP_COMMAND, DSP_RESTORE) != 0) {
         return KERR_IO;
     }
     for (uint32_t i = 0; i < 128; i++) {
-        state = *CONS32_DSP_STATUS;
+        state = *AEVUM_DSP_STATUS;
         if ((state & DSP_PENDING) == 0) {
             return (state & DSP_STATE) == DSP_FACTORY ? 0 : KERR_IO;
         }
@@ -101,7 +101,7 @@ int32_t SoundAcquire(void)
     } else {
         owner = current;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (result == 0 && cleanup) {
         if (!sched_can_block_locked()) {
             owner = NULL;
@@ -122,7 +122,7 @@ int32_t SoundAcquire(void)
     return result;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool sound_owned(const Task *task)
 {
     return owner == task;
@@ -134,21 +134,21 @@ static void silence(void)
     uint32_t index;
 
     for (index = 0; index < 8; index++) {
-        *CONS32_CHANNEL_CONTROL(index) = 0;
+        *AEVUM_CHANNEL_CONTROL(index) = 0;
         if (dsp_id == 0) {
-            *CONS32_VOICE_CONTROL(index) = 0;
+            *AEVUM_VOICE_CONTROL(index) = 0;
         }
     }
     if (machine_compact) {
-        for (; index < CONS32_COMPACT_VOICES; index++) {
-            *CONS32_COMPACT_CONTROL(index) = 0;
+        for (; index < AEVUM_COMPACT_VOICES; index++) {
+            *AEVUM_COMPACT_CONTROL(index) = 0;
         }
     }
-    *CONS32_SOUND_FILTER_MODE = 0;
-#if __CONS32_PROFILE__
+    *AEVUM_SOUND_FILTER_MODE = 0;
+#if __AEVUM_PROFILE__
     if (dsp_id != 0) {
         cleanup = true;
-        __builtin_mmio_write32(CONS32_DSP_COMMAND, DSP_QUIET);
+        __builtin_mmio_write32(AEVUM_DSP_COMMAND, DSP_QUIET);
     }
 #endif
 }
@@ -172,7 +172,7 @@ bool sound_hold(Task *task)
     }
     silence();
     owner = NULL;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     sound_wait_end(task);
 #endif
     return true;

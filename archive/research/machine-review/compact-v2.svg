@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1120" viewBox="0 0 1680 1120"
      role="img" aria-labelledby="title description">
-  <title id="title">CONS-32 on MiSTer, compact V2 system block diagram</title>
+  <title id="title">AEVUM on MiSTer, compact V2 system block diagram</title>
   <desc id="description">Build 51 RTL. A microcoded CPU and two DMA lists share one 32-bit
     guest bus. System I/O, interrupts, audio, SDRAM and graphics respond to decoded addresses.
     PCM has a private port to the SDRAM controller. The graphics command processor dispatches
@@ -55,7 +55,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
             refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
   </defs>
   <rect width="1680" height="1120" fill="#fff"/>
-  <text x="40" y="55" class="title">CONS-32  /  MiSTer Compact V2</text>
+  <text x="40" y="55" class="title">AEVUM  /  MiSTer Compact V2</text>
   <text x="42" y="86" class="sub">DE10-Nano  ·  Cyclone V  ·  Build 51  ·  RTL checkpoint 33b5caff</text>
   <g class="sub">
     <path d="M864 49h42" class="link both"/><text x="920" y="55">Guest bus</text>
@@ -66,7 +66,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1638" y="86" class="sub edge">Matching IRQ numbers and video labels connect across the drawing.</text>
 
   <rect x="32" y="112" width="1616" height="798" rx="14" fill="#fbfcfe" stroke="#8ca1b3"/>
-  <text x="62" y="146" class="tag">FPGA  /  CONS-32 CORE</text>
+  <text x="62" y="146" class="tag">FPGA  /  AEVUM CORE</text>
   <text x="1614" y="146" class="sub edge">50 MHz reference → PLL     /     CPU 16 MHz     ·     Text 25.6 MHz     ·     Graphics 64 MHz     ·     Memory controller 128 MHz</text>
 
   <!-- The SoC handles DMA programming locally. The owner is private to the arbiter. -->

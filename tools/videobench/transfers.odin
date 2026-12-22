@@ -7,8 +7,8 @@
 package videobench
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Same rectangles, strides and line endpoints as g2-video.c. Measure a single START
 // on the buffered page, without LIBGFX's band splitting or a queue's descriptor fetch.

@@ -24,7 +24,7 @@
 #define PAGE1 UINT32_C(0x000C0000)
 #define SCENE_PAGE0 UINT32_C(0x00180000)
 #define SCENE_PAGE1 UINT32_C(0x001CB000)
-#define MEMORY_BYTES (GFX2_MIN_BYTES - CONS32_DEVICE_V2_BASE_BYTES)
+#define MEMORY_BYTES (GFX2_MIN_BYTES - AEVUM_DEVICE_V2_BASE_BYTES)
 
 enum { SURFACE_A = 1, SURFACE_B, INPUT, RASTER_BACK, SCENE_BACK, RASTER_FRONT, SCENE_FRONT };
 
@@ -69,7 +69,7 @@ static void frame_is_atomic(void)
     uint32_t cost = gfx2_reg(state, COMMIT_COST);
 
     /* No effect before dispatch. */
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == AEVUM_BUS_READY);
     assert(gfx2_vram(state)[BASE_B] == 0 && gfx2_tram_input(state)[0] == 0);
 
     /* The dispatch tick does the whole frame, C edges before COMPLETE. */
@@ -79,7 +79,7 @@ static void frame_is_atomic(void)
     assert(gfx2_vram(state)[BASE_B + 4095] == 0xa5);
     assert(gfx2_frame_state(state) == RUNNING);
     assert(gfx2_reg(state, FRAME_COST) == cost && gfx2_reg(state, FRAME_REMAINING) == cost);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -96,7 +96,7 @@ static void refused_list_does_nothing(void)
     put_transfer_at(state, 2, 34, &front);
     uint8_t *before = memory_copy(state);
     assert(gfx2_commit(state) == (7u | 2u << 16));
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == AEVUM_BUS_READY);
     /* Frames of the reset active set start meanwhile. The refused set is never one of them. */
     gfx2_ticks(state, 2 * GFX2_VBLANK_EDGES);
     assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_reg(state, 0x31c) == 0);
@@ -109,7 +109,7 @@ static uint8_t composed_red(const uint8_t *state, uint8_t *rgb)
 {
     uint32_t width = 0;
     uint32_t height = 0;
-    assert(cons32_video_compose(state, rgb, 3 * 1024 * 768, &width, &height) == 1);
+    assert(aevum_video_compose(state, rgb, 3 * 1024 * 768, &width, &height) == 1);
     return rgb[0];
 }
 
@@ -124,8 +124,8 @@ static void back_page_and_flip(void)
     const Transfer fill = {FILL, 0, RASTER_BACK, 0, 0, SIZE(64, 64), 0xff, 0};
     put_transfer(state, &fill);
     assert(gfx2_commit(state) == 0);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
     assert(vram[PAGE1] == 0xff && vram[PAGE1 + 63 * 64 + 63] == 0xff && vram[PAGE1 + 64 * 64] == 0);
     assert(vram[0] == 0 && vram[63 * 64 + 63] == 0);
     assert(gfx2_le(gfx2_gfx_word(state, 4)) == 0);
@@ -137,7 +137,7 @@ static void back_page_and_flip(void)
     assert(gfx2_le(gfx2_gfx_word(state, 4)) == 1);
     assert(composed_red(state, rgb) == 255 && unfilled != 255);
     assert(vram[0] == 0xff && vram[63 * 64 + 63] == 0xff);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     free(rgb);
     gfx2_free(state);
 }
@@ -198,8 +198,8 @@ static void once_runs_once(void)
     state = frame_machine(3);
     put_transfer(state, &fill);
     assert(gfx2_commit(state) == 0);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1 && gfx2_vram(state)[BASE_A] == 0xaa);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_STARTED) == 2);
@@ -261,14 +261,14 @@ static void edge_of_memory(void)
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1);
     assert(gfx2_vram(state)[GFX2_MIN_VRAM - 1] == 0xa5 &&
-           state[GFX2_MIN_BYTES - CONS32_ADAPTER_BYTES - 1] == 0xa5);
+           state[GFX2_MIN_BYTES - AEVUM_ADAPTER_BYTES - 1] == 0xa5);
     assert(gfx2_tram_input(state)[GFX2_MIN_INPUT - 1] == 0xa5);
     assert(gfx2_tram_input(state)[GFX2_MIN_INPUT - 16] == 0);
     assert(gfx2_tram_map(state)[GFX2_MIN_MAP - 1] == 0xa5);
     assert(gfx2_tram_output(state, 0)[GFX2_MIN_OUTPUT - 1] == 0xa5);
     assert(gfx2_tram_output(state, 1)[GFX2_MIN_OUTPUT - 1] == 0xa5);
     assert(memcmp(gfx2_tram_input(state), expected, MEMORY_BYTES) == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     free(expected);
     gfx2_free(state);
 }
@@ -292,20 +292,20 @@ static void handoff(uint32_t phase)
     fill.color = 0xaa;
     put_transfer(state, &fill);
     gfx2_put_list(state, 1, 0);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == AEVUM_BUS_READY);
     assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
     gfx2_ticks(state, cost - GFX2_COPY_EDGES - 2);
     assert(gfx2_reg(state, FRAME_REMAINING) == 1);
-    assert(gfx2_write(state, GFX2_LIST_BANK, 0) == gfx2_refusal(CONS32_REFUSAL_BUSY));
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_LIST_BANK, 0) == gfx2_refusal(AEVUM_REFUSAL_BUSY));
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 0);
     assert(gfx2_reg(state, 0x31c) == 2 && gfx2_reg(state, 0x33c) == 0);
     assert(gfx2_commit_state(state) == 0 && gfx2_frame_state(state) == RUNNING);
-    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK + 20, 0) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_LIST_BANK, 0xff000000) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK + 20, 0) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_LIST_BANK, 0xff000000) == AEVUM_BUS_READY);
     gfx2_ticks(state, gfx2_reg(state, FRAME_COST));
     assert(vram[0] == 0 && vram[PAGE1] == 0x55);
-    assert(gfx2_reg(state, FRAME_REMAINING) == 0 && cons32_devices_valid(state));
+    assert(gfx2_reg(state, FRAME_REMAINING) == 0 && aevum_devices_valid(state));
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && gfx2_reg(state, 0x33c) == 1);
     assert(gfx2_le(gfx2_gfx_word(state, 4)) == 1);

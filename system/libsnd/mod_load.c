@@ -44,7 +44,7 @@ void snd_mod_reset_load(void)
     memset(&load, 0, sizeof(load));
 }
 
-static Cons32DeviceStatus source_current(void)
+static AevumDeviceStatus source_current(void)
 {
     KFileStat source;
     int32_t status = FileStat(load.path, &source);
@@ -71,66 +71,66 @@ static bool copy_path(const char *path)
     return false;
 }
 
-Cons32DeviceStatus snd_mod_load_begin(const char *path)
+AevumDeviceStatus snd_mod_load_begin(const char *path)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (snd_mod_loading() || snd_session.music_count != 0) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (path == NULL || !copy_path(path)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = FileStat(load.path, &load.source);
     if (status != 0) {
         return status;
     }
     if (load.source.is_dir != 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     load.song = calloc(1, sizeof(*load.song));
     if (load.song == NULL) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     load.phase = LOAD_HEADER;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus read_piece(uint8_t *out, uint32_t count, uint32_t offset)
+static AevumDeviceStatus read_piece(uint8_t *out, uint32_t count, uint32_t offset)
 {
     int32_t size = FileReadAt(load.path, out, count, offset);
-    Cons32DeviceStatus status = source_current();
+    AevumDeviceStatus status = source_current();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (size < 0) {
         return size;
     }
-    return (uint32_t)size == load.source.size ? CONS32_DEVICE_OK : SND_MOD_SOURCE_CHANGED;
+    return (uint32_t)size == load.source.size ? AEVUM_DEVICE_OK : SND_MOD_SOURCE_CHANGED;
 }
 
-static Cons32DeviceStatus read_header(void)
+static AevumDeviceStatus read_header(void)
 {
     uint8_t header[MOD_HEADER_BYTES];
-    Cons32DeviceStatus status = read_piece(header, sizeof(header), 0);
+    AevumDeviceStatus status = read_piece(header, sizeof(header), 0);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!mod_parse_header(load.song, header, load.source.size)) {
         status = source_current();
-        return status == CONS32_DEVICE_OK ? SND_MOD_CORRUPT : status;
+        return status == AEVUM_DEVICE_OK ? SND_MOD_CORRUPT : status;
     }
     load.song->patterns = malloc(load.song->pattern_bytes);
     if (load.song->patterns == NULL) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     load.phase = LOAD_PATTERNS;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
 static uint32_t chunk_size(uint32_t available)
@@ -138,13 +138,13 @@ static uint32_t chunk_size(uint32_t available)
     return available > SND_UPLOAD_LIMIT ? SND_UPLOAD_LIMIT : available;
 }
 
-static Cons32DeviceStatus read_patterns(void)
+static AevumDeviceStatus read_patterns(void)
 {
     uint32_t count = chunk_size(load.song->pattern_bytes - load.offset);
-    Cons32DeviceStatus status =
+    AevumDeviceStatus status =
         read_piece(load.song->patterns + load.offset, count, MOD_HEADER_BYTES + load.offset);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     load.offset += count;
@@ -153,32 +153,32 @@ static Cons32DeviceStatus read_patterns(void)
         load.instrument = 1;
         load.offset = 0;
     }
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-static Cons32DeviceStatus begin_instrument(ModInstrument *instrument)
+static AevumDeviceStatus begin_instrument(ModInstrument *instrument)
 {
-    Cons32DeviceStatus status =
+    AevumDeviceStatus status =
         snd_sample_begin(instrument->length, SND_SAMPLE_S8, &instrument->sample);
 
-    if (status == CONS32_DEVICE_NO_SPACE) {
+    if (status == AEVUM_DEVICE_NO_SPACE) {
         load.omitted++;
         load.instrument++;
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
-    if (status == CONS32_DEVICE_OK && load.buffer == NULL) {
+    if (status == AEVUM_DEVICE_OK && load.buffer == NULL) {
         load.buffer = malloc(SND_UPLOAD_LIMIT);
         if (load.buffer == NULL) {
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
     }
     return status;
 }
 
-static Cons32DeviceStatus read_instrument(void)
+static AevumDeviceStatus read_instrument(void)
 {
     ModInstrument *instrument;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     while (load.instrument <= MOD_INSTRUMENTS &&
            load.song->instrument[load.instrument].length == 0) {
@@ -186,34 +186,34 @@ static Cons32DeviceStatus read_instrument(void)
     }
     if (load.instrument > MOD_INSTRUMENTS) {
         load.phase = LOAD_COMMIT;
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     instrument = &load.song->instrument[load.instrument];
     if (instrument->sample == 0) {
         status = begin_instrument(instrument);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
 
     load.chunk = chunk_size(instrument->length - load.offset);
     status = read_piece(load.buffer, load.chunk, instrument->file_offset + load.offset);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     load.phase = LOAD_SAMPLE_WRITE;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-static Cons32DeviceStatus write_instrument(void)
+static AevumDeviceStatus write_instrument(void)
 {
     ModInstrument *instrument = &load.song->instrument[load.instrument];
-    Cons32DeviceStatus status = source_current();
+    AevumDeviceStatus status = source_current();
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = snd_sample_write(instrument->sample, load.offset, load.buffer, load.chunk);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     load.offset += load.chunk;
@@ -222,14 +222,14 @@ static Cons32DeviceStatus write_instrument(void)
         load.instrument++;
     }
     load.phase = LOAD_SAMPLE_READ;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-static Cons32DeviceStatus commit_song(uint32_t *omitted)
+static AevumDeviceStatus commit_song(uint32_t *omitted)
 {
-    Cons32DeviceStatus status = source_current();
+    AevumDeviceStatus status = source_current();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     for (uint32_t index = 1; index <= MOD_INSTRUMENTS; index++) {
@@ -237,7 +237,7 @@ static Cons32DeviceStatus commit_song(uint32_t *omitted)
 
         if (sample != 0) {
             status = snd_sample_commit(sample);
-            if (status != CONS32_DEVICE_OK) {
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         }
@@ -248,10 +248,10 @@ static Cons32DeviceStatus commit_song(uint32_t *omitted)
     mod_reset(snd_loaded_mod, 0);
     snd_mod_state = SND_MOD_STOPPED;
     *omitted = load.omitted;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus load_step(uint32_t *omitted)
+static AevumDeviceStatus load_step(uint32_t *omitted)
 {
     switch (load.phase) {
     case LOAD_HEADER:
@@ -267,28 +267,28 @@ static Cons32DeviceStatus load_step(uint32_t *omitted)
     }
 }
 
-Cons32DeviceStatus snd_mod_load_step(uint32_t *omitted)
+AevumDeviceStatus snd_mod_load_step(uint32_t *omitted)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!snd_mod_loading() || !snd_buffer(omitted, sizeof(*omitted), 4)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = load_step(omitted);
-    if (status != CONS32_DEVICE_PENDING) {
+    if (status != AEVUM_DEVICE_PENDING) {
         snd_mod_reset_load();
     }
     return status;
 }
 
-Cons32DeviceStatus snd_mod_load_cancel(void)
+AevumDeviceStatus snd_mod_load_cancel(void)
 {
-    Cons32DeviceStatus status = snd_owner();
+    AevumDeviceStatus status = snd_owner();
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         snd_mod_reset_load();
     }
     return status;

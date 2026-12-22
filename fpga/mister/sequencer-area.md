@@ -77,7 +77,7 @@ arbiter, data selection and DMA-write coherence.
 In the COPY fit, the hierarchy report attributes 188.7 placed ALMs to the executor and
 155.0 to the private CPU-port logic, 343.8 together after fractional attribution.
 The whole-design difference includes CPU coherence logic and changes in packing and placement.
-Each fit charges 81 placed ALMs to virtual I/O. The [SoC port contract](../../archive/adr/0043-copy-only-fpga.md#cons32_single_soc)
+Each fit charges 81 placed ALMs to virtual I/O. The [SoC port contract](../../archive/adr/0043-copy-only-fpga.md#aevum_single_soc)
 accounts for all 162 interface bits.
 
 This earlier checkpoint used the COPY/END dispatcher before the command extension.
@@ -159,13 +159,13 @@ runner checks 4,724 edges over 11 cases, including six refresh overlaps on reads
 
 ## Earlier fit with external configuration
 
-The standalone fit uses `cons32_single_cpu_port`, which contains the single-list executor
+The standalone fit uses `aevum_single_cpu_port`, which contains the single-list executor
 and its CPU-owned bus latch. Quartus Lite 23.1std.1 build 993 fitted the COPY-enabled design
 on 5CSEBA6U23I7 with seed 1 and a 35 ns clock. In that baseline, 823 virtual bits exposed the block for
 measurement. The clock is its only physical pin.
 
-The [CPU package](../processor/cons32_processor.sv) has 13 input bits, eight output bits and
-64 bidirectional bits, totaling 85. The current [MiSTer machine](cons32_machine.sv) uses the
+The [CPU package](../processor/aevum_processor.sv) has 13 input bits, eight output bits and
+64 bidirectional bits, totaling 85. The current [MiSTer machine](aevum_machine.sv) uses the
 four-channel list engine. Its `sys_top` fit uses 145 board pins and zero virtual pins.
 The post-fit board check verifies every fitted design pin name and location against the two
 board constraint files from the pinned MiSTer template and checks the virtual-pin count.
@@ -268,7 +268,7 @@ I/O allowance, and adds 49 placed ALMs including the read mux and repacking. The
 configuration is external in both fits. A complete integrated MMIO design also owns the
 configuration registers. This diagnostic does not measure the cost of admitting jobs.
 
-The age diagnostic preserves the three values the [SDRAM controller](cons32_machine.sv)
+The age diagnostic preserves the three values the [SDRAM controller](aevum_machine.sv)
 consumes (0, 1, 2 or more). It removes 60 interface bits, 30 registers and 19 placed ALMs.
 It requires the CPU-side count to arrive saturated. The full reference bus trace can still
 record exact wait lengths in simulation. The diagnostic passed the 7,727-edge command suite

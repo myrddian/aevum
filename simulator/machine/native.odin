@@ -8,9 +8,9 @@ package machine
 
 import "core:fmt"
 import "core:mem"
-import "cons32:microcode"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:microcode"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 NATIVE_MICROCODE :: #load("../../build/native-stack-v6.c32u", []byte)
 
@@ -56,7 +56,7 @@ NATIVE_IMAGE_CAPACITY :: native.HEADER_BYTES + cpu.RAM_MAX_BYTES - native.V4_STA
 native_load_error :: proc(machine: ^Machine, image: []byte) -> string {
 	code, version := native.unpack(image)
 	if version != native.VERSION_V7 || len(code) <= code_limit(machine) {
-		return "invalid CONS-32 native image"
+		return "invalid AEVUM native image"
 	}
 	more := "more than " if len(image) > NATIVE_IMAGE_CAPACITY else ""
 	return fmt.tprintf(

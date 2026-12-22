@@ -19,7 +19,7 @@ This follow-on gives the Lisp world access to the graphics and sound devices thr
 guest libraries used by C and HolyC32. The GUI depends on the packaged Lisp graphics and sound
 modules and their guest acceptance checks. The original bridge work started from the Phase 5e
 merge at `ec51a9a`, which includes U3 and the bounded verification. The production compiler
-rebuild remains an explicit test for runs that require the full cold proof. [Phase 5e PR](https://github.com/myrddian/fantasy-os/pull/17)
+rebuild remains an explicit test for runs that require the full cold proof. [Phase 5e PR](https://github.com/myrddian/aevum/pull/17)
 
 The library and platform work can proceed in parallel once the relevant interfaces are agreed.
 LIBGFX and LIBSND start on v5.0 with checked scalar I/O and existing guest timing. The shared
@@ -94,7 +94,7 @@ alarm, frame and sound events.
   without killing the caller. Measure drawing cost in guest edges, compare desktop and monitor
   frames, and measure sound samples and tempo on the guest timeline.
 
-**Exit check** Both guest libraries link from the host and on CONS-32, including the declared
+**Exit check** Both guest libraries link from the host and on ÆVUM, including the declared
 ABI fixtures. The graphics and sound demos satisfy the same independently observed device and
 timing contracts.
 
@@ -111,7 +111,7 @@ timing contracts.
 - Verify the routine repository suites. Keep longer release evidence on named opt-in targets
   and run it when the delivery gate requires it.
 
-**Exit check** A single Lisp world uses both shared libraries on CONS-32. Its program keeps
+**Exit check** A single Lisp world uses both shared libraries on ÆVUM. Its program keeps
 rendering and playing sound while the REPL and GC remain responsive. The Lisp modules below use
 the verified bridge and device contracts.
 

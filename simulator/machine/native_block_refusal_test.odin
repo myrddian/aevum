@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private = "file")
 TIMER0_VALUE :: TIMER0_PERIOD + 4
@@ -60,7 +60,7 @@ v5_1_flagged_fill_preserves_partial_write :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.native.fault_first, TIMER0_VALUE)
 	testing.expect_value(t, state.native.fault_kind, u32(0x101))
 	testing.expect_value(t, state.native.fault_cause, u32(0))
-	reply := cpu.cons32_devices_bus_profile(
+	reply := cpu.aevum_devices_bus_profile(
 		&system.devices[0], .Read, TIMER0_PERIOD, 0, 0xf, cpu.BUS_PROFILE_V5_1,
 	)
 	testing.expect_value(t, reply, cpu.BUS_READY | 56)
@@ -137,7 +137,7 @@ v5_1_storeh_checks_display_copper_lock_between_bytes :: proc(t: ^testing.T) {
 		   request.lanes == 1 && request.waited == 1 {
 			testing.expect_value(t, request.data, u32(0xcd))
 			for _ in 0..<(FIRST_VBLANK - edge - 1) {
-				cpu.cons32_devices_tick(&system.devices[0])
+				cpu.aevum_devices_tick(&system.devices[0])
 			}
 			clock_edge(&system, nil)
 			hit = true
@@ -156,11 +156,11 @@ v5_1_storeh_checks_display_copper_lock_between_bytes :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.fault_count, u32(2))
 	testing.expect_value(t, state.fault_first, u32(UNUSED_COPPER_WORD))
 	testing.expect_value(t, state.fault_kind, u32(0x106))
-	status := cpu.cons32_devices_bus_profile(
+	status := cpu.aevum_devices_bus_profile(
 		&system.devices[0], .Read, DISPLAY_COPPER_STATUS, 0, 0xf, cpu.BUS_PROFILE_V5_1,
 	)
 	testing.expect_value(t, status, cpu.BUS_READY | 1)
-	reply := cpu.cons32_video_bus_profile(
+	reply := cpu.aevum_video_bus_profile(
 		&system.devices[0], .Read, UNUSED_COPPER_WORD, 0, 0xf, 1, cpu.BUS_PROFILE_V5_1,
 	)
 	testing.expect_value(t, reply, cpu.BUS_READY | 0x112233cd)

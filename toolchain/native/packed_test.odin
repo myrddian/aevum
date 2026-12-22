@@ -9,7 +9,7 @@ package native_tool
 import "core:bytes"
 import "core:strings"
 import "core:testing"
-import "cons32:native"
+import "aevum:native"
 
 @(test)
 private_register_operations :: proc(t: ^testing.T) {

@@ -16,7 +16,7 @@
 #   F12 gives the typing back to the frame's pane;
 # - a hand-edited COMMANDS.TXT loads its good lines and counts the bad ones (Review Focus 3), a
 #   saved command wins over a program of its name, and forget removes one, keeping the other lines.
-# /README.TXT has no KERNEL, so the plan's grep -n KERNEL would end with done 1: CONS-32 is used.
+# /README.TXT has no KERNEL, so the plan's grep -n KERNEL would end with done 1: AEVUM is used.
 set -eu
 
 mcp=$1
@@ -41,7 +41,7 @@ RETURN_DOWN=$((0x01010028))
 RETURN_UP=$((0x01000028))
 RETURN_CHAR=117440522
 BACKSPACE_CHAR=117440520
-GREP='grep -n CONS-32 /README.TXT'
+GREP='grep -n AEVUM /README.TXT'
 # A pane's program has ended once PaneCheck, once a second, has seen it.
 DONE_CLOCKS=40000000
 
@@ -86,10 +86,10 @@ cells 1
 log=$n
 finish "$gui_img" "$scratch/run-out.img"
 
-has_line "$ran" '1:CONS-32 system disk'
+has_line "$ran" '1:AEVUM system disk'
 result "$title" | jq -e '.lines[0] | test("^ /BIN/GREP  done 0$"; "i")' >/dev/null ||
     fail "grep's title does not show done 0: $(result "$title" | jq -c .lines)"
-has_line "$again" '1:CONS-32 system disk'
+has_line "$again" '1:AEVUM system disk'
 [ "$(opens "$log")" = '["GUI open 0 3 /BIN/SHELL","GUI open 1 4 /BIN/GREP","GUI open 2 5 /BIN/GREP"]' ] ||
     fail "panes opened: $(opens "$log")"
 line_is "$missing" ' not found: nosuch'
@@ -194,7 +194,7 @@ finish "$scratch/saved.img" "$scratch/saved-out.img"
 has_line "$log" 'GUI commands skipped 2'
 result "$listed" | jq -e '.lines | any(test("THEMES/"))' >/dev/null ||
     fail "L did not run ls /SYS: $(result "$listed" | jq -c .lines)"
-has_line "$grepped" '1:CONS-32 system disk'
+has_line "$grepped" '1:AEVUM system disk'
 [ "$(opens "$log")" = '["GUI open 0 3 /BIN/SHELL","GUI open 1 4 /BIN/LS","GUI open 2 5 /BIN/GREP"]' ] ||
     fail "panes opened: $(opens "$log")"
 line_is "$forgotten" ' not found: L'

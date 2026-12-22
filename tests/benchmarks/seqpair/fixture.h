@@ -14,15 +14,15 @@ static inline void pair_machine(Bench *bench, const Program *program, uint32_t c
     bench_init(bench, program);
     if (contract == 9) {
         free(bench->devices);
-        uint32_t bytes = cons32_devices_bytes(CONS32_GRAPHICS_V2, 65536, 16384, 32768, 16777216);
+        uint32_t bytes = aevum_devices_bytes(AEVUM_GRAPHICS_V2, 65536, 16384, 32768, 16777216);
         bench->devices = calloc(bytes, 1);
         assert(bench->devices != NULL);
-        assert(cons32_devices_configure(bench->devices, bytes, CONS32_GRAPHICS_V2, 65536, 16384,
+        assert(aevum_devices_configure(bench->devices, bytes, AEVUM_GRAPHICS_V2, 65536, 16384,
                                         32768, 16777216) == bytes);
-        cons32_devices_reset(bench->devices, CONS32_RAM_BYTES);
+        aevum_devices_reset(bench->devices, AEVUM_RAM_BYTES);
     }
-    assert(cons32_cpu_configure(bench->cpu, contract));
-    cons32_machine_seq_reset(bench->cpu, bench->devices);
+    assert(aevum_cpu_configure(bench->cpu, contract));
+    aevum_machine_seq_reset(bench->cpu, bench->devices);
 }
 
 #endif

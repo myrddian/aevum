@@ -44,7 +44,7 @@ uint64_t video_glyph_write(uint8_t *state, uint32_t offset, uint32_t value)
         return BUS_REFUSAL(VALUE);
     }
     video_write(state, word, value);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 void video_glyph_vblank(uint8_t *state)
@@ -56,15 +56,15 @@ void video_glyph_vblank(uint8_t *state)
     }
 }
 
-void cons32_video_glyph_reset(uint8_t *state)
+void aevum_video_glyph_reset(uint8_t *state)
 {
     for (uint32_t i = 0; i < 3; i++) {
         video_write(state, (enum video_word)(VIDEO_GLYPH_CONTROL + i), 0);
         video_write(state, (enum video_word)(VIDEO_DISPLAY_GLYPH_CONTROL + i), 0);
     }
-    memset(state + graphics_layout(state)->glyph_map, 0, CONS32_GLYPH_MAP_BYTES);
-    memset(state + graphics_layout(state)->glyph_ram, 0, CONS32_GLYPH_RAM_BYTES);
-    memcpy(state + graphics_layout(state)->glyph_ram, text_boot_font(), CONS32_FONT_BYTES);
+    memset(state + graphics_layout(state)->glyph_map, 0, AEVUM_GLYPH_MAP_BYTES);
+    memset(state + graphics_layout(state)->glyph_ram, 0, AEVUM_GLYPH_RAM_BYTES);
+    memcpy(state + graphics_layout(state)->glyph_ram, text_boot_font(), AEVUM_FONT_BYTES);
 }
 
 bool video_glyph_frame_from(const uint8_t *state, const uint32_t words[3], VideoGlyphFrame *frame)
@@ -83,8 +83,8 @@ bool video_glyph_frame_from(const uint8_t *state, const uint32_t words[3], Video
     frame->cell_width = size == 2 ? 16 : 8;
     frame->cell_height = size == 1 ? 8 : 16;
     frame->glyph_bytes = frame->cell_height * (frame->cell_width / 8);
-    frame->columns = CONS32_HIRES_WIDTH / frame->cell_width;
-    frame->rows = CONS32_HIRES_HEIGHT / frame->cell_height;
+    frame->columns = AEVUM_HIRES_WIDTH / frame->cell_width;
+    frame->rows = AEVUM_HIRES_HEIGHT / frame->cell_height;
     frame->origin_x = video_signed_halfword(origin);
     frame->origin_y = video_signed_halfword(origin >> 16);
     return true;

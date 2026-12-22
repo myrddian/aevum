@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -106,7 +106,7 @@ static bool open_stream(Player *player)
     player->publish = (PublishFn)SymLookup("SeqPublish");
     REQUIRE(open && data && player->close && player->finish && player->status &&
             player->wait && player->publish && SoundAcquire() == 0);
-    *CONS32_SOUND_MASTER_VOLUME = 0xffffu;
+    *AEVUM_SOUND_MASTER_VOLUME = 0xffffu;
     int32_t handle = open(&config);
     REQUIRE(handle > 0);
     player->handle = (uint32_t)handle;
@@ -222,9 +222,9 @@ static bool run(Player *player)
     RESULT[STAGING_BYTES] = player->staging_bytes;
     RESULT[TRACE_BASE] = (uint32_t)refills;
     RESULT[PHASE] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    (void)*CONS32_MAILBOX_RECEIVE;
+    (void)*AEVUM_MAILBOX_RECEIVE;
     RESULT[PHASE] = RUNNING;
     player->start = TimeEdges();
     REQUIRE(read_header(player));

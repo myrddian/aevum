@@ -4,19 +4,19 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MOD_INPUT_H
-#define CONS32_MOD_INPUT_H
+#ifndef AEVUM_MOD_INPUT_H
+#define AEVUM_MOD_INPUT_H
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 
 #define MOD_INPUT_POLL_EDGES 320000u
 
-static Cons32DeviceStatus mod_wait_with_input(const SndEdge *deadline)
+static AevumDeviceStatus mod_wait_with_input(const SndEdge *deadline)
 {
     SndEdge poll;
-    Cons32DeviceStatus status = snd_time(&poll);
+    AevumDeviceStatus status = snd_time(&poll);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     poll.low += MOD_INPUT_POLL_EDGES;

@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Pack original pixel art and a short two-voice synth tune for CONS-32."""
+"""Pack original pixel art and a short two-voice synth tune for AEVUM."""
 
 from pathlib import Path
 import re

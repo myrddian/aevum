@@ -39,13 +39,13 @@ def install(folder):
     disk = folder / "math.img"
     shutil.copyfile("build/shell.img", disk)
     for name, path in [("LIB/LIBMATH.O", "build/libmath.o"),
-                       ("INCLUDE/cons32_math.h", "compiler/runtime/include/cons32_math.h"),
-                       ("INCLUDE/cons32_math_pp.h", "compiler/runtime/include/cons32_math_pp.h")]:
+                       ("INCLUDE/aevum_math.h", "compiler/runtime/include/aevum_math.h"),
+                       ("INCLUDE/aevum_math_pp.h", "compiler/runtime/include/aevum_math_pp.h")]:
         dest = folder / Path(path).name
-        subprocess.run(["build/cons32-disk", disk, "get", "/SYS/" + name, dest], check=True)
+        subprocess.run(["build/aevum-disk", disk, "get", "/SYS/" + name, dest], check=True)
         assert dest.read_bytes() == Path(path).read_bytes(), name
     for program in ("cpu", "pp"):
-        subprocess.run(["build/cons32-disk", disk, "put", "build/math-" + program,
+        subprocess.run(["build/aevum-disk", disk, "put", "build/math-" + program,
                         "/BIN/MATH" + program.upper()], check=True)
     return disk
 
@@ -73,7 +73,7 @@ def lighting(m):
 
 
 def verify(disk):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(disk),
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(disk),
                  "--graphics", "v2", "--disk-volatile") as m:
         m.await_prompt("/>")
         m.line("run mathcpu")

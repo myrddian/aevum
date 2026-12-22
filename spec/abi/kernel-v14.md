@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v14 · V2 raster handoff
+# ÆVUM kernel ABI v14 · V2 raster handoff
 
 Append `I32 GraphicsYieldOnAcquire(I32 on)` at profile export index 125
 after [SoundDspVersion](kernel-v13.md). Earlier indices are unchanged.

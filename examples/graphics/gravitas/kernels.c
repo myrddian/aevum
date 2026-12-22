@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "gravitas.h"
-#include <cons32_pp.h>
+#include <aevum_pp.h>
 
 /* One lane owns a body. R1/R2 hold its position minus 128. R3 visits
  * every source. Swapping the coordinates of the same force map gives
  * the second component. Equal positions contribute zero after debias. */
-Cons32DeviceStatus force_kernel(CoreProgram *code)
+AevumDeviceStatus force_kernel(CoreProgram *code)
 {
     PPProgram p;
     pp_begin(&p);
@@ -34,7 +34,7 @@ Cons32DeviceStatus force_kernel(CoreProgram *code)
 /* Each axis has one row of 128 words. The low 18 bits are unsigned Q8
  * position. The high 14 bits are signed Q8 velocity. A projection flattens
  * both rows to a single 256-byte vector, x first. */
-Cons32DeviceStatus project_kernel(CoreProgram *code, bool bins)
+AevumDeviceStatus project_kernel(CoreProgram *code, bool bins)
 {
     PPProgram p;
     pp_begin(&p);
@@ -111,7 +111,7 @@ static void acceleration(PPProgram *p)
     pp_emit_r(p, 0, PP_SEL, 4, 6, 5);
 }
 
-Cons32DeviceStatus drift_kernel(CoreProgram *code)
+AevumDeviceStatus drift_kernel(CoreProgram *code)
 {
     PPProgram p;
     pp_begin(&p);

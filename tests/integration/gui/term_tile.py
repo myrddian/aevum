@@ -174,8 +174,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
         shutil.copyfile("build/gui-v2.img", disk)
-        subprocess.run(["build/cons32-disk", disk, "write", "build/menu-probe", "/BIN/TERM"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
+        subprocess.run(["build/aevum-disk", disk, "write", "build/menu-probe", "/BIN/TERM"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Tiles(m)
             t.step(8)
             t.command("term smooth")

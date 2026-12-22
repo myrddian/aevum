@@ -17,7 +17,7 @@ module psx_copy_test;
     always #5.208333 mem=!mem;
     bit clk_pin;
     always @(mem) clk_pin<=#1.302 mem;
-    cons32_psx96 phy (.clk(mem),.clk_pin,.init,.valid,.writing,.line(1'b1),.address,.data,
+    aevum_psx96 phy (.clk(mem),.clk_pin,.init,.valid,.writing,.line(1'b1),.address,.data,
         .lanes(4'hf),.accept,.idle,.read_valid,.result,.SDRAM_CLK(clk),
         .SDRAM_nCS(cs_n),.SDRAM_nRAS(ras_n),.SDRAM_nCAS(cas_n),.SDRAM_nWE(we_n),
         .SDRAM_A(a),.SDRAM_BA(ba),.SDRAM_DQ(dq));

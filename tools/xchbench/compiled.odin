@@ -6,14 +6,14 @@
 
 package xchbench
 
-// The compiled rows (ADR 0034): the same loops in C, built by cons32cc with 20 and 220
+// The compiled rows (ADR 0034): the same loops in C, built by aevumcc with 20 and 220
 // iterations, with stack-resident locals and with --no-stack-locals. Each image runs from reset
 // to its halt, and the difference of the two runs gives the cost of one unit.
 
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 Compiled :: struct {
 	name, image, unit: string,

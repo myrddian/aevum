@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_INTERNAL_H
-#define CONS32_VIDEO_INTERNAL_H
+#ifndef AEVUM_VIDEO_INTERNAL_H
+#define AEVUM_VIDEO_INTERNAL_H
 
 #include "video_copper.h"
 
@@ -122,12 +122,12 @@ static inline Video_Box video_intersect(Video_Box a, Video_Box b)
 
 static inline uint32_t video_read(const uint8_t *state, enum video_word word)
 {
-    return le_read(state + CONS32_VIDEO_OFFSET + 4 * word);
+    return le_read(state + AEVUM_VIDEO_OFFSET + 4 * word);
 }
 
 static inline void video_write(uint8_t *state, enum video_word word, uint32_t value)
 {
-    le_write(state + CONS32_VIDEO_OFFSET + 4 * word, value);
+    le_write(state + AEVUM_VIDEO_OFFSET + 4 * word, value);
 }
 
 static inline void video_store_rgb(uint8_t *rgb, const uint8_t *entry)
@@ -163,7 +163,7 @@ void video_display_latch(uint8_t *state);
 bool video_page2_register(uint32_t offset);
 bool video_page2_mapped(uint32_t offset);
 bool video_page2_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
-/* The V1 register read behind cons32_video_peek; a V2 machine reaches it for the kept offsets. */
+/* The V1 register read behind aevum_video_peek; a V2 machine reaches it for the kept offsets. */
 uint32_t video_peek_v1(const uint8_t *state, uint32_t offset, uint32_t *value);
 uint64_t video_page2_write(uint8_t *state, uint32_t offset, uint32_t value);
 

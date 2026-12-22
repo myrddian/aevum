@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_STATE_H
-#define CONS32_CPU_STATE_H
+#ifndef AEVUM_CPU_STATE_H
+#define AEVUM_CPU_STATE_H
 
 #include "components.h"
 #include "list_engine.h"
@@ -17,9 +17,9 @@
  * and fault_pc hold the access address and native PC of the last reported Memory_Error.
  */
 typedef struct {
-    uint32_t a[CONS32_A_WORDS];
-    uint32_t m[CONS32_M_WORDS];
-    uint16_t returns[CONS32_RETURN_WORDS];
+    uint32_t a[AEVUM_A_WORDS];
+    uint32_t m[AEVUM_M_WORDS];
+    uint16_t returns[AEVUM_RETURN_WORDS];
     uint32_t return_depth, pc, phase, flags, fault;
     uint32_t a_operand, m_operand, dispatch_index;
     uint32_t ie, irq;
@@ -43,10 +43,10 @@ typedef struct {
     uint32_t dsp, rsp, ds_limit, ds_base, rs_limit, rs_base;
     uint32_t count, write_back, write_back_floor;
     bool private_operands;
-    uint32_t entries[CONS32_STACK_BUFFER_WORDS];
+    uint32_t entries[AEVUM_STACK_BUFFER_WORDS];
 } StackState;
 
-_Static_assert((CONS32_STACK_BUFFER_WORDS & (CONS32_STACK_BUFFER_WORDS - 1u)) == 0,
+_Static_assert((AEVUM_STACK_BUFFER_WORDS & (AEVUM_STACK_BUFFER_WORDS - 1u)) == 0,
                "stack buffer indexing requires a power of two");
 
 /* V4 keeps the oldest register at slot 63. Only the live count moves the top.
@@ -54,7 +54,7 @@ _Static_assert((CONS32_STACK_BUFFER_WORDS & (CONS32_STACK_BUFFER_WORDS - 1u)) ==
 static inline uint32_t stack_slot(const StackState *stack, uint32_t index)
 {
     uint32_t head = stack->private_operands ? 0u - stack->count : stack->dsp >> 2;
-    return (head + index) & (CONS32_STACK_BUFFER_WORDS - 1u);
+    return (head + index) & (AEVUM_STACK_BUFFER_WORDS - 1u);
 }
 
 /*
@@ -68,8 +68,8 @@ typedef struct {
     uint32_t npc, ir, ir_address, native_mode;
     uint32_t length, operand, operand_valid;
     uint32_t queued, waiting, arrived;
-    uint32_t words[CONS32_PREFETCH_WORDS];
-    uint32_t poisoned[CONS32_PREFETCH_WORDS];
+    uint32_t words[AEVUM_PREFETCH_WORDS];
+    uint32_t poisoned[AEVUM_PREFETCH_WORDS];
     uint64_t native_count;
 } FetchState;
 
@@ -100,10 +100,10 @@ typedef struct {
 } BusIdleCounters;
 
 typedef struct {
-    uint64_t control[CONS32_CONTROL_WORDS];
+    uint64_t control[AEVUM_CONTROL_WORDS];
     /* Derived from control. Snapshots rebuild it from the encoded words. */
-    Microinstruction decoded_control[CONS32_CONTROL_WORDS];
-    uint16_t dispatch[CONS32_DISPATCH_WORDS];
+    Microinstruction decoded_control[AEVUM_CONTROL_WORDS];
+    uint16_t dispatch[AEVUM_DISPATCH_WORDS];
     ExecutionState exec;
     StackState stack;
     FetchState fetch;
@@ -111,7 +111,7 @@ typedef struct {
     BusIdleCounters idle;
     ListEngine list;
     ListBus list_bus;
-    /* The bus contract (cons32_cpu_configure): false is contract 8, the reset default, and true
+    /* The bus contract (aevum_cpu_configure): false is contract 8, the reset default, and true
      * is contract 9. Machine configuration, kept by reset and program load. Word 6,016 of CPU block v8. */
     bool bus_contract_9;
     /* REFRESH_AGE of bus memory v9 (hardware/cpu/refresh.h): 0 to 114 under contract 9, always
@@ -122,7 +122,7 @@ typedef struct {
      * forced refresh and whether an issue (CPU or list) was eligible on it, for refresh_settle. */
     uint64_t refresh_edges, refresh_stall_edges;
     bool refresh_forcing, refresh_denied;
-    /* The protected profile (hardware/cpu/mmu.h). Absent unless cons32_cpu_configure_mmu. */
+    /* The protected profile (hardware/cpu/mmu.h). Absent unless aevum_cpu_configure_mmu. */
     MmuState mmu;
 } Cpu;
 

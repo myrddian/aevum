@@ -14,7 +14,7 @@ reset drops work.
 The experimental build selects the native stack-v6 handlers explicitly.
 Arbitrary control images use the original sequencer.
 
-* CPU to cons32_native_pipe uses clk, reset, hold, first,
+* CPU to aevum_native_pipe uses clk, reset, hold, first,
   ir[8], operand[32], live[7], tos[32] and nos[32] (115 bits total).
   first means the current MIR is the dispatch entry of ir. hold freezes
   both handshakes. The pipe owns speculative depth, never architectural
@@ -31,7 +31,7 @@ Arbitrary control images use the original sequencer.
   producer of each reserved slot can supply operands. A missing source
   stalls issue. Short results can bypass an empty queue. Long results
   always reserve a slot. Standalone mode ties the new inputs low.
-* cons32_fetch takes defer_event, abort_native and the registered bus address from the CPU (239 in,
+* aevum_fetch takes defer_event, abort_native and the registered bus address from the CPU (239 in,
   290 out). defer_event blocks IRQ, bad slot and fault consumption until
   older work commits. abort_native discards prediction on a CPU vector.
   The predicted PC selects the next pair of cache words. Resolution
@@ -41,7 +41,7 @@ Arbitrary control images use the original sequencer.
 
 ## Dispatch and refill timing
 
-The [dispatch port](../compact/cons32_dispatch.sv) has 49 input and 26
+The [dispatch port](../compact/aevum_dispatch.sv) has 49 input and 26
 output bits. It accepts writes only through the CPU's existing checked
 programming interface. In the split CPU, native opcode predecode indexes
 a 256-bit copy of the missing flags in parallel with target lookup. Only
@@ -129,7 +129,7 @@ Neither speculative depth nor a completion tag crosses the CPU boundary.
 
 ## Profile selection
 
-Use CONS32_SPLIT_NATIVE for the measured CSC profile. The board test checks
+Use AEVUM_SPLIT_NATIVE for the measured CSC profile. The board test checks
 the control image before launch. The RTL assumes those handler semantics
 and does not validate an arbitrary download. The ordinary compact simulation
 and board build keep the generic sequencer by default. The split mode

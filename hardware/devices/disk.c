@@ -13,17 +13,17 @@ static void start_command(uint8_t *state, uint32_t command)
     reg_write(state, DISK_STATUS, DISK_BUSY);
     reg_write(state, DISK_COMMAND, command);
     uint32_t service = reg_read(state, DISK_SERVICE);
-    if (service == CONS32_DISK_EXTERNAL) {
+    if (service == AEVUM_DISK_EXTERNAL) {
         uint32_t tag = reg_read(state, DISK_TAG) + 1;
         reg_write(state, DISK_TAG, tag == 0 ? 1u : tag);
     }
-    uint32_t delay = service == CONS32_DISK_EXTERNAL ? 0 : service == 0 ? 2 : service;
+    uint32_t delay = service == AEVUM_DISK_EXTERNAL ? 0 : service == 0 ? 2 : service;
     reg_write(state, DISK_WAIT, delay);
 }
 
 uint64_t disk_start_read(uint8_t *state, uint32_t lba)
 {
-    if (lba >= CONS32_SECTOR_COUNT) {
+    if (lba >= AEVUM_SECTOR_COUNT) {
         return BUS_REFUSAL(VALUE);
     }
     if (reg_read(state, DISK_STATUS) != DISK_IDLE || adapter_engaged(state)) {
@@ -31,7 +31,7 @@ uint64_t disk_start_read(uint8_t *state, uint32_t lba)
     }
     reg_write(state, DISK_LBA, lba);
     start_command(state, DISK_READ);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 bool disk_read_matches(const uint8_t *state, uint32_t lba, enum disk_status status)
@@ -44,11 +44,11 @@ static uint64_t read_register(const uint8_t *state, uint32_t address)
 {
     switch (address) {
     case DISK_LBA_ADDRESS:
-        return CONS32_BUS_READY | reg_read(state, DISK_LBA);
+        return AEVUM_BUS_READY | reg_read(state, DISK_LBA);
     case DISK_STATUS_ADDRESS:
-        return CONS32_BUS_READY | reg_read(state, DISK_STATUS);
+        return AEVUM_BUS_READY | reg_read(state, DISK_STATUS);
     case DISK_SECTORS_ADDRESS:
-        return CONS32_BUS_READY | CONS32_SECTOR_COUNT;
+        return AEVUM_BUS_READY | AEVUM_SECTOR_COUNT;
     default:
         return BUS_REFUSAL(DIRECTION);
     }
@@ -72,13 +72,13 @@ uint64_t disk_register_access(uint8_t *state, uint32_t address, bool write, uint
         reg_write(state, DISK_LBA, data);
     } else if (data == DISK_ACKNOWLEDGE) {
         reg_write(state, DISK_STATUS, DISK_IDLE);
-    } else if (reg_read(state, DISK_LBA) >= CONS32_SECTOR_COUNT) {
+    } else if (reg_read(state, DISK_LBA) >= AEVUM_SECTOR_COUNT) {
         reg_write(state, DISK_STATUS, DISK_INVALID);
         irq_raise(state, IRQ_DISK);
     } else {
         start_command(state, data);
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 uint64_t disk_buffer_access(uint8_t *state, uint32_t address, bool write, uint32_t data,

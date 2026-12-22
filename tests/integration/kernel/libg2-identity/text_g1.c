@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
@@ -14,7 +14,7 @@
 /* identity_text, the LIBGFX twin (plan Task 8): text.h's frames with gfx_text, gfx_fill and
  * gfx_clip in a buffered 1024 session, presented before each checkpoint. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 
 static int32_t draw(const TextOp *op)
 {
@@ -25,7 +25,7 @@ static int32_t draw(const TextOp *op)
         OK(gfx_fill(op->x, op->y, (uint32_t)op->w, (uint32_t)op->h, op->color));
     } else {
         uint32_t bg = (op->color & TEXT_OPAQUE) != 0 ? (op->color >> 8) & 255u :
-                                                       CONS32_GFX_TRANSPARENT;
+                                                       AEVUM_GFX_TRANSPARENT;
         OK(gfx_text(op->x, op->y, text_glyphs + op->first, (uint32_t)op->w, op->color & 255u,
                     bg));
     }
@@ -34,7 +34,7 @@ static int32_t draw(const TextOp *op)
 
 static int32_t frame(const TextFrame *f, uint32_t checkpoint)
 {
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_fill(0, 0, TEXT_PAGE_W, TEXT_PAGE_H, f->background));
     for (uint32_t i = 0; i < f->count; i++) {
         int32_t result = draw(&f->ops[i]);
@@ -49,7 +49,7 @@ static int32_t frame(const TextFrame *f, uint32_t checkpoint)
 
 static int32_t session(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     for (uint32_t i = 0; i < 256u; i++) {
         OK(gfx_palette_set(i, text_palette[i]));
     }

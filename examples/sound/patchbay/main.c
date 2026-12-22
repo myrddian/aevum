@@ -34,7 +34,7 @@ static void preview(void)
     ui.status = status ? status : EDIT;
 }
 
-static Cons32DeviceStatus move_cursor(int dx, int dy)
+static AevumDeviceStatus move_cursor(int dx, int dy)
 {
     if (ui.mode == MATRIX) {
         ui.col = (ui.col + SOURCES + dx) % SOURCES;
@@ -58,10 +58,10 @@ static Cons32DeviceStatus move_cursor(int dx, int dy)
             }
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus control(int ch)
+static AevumDeviceStatus control(int ch)
 {
     if (ch >= '1' && ch <= '4') {
         patch = scenes[ch - '1'];
@@ -88,10 +88,10 @@ static Cons32DeviceStatus control(int ch)
     } else {
         return manual(ch, true);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus pointer(bool click)
+static AevumDeviceStatus pointer(bool click)
 {
     int x = ui.x, y = ui.y;
     if (click && y >= 58 && y < 86 && x >= 16 && x < 624) {
@@ -116,10 +116,10 @@ static Cons32DeviceStatus pointer(bool click)
     } else if (click && y >= 396 && y < 420) {
         return control(x < 166 ? 'p' : x < 300 ? ' ' : 'v');
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus events(bool *quit)
+static AevumDeviceStatus events(bool *quit)
 {
     while (EventAvail() && ui.status != BUILD) {
         uint32_t event = GetEvent();
@@ -155,10 +155,10 @@ static Cons32DeviceStatus events(bool *quit)
             TRY(manual('a' + key - 4, false));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus play(void)
+static AevumDeviceStatus play(void)
 {
     bool quit = false;
     patch = scenes[0];
@@ -179,12 +179,12 @@ static Cons32DeviceStatus play(void)
         }
         TRY(present());
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 int main(int argc, char **argv)
 {
-    Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
+    AevumDeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
         status = snd_init();
         if (!status) {
@@ -198,12 +198,12 @@ int main(int argc, char **argv)
             if (mouse) {
                 ConPointer(1, 0);
             }
-            Cons32DeviceStatus stop = snd_shutdown();
+            AevumDeviceStatus stop = snd_shutdown();
             if (!status) {
                 status = stop;
             }
         }
-        Cons32DeviceStatus close = core_close(ctx);
+        AevumDeviceStatus close = core_close(ctx);
         if (!status) {
             status = close;
         }

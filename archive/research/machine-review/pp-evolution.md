@@ -23,7 +23,7 @@ configuration.
 | P3 | Exercise applications and document the measured configuration | Full tests, complete Quartus fit and separate board checks |
 
 The reference has four lanes, eight active group slots, 16 registers per lane, two loop
-levels and 256 pairs. See cons32_pp, pp_groups and pp_compute. vr_pp owns four REMAP
+levels and 256 pairs. See aevum_pp, pp_groups and pp_compute. vr_pp owns four REMAP
 tables. CP config streams VTAB and VPAL. RESULT packs 1, 2 or 4 beats. The G2 job
 lease protects asynchronous submission, VRAM exports and CPU or DMA download.
 The earlier [fit and board results](pp-compute-results.md) apply only to the reference.
@@ -44,7 +44,7 @@ sh fpga/test/compact/bus.sh
 sh fpga/test/compact/memory.sh
 # For the separate legacy processor, set REF_ROOT to a v6 reference tree.
 REF_ROOT=/path/to/v6 sh fpga/test/test.sh
-make build/cons32-microasm build/native-stack-v6.c32u build/kernel.c32n build/compact-probe build/system.img build/shell.img
+make build/aevum-microasm build/native-stack-v6.c32u build/kernel.c32n build/compact-probe build/system.img build/shell.img
 sh fpga/test/compact/private.sh
 sh fpga/test/compact/test.sh
 make test-gfxcore test-libpp test-libmath test-gravitas test-afterglow
@@ -359,7 +359,7 @@ clock alone cannot qualify the board.
 
 In a copy of the same synthesis database, change only the project SEED
 assignment from 1 to 2. Run quartus_fit, quartus_sta and quartus_asm
-on CONS32, followed by the same pin, violation, isolation and SDRAM
+on AEVUM, followed by the same pin, violation, isolation and SDRAM
 reports. This produced another RBF with the same 145 pins and zero
 virtual pins. The PP including vr_pp used 7488.2 ALMs, 5913 registers,
 26 M10Ks and 15 DSPs. Slow-corner Fmax estimates reached 63.14 MHz
@@ -618,7 +618,7 @@ constraints, the SDRAM reset or the audio endpoint.
 ### Placement sweep on the routed register map
 
 Keep the integrated 71b source and seed 1 mapping database. Use one
-fresh copy per seed and change only SEED in CONS32.qsf. To start a
+fresh copy per seed and change only SEED in AEVUM.qsf. To start a
 new build from source, use the compact build option shown below.
 Omitting PlacementSeed keeps the template default of 1.
 
@@ -661,7 +661,7 @@ The 7.2 ns reset-to-address and captured-data limits are already
 tighter than the memory clock period. In separate build copies,
 temporarily tighten both `set_max_delay` values during quartus_fit.
 For the 7.0 ns trials also give refresh_age to SDRAM_A a 7.35 ns
-target. Restore the exact branch cons32.sdc before quartus_sta and
+target. Restore the exact branch aevum.sdc before quartus_sta and
 all board checks. Verify its SHA-256 against the source. No timing
 exceptions, clock or pin changes carry into qualification.
 

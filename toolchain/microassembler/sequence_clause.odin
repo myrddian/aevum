@@ -7,7 +7,7 @@
 package microassembler
 
 import "core:reflect"
-import "cons32:microcode"
+import "aevum:microcode"
 
 parse_sequencing :: proc(parse: ^Parse) -> string {
 	if message := claim(&parse.sequencing); message != "" {

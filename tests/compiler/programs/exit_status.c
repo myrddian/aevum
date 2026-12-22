@@ -8,7 +8,7 @@
 // screen: exiting
 // stacks: any
 // exit halts with its status as TOS, from inside the call.
-#include <cons32.h>
+#include <aevum.h>
 #include <stdlib.h>
 
 int main(void)

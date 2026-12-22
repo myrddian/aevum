@@ -71,7 +71,7 @@ static int32_t arm(Task *task, uint32_t frame, const KTrapGuard *guard)
     }
     if (guard == NULL) {
         memset(&task->trap_guard, 0, sizeof task->trap_guard);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         task->trap_guard_address = 0;
         task->trap_guard_opcode = 0;
 #endif
@@ -113,7 +113,7 @@ static int32_t take(Task *task, uint32_t frame, KTrapResult *out)
     }
     memcpy(out, &task->trap_result, sizeof *out);
     memset(&task->trap_result, 0, sizeof task->trap_result);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     task->trap_refusal_cause = 0;
 #endif
     return 0;
@@ -135,14 +135,14 @@ void trap_task_release(Task *task)
     trap_line_release(task);
     memset(&task->trap_guard, 0, sizeof task->trap_guard);
     memset(&task->trap_result, 0, sizeof task->trap_result);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     task->trap_guard_address = 0;
     task->trap_guard_opcode = 0;
     task->trap_refusal_cause = 0;
 #endif
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 static bool device_address(uint32_t address)
 {
     return address % 4u == 0 &&

@@ -3,8 +3,8 @@
 
 .PHONY: test-synth-emulator
 
-build/synth-emulator-test: tests/dsp/emulator/playback.c tests/components/sound_test.h build/libcons32.a
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Itests/components -Ihardware/devices $< build/libcons32.a -o $@
+build/synth-emulator-test: tests/dsp/emulator/playback.c tests/components/sound_test.h build/libaevum.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Itests/components -Ihardware/devices $< build/libaevum.a -o $@
 
 test-synth-emulator: build/synth-emulator-test
 	build/synth-emulator-test

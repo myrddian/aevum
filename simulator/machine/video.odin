@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 SCREEN_WIDTH :: cpu.SCREEN_WIDTH
 SCREEN_HEIGHT :: cpu.SCREEN_HEIGHT
@@ -34,7 +34,7 @@ VIDEO_GFX_COMMIT_REFUSALS_OFFSET :: 0x330
 VIDEO_GFX_UPLOAD_REFUSALS_OFFSET :: 0x334
 
 video_peek :: proc(machine: ^Machine, offset: u32) -> (value: u32, ok: bool) {
-	ok = cpu.cons32_video_peek(&machine.devices[0], offset, &value) != 0
+	ok = cpu.aevum_video_peek(&machine.devices[0], offset, &value) != 0
 	return
 }
 
@@ -50,7 +50,7 @@ frame_size :: proc(machine: ^Machine) -> (width, height: int) {
 }
 
 clocks_to_vblank :: proc(machine: ^Machine) -> u32 {
-	return u32(cpu.cons32_machine_vblank_clocks(&machine.devices[0], 1))
+	return u32(cpu.aevum_machine_vblank_clocks(&machine.devices[0], 1))
 }
 
 // Fills the active frame prefix and returns false if pixels is too small.
@@ -60,7 +60,7 @@ frame_rgb :: proc(machine: ^Machine, pixels: []byte) -> bool {
 	}
 	capacity := u32(min(len(pixels), MAX_RGB_BYTES))
 	width, height: u32
-	return cpu.cons32_video_compose(&machine.devices[0], &pixels[0], capacity, &width, &height) != 0
+	return cpu.aevum_video_compose(&machine.devices[0], &pixels[0], capacity, &width, &height) != 0
 }
 
 // Returns false for an invalid count or exhausted guard. Halt and fault are reported in state.
@@ -76,7 +76,7 @@ run_vblanks :: proc(machine: ^Machine, count: u32) -> (Run_Result, bool) {
 	start, _ := video_peek(machine, VIDEO_FRAME_OFFSET)
 	target := start + count // FRAME and its target wrap modulo 2^32.
 	limit := u64(count) * 266_667 + 4096
-	phase := cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+	phase := cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 	reached := false
 	for result.clocks < limit && phase != .Halted && phase != .Faulted {
 		event := clock_edge(machine, nil)
@@ -87,7 +87,7 @@ run_vblanks :: proc(machine: ^Machine, count: u32) -> (Run_Result, bool) {
 		// HALT retires. A fault returns Trapped and ends the loop before the final inspect.
 		if event == .Retired {
 			result.retired += 1
-			phase = cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+			phase = cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 		}
 		frame, _ := video_peek(machine, VIDEO_FRAME_OFFSET)
 		reached = frame == target
@@ -103,16 +103,16 @@ run_vblanks :: proc(machine: ^Machine, count: u32) -> (Run_Result, bool) {
 batch_vblanks :: proc(machine: ^Machine, count: u32) -> (Run_Result, bool) {
 	result: Run_Result
 	start, _ := video_peek(machine, VIDEO_FRAME_OFFSET)
-	phase := cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+	phase := cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 	if phase != .Halted && phase != .Faulted {
-		left := cpu.cons32_machine_vblank_clocks(&machine.devices[0], count)
+		left := cpu.aevum_machine_vblank_clocks(&machine.devices[0], count)
 		for left != 0 {
 			limit := u32(min(left, u64(max(u32))))
 			clocks, retired, _ := batch_edges(machine, limit, true)
 			result.clocks += u64(clocks)
 			result.retired += u64(retired)
 			left -= u64(clocks)
-			phase = cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+			phase = cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 			if clocks < limit || phase == .Halted || phase == .Faulted {
 				break
 			}
@@ -123,12 +123,12 @@ batch_vblanks :: proc(machine: ^Machine, count: u32) -> (Run_Result, bool) {
 	return result, frame == start + count || phase == .Halted || phase == .Faulted
 }
 
-// Copies the palette indices of the displayed raster page, the one cons32_video_compose reads,
+// Copies the palette indices of the displayed raster page, the one aevum_video_compose reads,
 // into pixels: row-major, width bytes a row, width x height bytes. On V1 that is the direct page,
 // or the front page while page flipping is active (spec/devices/mmio-v5.md), as
 // video_raster_surface selects it; in lores text mode compose shows no raster, but this still
 // gives the 640 x 480 page. On V2 the bytes come from VRAM at the displayed raster page that
-// cons32_gfx_frame reports (Stage 6 ruling N6). Returns false and leaves pixels unchanged when
+// aevum_gfx_frame reports (Stage 6 ruling N6). Returns false and leaves pixels unchanged when
 // pixels is shorter than width x height.
 front_raster :: proc(machine: ^Machine, pixels: []byte) -> (width: int, ok: bool) {
 	height: int
@@ -139,10 +139,10 @@ front_raster :: proc(machine: ^Machine, pixels: []byte) -> (width: int, ok: bool
 	}
 	if machine.config.graphics != cpu.GRAPHICS_V1 {
 		words: [cpu.GFX_FRAME_WORDS]u32
-		if cpu.cons32_gfx_frame(&machine.devices[0], &words) == 0 {
+		if cpu.aevum_gfx_frame(&machine.devices[0], &words) == 0 {
 			return width, false
 		}
-		return width, cpu.cons32_gfx_read(&machine.devices[0], 0, words[6], &pixels[0], u32(count)) != 0
+		return width, cpu.aevum_gfx_read(&machine.devices[0], 0, words[6], &pixels[0], u32(count)) != 0
 	}
 	hires := width == cpu.HIRES_WIDTH
 	bit := u32(1) << (1 if hires else 0)

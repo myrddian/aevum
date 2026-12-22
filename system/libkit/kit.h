@@ -5,14 +5,14 @@
  * redistribution.
  */
 
-#ifndef CONS32_LIBKIT_H
-#define CONS32_LIBKIT_H
+#ifndef AEVUM_LIBKIT_H
+#define AEVUM_LIBKIT_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include <cons32_gui.h>
+#include <aevum_gui.h>
 
 /* LIBKIT: GUI objects in the COM manner. An object's first field points to its class table, and
  * every call goes through that table, so a host does not know what class it holds. */

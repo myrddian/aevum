@@ -8,7 +8,7 @@ package mcp
 
 import "core:encoding/json"
 import "core:fmt"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 @(rodata)
 GFX_PROFILE_ACTIONS := [?]string{"start", "read", "stop"}

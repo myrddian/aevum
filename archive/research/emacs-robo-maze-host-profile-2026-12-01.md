@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 The stock desktop kept up with EMACS at 60.02 guest frames per second. In a new empty buffer it took a median 426 ms from sending a printable character to presenting its new cursor column. The same measurement with the experimental sequencer clock-wait optimization was 426 ms. The two unpaced runs agreed on the guest clock and native instruction-dispatch counts of every one of the 48 edits.
 
-The two workloads use CONS-32 revision `0ea1c3c`. The experimental build adds a quiet window for an armed list waiting on an absolute clock. It continues to execute every active CPU edge and handles the deadline on the original full edge path. The software images were identical. Measurements are from one Apple Silicon host.
+The two workloads use ÆVUM revision `0ea1c3c`. The experimental build adds a quiet window for an armed list waiting on an absolute clock. It continues to execute every active CPU edge and handles the deadline on the original full edge path. The software images were identical. Measurements are from one Apple Silicon host.
 
 ## What an editor command costs
 
@@ -30,9 +30,9 @@ Each column uses an eight-second native macOS main-thread stack sample at a requ
 
 | Host function or activity | EMACS stock, paced | EMACS stock, unpaced | Robo Maze stock, paced | Robo Maze clock-wait build, paced | Robo Maze clock-wait build, unpaced |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Advance machine, `cons32_machine_run` | 45.7% | 99.9% | 92.5% | 45.2% | 100.0% |
+| Advance machine, `aevum_machine_run` | 45.7% | 99.9% | 92.5% | 45.2% | 100.0% |
 | Shared CPU/list edge, `machine_list_edge` | 0 samples | 0 samples | 80.0% | 2.8% | 6.7% |
-| CPU microsequencer, `cons32_sequencer_edge` | 38.5% | 85.2% | 33.7% | 36.6% | 80.1% |
+| CPU microsequencer, `aevum_sequencer_edge` | 38.5% | 85.2% | 33.7% | 36.6% | 80.1% |
 | Native fetch/dispatch, `fetch_dispatch` | 7.1% | 15.9% | 5.3% | 6.6% | 14.0% |
 | Apply stack operation, `stack_apply` | 6.2% | 14.9% | 5.0% | 5.4% | 12.9% |
 | Sleep for desktop frame pacing, `SDL_SYS_DelayNS` | 48.8% | — | 0 samples | 43.7% | — |

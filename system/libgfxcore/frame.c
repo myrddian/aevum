@@ -12,33 +12,33 @@
 
 #define COMMAND_MAX 4096u
 
-Cons32DeviceStatus gc_open_draft(CoreContext ctx, CoreFrame *frame)
+AevumDeviceStatus gc_open_draft(CoreContext ctx, CoreFrame *frame)
 {
     if (!gc_context(ctx) || !gc_buffer(frame, sizeof(*frame))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.lost) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
     if (gc_state.token) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     gc_state.token = gc_gen();
     if (!gc_state.token) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     memset(&gc_state.status, 0, sizeof(gc_state.status));
     memset(&gc_state.draft, 0, sizeof(gc_state.draft));
     gc_state.draft.commands = 1;
     gc_state.draft.edges = 64u + 4096u + 1u; /* frame setup, latency and END */
     frame->token = gc_state.token;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_begin(CoreContext ctx, CoreFrame *frame)
+AevumDeviceStatus core_begin(CoreContext ctx, CoreFrame *frame)
 {
-    Cons32DeviceStatus status = gc_open_draft(ctx, frame);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gc_open_draft(ctx, frame);
+    if (status == AEVUM_DEVICE_OK) {
         gc_new_draft();
     }
     return status;
@@ -165,7 +165,7 @@ static uint32_t install(CoreView id, const CoreSurface *s)
     words[3] =
         0x80000000u | (s->role << 12) | ((s->flags & CORE_WRAP) << 8) | (s->space << 4) | format;
     if (s->flags & CORE_MANAGED) {
-        words[3] |= CONS32_G2_MANAGED;
+        words[3] |= AEVUM_G2_MANAGED;
     }
     gc_state.bank.length[slot] = 4;
     return slot;
@@ -178,8 +178,8 @@ uint32_t gc_surface(CoreView id, uint32_t write)
         return 0;
     }
     if (write && v->surface.role) {
-        gc_state.draft.flips |= v->surface.role == CORE_RASTER_BACK ? CONS32_G2_RAW_FLIP_RASTER
-                                                                    : CONS32_G2_RAW_FLIP_SCENE;
+        gc_state.draft.flips |= v->surface.role == CORE_RASTER_BACK ? AEVUM_G2_RAW_FLIP_RASTER
+                                                                    : AEVUM_G2_RAW_FLIP_SCENE;
     }
     for (uint32_t i = 1; i <= gc_state.draft.surfaces; i++) {
         if (gc_state.surface[i] == id) {
@@ -241,14 +241,14 @@ void gc_retire(CoreFence fence)
     gc_state.token = 0;
 }
 
-Cons32DeviceStatus core_discard(CoreFrame *frame)
+AevumDeviceStatus core_discard(CoreFrame *frame)
 {
     if (!gc_frame(frame)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     gc_retire(0);
     frame->token = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

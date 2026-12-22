@@ -10,8 +10,8 @@
 // machine, 13 separate 1 MiB allocations fit. Both ends of each piece must be RAM.
 #include <stdlib.h>
 
-#if __CONS32_ISA__ != 7
-#error "__CONS32_ISA__ is not 7 with --isa=7"
+#if __AEVUM_ISA__ != 7
+#error "__AEVUM_ISA__ is not 7 with --isa=7"
 #endif
 
 #define PIECE 0x00100000

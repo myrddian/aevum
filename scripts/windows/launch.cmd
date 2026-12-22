@@ -7,12 +7,12 @@ pushd "%~dp0" || exit /b 1
 if not exist "@WORK@.img" (
     copy /b /-y "@IMAGE@.img" "@WORK@.img" >nul || goto failed
 )
-".\cons32-desktop.exe" --fast-boot --disk "@WORK@.img" --symbols kernel.o %* kernel.c32n
+".\aevum-desktop.exe" --fast-boot --disk "@WORK@.img" --symbols kernel.o %* kernel.c32n
 if errorlevel 1 goto failed
 popd
 exit /b 0
 :failed
-echo Could not start or complete the CONS-32 session.
+echo Could not start or complete the AEVUM session.
 pause
 popd
 exit /b 1

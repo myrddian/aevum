@@ -74,7 +74,7 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 	bit sup_quiesce;
 	bit sup_quiesced;
 	bit sup_start_ready;
-	cons32_csc #(.BURSTS(BLOCK),.RAM_BITS(RAM_BITS)) dut(.*);
+	aevum_csc #(.BURSTS(BLOCK),.RAM_BITS(RAM_BITS)) dut(.*);
 	wire [3:0] sel={slot3_sel,slot2_sel,slot1_sel,slot0_sel};
 	int count, completions;
 	always @(posedge clk_c) begin

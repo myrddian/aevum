@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Phase 5e Lisp world
+# ÆVUM Phase 5e Lisp world
 
 - **Status** Proposed
 - **Decision** [ADR 0018](../adr/0018-lisp-world.md)
@@ -35,7 +35,7 @@ FAT v2 and `/SYS/BOOT.CFG` are present. The kernel exports `PagesTake`, `PagesGi
 delivered page pool and kernel ABI. M2 landed at `1b707d3` in PR #15. Its libc is linked
 into each program, and a page call's return address determines which loaded program owns the
 run. Calls from outside a loaded program use the running task's owner.
-[OS rework PR](https://github.com/myrddian/fantasy-os/pull/14) · [M2 PR](https://github.com/myrddian/fantasy-os/pull/15) · [System utilities ADR 0015](../adr/0015-system-utilities.md) · [Memory layout ADR 0016](../adr/0016-memory-layout.md)
+[OS rework PR](https://github.com/myrddian/aevum/pull/14) · [M2 PR](https://github.com/myrddian/aevum/pull/15) · [System utilities ADR 0015](../adr/0015-system-utilities.md) · [Memory layout ADR 0016](../adr/0016-memory-layout.md)
 
 Native v5 and C32N v5 are the proposed Lisp extension after the layout-only v4. Assembling
 the merged v4 produces 370 non-HALT words through micro-address `174` and 89 set
@@ -149,7 +149,7 @@ occupancy checks even when collection is pending.
 ## Native compiler, frames and live processes
 
 The compiler is Lisp. It reads and expands macros, resolves lexical slots and captures, lowers
-control transfers to continuation points, and emits CONS-32 native words, constants, typed
+control transfers to continuation points, and emits ÆVUM native words, constants, typed
 relocations and an entry-offset table. Local mutation shared by closures uses cells. A block
 returns to a C dispatcher with a defined action such as continue, call, return, yield or unwind.
 Each entry accepts three raw pointers using the C convention, to the world, process and current
@@ -189,10 +189,10 @@ ordinary guest data to occupy those pages, since the machine has no execute prot
 
 ## Bootstrap and rebuild
 
-The normal disk build compiles the C core with `cons32cc`, links it with `cons32-ld` and the
+The normal disk build compiles the C core with `aevumcc`, links it with `aevum-ld` and the
 program's libc, and places it and ordered Lisp source files on the disk. The existing firmware
 and disk tooling may prepare the boot medium. Compiler generation and compilation of Lisp
-sources run on CONS-32.
+sources run on ÆVUM.
 
 1. `/BIN/LISP` starts the C core. Without a valid saved world it evaluates the ordered compiler
    sources in bootstrap mode. `DEFUN` and `DEFMACRO` can bind interpreted bodies during this

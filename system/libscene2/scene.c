@@ -27,17 +27,17 @@ SceneWorld *scene_world(SceneId id)
     return NULL;
 }
 
-Cons32DeviceStatus scene_edit(SceneId id, SceneWorld **out)
+AevumDeviceStatus scene_edit(SceneId id, SceneWorld **out)
 {
     SceneWorld *world = scene_world(id);
     if (!world) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (world->frozen) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     *out = world;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static bool dimension(uint32_t n)
@@ -66,14 +66,14 @@ bool scene_views(const SceneConfig *config)
 static bool valid(const SceneConfig *config)
 {
     if (!gc_buffer(config, sizeof(*config)) || !config->tile_count || config->tile_count > 4096 ||
-        config->layer_count > 2 || config->sprite_count > CONS32_SCENE_SPRITES ||
+        config->layer_count > 2 || config->sprite_count > AEVUM_SCENE_SPRITES ||
         config->backdrop > 255) {
         return false;
     }
     for (uint32_t i = 0; i < config->layer_count; i++) {
         const SceneLayer *layer = &config->layers[i];
         if (!dimension(layer->width) || !dimension(layer->height) ||
-            layer->block > (config->tile_count - 1) / 1024u || layer->flags > CONS32_SCENE_OPAQUE) {
+            layer->block > (config->tile_count - 1) / 1024u || layer->flags > AEVUM_SCENE_OPAQUE) {
             return false;
         }
     }
@@ -97,7 +97,7 @@ static uint32_t size_code(uint32_t n)
     return n == 32 ? 0 : (n == 64 ? 1 : 2);
 }
 
-static Cons32DeviceStatus builtin(SceneWorld *world, uint32_t i)
+static AevumDeviceStatus builtin(SceneWorld *world, uint32_t i)
 {
     SceneDraw *draw = &world->draws[i];
     uint32_t words[4] = {SPR, KEY_ZERO, 0, OUT};
@@ -107,7 +107,7 @@ static Cons32DeviceStatus builtin(SceneWorld *world, uint32_t i)
         draw->inputs.layer =
             (size_code(layer->width) << 4) | (size_code(layer->height) << 6) | (layer->block << 8);
         words[0] = i == 0 ? TILE_LOWER : TILE_UPPER;
-        if (layer->flags == CONS32_SCENE_OPAQUE) {
+        if (layer->flags == AEVUM_SCENE_OPAQUE) {
             pairs = 1;
             words[1] = OUT;
         }
@@ -134,10 +134,10 @@ static void release(SceneWorld *world)
     world->id = 0;
 }
 
-Cons32DeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config, SceneId *out)
+AevumDeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config, SceneId *out)
 {
     if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out)) || !valid(config)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t i = 0; i < WORLDS; i++) {
         SceneWorld *world = &worlds[i];
@@ -151,8 +151,8 @@ Cons32DeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config, Scen
         set_views(world, config);
         for (uint32_t j = 0; j < SCENE_DRAWS; j++) {
             if (j < config->layer_count || (j == SCENE_BATCH && config->sprite_count)) {
-                Cons32DeviceStatus status = builtin(world, j);
-                if (status != CONS32_DEVICE_OK) {
+                AevumDeviceStatus status = builtin(world, j);
+                if (status != AEVUM_DEVICE_OK) {
                     release(world);
                     return status;
                 }
@@ -161,26 +161,26 @@ Cons32DeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config, Scen
         world->id = gc_gen();
         if (!world->id) {
             release(world);
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         world->batch.owner = world->id;
         world->batch.count = config->sprite_count;
         *out = world->id;
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    return CONS32_DEVICE_NO_SPACE;
+    return AEVUM_DEVICE_NO_SPACE;
 }
 
-Cons32DeviceStatus scene_detach(SceneId id)
+AevumDeviceStatus scene_detach(SceneId id)
 {
     SceneWorld *world;
     SCENE_TRY(scene_edit(id, &world));
     release(world);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* A restore preserves CPU programs. Recreate invalidated default bindings as one unit. */
-static Cons32DeviceStatus restore(SceneWorld *world)
+static AevumDeviceStatus restore(SceneWorld *world)
 {
     CoreBinding fresh[SCENE_DRAWS] = {0};
     for (uint32_t i = 0; i < SCENE_DRAWS; i++) {
@@ -188,8 +188,8 @@ static Cons32DeviceStatus restore(SceneWorld *world)
         if (!program) {
             continue;
         }
-        Cons32DeviceStatus status = core_bind(world->ctx, program, &fresh[i]);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = core_bind(world->ctx, program, &fresh[i]);
+        if (status != AEVUM_DEVICE_OK) {
             for (uint32_t j = 0; j < i; j++) {
                 if (fresh[j]) {
                     core_drop_binding(world->ctx, fresh[j]);
@@ -202,15 +202,15 @@ static Cons32DeviceStatus restore(SceneWorld *world)
         world->draws[i].builtin = fresh[i];
     }
     world->epoch = gc_epoch();
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus scene_rebind(SceneId id, CoreView tiles, const CoreView *maps, uint32_t count)
+AevumDeviceStatus scene_rebind(SceneId id, CoreView tiles, const CoreView *maps, uint32_t count)
 {
     SceneWorld *world;
     SCENE_TRY(scene_edit(id, &world));
     if (count != world->config.layer_count || (count && !gc_buffer(maps, count * sizeof(*maps)))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     SceneConfig config = world->config;
     config.tiles = tiles;
@@ -218,14 +218,14 @@ Cons32DeviceStatus scene_rebind(SceneId id, CoreView tiles, const CoreView *maps
         config.layers[i].cells = maps[i];
     }
     if (!scene_views(&config)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (world->epoch != gc_epoch()) {
         SCENE_TRY(restore(world));
     }
     world->batch.revision++;
     set_views(world, &config);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

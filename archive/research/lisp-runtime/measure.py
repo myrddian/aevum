@@ -29,16 +29,16 @@ def main():
             with log.open("w") as stream:
                 subprocess.run(command, cwd=root, check=True, stdout=stream)
 
-    run("make", "build/cons32-emacsbench", "build/bench-emacs.img", "build/kernel.c32n",
+    run("make", "build/aevum-emacsbench", "build/bench-emacs.img", "build/kernel.c32n",
         "build/native-stack-v6.c32u", "build/system.img")
     disk = build / "bench-emacs.img"
     firmware = build / "native-stack-v6.c32u"
-    run(build / "cons32-emacsbench", build / "kernel.c32n", disk, log=output / "editor.log")
+    run(build / "aevum-emacsbench", build / "kernel.c32n", disk, log=output / "editor.log")
     for name, source in (("compile", "lisp-live-pair/compile"),
                          ("predicate", "lisp-predicate-branches/guest"),
                          ("repl", "lisp-runtime/repl"),
                          ("maze", "robo-maze-lisp/guest")):
-        run("odin", "build", research / source, "-collection:cons32=.", "-o:speed",
+        run("odin", "build", research / source, "-collection:aevum=.", "-o:speed",
             "-out:" + str(output / name))
         if name != "maze":
             run(output / name, disk, firmware, log=output / (name + ".log"))

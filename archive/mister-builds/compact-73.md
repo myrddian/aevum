@@ -89,7 +89,7 @@ the two-list MOVEW run on both builds.
 
 ## Implementation
 
-* [Command engine](../../fpga/memory/compact/cons32_psx96.sv) adapted from
+* [Command engine](../../fpga/memory/compact/aevum_psx96.sv) adapted from
   [PSX_MiSTer sdram.sv](https://github.com/MiSTer-devel/PSX_MiSTer/blob/94c0dec69e6c062b0790851d1ea0e68974f80726/rtl/sdram.sv).
   The GPL notice and upstream revision accompany the code. The PSX BL2
   sequencer reads four consecutive 32-bit words. The paired write loop
@@ -97,7 +97,7 @@ the two-list MOVEW run on both builds.
   The adapter replaces the PSX-specific channels and DMA FIFO with an
   ordered physical request and one bounded line of data. Address bit 11
   still selects the chip, with bank bits 13:12.
-* [Port](../../fpga/memory/compact/cons32_psx_port.sv) uses related 32 and 96 MHz clocks.
+* [Port](../../fpga/memory/compact/aevum_psx_port.sv) uses related 32 and 96 MHz clocks.
   The request and payload stay stable until acknowledged. Scalar and line
   stores are irrevocable on slot acceptance. The command engine owns all
   data before the slot is released. PCM wins after losing one available
@@ -106,14 +106,14 @@ the two-list MOVEW run on both builds.
   It stays within the 2 KiB stripe, yields to demand and PCM, and is
   invalidated by a matching store, including a masked store. This restores
   overlap lost when the first prototype waited for every full line.
-* [CSC](../../fpga/processor/compact/cons32_csc.sv) banks the existing 8 KiB cache
+* [CSC](../../fpga/processor/compact/aevum_csc.sv) banks the existing 8 KiB cache
   four ways by word position, with independent direct-mapped tags. It fills
   a whole line for RAM misses. CPU and descriptor requests still retire one
   word at a time. MMIO, boot and PCM remain scalar. List source reads bypass
   a single-word cache hit when they require all four words. CSC retains
   the upper words separately per list and snoops one aligned instruction
   line for every list RAM store.
-* [DMA](../../fpga/io/cons32_single_dma.sv) requests four words only if both effective
+* [DMA](../../fpga/io/aevum_single_dma.sv) requests four words only if both effective
   addresses are aligned to 16 bytes, both are in main RAM and at least four
   words remain. The two endpoints advance together on successful writes.
   A stop can take effect between grants. Partial line progress is never
@@ -162,7 +162,7 @@ sh fpga/test/compact/memory.sh
 verilator --binary --timing --assert -Wno-WIDTH -Wno-TIMESCALEMOD \
   --Mdir "$(pwd)/build/psx-full" --top-module psx_test -GFULL=1 \
   fpga/test/compact/psx_test.sv fpga/test/sdram_chip.sv \
-  fpga/memory/cons32_ram_bus.sv fpga/memory/compact/cons32_psx*.sv
+  fpga/memory/aevum_ram_bus.sv fpga/memory/compact/aevum_psx*.sv
 build/psx-full/Vpsx_test
 ```
 

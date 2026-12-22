@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* VCON, for tests/integration/kernel/vcon.sh: the console calls
  * (spec/abi/kernel-v5.md#the-console-calls), run from SHELL on the system console. Each step
@@ -71,7 +71,7 @@ static void check_errors(void)
     errors += ConPush(1, 0x09000000u) == KERR_INVALID;
     errors += ConShow(0) == KERR_INVALID;
     errors += ConChildren(64) == KERR_INVALID;
-    cons32_print("VCON errors %d\n", errors);
+    aevum_print("VCON errors %d\n", errors);
 }
 
 /* Console A, 80 x 30 by default, gets LS -1 /BIN, one name per line. */
@@ -86,7 +86,7 @@ static void run_listing(void)
     TaskWait(TaskRunWith("/BIN/LS", "-1 /BIN", TASK_INTERACTIVE, 0));
     ConChildren(0);
     size = ConCells(console_a, cells, GRID_BYTES);
-    cons32_print("VCON A %d size %d listing %d changed %d\n", console_a, size,
+    aevum_print("VCON A %d size %d listing %d changed %d\n", console_a, size,
                  has_row(80, 30, "SHELL"), ConChanged(console_a) > before);
 }
 
@@ -101,7 +101,7 @@ static int32_t run_more(void)
     more = TaskRunWith("/BIN/MORE", "/README.TXT", TASK_INTERACTIVE, 0);
     ConChildren(0);
     pushed = leave_q ? 0 : ConPush(b, CHAR('q'));
-    cons32_print("VCON B %d push %d more %d\n", b, pushed, TaskWait(more));
+    aevum_print("VCON B %d push %d more %d\n", b, pushed, TaskWait(more));
     return b;
 }
 
@@ -124,13 +124,13 @@ static void check_pointer(int32_t b)
     ConPointer(b, 1);
     on = ConPush(b, POINTER_MOVE);
     TaskWait(reader);
-    cons32_print("VCON pointer %d %d %08x\n", off, on, (uint32_t)got_event);
+    aevum_print("VCON pointer %d %d %08x\n", off, on, (uint32_t)got_event);
 }
 
 static void print_lines(void)
 {
-    cons32_set_attr(0x1E);
-    cons32_puts("1\n2\n3\n4\n");
+    aevum_set_attr(0x1E);
+    aevum_puts("1\n2\n3\n4\n");
 }
 
 /* Console C, 6 x 3 and not shown, scrolls: rows 3 and 4 and a blank row in the attribute set. */
@@ -142,7 +142,7 @@ static void check_scroll(void)
     TaskWait(TaskSpawnFn(&print_lines, "lines", TASK_INTERACTIVE, 0));
     ConChildren(0);
     ConCells(c, cells, 6 * 3 * 2);
-    cons32_print("VCON scroll %c%c%c %02x %02x\n", cells[0], cells[12], cells[24] == ' ' ? '_' : '?',
+    aevum_print("VCON scroll %c%c%c %02x %02x\n", cells[0], cells[12], cells[24] == ' ' ? '_' : '?',
                  cells[1], cells[35]);
 }
 
@@ -160,7 +160,7 @@ static void read_on_freed(void)
 {
     int32_t c = GetChar();
 
-    cons32_print("VCON moved %c\n", c);
+    aevum_print("VCON moved %c\n", c);
 }
 
 /* D is freed while a task waits for a key on it: the task goes on, on the system console, and the
@@ -173,7 +173,7 @@ static void check_free_in_use(void)
     KTaskInfo info;
 
     TaskWait(TaskSpawnFn(&stranger, "stranger", TASK_INTERACTIVE, 0));
-    cons32_print("VCON stranger %d %d %d %d %d\n", stranger_results[0], stranger_results[1],
+    aevum_print("VCON stranger %d %d %d %d %d\n", stranger_results[0], stranger_results[1],
                  stranger_results[2], stranger_results[3], stranger_results[4]);
     ConChildren(d);
     reader = TaskSpawnFn(&read_on_freed, "freed", TASK_INTERACTIVE, 0);
@@ -181,7 +181,7 @@ static void check_free_in_use(void)
     TaskSleep(20);
     TaskInfo(reader, &info);
     freed = ConFree(d);
-    cons32_print("VCON free %d blocked %d again %d\n", freed, info.state == TASK_BLOCKED,
+    aevum_print("VCON free %d blocked %d again %d\n", freed, info.state == TASK_BLOCKED,
                  ConChanged(d));
     TaskForeground(reader);
     TaskWait(reader);
@@ -196,8 +196,8 @@ static void check_show(void)
 
     GetChar();
     ConCells(1, cells, GRID_BYTES);
-    cons32_print("VCON shown %d same %d\n", shown,
-                 memcmp(cells, (const void *)CONS32_TEXT_RAM, GRID_BYTES) == 0);
+    aevum_print("VCON shown %d same %d\n", shown,
+                 memcmp(cells, (const void *)AEVUM_TEXT_RAM, GRID_BYTES) == 0);
 }
 
 int main(int argc, char **argv)

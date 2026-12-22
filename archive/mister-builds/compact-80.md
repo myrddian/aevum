@@ -35,11 +35,11 @@ handoff checks from 78c remain clear.
 
 ## CPU changes
 
-The [CPU](../../fpga/processor/compact/cons32_cpu.sv) uses the address latch
+The [CPU](../../fpga/processor/compact/aevum_cpu.sv) uses the address latch
 before translation and the falling-edge D-cache lookup for computed
 addresses. Microcode holds through address capture. Direct top-of-stack
 addresses and implicit return-stack accesses retain their register paths.
-The [I-cache](../../fpga/processor/compact/cons32_icache.sv) decodes a short or
+The [I-cache](../../fpga/processor/compact/aevum_icache.sv) decodes a short or
 wide opcode per way in parallel with tag selection. Only the selected
 opcode feeds the falling-edge dispatch store. The MMU and protection
 checks still qualify instruction admission.
@@ -49,11 +49,11 @@ checks still qualify instruction admission.
 Only the forwarded [clock](../../fpga/mister/compact/emu.sv) uses the extra PLL output
 shifted by +1.139 ns. The inverted pin clock rises about 6.348 ns after
 the controller tick. For a READ at tick 0 the CL2 device launches the
-first beat at tick 2 plus that phase. The [PHY](../../fpga/memory/compact/cons32_psx96.sv)
+first beat at tick 2 plus that phase. The [PHY](../../fpga/memory/compact/aevum_psx96.sv)
 captures it at tick 4 and assembles it at tick 5. Subsequent beats still
 arrive every tick. This gives capture-to-assembly a full cycle.
 
-The [SDC](../../fpga/mister/cons32.sdc) retains 2.50–7.50 ns external input delays.
+The [SDC](../../fpga/mister/aevum.sdc) retains 2.50–7.50 ns external input delays.
 Only the 16 DQ input paths to their capture registers use a two-edge
 setup relationship. The first rising edge after launch holds the previous
 beat (+4.069 ns), the next captures this beat (+14.486 ns). The
@@ -172,8 +172,8 @@ CP issue_fwd.payload[1]       last_pc[1] for a group
 See the [prefix classification](../../fpga/graphic/compact/pp_writeback.svh#L37),
 [ready logic](../../fpga/graphic/compact/vr_pp.sv#L51),
 [group launch](../../fpga/graphic/compact/vr_pp.sv#L88),
-[engine idle mux](../../fpga/graphic/compact/cons32_pp.sv#L122) and
-[fresh output](../../fpga/graphic/compact/cons32_pp.sv#L268). The routed net
+[engine idle mux](../../fpga/graphic/compact/aevum_pp.sv#L122) and
+[fresh output](../../fpga/graphic/compact/aevum_pp.sv#L268). The routed net
 after stream_start is synthesized as comb~37. At RTL, stream_start
 controls both the start qualifier and destination mux. The register
 also serves arithmetic and sampled results. The violating path carries
@@ -219,7 +219,7 @@ before relying on either change. Neither proposal has been fitted.
 
 ### Audio and SDRAM hold
 
-[Audio payload](../../fpga/sound/compact/cons32_audio_endpoint.sv#L44) feeds the
+[Audio payload](../../fpga/sound/compact/aevum_audio_endpoint.sv#L44) feeds the
 [synth input register](../../fpga/sound/synth/synth.sv#L19) unconditionally.
 The slot qualifier controls acceptance downstream. Both related clocks
 rise together on every second DSP cycle. In 80, payload[11] and

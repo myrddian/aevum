@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_NATIVE_PROGRAM_H
-#define CONS32_TEST_NATIVE_PROGRAM_H
+#ifndef AEVUM_TEST_NATIVE_PROGRAM_H
+#define AEVUM_TEST_NATIVE_PROGRAM_H
 
 #include "stack_program.h"
 

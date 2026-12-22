@@ -51,7 +51,7 @@ module compact_test #(parameter integer RAM_BITS=25);
 	wire [1:0] ba;
 	tri [15:0] dq;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(RAM_BITS), .ROM_BITS(17)) machine (
+	aevum_machine #(.RAM_BITS(RAM_BITS), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(RAM_BITS+1)) chip0 (.*);
@@ -96,7 +96,7 @@ module compact_test #(parameter integer RAM_BITS=25);
 `else
 	`include "shell.svh"
 `endif
-`ifdef CONS32_SPLIT_NATIVE
+`ifdef AEVUM_SPLIT_NATIVE
 	// A retiring store and its victim use the same physical row even
 	// during a dirty replacement. A DMA probe owns the port exclusively.
 	`define LOCAL_CACHE machine.soc.cpu.datapath.local_data.cache

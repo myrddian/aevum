@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v8
+# ÆVUM kernel ABI v8
 
 Kernel ABI v8 lets a task ask where its output goes. It extends [kernel v7](kernel-v7.md)
 without changing any shim address, the info block or the task record. The new export follows

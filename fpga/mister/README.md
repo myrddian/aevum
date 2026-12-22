@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MiSTer CPU and SDRAM bring-up
 
-The MiSTer `sys_top` instantiates the CONS-32 `emu` with the DE10-Nano pinout.
+The MiSTer `sys_top` instantiates the ÆVUM `emu` with the DE10-Nano pinout.
 In the original profile one PLL generates the 128 MHz memory controller and
 25.6 MHz video clocks. Its SDRAM controller supplies the 16 MHz CPU clock. The CPU sees the default 16 MiB
 of guest RAM on the 128 MiB XS-DS module. Unmapped accesses receive a bus
@@ -55,7 +55,7 @@ to its own system and user images. The complete launcher was
 ```xml
 <mistergamedescription>
   <setname>CS32U9367</setname>
-  <rbf>_Computer/CONS32_User9367</rbf>
+  <rbf>_Computer/AEVUM_User9367</rbf>
 </mistergamedescription>
 ```
 
@@ -79,8 +79,8 @@ capture the relative timing of the host transfers.
 ### 32 MiB RAM and 4 MiB PCM board check
 
 The split-native build with eight PP groups and placement seed 8 booted the
-protected desktop on the DE10-Nano. The launcher `CONS32-Auto3204.mgl`
-selects `CONS32_Mem3204.rbf` and the separate `CS32M3204` disk set.
+protected desktop on the DE10-Nano. The launcher `AEVUM-Auto3204.mgl`
+selects `AEVUM_Mem3204.rbf` and the separate `CS32M3204` disk set.
 The RBF SHA-256 is
 `21c491ddf2e5aa2d5b5baf33bafa884a25eb615b2d8adf2815b23c8414b6b439`.
 
@@ -162,7 +162,7 @@ and [bus.sh](../test/compact/bus.sh).
 
 [Open the full-size diagram](../../archive/research/machine-review/compact-v2.svg) for
 build 51 (`33b5caff`). It follows the [compact source selection](compact.py),
-[MiSTer wrapper](compact/emu.sv) and [machine interconnect](compact/cons32_machine.sv).
+[MiSTer wrapper](compact/emu.sv) and [machine interconnect](compact/aevum_machine.sv).
 The outer box encloses the core. The MiSTer scaler and audio interface belong to the
 surrounding FPGA framework. SDRAM and DDR3 are separate external memories.
 
@@ -173,13 +173,13 @@ images through the SDRAM controller. After machine reset, the CPU and both DMA l
 wait for the first synchronized graphics-ready signal. During normal execution a busy
 graphics port can hold a bus transfer while the audio sample clock continues.
 
-**Guest accesses.** The [arbiter](../processor/compact/cons32_dual_cpu_port.sv)
+**Guest accesses.** The [arbiter](../processor/compact/aevum_dual_cpu_port.sv)
 gives the CPU priority. Two DMA lists share the remaining grants, one word at a time.
 Both use the same 32-bit byte addresses as the CPU. The decoder distinguishes RAM,
 ROM and memory-mapped I/O before forming any local index. A successful DMA store to
-main RAM [also reaches the CPU](../processor/compact/cons32_dual_soc.sv) for coherence.
-The [audio mixer](../sound/compact/cons32_audio_endpoint.sv) accesses sample storage
-through a separate port on the [SDRAM controller](../memory/compact/cons32_sdram.sv).
+main RAM [also reaches the CPU](../processor/compact/aevum_dual_soc.sv) for coherence.
+The [audio mixer](../sound/compact/aevum_audio_endpoint.sv) accesses sample storage
+through a separate port on the [SDRAM controller](../memory/compact/aevum_sdram.sv).
 
 **One graphics frame.** [Follow the graphics block diagram](../../archive/research/machine-review/compact-graphics.md)
 from list submission to the scaler. The [compact profile](../../spec/devices/mister-compact-v2.md)
@@ -198,7 +198,7 @@ has one indexed raster. The CPU has no direct mapping of VRAM.
    [Scanout](../graphic/compact/vr_scanout.sv) reads the selected raster, applies the
    palette and Copper changes, then writes an XRGB8888 framebuffer through the
    [DDR bridge](../graphic/compact/vr_ddr_bridge.sv). The scaler switches at its own
-   blank. The [boot console](../io/compact/cons32_boot_video.sv) supplies an alternate
+   blank. The [boot console](../io/compact/aevum_boot_video.sv) supplies an alternate
    RGB input from mirrored text writes.
 
 ### PP64 reference
@@ -217,8 +217,8 @@ and microcode. The disk includes the production PP driver and PPCHECK.
 make CC=clang build/ppcheck.img build/kernel.c32n build/native-stack-v6.c32u
 ~~~
 
-For a separate installation, copy the fitted CONS32.rbf to
-_Computer/CONS32_PP64.rbf. Under games/CONS32/PP64, copy ppcheck.img
+For a separate installation, copy the fitted AEVUM.rbf to
+_Computer/AEVUM_PP64.rbf. Under games/AEVUM/PP64, copy ppcheck.img
 as Shell.img, kernel.c32n as Kernel.c3n and native-stack-v6.c32u as
 Native.uco. Mount the disk, load the kernel and load the microcode last.
 Run the commands below from the guest shell. Wait for each program to
@@ -285,7 +285,7 @@ for the routed board budget, timing checks and hardware test limitations.
 The compact build [adapts the staged scaler](board_scaler.py) after
 checking its normalized SHA-256 against the pinned template. It keeps
 all filter modes, the same pixel timing and the upstream notices.
-The source checkout stays unchanged. The [board synchronizers](compact/cons32_board_sync.sv)
+The source checkout stays unchanged. The [board synchronizers](compact/aevum_board_sync.sv)
 capture short host reset requests and return LED levels at 50 MHz.
 See the [board timing decision](../../archive/adr/0056-mister-wrapper.md).
 
@@ -349,17 +349,17 @@ Build the guest images and run the compact RTL smoke tests with Verilator 5
 on Linux from the repository root.
 
 ```sh
-make build/cons32-microasm build/font8x16.bin build/kernel.c32n build/native-stack-v6.c32u \
+make build/aevum-microasm build/font8x16.bin build/kernel.c32n build/native-stack-v6.c32u \
     build/shell.img build/system.img build/compact-probe
 sh fpga/test/compact/memory.sh
 sh fpga/test/compact/bus.sh
 sh fpga/test/compact/test.sh
 sh fpga/test/compact/test.sh --boot
-build/cons32-microasm fpga/test/compact/bands.uasm >build/Bands.uco
+build/aevum-microasm fpga/test/compact/bands.uasm >build/Bands.uco
 ```
 
 Copy the RBF under `_Computer` and keep the guest files together under
-`games/CONS32`. Use a fresh folder for each build. Rename copies of
+`games/AEVUM`. Use a fresh folder for each build. Rename copies of
 `kernel.c32n` and `native-stack-v6.c32u` to `Kernel.c3n` and `Native.uco`.
 Mount `shell.img`, load the native image, then load microcode last.
 Check the shell with `ver`. To test the raster alone, reload the core and
@@ -393,7 +393,7 @@ Run with PowerShell, Git, tar and Quartus Prime Lite 23.1 for Cyclone V.
 Supply a local Template_MiSTer Git checkout and a fresh output directory.
 
 ```powershell
-./fpga/mister/build.ps1 -Template D:/Github/CONS32/Template_MiSTer -Build D:/work/cons32-board -Quartus C:/intelFPGA_lite/23.1std/quartus/bin64/quartus_sh.exe
+./fpga/mister/build.ps1 -Template D:/Github/AEVUM/Template_MiSTer -Build D:/work/aevum-board -Quartus C:/intelFPGA_lite/23.1std/quartus/bin64/quartus_sh.exe
 ```
 
 The default list executes END, MOVE, COPY, SIGNAL, LOOP and JUMP. Pass `-ClockWait`
@@ -413,7 +413,7 @@ See the [PP64 fit results](../../archive/research/machine-review/pp-evolution.md
 
 The script exports the pinned framework, supplies the Quartus 17 IP manifest
 under the Quartus 23 selector name in the build directory, and compiles
-`output_files/CONS32.rbf`. The final TimeQuest pass writes
+`output_files/AEVUM.rbf`. The final TimeQuest pass writes
 `output_files/sdram-pins.tsv`. The source template checkout is read-only
 during the build. [Pinned MiSTer template](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e)
 
@@ -436,7 +436,7 @@ synthesizable machine, including a truncated transfer, then runs the CPU
 against both SDRAM chip models. It checks the C reference result of
 `0xffff01ff` in A2 on halt edge 13, then repeats after a warm reset. The test also downloads a sound program
 and checks both stereo outputs. Assemble that payload for the file menu with
-`build/cons32-microasm fpga/test/sound-demo.uasm > sound-demo.uco`.
+`build/aevum-microasm fpga/test/sound-demo.uasm > sound-demo.uco`.
 
 ## Boot and guest I/O
 
@@ -559,16 +559,16 @@ commands, including seven refreshes on a sample edge. Verification was boardless
 
 ## Single-list CPU bus checkpoint
 
-The [COPY executor](../io/cons32_single_sequencer.sv) reads v12 COPY command pairs
-and their four-word descriptors. END terminates the list. The [CPU wrapper](../processor/cons32_single_cpu_port.sv)
+The [COPY executor](../io/aevum_single_sequencer.sv) reads v12 COPY command pairs
+and their four-word descriptors. END terminates the list. The [CPU wrapper](../processor/aevum_single_cpu_port.sv)
 grants one read or write on a free CPU slot. The executor holds one data word between its source
 read and destination write. Software programs channel zero through the shared bus and polls
-STATUS. The default MiSTer build instantiates the [CPU and COPY SoC](../processor/cons32_single_soc.sv).
+STATUS. The default MiSTer build instantiates the [CPU and COPY SoC](../processor/aevum_single_soc.sv).
 Its downstream port carries one selected transaction. The channel MMIO decode and DMA write snoop are internal.
 [Register map and software contract](../../archive/adr/0043-copy-only-fpga.md).
 
-The [command dispatcher](../io/cons32_single_sequencer.sv) routes an accepted COPY operand to the
-[word DMA](../io/cons32_single_dma.sv). END retires in the dispatcher. The two units share one address adder.
+The [command dispatcher](../io/aevum_single_sequencer.sv) routes an accepted COPY operand to the
+[word DMA](../io/aevum_single_dma.sv). END retires in the dispatcher. The two units share one address adder.
 The earlier COPY/END profile added 567 placed ALMs and 251 registers to the CPU-only fit.
 The earlier 35 ns standalone fit measured the executor and wrapper in **358 placed ALMs** (462 needed),
 248 registers, zero M10Ks and zero DSPs. The comparison with the previous 1,543-ALM design
@@ -586,7 +586,7 @@ output directory to fit the private wrapper including clock waits.
 
 The [Minimig Copper](https://github.com/MiSTer-devel/Minimig-AGA_MiSTer/blob/6488549b9d416e9ad18f5b485455cb59d1c94319/rtl/agnus_copper.v)
 has five states, two fetch registers, a pointer that increments or reloads on DMA acknowledge,
-and a masked beam-position comparator. CONS-32 now decodes the header on the first accepted
+and a masked beam-position comparator. ÆVUM now decodes the header on the first accepted
 read and checks the operand on the second. The PC, LOOP count and COPY progress each have a
 clock enable. WAIT observes the peripheral while the bus is busy. A single write operand
 holds its value through bus stalls.
@@ -651,7 +651,7 @@ denser packing could recover 29 ALMs. The worst setup and hold slack were +28.15
 The 123-ALM Amiga Copper fetches register writes and wait/skip instructions. Memory-to-memory
 block copies run on the separate [Agnus blitter](https://github.com/MiSTer-devel/Minimig-AGA_MiSTer/blob/MiSTer/rtl/agnus_blitter.v).
 
-In the 1,619-ALM CONS-32 design, the accepted write increments one index shared by the source
+In the 1,619-ALM ÆVUM design, the accepted write increments one index shared by the source
 and destination. An experiment advancing the addressed pointer on each read or write matched
 all 4,724 COPY trace edges and increased the standalone fit to 1,647 ALMs. Nine registered
 command enables used 1,621 ALMs. The static bases and shared index remain in the executor.
@@ -665,7 +665,7 @@ Two fresh fits of this revision used the same top, seed 1, 35 ns clock and 823 v
 With COPY, Quartus placed 1,213 ALMs and 443 registers. Removing opcode 3, its transfer
 phases and progress counter placed 1,168 ALMs and 402 registers. Both fits used four DSPs
 and zero M10Ks. COPY therefore adds **45 placed ALMs and 41 registers** in the shared sequencer.
-The standalone Wishbone DMA used 176 placed ALMs including its bus master. The CONS-32
+The standalone Wishbone DMA used 176 placed ALMs including its bus master. The ÆVUM
 measurement retains the descriptor reader for STREAM, the address adder and the CPU bus latch.
 
 ### Single-list area breakdown before moving COPY validation to software

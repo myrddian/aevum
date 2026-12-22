@@ -27,13 +27,13 @@
 /* The library's lost mark, exported for the probes by build/libg2-core.o only. */
 void g2_assets_lose(void);
 /* The page tracker's counters (kernel v15, through system/libgfx/v2_pages.c), exported likewise:
- * CONS32_LOCKS_SKIPPED counts the OPENs held back as locked, CONS32_LOCKS_MISSED the refusals
+ * AEVUM_LOCKS_SKIPPED counts the OPENs held back as locked, AEVUM_LOCKS_MISSED the refusals
  * with 4 the tracker did not predict. */
 void gfx2_pages_probe(uint32_t shadow, uint32_t *stats);
 
 static uint32_t page_stat(uint32_t which)
 {
-    uint32_t stats[CONS32_LOCKS_STATS];
+    uint32_t stats[AEVUM_LOCKS_STATS];
 
     gfx2_pages_probe(0, stats);
     return stats[which];
@@ -51,16 +51,16 @@ static void paint(uint32_t seed)
 
 static uint32_t heap_free(void)
 {
-    Cons32G2Caps caps;
+    AevumG2Caps caps;
 
-    return g2_caps(&caps) == CONS32_DEVICE_OK ? caps.asset_free : 0u;
+    return g2_caps(&caps) == AEVUM_DEVICE_OK ? caps.asset_free : 0u;
 }
 
 static uint32_t vram_of(uint32_t asset)
 {
-    Cons32G2Asset info;
+    AevumG2Asset info;
 
-    return g2_asset_info(asset, &info) == CONS32_DEVICE_OK ? info.vram : 0u;
+    return g2_asset_info(asset, &info) == AEVUM_DEVICE_OK ? info.vram : 0u;
 }
 
 /* asset_heap: sizes, first fit, the 32 handles and their generations (ruling L17). */
@@ -69,10 +69,10 @@ static int32_t asset_heap(void)
     uint32_t first = 0, second = 0, small = 0, handles[HANDLES];
 
     CHECK(heap_free() == HEAP_BYTES);
-    CHECK(g2_asset_alloc(0, 0, &first) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_alloc(4, 2u, &first) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_alloc(HEAP_BYTES + 4u, 0, &first) == CONS32_DEVICE_NO_SPACE);
-    CHECK(g2_asset_alloc(FOREVER, 0, &first) == CONS32_DEVICE_NO_SPACE);
+    CHECK(g2_asset_alloc(0, 0, &first) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_alloc(4, 2u, &first) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_alloc(HEAP_BYTES + 4u, 0, &first) == AEVUM_DEVICE_NO_SPACE);
+    CHECK(g2_asset_alloc(FOREVER, 0, &first) == AEVUM_DEVICE_NO_SPACE);
     OK(g2_asset_alloc(6, 0, &small));
     CHECK(heap_free() == HEAP_BYTES - 8u);
     OK(g2_asset_free(small));
@@ -85,12 +85,12 @@ static int32_t asset_heap(void)
     for (uint32_t i = 0; i < HANDLES; i++) {
         OK(g2_asset_alloc(4, 0, &handles[i]));
     }
-    CHECK(g2_asset_alloc(4, 0, &first) == CONS32_DEVICE_NO_SPACE);
+    CHECK(g2_asset_alloc(4, 0, &first) == AEVUM_DEVICE_NO_SPACE);
     for (uint32_t i = 0; i < HANDLES; i++) {
         OK(g2_asset_free(handles[i]));
     }
-    CHECK(g2_asset_free(handles[0]) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_upload(small, 0, image, 4, NULL) == CONS32_DEVICE_INVALID);
+    CHECK(g2_asset_free(handles[0]) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_upload(small, 0, image, 4, NULL) == AEVUM_DEVICE_INVALID);
     OK(g2_asset_alloc(4, 0, &first));
     CHECK(first != handles[0] && vram_of(first) == HEAP && heap_free() == HEAP_BYTES - 4u);
     OK(g2_asset_free(first));
@@ -103,7 +103,7 @@ static int32_t asset_page(void)
     uint32_t small = 0, paged = 0, next = 0;
 
     OK(g2_asset_alloc(100, 0, &small));
-    OK(g2_asset_alloc(100, CONS32_G2_ASSET_PAGE, &paged));
+    OK(g2_asset_alloc(100, AEVUM_G2_ASSET_PAGE, &paged));
     CHECK(vram_of(paged) == HEAP + PAGE && heap_free() == HEAP_BYTES - 100u - PAGE);
     OK(g2_asset_alloc(4, 0, &next));
     CHECK(vram_of(next) == HEAP + 100u);
@@ -118,31 +118,31 @@ static int32_t asset_page(void)
 static int32_t surface_rules(void)
 {
     uint32_t asset = 0;
-    Cons32G2Asset info;
+    AevumG2Asset info;
 
     OK(g2_asset_alloc(4096, 0, &asset));
     OK(g2_asset_info(asset, &info));
     CHECK(info.vram == HEAP && info.bytes == 4096u && info.width == 0 && info.lost == 0);
-    CHECK(g2_asset_surface(asset, 64, 65, 64, CONS32_G2_8BPP) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_surface(asset, 64, 64, 63, CONS32_G2_8BPP) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_surface(asset, 64, 64, 64, 4u) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_surface(asset, 0, 64, 64, CONS32_G2_8BPP) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_surface(asset, 64, 2, FOREVER, CONS32_G2_8BPP) == CONS32_DEVICE_INVALID);
-    OK(g2_asset_surface(asset, 60, 64, 64, CONS32_G2_8BPP));
+    CHECK(g2_asset_surface(asset, 64, 65, 64, AEVUM_G2_8BPP) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_surface(asset, 64, 64, 63, AEVUM_G2_8BPP) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_surface(asset, 64, 64, 64, 4u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_surface(asset, 0, 64, 64, AEVUM_G2_8BPP) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_surface(asset, 64, 2, FOREVER, AEVUM_G2_8BPP) == AEVUM_DEVICE_INVALID);
+    OK(g2_asset_surface(asset, 60, 64, 64, AEVUM_G2_8BPP));
     OK(g2_asset_info(asset, &info));
     CHECK(info.width == 60u && info.height == 64u && info.stride == 64u && info.format == 8u);
-    OK(g2_asset_surface(asset, 512, 64, 64, CONS32_G2_1BPP));
-    CHECK(g2_asset_surface(asset, 513, 64, 64, CONS32_G2_1BPP) == CONS32_DEVICE_INVALID);
+    OK(g2_asset_surface(asset, 512, 64, 64, AEVUM_G2_1BPP));
+    CHECK(g2_asset_surface(asset, 513, 64, 64, AEVUM_G2_1BPP) == AEVUM_DEVICE_INVALID);
     OK(g2_asset_info(asset, &info));
     CHECK(info.width == 512u && info.format == 1u);
     OK(g2_asset_free(asset));
-    CHECK(g2_asset_info(asset, &info) == CONS32_DEVICE_INVALID);
+    CHECK(g2_asset_info(asset, &info) == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
 /* A frame of about 930,000 edges that names `asset`, a 64 x 64 8 bpp surface, with a small fill
  * of it beside two raster fills. */
-static Cons32DeviceStatus naming_part(uint32_t asset, uint32_t *fence)
+static AevumDeviceStatus naming_part(uint32_t asset, uint32_t *fence)
 {
     ProbeTransfer t = {OP_FILL, 0, RASTER, 0, 0, 1024u | 768u << 16, 7u, 0, 0};
 
@@ -167,24 +167,24 @@ static int32_t upload_lock(void)
 
     paint(5);
     OK(g2_asset_alloc(4096, 0, &named));
-    OK(g2_asset_alloc(1024, CONS32_G2_ASSET_PAGE, &paged));
+    OK(g2_asset_alloc(1024, AEVUM_G2_ASSET_PAGE, &paged));
     CHECK(vram_of(paged) == HEAP + PAGE);
     OK(naming_part(named, &fence));
     OK(g2_asset_upload(paged, 0, image, 1024, &done));
-    CHECK(done == 1024u && g2_frame_wait(fence, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
-    CHECK(g2_asset_free(named) == CONS32_DEVICE_BUSY);
+    CHECK(done == 1024u && g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
+    CHECK(g2_asset_free(named) == AEVUM_DEVICE_BUSY);
     __builtin_di();
-    Cons32DeviceStatus busy = g2_asset_upload(named, 0, image, 1024, &done);
+    AevumDeviceStatus busy = g2_asset_upload(named, 0, image, 1024, &done);
     __builtin_ei();
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
-        CHECK(busy == CONS32_DEVICE_OK && done == 1024u && __builtin_rdctx(7));
+        CHECK(busy == AEVUM_DEVICE_OK && done == 1024u && __builtin_rdctx(7));
     } else {
-        CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
+        CHECK(busy == AEVUM_DEVICE_BUSY && done == 0);
     }
     OK(g2_asset_upload(named, 0, image, 2048, &done));
-    CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(CONS32_LOCKS_SKIPPED) > 0 &&
-          page_stat(CONS32_LOCKS_MISSED) == 0);
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 0));
+    CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(AEVUM_LOCKS_SKIPPED) > 0 &&
+          page_stat(AEVUM_LOCKS_MISSED) == 0);
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, 0));
     OK(g2_asset_free(named));
     OK(g2_asset_free(paged));
     return 0;
@@ -198,10 +198,10 @@ static int32_t refused_from(uint32_t asset, const uint8_t *bytes, uint32_t from,
     uint32_t refusals = *UPLOAD_REFUSALS;
 
     g2_probe_fail_from(from);
-    Cons32DeviceStatus status = g2_asset_upload(asset, 0, bytes, CHUNKED_BYTES, &done);
+    AevumDeviceStatus status = g2_asset_upload(asset, 0, bytes, CHUNKED_BYTES, &done);
     uint32_t spans = g2_probe_spans();
     g2_probe_fail_from(0);
-    CHECK(status == CONS32_DEVICE_CONFLICT && done == sent && spans == from);
+    CHECK(status == AEVUM_DEVICE_CONFLICT && done == sent && spans == from);
     CHECK(*UPLOAD_DEST == HEAP + sent - 1024u && *UPLOAD_LENGTH == 1024u);
     CHECK(*UPLOAD_REFUSALS == refusals);
     return 0;
@@ -225,7 +225,7 @@ static int32_t upload_guard(void)
 static int32_t upload_and_read(void)
 {
     uint32_t asset = 0, done = 0;
-    Cons32G2Asset info;
+    AevumG2Asset info;
 
     paint(3);
     OK(g2_asset_alloc(CHUNKED_BYTES, 0, &asset));
@@ -238,10 +238,10 @@ static int32_t upload_and_read(void)
     OK(g2_asset_info(asset, &info));
     CHECK(info.lost == 0);
     paint(9);
-    CHECK(g2_asset_upload(asset, 2, image, 4, &done) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_upload(asset, 0, image, 6, &done) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_upload(asset, 4096, image, 8, &done) == CONS32_DEVICE_INVALID);
-    CHECK(g2_asset_upload(asset, FOREVER - 3u, image, 8, &done) == CONS32_DEVICE_INVALID);
+    CHECK(g2_asset_upload(asset, 2, image, 4, &done) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_upload(asset, 0, image, 6, &done) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_upload(asset, 4096, image, 8, &done) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_upload(asset, FOREVER - 3u, image, 8, &done) == AEVUM_DEVICE_INVALID);
     CHECK(*UPLOAD_DEST == HEAP + 4096u && *UPLOAD_LENGTH == 4u);
 
     /* The packed source uses the same five spans, including a four-byte tail. */
@@ -261,7 +261,7 @@ int32_t main(void)
     int32_t result = 0;
     uint32_t test = 0;
 
-    if (g2_open(CONS32_G2_1024, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK) {
         result = -1;
     }
     for (; result == 0 && test < sizeof(tests) / sizeof(tests[0]); test++) {

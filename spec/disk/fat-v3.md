@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 Version 3 of the file system, on the 32 MiB block medium of [peripherals v8](../devices/mmio-v8.md) and [v9](../devices/mmio-v9.md): 65,536 sectors of 512 bytes, LBA 0 to 65,535. It follows [ADR 0023](../../archive/adr/0023-32mib-disk.md). It is [FAT v2](fat-v2.md) with a larger table, so that one-sector clusters and 16-bit table entries fill the medium.
 
-FAT v2, and [FAT v1](fat-v1.md) for the parts that v2 keeps, define everything that this document does not change: the 64-byte entries, the 40-byte names and their case rule, the change stamps and the counter, the allocation order, the cluster chain rules, the subdirectory growth rule, the path syntax and the order of effects of every operation. The host tool `cons32-disk` and the kernel implement v3 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
+FAT v2, and [FAT v1](fat-v1.md) for the parts that v2 keeps, define everything that this document does not change: the 64-byte entries, the 40-byte names and their case rule, the change stamps and the counter, the allocation order, the cluster chain rules, the subdirectory growth rule, the path syntax and the order of effects of every operation. The host tool `aevum-disk` and the kernel implement v3 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
 
 ## What changes
 
@@ -68,11 +68,11 @@ A chain fails as corrupt when it reaches a free or reserved entry, leaves the da
 
 As in v2, with version word 3 and the geometry: the magic `C32F`, then the u32 words at offsets 4–28 are the version, total sectors, table start, table sectors, root start, root sectors and data start. For the 32 MiB medium `format` writes 3, 65,536, 1, 256, 257, 32 and 289. The change counter is at offset 32, and bytes 36–511 are reserved as in v2.
 
-A reader checks the magic and the version, then the geometry words as in [geometry](#geometry), and rejects an image that fails. The tool's message names the field after `invalid boot block:`. The kernel's mount fails with -8 and prints `disk: not mounted, error -8: FIELD`, and `fsck` reports `/: bad boot block: FIELD`. The kernel accepts only version 3: a v1 or v2 boot block is an invalid boot block, and the mount fails with -8. The tool accepts versions 1 and 2 only as the input of `upgrade`, and every other command refuses them with an error that names `cons32-disk IMAGE upgrade`.
+A reader checks the magic and the version, then the geometry words as in [geometry](#geometry), and rejects an image that fails. The tool's message names the field after `invalid boot block:`. The kernel's mount fails with -8 and prints `disk: not mounted, error -8: FIELD`, and `fsck` reports `/: bad boot block: FIELD`. The kernel accepts only version 3: a v1 or v2 boot block is an invalid boot block, and the mount fails with -8. The tool accepts versions 1 and 2 only as the input of `upgrade`, and every other command refuses them with an error that names `aevum-disk IMAGE upgrade`.
 
 ## Upgrading v1 and v2 images
 
-`cons32-disk IMAGE upgrade` replaces a v1 or v2 image with a v3 image. A v1 or v2 image file is 8 MiB, or 32 MiB as a host exports the medium, in which case only its first 8 MiB are read. The result is 32 MiB.
+`aevum-disk IMAGE upgrade` replaces a v1 or v2 image with a v3 image. A v1 or v2 image file is 8 MiB, or 32 MiB as a host exports the medium, in which case only its first 8 MiB are read. The result is 32 MiB.
 
 The result is defined as in [FAT v2's upgrade](fat-v2.md#upgrading-a-v1-image): the image that `format` of v3 followed by a `mkdir` or `put` of every live entry produces, in the walk order defined there. Names, file contents and the directory structure are kept, and clusters are allocated afresh. The stamps depend on the old version:
 
@@ -86,7 +86,7 @@ It fails, changing nothing, when the old image is corrupt, when a directory is n
 As in [v2](fat-v2.md#tool), with these changes:
 
 - `format` writes a 32 MiB v3 image.
-- The commands other than `format` and `upgrade` need a v3 image of exactly 33,554,432 bytes. A file of another size is refused with a message that names both sizes, and a v1 or v2 image with one that names `cons32-disk IMAGE upgrade`.
+- The commands other than `format` and `upgrade` need a v3 image of exactly 33,554,432 bytes. A file of another size is refused with a message that names both sizes, and a v1 or v2 image with one that names `aevum-disk IMAGE upgrade`.
 - `upgrade` needs a v1 or v2 image and writes the v3 image over it, only on success.
 
 The kernel implements v3 only. Its raw `DiskRead` accepts sectors 0 to SECTORS − 1, 0–65,535 on this medium ([kernel v3](../abi/kernel-v3.md#disk)).

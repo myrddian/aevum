@@ -9,8 +9,8 @@ package seqload
 import "core:fmt"
 import "core:mem"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 published :: proc(system: ^machine.Machine) -> u32 {
 	value, _ := machine.video_peek(system, machine.VIDEO_GFX_PUBLISHED_OFFSET)
@@ -23,12 +23,12 @@ measure :: proc(base: ^machine.Machine, label: string, mode, gap, lead: u32, gua
 		return false
 	}
 	defer machine.destroy(&s)
-	mem.copy(s.cpu_state, base.cpu_state, int(cpu.cons32_cpu_size()))
+	mem.copy(s.cpu_state, base.cpu_state, int(cpu.aevum_cpu_size()))
 	copy(s.ram, base.ram)
 	copy(s.rom, base.rom)
 	copy(s.devices, base.devices)
 	r: Result
-	ok := cons32_seqload_run(
+	ok := aevum_seqload_run(
 		s.cpu_state, &s.ram[0], &s.rom[0], s.ram_bytes, &s.devices[0], mode, gap, lead, guard, &r,
 	)
 	if ok == 0 {
@@ -80,7 +80,7 @@ workload :: proc(image: []byte, disk, label: string, blanks: u32, config: machin
 
 main :: proc() {
 	if len(os.args) != 5 {
-		fmt.eprintln("Usage: cons32-seqload KERNEL SOCCER AFFINE TUNNEL")
+		fmt.eprintln("Usage: aevum-seqload KERNEL SOCCER AFFINE TUNNEL")
 		os.exit(2)
 	}
 	image, err := os.read_entire_file(os.args[1], context.allocator)

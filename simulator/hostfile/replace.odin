@@ -13,7 +13,7 @@ import "core:os"
 // Replaces path after every part has reached a successfully closed file in the same directory.
 write_replace :: proc(path: string, parts: ..[]byte) -> os.Error {
 	parent := os.dir(path)
-	file, err := os.create_temp_file("." if parent == "" else parent, ".cons32-output-*")
+	file, err := os.create_temp_file("." if parent == "" else parent, ".aevum-output-*")
 	if err != nil {
 		return err
 	}

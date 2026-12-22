@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#ifndef CONS32_KERNEL_SEQ_COPY_H
-#define CONS32_KERNEL_SEQ_COPY_H
+#ifndef AEVUM_KERNEL_SEQ_COPY_H
+#define AEVUM_KERNEL_SEQ_COPY_H
 
 #include "seq_abi.h"
 #include <stdbool.h>

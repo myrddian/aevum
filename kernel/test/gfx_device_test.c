@@ -16,9 +16,9 @@
  * existing graphics tests cover. make test-kernel-v2 runs them on a V2 machine. */
 
 #define SYSTEM_FEATURES 0xF005E018u
-#define ORIGIN CONS32_PACK_XY(-4, 2)
-#define CLIP_ORIGIN CONS32_PACK_XY(8, 6)
-#define CLIP_SIZE CONS32_PACK_XY(613, 409)
+#define ORIGIN AEVUM_PACK_XY(-4, 2)
+#define CLIP_ORIGIN AEVUM_PACK_XY(8, 6)
+#define CLIP_SIZE AEVUM_PACK_XY(613, 409)
 #define STEP_CLOCKS 4000u /* a lock span's step, as the borrow's (graphics_lend.c) */
 #define OWNER_EXIT 23
 #define LOG_WIDTH 80
@@ -31,31 +31,31 @@ bool test_gfx_device_detect(void)
     if (seq_available()) {
         __builtin_mmio_read32((const volatile uint32_t *)SYSTEM_FEATURES, &features);
     }
-    return gfx_device_v2 == ((features & CONS32_FEATURE_GRAPHICS_V2) != 0);
+    return gfx_device_v2 == ((features & AEVUM_FEATURE_GRAPHICS_V2) != 0);
 }
 
 static void prepare_console(void)
 {
-    *CONS32_MODE = 1;
-    *CONS32_VIDEO_RASTER = 0;
-    *CONS32_PRESENT_CONTROL = 0;
-    *CONS32_PRESENT_ORIGIN = ORIGIN;
-    *CONS32_PRESENT_CLIP_ORIGIN = CLIP_ORIGIN;
-    *CONS32_PRESENT_CLIP_SIZE = CLIP_SIZE;
-    *CONS32_PRESENT_KEY = 15;
+    *AEVUM_MODE = 1;
+    *AEVUM_VIDEO_RASTER = 0;
+    *AEVUM_PRESENT_CONTROL = 0;
+    *AEVUM_PRESENT_ORIGIN = ORIGIN;
+    *AEVUM_PRESENT_CLIP_ORIGIN = CLIP_ORIGIN;
+    *AEVUM_PRESENT_CLIP_SIZE = CLIP_SIZE;
+    *AEVUM_PRESENT_KEY = 15;
 }
 
 static bool console_restored(void)
 {
-    return *CONS32_MODE == 1 && *CONS32_VIDEO_RASTER == 0 && *CONS32_PRESENT_CONTROL == 0 &&
-           *CONS32_PRESENT_ORIGIN == ORIGIN && *CONS32_PRESENT_CLIP_ORIGIN == CLIP_ORIGIN &&
-           *CONS32_PRESENT_CLIP_SIZE == CLIP_SIZE && *CONS32_PRESENT_KEY == 15;
+    return *AEVUM_MODE == 1 && *AEVUM_VIDEO_RASTER == 0 && *AEVUM_PRESENT_CONTROL == 0 &&
+           *AEVUM_PRESENT_ORIGIN == ORIGIN && *AEVUM_PRESENT_CLIP_ORIGIN == CLIP_ORIGIN &&
+           *AEVUM_PRESENT_CLIP_SIZE == CLIP_SIZE && *AEVUM_PRESENT_KEY == 15;
 }
 
 static bool regions_reset(void)
 {
-    return *CONS32_REGION(0, 0) == 0 && *CONS32_REGION(0, 1) == CONS32_PACK_XY(1024, 768) &&
-           *CONS32_REGION(1, 1) == 0;
+    return *AEVUM_REGION(0, 0) == 0 && *AEVUM_REGION(0, 1) == AEVUM_PACK_XY(1024, 768) &&
+           *AEVUM_REGION(1, 1) == 0;
 }
 
 /* A V2 owner that runs ONCE with STOP clear, shows its glyph plane, moves region 0 and 1 and
@@ -65,17 +65,17 @@ static void v2_owner(void)
     if (GraphicsAcquire() != 0) {
         TaskExit(90);
     }
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
-    *CONS32_GLYPH_CONTROL = 1;
-    *CONS32_REGION(0, 1) = CONS32_PACK_XY(640, 480);
-    *CONS32_REGION(1, 1) = CONS32_PACK_XY(16, 16);
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
-    *CONS32_PRESENT_CONTROL = 3;
-    *CONS32_PRESENT_ORIGIN = CONS32_PACK_XY(43, 42);
-    *CONS32_PRESENT_CLIP_ORIGIN = 0;
-    *CONS32_PRESENT_CLIP_SIZE = CONS32_PACK_XY(1024, 768);
-    *CONS32_PRESENT_KEY = 220;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
+    *AEVUM_GLYPH_CONTROL = 1;
+    *AEVUM_REGION(0, 1) = AEVUM_PACK_XY(640, 480);
+    *AEVUM_REGION(1, 1) = AEVUM_PACK_XY(16, 16);
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
+    *AEVUM_PRESENT_CONTROL = 3;
+    *AEVUM_PRESENT_ORIGIN = AEVUM_PACK_XY(43, 42);
+    *AEVUM_PRESENT_CLIP_ORIGIN = 0;
+    *AEVUM_PRESENT_CLIP_SIZE = AEVUM_PACK_XY(1024, 768);
+    *AEVUM_PRESENT_KEY = 220;
     TaskExit(OWNER_EXIT);
 }
 
@@ -97,12 +97,12 @@ bool test_gfx_device_release_v2(void)
         return true;
     }
     prepare_console();
-    *CONS32_GLYPH_CONTROL = 0;
+    *AEVUM_GLYPH_CONTROL = 0;
     if (run_task(&v2_owner, "v2owner") != OWNER_EXIT) {
         return false;
     }
-    bool released = (*CONS32_GFX2_CONTROL & CONS32_GFX2_STOP) != 0 &&
-                    *CONS32_GLYPH_CONTROL == 0 && regions_reset() && console_restored();
+    bool released = (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0 &&
+                    *AEVUM_GLYPH_CONTROL == 0 && regions_reset() && console_restored();
     return released && run_task(&acquirer, "acquirer") == 0;
 }
 
@@ -138,18 +138,18 @@ bool test_gfx_device_settle_v2(void)
     if (!gfx_device_v2) {
         return true;
     }
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
-    if (!gfx2_fill_commit(CONS32_GFX2_ONCE)) {
+    uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
+    if (!gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         return false;
     }
     WaitFrame();
-    bool running = !gfx_device_quiet() && *CONS32_GFX2_FRAME_PUBLISHED == published;
-    bool once = gfx_device_settle() && *CONS32_GFX2_FRAME_PUBLISHED == published + 1u;
+    bool running = !gfx_device_quiet() && *AEVUM_GFX2_FRAME_PUBLISHED == published;
+    bool once = gfx_device_settle() && *AEVUM_GFX2_FRAME_PUBLISHED == published + 1u;
     if (!running || !once || !gfx2_fill_commit(0)) {
         return false;
     }
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    bool free_running = settle_logs_once() && *CONS32_VIDEO_FRAME - frame >= GFX_SETTLE_FRAMES;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    bool free_running = settle_logs_once() && *AEVUM_VIDEO_FRAME - frame >= GFX_SETTLE_FRAMES;
     gfx_device_release();
     bool stopped = gfx_device_settle() && gfx_device_quiet();
     gfx_device_zero_set();
@@ -173,7 +173,7 @@ static uint32_t step_clocks(void)
 
     kernel_lock();
     SPAN_CLOCK(start);
-    gfx_v2_zero_step(CONS32_GFX2_SLOT(0), GFX_ZERO_STEP_WORDS);
+    gfx_v2_zero_step(AEVUM_GFX2_SLOT(0), GFX_ZERO_STEP_WORDS);
     SPAN_CLOCK(end);
     kernel_unlock();
     return end - start;
@@ -186,15 +186,15 @@ bool test_gfx_device_zero_set(void)
     }
     uint32_t clocks = step_clocks();
 
-    CONS32_GFX2_SLOT(0)[0] = 0xA5u;
-    CONS32_GFX2_SLOT(100)[7] = 0xA5u;
-    CONS32_GFX2_SLOT(255)[15] = 0xA5u;
-    CONS32_GFX2_LIST[0] = 0xA5u;
-    CONS32_GFX2_LIST[1023] = 0xA5u;
+    AEVUM_GFX2_SLOT(0)[0] = 0xA5u;
+    AEVUM_GFX2_SLOT(100)[7] = 0xA5u;
+    AEVUM_GFX2_SLOT(255)[15] = 0xA5u;
+    AEVUM_GFX2_LIST[0] = 0xA5u;
+    AEVUM_GFX2_LIST[1023] = 0xA5u;
     gfx_device_zero_set();
     return clocks < STEP_CLOCKS &&
-           bank_zero(CONS32_GFX2_SLOT(0), CONS32_GFX2_SLOTS * CONS32_GFX2_SLOT_WORDS) &&
-           bank_zero(CONS32_GFX2_LIST, CONS32_GFX2_LIST_WORDS);
+           bank_zero(AEVUM_GFX2_SLOT(0), AEVUM_GFX2_SLOTS * AEVUM_GFX2_SLOT_WORDS) &&
+           bank_zero(AEVUM_GFX2_LIST, AEVUM_GFX2_LIST_WORDS);
 }
 
 /* A graphics job that claims 4,096 bytes of Blitter scratch, by the graphics owner, opened by
@@ -205,7 +205,7 @@ static int32_t open_scratch(bool prepared)
     static const uint32_t data[] = {0};
     SeqConfig config = {list, 2, NULL, 0, 4, SEQ_AUTH_GRAPHICS, 0, 4096u};
 
-    config.scratch_base = (uint32_t)CONS32_BLIT_SCRATCH;
+    config.scratch_base = (uint32_t)AEVUM_BLIT_SCRATCH;
     int32_t handle = prepared ? SeqPrepareGraphics(&config, data) : SeqOpen(&config);
     if (handle > 0) {
         SeqClose((uint32_t)handle);

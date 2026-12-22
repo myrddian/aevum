@@ -45,7 +45,7 @@ The owner asked on 2026-11-29 for benches to be run after each task while the bl
 
 | Operation | Clocks |
 | --- | ---: |
-| `cons32_putc`, no scroll | 647 |
+| `aevum_putc`, no scroll | 647 |
 | Scroll, a newline at the bottom | 64,305 |
 | `Print` of a line that scrolls | 85,274 |
 | `ConClear` | 66,452 |
@@ -246,14 +246,14 @@ The run column for the duel and panel comes from `make bench-bus-idle`, which tr
 
 | Operation | Before | After | Masked max before | Masked max after |
 | --- | ---: | ---: | ---: | ---: |
-| `cons32_putc`, no scroll | 653 | 659 | 1,545 | 2,278 |
-| `cons32_puts` of 40 chars | 9,433 | 9,642 | 7,797 | 7,964 |
+| `aevum_putc`, no scroll | 653 | 659 | 1,545 | 2,278 |
+| `aevum_puts` of 40 chars | 9,433 | 9,642 | 7,797 | 7,964 |
 | Scroll (newline at bottom) | 64,375 | 64,420 | 5,619 | 5,636 |
 | `Print` line, scrolls | 85,623 | 85,858 | 7,760 | 7,927 |
 | `ConPutAt` | 934 | 933 | 1,554 | 1,553 |
 | `ConClear` | 66,481 | 66,646 | 7,600 | 7,600 |
 
-Everything is within 2.3 %. No source on these paths changed, so the drift is most likely code layout in the larger kernel image. The `cons32_putc` masked maximum rose by 733 clocks, which is still short of the 7,964-clock masked span of `cons32_puts`. Its cause was not investigated. No bench resizes a console yet. A resize's longest masked span is its swap, which recopies at most 64 rows of 128 cells when the console was written during the copy.
+Everything is within 2.3 %. No source on these paths changed, so the drift is most likely code layout in the larger kernel image. The `aevum_putc` masked maximum rose by 733 clocks, which is still short of the 7,964-clock masked span of `aevum_puts`. Its cause was not investigated. No bench resizes a console yet. A resize's longest masked span is its swap, which recopies at most 64 rows of 128 cells when the console was written during the copy.
 
 **Emulator** (`make test-emulator-performance`), two runs each on the same host session: before (a8cf7af) duel 36.53 and 36.14 MHz, panel 37.30 and 36.97 MHz; after duel 36.70 and 36.19 MHz, panel 37.30 and 37.26 MHz. These are the same within spread. The host ran about 7 % slower than in the bus-idle entry for both builds.
 
@@ -263,8 +263,8 @@ The resize no longer copies in bulk with interrupts off. Its passes over the row
 
 | Operation | Clocks/op, a8cf7af | Clocks/op, now | Masked max | Longest span is in |
 | --- | ---: | ---: | ---: | --- |
-| `cons32_putc`, no scroll | 653 | 674 | 1,560 | — |
-| `cons32_puts` of 40 chars | 9,433 | 9,434 | 7,887 | `vcon_write` |
+| `aevum_putc`, no scroll | 653 | 674 | 1,560 | — |
+| `aevum_puts` of 40 chars | 9,433 | 9,434 | 7,887 | `vcon_write` |
 | Scroll (newline at bottom) | 64,375 | 67,447 | 5,802 | the repaint |
 | `Print` line, scrolls | 85,623 | 88,427 | 7,848 | `vcon_write` |
 | `ConPutAt` | 934 | 961 | 1,568 | — |
@@ -274,7 +274,7 @@ The resize no longer copies in bulk with interrupts off. Its passes over the row
 
 - **The resize's own spans.** The longest span in both resize phases is the pool allocator's scan for the new run. `ConCreate` makes the same `PagesAlloc` call with interrupts off. A one-off run excluded spans sampled inside the pool routines. The resize's own longest span was then 4,320 clocks quiet and 5,163 with the printer, both in `memcpy` of a row or a queue chunk. The printer phase's clocks per operation include the printer's own time.
 - **The write paths.**
-  - `cons32_putc` and `ConPutAt` gain about 21–27 clocks a call for the writers' pause check (`vcon_write_target`).
+  - `aevum_putc` and `ConPutAt` gain about 21–27 clocks a call for the writers' pause check (`vcon_write_target`).
   - Scroll and `Print` are 3–5 % slower. The safe `vcon_row` measured about 730 clocks a scroll in its first form. The committed form keeps the in-range path to its one test.
   - The idle phase is a spin loop whose code did not change, yet it is 2.5 % slower: 848,450 clocks against 827,363. Layout of the larger image accounts for at least that much.
 - **The `ConClear` span is back under the limit:** 7,817 clocks, where the first form of the restart had 8,523.
@@ -285,8 +285,8 @@ The resize gives up with -6 after 8 failed passes. The input events posted durin
 
 | Operation | Clocks/op | Masked max | Longest span is in |
 | --- | ---: | ---: | --- |
-| `cons32_putc`, no scroll | 678 | 1,561 | — |
-| `cons32_puts` of 40 chars | 9,433 | 7,888 | `vcon_write` |
+| `aevum_putc`, no scroll | 678 | 1,561 | — |
+| `aevum_puts` of 40 chars | 9,433 | 7,888 | `vcon_write` |
 | Scroll (newline at bottom) | 64,604 | 5,639 | the repaint |
 | `Print` line, scrolls | 85,863 | 7,849 | `vcon_write` |
 | `ConPutAt` | 959 | 1,569 | — |
@@ -304,7 +304,7 @@ The resize gives up with -6 after 8 failed passes. The input events posted durin
 - **The write paths.**
   - Scroll and `Print` are back within 0.4 % of a8cf7af: 64,604 against 64,375, and 85,863 against 85,623. The idle spin is back at 827,314 clocks.
   - This confirms that the earlier 3–5 % was image layout.
-  - `cons32_putc` is 678 clocks against 653, for the writers' pause check.
+  - `aevum_putc` is 678 clocks against 653, for the writers' pause check.
 
 ## 2026-11-29: GUI G1, after Task 2 (branch gui-g1)
 
@@ -313,8 +313,8 @@ The console record of kernel ABI v6 and the MCP console tools. The write paths a
 | Operation | Clocks/op, c84e592 | Clocks/op, now | Masked max, c84e592 | Masked max, no tick work | Masked max, now |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Idle (handlers only) | 827,314 | 850,748 | — | 1,140 | 1,674 |
-| `cons32_putc`, no scroll | 678 | 676 | 1,561 | 1,561 | 2,094 |
-| `cons32_puts` of 40 chars | 9,433 | 9,480 | 7,888 | 7,181 | 8,346 |
+| `aevum_putc`, no scroll | 678 | 676 | 1,561 | 1,561 | 2,094 |
+| `aevum_puts` of 40 chars | 9,433 | 9,480 | 7,888 | 7,181 | 8,346 |
 | Scroll (newline at bottom) | 64,604 | 67,655 | 5,639 | 5,715 | 6,321 |
 | `Print` line, scrolls | 85,863 | 88,707 | 7,849 | 7,776 | 8,378 |
 | `ConPutAt` | 959 | 964 | 1,569 | 1,569 | 2,102 |
@@ -323,7 +323,7 @@ The console record of kernel ABI v6 and the MCP console tools. The write paths a
 | `ConResize`, printer running | 480,134 | 479,944 | 11,383 | 11,339 | 11,345 |
 | `ConResize` 128 × 64 ↔ 128 × 63, printer | 1,767,487 | 1,767,488 | 16,754 | 13,857 | 17,079 |
 
-- **The tick's cost.** The handler alone (the idle phase) rose from 1,140 to 1,674 masked clocks, about 530 a tick with nothing to copy. With a copy it is about 1,150, which shows in the masked spans that a tick ends: `cons32_puts`, `Print` and `ConClear` are now 8,326–8,378, just past the 8,295 of the block-operations baseline. The first form, which copied every field of each entry and scanned a bitmap, cost about 1,500. The scroll and `Print` clocks per operation moved by 2–5 % in both directions across the builds of this task, which is the image-layout drift seen in Task 1.
+- **The tick's cost.** The handler alone (the idle phase) rose from 1,140 to 1,674 masked clocks, about 530 a tick with nothing to copy. With a copy it is about 1,150, which shows in the masked spans that a tick ends: `aevum_puts`, `Print` and `ConClear` are now 8,326–8,378, just past the 8,295 of the block-operations baseline. The first form, which copied every field of each entry and scanned a bitmap, cost about 1,500. The scroll and `Print` clocks per operation moved by 2–5 % in both directions across the builds of this task, which is the image-layout drift seen in Task 1.
 - **Emulator** (`make test-emulator-performance`), two runs: duel 37.42 and 36.36 MHz, panel 35.19 and 37.87 MHz. These are within the host's spread of the Task 1 figures (36.1–37.3 MHz).
 
 ## 2026-11-29: GUI G1, Task 2 fix round 1 (branch gui-g1)
@@ -333,8 +333,8 @@ Ruling G1-R5: the timer tick no longer copies record entries. An entry gives the
 | Operation | Clocks/op | Masked max, no tick work | Masked max, first form | Masked max, now |
 | --- | ---: | ---: | ---: | ---: |
 | Idle (handlers only) | 849,431 | 1,140 | 1,674 | 1,219 |
-| `cons32_putc`, no scroll | 675 | 1,561 | 2,094 | 1,639 |
-| `cons32_puts` of 40 chars | 9,457 | 7,181 | 8,346 | 7,891 |
+| `aevum_putc`, no scroll | 675 | 1,561 | 2,094 | 1,639 |
+| `aevum_puts` of 40 chars | 9,457 | 7,181 | 8,346 | 7,891 |
 | Scroll (newline at bottom) | 67,464 | 5,715 | 6,321 | 5,793 |
 | `Print` line, scrolls | 88,462 | 7,776 | 8,378 | 7,850 |
 | `ConPutAt` | 961 | 1,569 | 2,102 | 1,647 |
@@ -349,7 +349,7 @@ The tick's part is now about 80 clocks. The spans that end in a tick are back un
 
 ## 2026-11-29: GUI G1, Task 2 fix round 2 (branch gui-g1)
 
-The resize swap and the free open the record entry before their first field write. The request slot carries the console's serial, and the tick pushes at most 4 of a request's events. The bench was run on its own: idle 1,221 masked, `cons32_puts` 6,675, `Print` 7,857, `ConClear` 7,867, and `ConResize` 12,558, 11,337 and 13,936 (the `PagesAlloc` scan, G1-R3). Clocks per operation: putc 677, puts 9,452, scroll 67,529, Print 88,529, ConPutAt 963, ConClear 69,459.
+The resize swap and the free open the record entry before their first field write. The request slot carries the console's serial, and the tick pushes at most 4 of a request's events. The bench was run on its own: idle 1,221 masked, `aevum_puts` 6,675, `Print` 7,857, `ConClear` 7,867, and `ConResize` 12,558, 11,337 and 13,936 (the `PagesAlloc` scan, G1-R3). Clocks per operation: putc 677, puts 9,452, scroll 67,529, Print 88,529, ConPutAt 963, ConClear 69,459.
 
 **A tick that carries a request** was measured once, by a temporary change to `console_bench.c` that was not committed. The `Print` phase kept a 16-event request pending for a console whose task reads every event, so every tick pushed and woke it.
 
@@ -368,8 +368,8 @@ Pixel consoles, damage and `PaletteSet`. The console write paths are unchanged. 
 | Operation | Clocks/op, 981340e | Clocks/op, now | Masked max, 981340e | Masked max, now | Longest span is in |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Idle (handlers only) | 848,952 | 827,679 | 1,221 | 1,214 | — |
-| `cons32_putc`, no scroll | 677 | 684 | 1,642 | 1,640 | — |
-| `cons32_puts` of 40 chars | 9,452 | 9,668 | 6,675 | 8,055 | `vcon_write` |
+| `aevum_putc`, no scroll | 677 | 684 | 1,642 | 1,640 | — |
+| `aevum_puts` of 40 chars | 9,452 | 9,668 | 6,675 | 8,055 | `vcon_write` |
 | Scroll (newline at bottom) | 67,529 | 64,645 | 5,796 | 5,727 | the repaint |
 | `Print` line, scrolls | 88,529 | 85,834 | 7,857 | 8,089 | `vcon_write` |
 | `ConPutAt` | 963 | 960 | 1,650 | 1,643 | — |
@@ -379,13 +379,13 @@ Pixel consoles, damage and `PaletteSet`. The console write paths are unchanged. 
 | `ConResize` 128 × 64 ↔ 128 × 63, printer | 1,767,346 | 1,767,539 | 13,936 | 15,098 | `next_page` |
 | `ConCreatePixels` 1024 × 768 and `ConFree` | — | 11,782,325 | — | 16,654 | `vcon_free`'s task loop |
 
-- **The write paths.** No source on them changed. Scroll and `Print` moved 3–4 % down, the idle spin 2.5 % down and `cons32_puts` 2.3 % up: the image-layout drift seen in Tasks 1 and 2. The `cons32_puts` and `Print` masked maxima are spans that a tick ends inside `vcon_write`. They were 7,887 and 7,848 in a build of this task with a different layout, so their 8,055 and 8,089 are layout too, and both stay under 8,295.
+- **The write paths.** No source on them changed. Scroll and `Print` moved 3–4 % down, the idle spin 2.5 % down and `aevum_puts` 2.3 % up: the image-layout drift seen in Tasks 1 and 2. The `aevum_puts` and `Print` masked maxima are spans that a tick ends inside `vcon_write`. They were 7,887 and 7,848 in a build of this task with a different layout, so their 8,055 and 8,089 are layout too, and both stay under 8,295.
 - **Making a 1024 × 768 pixel console** costs about 11.8 million clocks, 0.74 s at 16 MHz, almost all of it zeroing the 768 KiB surface with the kernel's scalar `memset`, about 13 clocks a byte. A 320 × 240 pane is about 1.1 million, 70 ms. The zeroing runs 256 bytes per lock. Measured alone, by a temporary phase write around the zeroing that was not committed, its longest masked span was 4,909 clocks with 256-byte steps, 7,917 with 512 and 13,933 with 1,024. A word-wise or block-operation zero would cut the time by 4× or more, like the block path the kernel's `string.c` still lacks.
 - **The spans over 8,295 in phase 11.**
   - `ConCreatePixels` takes its grid's run and its surface's run in two lock spans, each `PagesAlloc`'s pool scan: 13,147 at most, measured alone, in `next_page` (ruling G1-R3, Task 8).
   - `ConFree` of the pixel console is 16,654. `ConFree` of an 80 × 30 text console, measured the same way, is 12,562 in the same loop: the free's pass over the 64 tasks, which predates this task. The pixel free adds about 4,000, not isolated further; the likely part is `PagesFree` of the 192-page surface, which checks and marks it a word at a time with two helper calls a word. A first form that marked the surface's holders in a second pass over the tasks cost 22,438. Both spans belong with Task 8's console-path spans.
 - **Boot.** Boot to the bench's first phase went from 32,154,895 to 33,624,042 clocks, 4.6 % more. The kernel object grew by about 6 KB, to 108,380 bytes for `kernel.o`, and the boot stage costs about 300 clocks per byte of object over the whole boot. The timing tests' boot bound of 8,192 runs of 4,096 clocks, 33.5 million, no longer covered the timing kernel's boot. `tests/timing/kernel_test.odin` now allows 16,384 runs. It is a bound for a hung boot, not a timing check.
-- **Emulator** (`make test-emulator-performance`), two runs: duel 34.03 and 32.19 MHz, panel 34.60 and 34.10 MHz. These are below the Task 2 figures (36.4–38.0 MHz), but the host was not quiet. Other sessions' `cons32-mcp` processes held five cores at 100 %, with a load average near 8. The emulator's code did not change in this task.
+- **Emulator** (`make test-emulator-performance`), two runs: duel 34.03 and 32.19 MHz, panel 34.60 and 34.10 MHz. These are below the Task 2 figures (36.4–38.0 MHz), but the host was not quiet. Other sessions' `aevum-mcp` processes held five cores at 100 %, with a load average near 8. The emulator's code did not change in this task.
 
 ## 2026-11-29: GUI G1, after Task 4 (branch gui-g1)
 
@@ -484,8 +484,8 @@ Against ADR 0028 A3's estimate of about 6.3 M edges for 2.4 MiB, the buffered sa
 | Operation | Before | After | Masked max before | after |
 | --- | ---: | ---: | ---: | ---: |
 | idle (handlers only) | 831,544 | 853,003 | 1,878 | 1,887 |
-| `cons32_putc`, no scroll | 749 | 749 | 2,336 | 2,354 |
-| `cons32_puts` of 40 chars | 9,613 | 9,823 | 8,604 | 8,774 |
+| `aevum_putc`, no scroll | 749 | 749 | 2,336 | 2,354 |
+| `aevum_puts` of 40 chars | 9,613 | 9,823 | 8,604 | 8,774 |
 | scroll (newline at bottom) | 41,530 | 41,498 | 5,654 | 5,658 |
 | Print line, scrolls | 62,672 | 63,098 | 8,561 | 8,731 |
 | `ConPutAt` | 985 | 984 | 2,327 | 2,334 |
@@ -552,7 +552,7 @@ A copy step that ends with an interrupt pending is measured together with that i
 
 What is left over the limit in lending is not this task's code alone: the pool scan of `PagesAlloc` (G1-R3), `task_prepare` under the lock in `GraphicsLend(1)`, as in `TaskSpawn`, and task end, which is 36,588 clocks for any task and 65,522 for a held borrower of eight threads, whose hold is dropped inside it (a 64-entry walk and eleven `PagesFree`). All three are with Task 8.
 
-The other phases, before then now: idle 831,116 and 831,117; `cons32_putc` 750 and 755; `cons32_puts` 9,614 and 9,826 (masked 8,621 and 8,783); scroll 41,535 and 41,556; Print line 62,944 and 62,890 (masked 8,651 and 8,740); `ConPutAt` 986 and 984; `ConClear` 70,755 and 71,069 (masked 8,677 and 8,671); `ConResize` quiet 227,546 and 225,031, with the printer 479,981 and 480,072, 128x64/63 1,799,689 and 1,767,549; `ConCreatePixels` 12,269,373 and 11,845,089. No console path changed; the differences go both ways, as in the rounds before, and were not profiled. Boot to the first phase is 45,494,396 clocks against 44,822,727: the kernel grew again.
+The other phases, before then now: idle 831,116 and 831,117; `aevum_putc` 750 and 755; `aevum_puts` 9,614 and 9,826 (masked 8,621 and 8,783); scroll 41,535 and 41,556; Print line 62,944 and 62,890 (masked 8,651 and 8,740); `ConPutAt` 986 and 984; `ConClear` 70,755 and 71,069 (masked 8,677 and 8,671); `ConResize` quiet 227,546 and 225,031, with the printer 479,981 and 480,072, 128x64/63 1,799,689 and 1,767,549; `ConCreatePixels` 12,269,373 and 11,845,089. No console path changed; the differences go both ways, as in the rounds before, and were not profiled. Boot to the first phase is 45,494,396 clocks against 44,822,727: the kernel grew again.
 
 **`make bench-lend`**, emulated edges, measured and never checked: buffered save 8,088,235 and restore 8,149,879 (0.51 s each); direct save 5,277,470 and restore 5,214,232 (0.33 s each). That is 5.7 % to 6.8 % more than fix round 1 (7,654,873, 7,705,514, 4,955,598 and 4,880,134): twice as many copy steps, each with its lock.
 
@@ -573,7 +573,7 @@ Text consoles and the graphics console: Ctrl+Alt+F1 to F9 keep a graphics owner'
 
 A first build of the F1 key measured 9,803 clocks masked. Two changes brought it under the 8,295-clock limit: the 16 theme entries are copied with one MOVEW each way instead of a loop of device-path stores (and so is the text palette's load), about 1,250 clocks, and a console shown again, as F1 over its own owner shows console 1, updates its record entry once instead of twice, about 860. The flagged write of RASTER (`DeviceFaultStrict` around it) costs about 450 of what is left; the six events themselves about 4,700, as in the hold key phase. The hold key phase is 441 clocks longer because Ctrl+Alt+F12 now goes through the graphics console's checks before it holds.
 
-The other phases, before then now: idle 831,117 and 853,001; `cons32_putc` 755 and 763; `cons32_puts` 9,826 and 9,630 (masked 8,783 and 8,621); scroll 41,556 and 41,963; Print line 62,890 and 63,380 (masked 8,740 and 8,650); `ConPutAt` 984 and 1,000; `ConClear` 71,069 and 70,875; `ConResize` quiet 225,031 and 227,592, with the printer 480,072 and 480,093, 128x64/63 1,767,549 and 1,863,871 (masked 15,274 and 18,173, the `PagesAlloc` scan of G1-R3); `ConCreatePixels` 11,845,089 and 12,269,120; the hold saves 5,435,869 and 5,433,715, 5,521,456 and 5,364,066; `GraphicsResume` 5,145,778 and 5,283,984, 5,309,205 and 5,174,597. The print paths gained a subtraction for the bottom-left view in `vcon_aim` and the CURSOR word (`cons32_putc` +1 %, Print line +0.8 %). The 128x64/63 resize moves between about 1.77 M and 1.86 M with the kernel's layout from build to build (Task 5 measured 1,863,838 once); it and `ConCreatePixels` were not profiled. Boot to the first phase is 46,147,964 clocks against 45,494,396: the kernel grew again.
+The other phases, before then now: idle 831,117 and 853,001; `aevum_putc` 755 and 763; `aevum_puts` 9,826 and 9,630 (masked 8,783 and 8,621); scroll 41,556 and 41,963; Print line 62,890 and 63,380 (masked 8,740 and 8,650); `ConPutAt` 984 and 1,000; `ConClear` 71,069 and 70,875; `ConResize` quiet 225,031 and 227,592, with the printer 480,072 and 480,093, 128x64/63 1,767,549 and 1,863,871 (masked 15,274 and 18,173, the `PagesAlloc` scan of G1-R3); `ConCreatePixels` 11,845,089 and 12,269,120; the hold saves 5,435,869 and 5,433,715, 5,521,456 and 5,364,066; `GraphicsResume` 5,145,778 and 5,283,984, 5,309,205 and 5,174,597. The print paths gained a subtraction for the bottom-left view in `vcon_aim` and the CURSOR word (`aevum_putc` +1 %, Print line +0.8 %). The 128x64/63 resize moves between about 1.77 M and 1.86 M with the kernel's layout from build to build (Task 5 measured 1,863,838 once); it and `ConCreatePixels` were not profiled. Boot to the first phase is 46,147,964 clocks against 45,494,396: the kernel grew again.
 
 `GraphicsResume, 1 page` now shows a masked span of 8,787 clocks against 5,006 before, at the end of a copy step. With a `vcon_settle()` added before the phase it is 4,995 again, so it is a step that ended as the timer tick painted a row of the repaint that the hold's console show had asked for: a coincidence of where the step falls, which moves with the layout, and a hazard of Task 5's steps that was already there. For Task 8.
 
@@ -594,7 +594,7 @@ The review found that the bench measured only the cheap case (the owner's consol
 
 So 29b8a0d's 7,697 held only for a console shown again. With a different console shown, the two record updates and the old console's aim took the key over the 8,295-clock limit.
 
-The other phases, against 29b8a0d: idle 853,001 and 853,393; `cons32_putc` 763 and 763; `cons32_puts` 9,630 and 9,647; Print line 63,380 and 63,130; `ConPutAt` 1,000 and 1,000; `ConClear` 70,875 and 71,086; `ConResize` 128x64/63 1,863,871 and 1,767,378 (the layout-dependent value again); `ConCreatePixels` 12,269,120 and 11,869,010; the hold key 5,347 and 5,531 (masked 5,257 and 5,441); `GraphicsResume, 1 page` masked 8,787 and 5,060, the step-and-tick coincidence of the last entry gone with this layout. The idle phase's +2.6 % in the last entry (831,117 to 853,001) is the same kind of build-to-build move: it runs the handlers only, none of which this task changed, and was not profiled.
+The other phases, against 29b8a0d: idle 853,001 and 853,393; `aevum_putc` 763 and 763; `aevum_puts` 9,630 and 9,647; Print line 63,380 and 63,130; `ConPutAt` 1,000 and 1,000; `ConClear` 70,875 and 71,086; `ConResize` 128x64/63 1,863,871 and 1,767,378 (the layout-dependent value again); `ConCreatePixels` 12,269,120 and 11,869,010; the hold key 5,347 and 5,531 (masked 5,257 and 5,441); `GraphicsResume, 1 page` masked 8,787 and 5,060, the step-and-tick coincidence of the last entry gone with this layout. The idle phase's +2.6 % in the last entry (831,117 to 853,001) is the same kind of build-to-build move: it runs the handlers only, none of which this task changed, and was not profiled.
 
 `make bench-lend`, measured: a buffered save of 8,085,141 edges and a restore of 7,876,625 (`make test-lend`'s line).
 
@@ -616,7 +616,7 @@ The scene lease: `SceneLease`, `SceneReturn` and `SceneLessee`, and LIBGFX's sce
 
 The lease calls themselves are a few compares and stores under the lock; the 5,254-clock span in their phase was not attributed and is no longer than the idle handlers' worst with a tick (it is under the 8,295-clock limit either way). A lessee's end costs about the same as any task end, whose 36,800-clock span is Task 8's (G1-R3 and the Task 5 carry).
 
-The other phases, before then now: idle 831,415 and 831,440; `cons32_putc` 773 and 767; `cons32_puts` 9,905 and 9,646 (masked 8,856 and 8,686); scroll 42,017 and 41,980; Print line 63,636 and 63,133 (masked 8,813 and 8,643); `ConPutAt` 997 and 998; `ConClear` 71,563 and 71,085; `ConResize` quiet 226,632 and 225,915 (masked 11,960 and 13,925), with the printer 480,011 and 479,998, 128x64/63 1,767,756 and 1,767,486; `ConCreatePixels` 12,251,476 and 11,869,010; the hold key 5,455 and 5,519; the hold saves 5,593,622 and 5,433,549, 5,519,596 and 5,523,931; `GraphicsLend(1)` 20,512 and 19,943; `GraphicsResume` 5,315,321 and 5,316,738 (masked 7,052 and 5,060), 5,316,518 and 5,317,957; the switching keys masked 5,316/5,382, 5,353/5,421, 6,080/6,110, 6,306/6,371, 4,438/4,510 and 6,839/6,932. The quiet resize's masked span moves with the layout, as the 128x64/63 resize's did before (the `PagesAlloc` scan, G1-R3). Boot to the first phase is 47,020,057 clocks against 46,554,607: the kernel grew.
+The other phases, before then now: idle 831,415 and 831,440; `aevum_putc` 773 and 767; `aevum_puts` 9,905 and 9,646 (masked 8,856 and 8,686); scroll 42,017 and 41,980; Print line 63,636 and 63,133 (masked 8,813 and 8,643); `ConPutAt` 997 and 998; `ConClear` 71,563 and 71,085; `ConResize` quiet 226,632 and 225,915 (masked 11,960 and 13,925), with the printer 480,011 and 479,998, 128x64/63 1,767,756 and 1,767,486; `ConCreatePixels` 12,251,476 and 11,869,010; the hold key 5,455 and 5,519; the hold saves 5,593,622 and 5,433,549, 5,519,596 and 5,523,931; `GraphicsLend(1)` 20,512 and 19,943; `GraphicsResume` 5,315,321 and 5,316,738 (masked 7,052 and 5,060), 5,316,518 and 5,317,957; the switching keys masked 5,316/5,382, 5,353/5,421, 6,080/6,110, 6,306/6,371, 4,438/4,510 and 6,839/6,932. The quiet resize's masked span moves with the layout, as the 128x64/63 resize's did before (the `PagesAlloc` scan, G1-R3). Boot to the first phase is 47,020,057 clocks against 46,554,607: the kernel grew.
 
 **`make test-emulator-performance`**, two rounds alternating before and now: duel 42.15 and 43.28 MHz before, 41.09 and 42.17 now; panel 40.32 and 42.03 before, 42.43 and 41.64 now (host spread; this session's host ran about 15 % slower than Task 6's). The duel publishes 28 scenes in its window against 32 before. It is load time, not the lease checks: the old DUEL program on the new kernel publishes 30, so the kernel's growth (boot 466 K clocks later) costs about two; and a DUEL built with the hardware session's `SceneLessee` call stubbed out still publishes 28, so the other two come from the LIBGFX code the scene session adds to every program (DUEL grew by about 1 KiB, at about 390 edges a byte of ELF text decode, the G1-R12 finding).
 
@@ -630,7 +630,7 @@ The console's block path (ADR 0028 Amendment 1 §A5) and the kernel's memory cal
 
 | Phase | Clocks/op | Masked max |
 | --- | ---: | ---: |
-| `cons32_puts` of 40 characters | 9,646 and 8,820 | 8,686 and 7,707 |
+| `aevum_puts` of 40 characters | 9,646 and 8,820 | 8,686 and 7,707 |
 | Print line, scrolls | 63,133 and 62,231 | 8,643 and 7,664 |
 | `ConClear` | 71,085 and 48,556 | 8,705 and 6,483 |
 | scroll (newline at bottom) | 41,980 and 41,629 | 5,777 and 5,285 |
@@ -643,7 +643,7 @@ The puts, Print and `ConClear` spans (ruling G1-R16) are back under the 8,295-cl
 
 The pixel surface's zero step was measured at 16 KiB (27,983 clocks masked) and 32 KiB (53,071): about 1.53 clocks a byte and about 2,900 of call, lock and tick. A step of 1,024 bytes is so about 4,470 clocks with a tick, within the 5,000 its comment allows. Making and freeing a 1,024 x 768 console now takes 0.13 s instead of 0.74 s. The phase's masked maximum is `vcon_free`'s span (Task 8b), which moves between 15,045 and 17,251 with where the tick falls; it is not the zeroing.
 
-The other phases, before then now: idle 831,440 and 851,441 (handlers only, untouched; the layout moved); `cons32_putc` 767 and 773; `ConPutAt` 998 and 997; the hold key 5,519 and 5,533; the hold saves 5,433,549 and 5,593,529, 5,523,931 and 5,381,262; `GraphicsLend(1)` 19,943 and 17,463; `GraphicsResume` 5,316,738 and 5,076,642, 5,317,957 and 5,135,245 (masked 5,060 both); `TaskKill` held 65,351 and 63,628, not held 37,008 and 36,795, a lessee 37,423 and 37,208; the switching keys masked 5,382/5,372, 5,421/5,411, 6,110/6,100, 6,371/6,361, 4,510/4,500 and 6,932/6,903. Boot to the first phase is 46,803,845 clocks against 47,020,057.
+The other phases, before then now: idle 831,440 and 851,441 (handlers only, untouched; the layout moved); `aevum_putc` 767 and 773; `ConPutAt` 998 and 997; the hold key 5,519 and 5,533; the hold saves 5,433,549 and 5,593,529, 5,523,931 and 5,381,262; `GraphicsLend(1)` 19,943 and 17,463; `GraphicsResume` 5,316,738 and 5,076,642, 5,317,957 and 5,135,245 (masked 5,060 both); `TaskKill` held 65,351 and 63,628, not held 37,008 and 36,795, a lessee 37,423 and 37,208; the switching keys masked 5,382/5,372, 5,421/5,411, 6,110/6,100, 6,371/6,361, 4,510/4,500 and 6,932/6,903. Boot to the first phase is 46,803,845 clocks against 47,020,057.
 
 **`make test-emulator-performance`**, after only: duel 44.08 MHz, panel 44.01 MHz (Task 7 measured 41.09–43.28 and 41.64–42.43 on a slower host session). The duel publishes 49 scenes in its window against 28 after Task 7. That is load time, most likely: loading copies sectors and sections with `memcpy`, which now takes MOVEW; it was not profiled.
 
@@ -669,7 +669,7 @@ The remaining spans with interrupts off (ruling G1-R22). The page pool keeps two
 | `TaskKill`, a lessee | 37,208 and 26,250 | 37,017 and 4,327 |
 | `TaskKill`, frees orphan surface | 40,982 and 30,991 | 40,790 and 5,372 |
 
-Every phase's longest span is now under the 8,295-clock limit; the longest are `cons32_puts` at 7,716 and Print at 7,673, both untouched. The other phases moved by layout only: idle 851,441 and 851,801 (masked 1,952 and 2,014), `cons32_putc` 773 and 771, `ConPutAt` 997 and 1,003, `ConClear` 48,556 and 48,591, the hold key 5,533 and 5,545, the switching keys masked 5,372/5,393, 5,411/5,425, 6,100/6,121, 6,361/6,397, 4,500/4,509 and 6,903/6,929, the scene lease 5,152 and 5,412. Boot to the first phase is 47,491,018 clocks against 46,803,845; boot spawns its tasks with the windows' extra steps.
+Every phase's longest span is now under the 8,295-clock limit; the longest are `aevum_puts` at 7,716 and Print at 7,673, both untouched. The other phases moved by layout only: idle 851,441 and 851,801 (masked 1,952 and 2,014), `aevum_putc` 773 and 771, `ConPutAt` 997 and 1,003, `ConClear` 48,556 and 48,591, the hold key 5,533 and 5,545, the switching keys masked 5,372/5,393, 5,411/5,425, 6,100/6,121, 6,361/6,397, 4,500/4,509 and 6,903/6,929, the scene lease 5,152 and 5,412. Boot to the first phase is 47,491,018 clocks against 46,803,845; boot spawns its tasks with the windows' extra steps.
 
 The `GraphicsResume` carry of Task 6 (8,787, a copy step with a tick's repaint row) measured 5,060 at b9c8fe3 and 5,154 now; it was not changed. The spans that remain over the limit are in the bench's setup, between phases, and are chains: a step that ends with `kernel_unlock`, a tick served at once, and a switch into a task that resumes inside its own lock span, so the measured span runs to that task's unlock. A profiled run of this build (every span over 8,295 sampled every 50 clocks) found one: 8,471, a hold save's pool take in the bench's setup, then a tick and a switch. An earlier build of this task also showed 8,767, a hold's copy step, a tick that showed a console, and a switch: the tick's console show is the same chain as Task 6's 8,787. A trapped task's end opens no window, since it runs on the trap stack, and stays one span, as before; no phase measures it.
 
@@ -687,14 +687,14 @@ A trapped task now ends on its own stack slot (`sched_restart`): the trap handle
 | `TaskKill`, frees orphan surface | 5,372 and 4,320 |
 | a task traps, its end (new) | 54,525 at the round's first build, before the TRAP line moved off the trap stack, and 4,787 |
 
-A run with every span over 4,700 sampled shows the steps of this task alone at about 4,500 at most (a page run's take, `task_owner_of`'s half walk at about 4,100, the trap's crash record and restart at 4,787); the hold saves' 6,605 and 7,004 are a take or a copy step with a tick and a switch. The longest span of the whole run, setup included, is 8,131, a borrow's `lend_borrow` step (Task 5) with a tick; no span passes 8,295. The tick alone is about 2,000 (idle 2,022), and about 3,500 when it shows a console, so a step of 4,500 with the largest tick stays under the limit; the console write steps of Task 8a (`cons32_puts` 7,753, Print 7,710) do not have that margin. Boot to the first phase is 48,016,458 clocks against 47,491,018.
+A run with every span over 4,700 sampled shows the steps of this task alone at about 4,500 at most (a page run's take, `task_owner_of`'s half walk at about 4,100, the trap's crash record and restart at 4,787); the hold saves' 6,605 and 7,004 are a take or a copy step with a tick and a switch. The longest span of the whole run, setup included, is 8,131, a borrow's `lend_borrow` step (Task 5) with a tick; no span passes 8,295. The tick alone is about 2,000 (idle 2,022), and about 3,500 when it shows a console, so a step of 4,500 with the largest tick stays under the limit; the console write steps of Task 8a (`aevum_puts` 7,753, Print 7,710) do not have that margin. Boot to the first phase is 48,016,458 clocks against 47,491,018.
 
 ## 2026-11-29: breakpoints and the sampled profile in the batch loop (branch claude/sleepy-tharp-0d75a9)
 
 Breakpoints and a new default sampled profile run inside the C batch loop
-(`cons32_machine_run_watched`, ABI v18, folded into v19 when merged with the sequencer); the
+(`aevum_machine_run_watched`, ABI v18, folded into v19 when merged with the sequencer); the
 exact opcode profile stays as `{"mode": "exact"}`.
-`make test-emulator-performance` gains `CONS32_EMULATOR_DEBUG`: `breakpoint` runs each sample as
+`make test-emulator-performance` gains `AEVUM_EMULATOR_DEBUG`: `breakpoint` runs each sample as
 `run_until` of one 16 MHz frame (266,667 clocks) with one breakpoint that never hits, as the
 desktop debugger does; `profile` runs the default sampled profile (every 1,000 edges) and
 `exact-profile` the exact one. Each run was on its own. Before is main at 33ac20f, where
@@ -716,9 +716,9 @@ unwatched loop is unchanged within spread.
 
 Three host-only changes, each its own commit, with 600-vblank runs of the duel, panel and Lisp REPL images byte-identical to the base in snapshot, frame, audio, text and output. Findings and the ideas not taken are in [emulator-perf-2026-11-29.md](emulator-perf-2026-11-29.md). Each bench was run on its own.
 
-**Emulator** (`make test-emulator-performance`), three rounds alternating the base (a585b15) and this branch: duel 33.54, 35.82, 34.87 MHz before and 48.49, 49.51, 49.07 after; panel 34.26, 36.76, 36.12 before and 50.24, 50.63, 51.08 after, about +41 % and +42 %. p99 frame work drops from 7.5–9.0 ms to 5.4–5.9 ms. With `CONS32_EMULATOR_DEBUG=breakpoint` the branch runs 45.0–49.0 and 46.8–50.9 MHz, and with `profile` 46.3–47.5 and 49.1–49.5.
+**Emulator** (`make test-emulator-performance`), three rounds alternating the base (a585b15) and this branch: duel 33.54, 35.82, 34.87 MHz before and 48.49, 49.51, 49.07 after; panel 34.26, 36.76, 36.12 before and 50.24, 50.63, 51.08 after, about +41 % and +42 %. p99 frame work drops from 7.5–9.0 ms to 5.4–5.9 ms. With `AEVUM_EMULATOR_DEBUG=breakpoint` the branch runs 45.0–49.0 and 46.8–50.9 MHz, and with `profile` 46.3–47.5 and 49.1–49.5.
 
-**Lisp REPL** (`cons32-monitor --native build/kernel.c32n --disk build/bench-lisp-repl.img --vblanks 600`), wall time, three alternating runs: 4.60, 4.58, 4.45 s before, 3.36, 3.26, 3.27 s after.
+**Lisp REPL** (`aevum-monitor --native build/kernel.c32n --disk build/bench-lisp-repl.img --vblanks 600`), wall time, three alternating runs: 4.60, 4.58, 4.45 s before, 3.36, 3.26, 3.27 s after.
 
 **Video** (`make bench-video`): unchanged within spread, as its code is (compose 0.77–0.80 ms, glyph on 1.34–1.37 ms, render 3.1–3.3 ms), with identical edge counts.
 
@@ -796,7 +796,7 @@ each gained under 1 %, so none was kept.
 
 The merge brings main's table-driven loader text check (PR #37) and live MOD sequencing (PR #38)
 into the GUI G1 kernel. Before is gui-g1 at 42aed8a, after is the merge, on the same host. Each
-bench was run on its own. The run lengths were measured by stepping cons32-mcp 250,000 clocks at a
+bench was run on its own. The run lengths were measured by stepping aevum-mcp 250,000 clocks at a
 time (1,600,000 for the music), and every budget below is a run-length budget, set to about twice
 the measured length unless the merged value was already lower.
 
@@ -825,7 +825,7 @@ the music's start.
 
 | Phase | Clocks/op | Masked max |
 | --- | ---: | ---: |
-| `cons32_puts` of 40 chars | 8,785 and 8,865 | 7,753 and 5,775 |
+| `aevum_puts` of 40 chars | 8,785 and 8,865 | 7,753 and 5,775 |
 | Print line, scrolls | 62,940 and 62,659 | 7,710 and 7,737 |
 | scroll | 42,646 and 42,304 | 4,311 and 5,359 |
 | `ConResize`, quiet console | 109,019 and 108,954 | 6,194 and 4,161 |
@@ -866,7 +866,7 @@ on its own.
 
 | Phase | Masked max, before | Now |
 | --- | ---: | ---: |
-| `cons32_puts` of 40 chars | 5,775 | 5,404 |
+| `aevum_puts` of 40 chars | 5,775 | 5,404 |
 | Print line, scrolls | 7,809 | 6,449 |
 | puts, tick landed (30) | 7,852 | 5,404 |
 | Print, tick landed (31) | 7,809 | 6,152 |
@@ -882,7 +882,7 @@ on its own.
   under the lock, about 170 a character, and a console-show tick about 3,800 more. The run is now
   16 characters (`kernel/console.c`), about 2,900 clocks with a scroll, so the longest chain,
   a `Print` run that scrolls with a show tick, a repaint row and a frame interrupt, is 7,885.
-  `cons32_puts` of 40 characters costs 9,942 clocks a call against 8,853, and a Print line 63,738
+  `aevum_puts` of 40 characters costs 9,942 clocks a call against 8,853, and a Print line 63,738
   against 62,657, for the extra runs.
 - **The borrow.** Over text shown, `lend_borrow` was one span of about 9,000 clocks: the display
   written back, the lender's jobs reaped twice, the release, a 64-store reset of the region table
@@ -954,7 +954,7 @@ addend, `LOADB` for a zero test and no second bool normalisation. No ISA change.
 | HELLO `elf_parse`, clocks | 554,576 | 488,093 | −12.0 % |
 | Boot to the loader bench's first check, clocks | 19,364,623 | 17,329,367 | −10.5 % |
 | Boot to the console bench's first phase, clocks | 15,267,337 | 13,650,085 | −10.6 % |
-| `cons32_putc`, no scroll, clocks | 721 | 711 | −1.4 % |
+| `aevum_putc`, no scroll, clocks | 721 | 711 | −1.4 % |
 | Scroll, clocks | 41,206 | 40,153 | −2.6 % |
 | ConClear, clocks | 67,588 | 58,991 | −12.7 % |
 | Lisp REPL bench form, Return to `300`, edges (10,000-edge chunks) | 53,850,000 | 50,050,000 | −7.1 % |
@@ -993,7 +993,7 @@ The existing benches gain from `SWAP` and `PICK` alone, main 473148d against thi
 
 | Measure | Main | Stack exchange |
 | --- | ---: | ---: |
-| `make bench-console`, `cons32_putc` no scroll, clocks per call | 721 | 666 |
+| `make bench-console`, `aevum_putc` no scroll, clocks per call | 721 | 666 |
 | `make bench-console`, `ConPutAt`, clocks per call | 954 | 798 |
 | `make bench-console`, boot to the first phase, clocks | 15,266,365 | 15,229,332 |
 | `make bench-loader`, DUEL `elf_parse`, clocks | 8,695,230 | 8,658,961 |
@@ -1016,8 +1016,8 @@ compiler, so the Timer 1 path is main's, and `test-kernel-timing` checks both of
 
 | Phase | Clocks/op | Masked max |
 | --- | ---: | ---: |
-| `cons32_putc`, no scroll | 800 and 735 | 2,639 and 3,791 |
-| `cons32_puts` of 40 chars | 9,870 and 10,096 | 5,505 and 5,539 |
+| `aevum_putc`, no scroll | 800 and 735 | 2,639 and 3,791 |
+| `aevum_puts` of 40 chars | 9,870 and 10,096 | 5,505 and 5,539 |
 | scroll | 42,668 and 41,703 | 4,423 and 4,324 |
 | Print line, scrolls | 64,319 and 62,876 | 6,574 and 6,494 |
 | `ConPutAt` | 1,027 and 856 | 2,622 and 2,549 |
@@ -1037,7 +1037,7 @@ No phase passes the 8,295-clock limit. The longest chained span is phase 35's 7,
 span that is one step alone is Ctrl+Alt+F12 over a borrower at 6,847. A run with every span over
 7,500 sampled finds phase 33's 7,874 three times, phase 35's 7,905, one span of 7,952 in the
 bench's setup between phases, and boot. The 2–4 % fewer clocks a call in the write paths are the
-peephole code; `cons32_putc`'s masked maximum, 3,791, is a tick that landed in it.
+peephole code; `aevum_putc`'s masked maximum, 3,791, is a tick that landed in it.
 
 **`make bench-loader`**: boot to the first check 20,010,372 clocks; DUEL 101,878 bytes of `.text`
 in 7,847,132 clocks, 77.0 a byte; HELLO 6,430 bytes in 480,038, 74.7 a byte. At the 473148d merge
@@ -1051,7 +1051,7 @@ depends on where the window falls in the duel.
 clocks an instruction, memcpy 61 and 31 a word, relocation 385 and 256 an entry, `bitmap_has` 98,
 46, 31 (inline) and 15 (loop) a call; SWAP, XCH and PICK + DROP 1, 1 and 2 clocks.
 
-The run lengths were measured by stepping cons32-mcp 250,000 clocks at a time (1,600,000 for the
+The run lengths were measured by stepping aevum-mcp 250,000 clocks at a time (1,600,000 for the
 music), and every budget is a run-length budget, set to about twice the measured length where that
 is lower than the budget it had.
 
@@ -1129,7 +1129,7 @@ The desktop now also queues each controller axis's motions of a poll as their la
 
 ## 2026-11-30: Compiler: stack-resident locals (phase 2) (branch codegen-stack-locals)
 
-[ADR 0034](../adr/0034-stack-resident-locals.md): cons32cc keeps up to 12 word locals of each
+[ADR 0034](../adr/0034-stack-resident-locals.md): aevumcc keeps up to 12 word locals of each
 function on the data stack and reaches them with `PICK` and `PUT`. Parameters stay where the
 caller pushed them, and a function with no frame access left drops `ENTER` and `LEAVE`. Default
 on, `--no-stack-locals` to disable. Against main 204468f, each bench run on its own:
@@ -1142,8 +1142,8 @@ on, `--no-stack-locals` to disable. Against main 204468f, each bench run on its 
 | Boot to the loader bench's first check, clocks | 17,308,083 | 10,886,985 | −37.1 % |
 | Boot to the console bench's first phase, clocks | 13,628,355 | 8,779,204 | −35.6 % |
 | Console idle (handlers only), clocks | 769,801 | 646,433 | −16.0 % |
-| `cons32_putc`, no scroll, clocks | 661 | 561 | −15.1 % |
-| `cons32_puts` of 40 characters, clocks | 9,902 | 7,117 | −28.1 % |
+| `aevum_putc`, no scroll, clocks | 661 | 561 | −15.1 % |
+| `aevum_puts` of 40 characters, clocks | 9,902 | 7,117 | −28.1 % |
 | Scroll, clocks | 40,096 | 31,802 | −20.7 % |
 | Print line that scrolls, clocks | 61,134 | 48,135 | −21.3 % |
 | ConPutAt, clocks | 784 | 664 | −15.3 % |
@@ -1182,7 +1182,7 @@ slots 27,630,000 and 5,179,258, within 0.3 % of 12 on every row.
 
 ## 2026-11-30: gui-g1 after merging main at eb91095 (branch gui-g1)
 
-The merge brings main's stack-resident locals (ADR 0034, PR #42): cons32cc keeps up to 12 word
+The merge brings main's stack-resident locals (ADR 0034, PR #42): aevumcc keeps up to 12 word
 locals on the data stack with `PICK`, `PUT` and `XCH`, the trap data stack grows to 512 words, and
 the crash record's backtrace scans the return stack. Every kernel and LIBGFX routine is compiled
 anew. Before is gui-g1 at 50f2efb (the entries above), after is the merge, on the same host; each
@@ -1192,8 +1192,8 @@ bench was run on its own.
 
 | Phase | Clocks/op | Masked max |
 | --- | ---: | ---: |
-| `cons32_putc`, no scroll | 674 | 2,064 |
-| `cons32_puts` of 40 chars | 7,171 | 3,382 |
+| `aevum_putc`, no scroll | 674 | 2,064 |
+| `aevum_puts` of 40 chars | 7,171 | 3,382 |
 | Print line, scrolls | 51,161 | 4,945 |
 | `ConPutAt` | 757 | 2,012 |
 | `ConClear` | 39,946 | 5,327 |
@@ -1233,7 +1233,7 @@ MHz, p99 5.92 and 5.56 ms. At the 204468f merge they were 48.86 and 50.19 MHz in
 own entry puts the host spread at about 1 MHz, and these runs are about 4 MHz lower, which was
 not profiled.
 
-The run lengths were measured by stepping cons32-mcp 250,000 clocks at a time (1,600,000 for the
+The run lengths were measured by stepping aevum-mcp 250,000 clocks at a time (1,600,000 for the
 music), and every budget is a run-length budget, set to about twice the measured length where that
 is lower than the budget it had.
 
@@ -1262,7 +1262,7 @@ open: the 18 console tests after it failed and the test kernel did not halt. All
 
 ## 2026-11-30: Compiler: the value model and load reuse, phase 1 (branch codegen-reload-cse)
 
-[ADR 0035](../adr/0035-value-model.md): cons32cc keeps a value loaded, or an address or result
+[ADR 0035](../adr/0035-value-model.md): aevumcc keeps a value loaded, or an address or result
 computed again, in a straight line on the stack, until a store that may overlap it, a call, a
 fresh or device access or a label. Storage classes decide what a store kills; `__shared` and
 `__device` tag what must be read fresh, and the kernel was audited and tagged. On by default,
@@ -1272,7 +1272,7 @@ Three builds, each from a clean scratch export, every bench run on its own and i
 **main** (12ad1c2), **off** (this branch, the tags in, the compiler's default set to
 `--no-load-reuse`) and **on** (this branch as committed). Off matches main to the clock on every
 bench below, so the tags cost nothing and every change is reuse alone; the change column is on
-against off. The two REPL edge rows and `cons32_puts` were repeated and gave the same figures.
+against off. The two REPL edge rows and `aevum_puts` were repeated and gave the same figures.
 
 **Performance, clocks** (edges where the bench reports edges):
 
@@ -1283,8 +1283,8 @@ against off. The two REPL edge rows and `cons32_puts` were repeated and gave the
 | HELLO `elf_parse` | 335,994 | 335,994 | 335,146 | −0.25 % |
 | `bench-console`: boot to the first phase | 11,281,740 | 11,281,740 | 11,249,501 | −0.29 % |
 | idle (handlers only) | 607,836 | 607,836 | 607,758 | −0.01 % |
-| `cons32_putc` | 674 | 674 | 674 | 0 |
-| `cons32_puts` of 40 characters | 7,171 | 7,171 | 7,458 | +4.00 % |
+| `aevum_putc` | 674 | 674 | 674 | 0 |
+| `aevum_puts` of 40 characters | 7,171 | 7,171 | 7,458 | +4.00 % |
 | scroll | 34,799 | 34,799 | 34,731 | −0.20 % |
 | Print line that scrolls | 51,160 | 51,160 | 51,361 | +0.39 % |
 | ConPutAt | 757 | 757 | 763 | +0.79 % |
@@ -1313,7 +1313,7 @@ frame and its phase; the 8-thread save, which does the same work, is unchanged.
 
 **Dynamic stack-register use**, from an exact native opcode profile (every dispatch and its
 clocks, as `--profile` and `machine.profile_read` count them; the boot run's totals match
-`cons32-monitor --profile` to the dispatch). Boot is the first 16,000,000 clocks of the kernel
+`aevum-monitor --profile` to the dispatch). Boot is the first 16,000,000 clocks of the kernel
 on the system disk, the console run the console bench's first 60,000,000 clocks (a fixed window,
 so its counts are a mix, not work), the REPL run the bench form from Return to `300`. Shares are
 of the run's clocks.
@@ -1394,7 +1394,7 @@ guides now charge that. It also counted a local's `LDL` at 4 clocks, which the p
 **Layout.** The DUEL text check's inner loop is the same instructions in every build, but where it
 sits 2 bytes later in its fetch words its `LOADB` and `LIT.long` pair takes 6 clocks a pass
 instead of 5, 42,000 passes per load: about ±1.5 % of the loader bench. Clock rows carry that
-much noise; the dispatch counts do not. `cons32_puts` and ConPutAt were not profiled and may be
+much noise; the dispatch counts do not. `aevum_puts` and ConPutAt were not profiled and may be
 such cases.
 
 **Verdict.** Reuse helped where a function computes the same address or load several times
@@ -1408,10 +1408,10 @@ the guides do not yet charge for depth past 64, and phase 2 should. The tags blo
 kernel's hottest shared state: `sched_running` (47 sites in `kernel.o`), `vcon_view_top` on every
 cursor update, `ticks`, the ready queues and the console-switch steps, each read fresh and each a
 barrier; off matching main shows they cost nothing against main, only what reuse might have saved.
-`cons32_puts` (+4.0 %) and the 1-page hold save (+3.1 %, a frame-paced row) are the largest
+`aevum_puts` (+4.0 %) and the 1-page hold save (+3.1 %, a frame-paced row) are the largest
 regressions. The following phase 2 entry profiles both.
 
-## 2026-11-30: cons32cc phase 2, step 1: joins, the depth charge and the two regressions (branch codegen-ssa)
+## 2026-11-30: aevumcc phase 2, step 1: joins, the depth charge and the two regressions (branch codegen-ssa)
 
 Step 1 of the [SSA plan](../designs/2026-11-30-compiler-ssa-design.md): value reuse
 meets at joins, a forward branch that skips an early exit halves the uses past it, and a new
@@ -1437,8 +1437,8 @@ each dispatch that moved buffer entries against the same instruction moving none
 | HELLO `elf_parse` | 335,994 | 335,994 | 343,558 | +2.25 % (the same loop) |
 | `bench-console`: boot to the first phase | 11,282,527 | 11,281,740 | 11,214,925 | −0.59 % |
 | idle (handlers only) | 607,836 | 607,836 | 647,718 | +6.56 % (layout, below) |
-| `cons32_putc` | 674 | 674 | 653 | −3.12 % |
-| `cons32_puts` of 40 characters | 7,171 | 7,171 | 7,095 | −1.06 % |
+| `aevum_putc` | 674 | 674 | 653 | −3.12 % |
+| `aevum_puts` of 40 characters | 7,171 | 7,171 | 7,095 | −1.06 % |
 | scroll | 34,798 | 34,799 | 34,171 | −1.80 % |
 | Print line that scrolls | 51,161 | 51,160 | 50,854 | −0.60 % |
 | ConPutAt | 757 | 757 | 737 | −2.64 % |
@@ -1468,7 +1468,7 @@ The other console rows are within ±0.5 %. The longest interrupts-off span of an
 
 **The two phase 1 regressions.** Both are gone in this build, and neither was extra work.
 
-- *`cons32_puts` of 40 characters, 7,171 → 7,458 (+4.0 %) in phase 1.* The exact profile of the
+- *`aevum_puts` of 40 characters, 7,171 → 7,458 (+4.0 %) in phase 1.* The exact profile of the
   phase (40 calls) has 126,065 dispatches off and 126,485 on: 420 more (+0.33 %), about one more
   timer tick landing in a longer phase (17 more calls and returns). The clocks rose by 11,490,
   and 11,480 of them are in one loop: `vcon_write`'s per-character loop, the same instructions
@@ -1557,7 +1557,7 @@ console window −8.9 %, against −1.0 %, −1.1 % and −0.1 %): a held addres
 
 **Depth.** REPL median 52 → 54, 90th percentile 66 → 68, peak 129 → 140, dispatches deeper than
 64 11.8 → 15.5 %, entries spilled 3,133 → 4,778 (phase 1: 4,677). The 1,645 more, at about 6
-clocks each to spill and refill, cost under 0.04 % of the form's clocks. Boot median 22 → 21, peak 82 → 83; console, DUEL, `cons32_puts`
+clocks each to spill and refill, cost under 0.04 % of the form's clocks. Boot median 22 → 21, peak 82 → 83; console, DUEL, `aevum_puts`
 and the hold save never pass 64. `bench-stacks`: the test kernel's trap data stack peaked at 28
 words off and 33 on (of 512), its trap return stack at 11 and 17 (of 1,024); the console bench's
 trap data stack at 22 both; the task slots' data peaks at 1,026 to 1,031 words.
@@ -1574,7 +1574,7 @@ trap data stack at 22 both; the task slots' data peaks at 1,026 to 1,031 words.
 | ROBOLISP: instructions | 96,730 | 96,673 |
 | `.text`: `kernel.o` / `LISP.o` / DUEL / ROBOLISP, bytes | 89,538 / 126,504 / 101,362 / 230,128 | 88,894 / 126,400 / 100,724 / 229,382 |
 
-**Compile cost**, the compiler compiling itself (`build/cons32cc-self.c32n`, one run each, host
+**Compile cost**, the compiler compiling itself (`build/aevumcc-self.c32n`, one run each, host
 wall time): main 0.79 s and 111 MB peak resident, off 0.81 s and 122 MB, on 0.83 s and 123 MB.
 There is no `--ssa-report` yet; step 2 adds the SSA path it reports on.
 
@@ -1582,13 +1582,13 @@ There is no `--ssa-report` yet; step 2 adds the SSA path it reports on.
 loader 0.65 %, console boot 0.6 %, most console rows 0.5 to 3 %, the REPL 0.9 % (1.15 % in
 edges) and the test kernel 0.35 %. The rows that are slower than off are a loop 2 bytes off its
 fetch words (idle, DUEL, HELLO), a frame or sleep quantum, or under 1 %. Neither of phase 1's
-regressions was reuse: `cons32_puts` was the `vcon_write` loop's fetch layout, and the hold save
+regressions was reuse: `aevum_puts` was the `vcon_write` loop's fetch layout, and the hold save
 a sleep period.
 
-## 2026-11-30: cons32cc phase 2, step 2: the SSA round trip with naive lowering (branch codegen-ssa)
+## 2026-11-30: aevumcc phase 2, step 2: the SSA round trip with naive lowering (branch codegen-ssa)
 
 Step 2 of the [SSA plan](../designs/2026-11-30-compiler-ssa-design.md): every
-eligible function is lifted to SSA and lowered straight back (`CONS32CC_SSA=1`, `--ssa`). The
+eligible function is lifted to SSA and lowered straight back (`AEVUMCC_SSA=1`, `--ssa`). The
 lowering is deliberately naive: a value used once and next stays on the data stack, a literal is
 made again at each use, every other value goes to a frame slot (`STL` after its definition, `LDL`
 per use), a block parameter takes two slots. Step 4 replaces it. The bar for this step is
@@ -1596,7 +1596,7 @@ correctness (all suites pass with every eligible function round-tripped), so slo
 is the expected result and these benches are recorded, not gated.
 
 Two clean builds of this tree, both exports of the committed `HEAD` (b21eb2b): **off** (the
-default, `CONS32CC_SSA=0`, the committed step 1 compiler) and **ssa** (`make CONS32CC_SSA=1`,
+default, `AEVUMCC_SSA=0`, the committed step 1 compiler) and **ssa** (`make AEVUMCC_SSA=1`,
 the host and guest compilers default to `--ssa`). Guest clocks are simulated, so each bench gave
 one figure however the host was loaded; each ran alone, one tree after the other. Off reproduces
 step 1's "on" column exactly (loader 12,757,133, REPL 31,099,985, test kernel 635.9 M edges).
@@ -1611,8 +1611,8 @@ The change column is ssa against off.
 | HELLO `elf_parse` | 343,558 | 460,252 | +34.0 % |
 | `bench-console`: boot to the first phase | 11,214,925 | 19,452,360 | +73.5 % |
 | idle (handlers only) | 647,718 | 689,004 | +6.4 % |
-| `cons32_putc` | 653 | 676 | +3.5 % |
-| `cons32_puts` of 40 characters | 7,095 | 13,808 | +94.6 % |
+| `aevum_putc` | 653 | 676 | +3.5 % |
+| `aevum_puts` of 40 characters | 7,095 | 13,808 | +94.6 % |
 | scroll | 34,171 | 41,721 | +22.1 % |
 | Print line that scrolls | 50,854 | 66,491 | +30.7 % |
 | ConPutAt | 737 | 783 | +6.2 % |
@@ -1639,7 +1639,7 @@ The change column is ssa against off.
 Rows within ±1 % are the frame-paced and input-burst rows (Ctrl+Alt+F2, the 6-key and 12-event
 bursts, input FIFO full, `Print, tick landed`); three rows are faster by 1 to 9 % (Ctrl+Alt+F1 to
 the owner's console, `puts, tick landed`, `borrow, tick landed`), rows that depend on where a
-tick lands; not investigated further, as the step is not gated. The `cons32_puts` row is the
+tick lands; not investigated further, as the step is not gated. The `aevum_puts` row is the
 worst of the small operations: the exact profile of its phase shows 126,162 dispatches off and
 197,703 on (+56.7 %), 56,444 of them frame operations where off had 361.
 
@@ -1707,7 +1707,7 @@ return peaks stayed at 4,096 (the deep-recursion test). The trap stacks stay wel
 | `.text` ROBOLISP | 229,382 | 284,988 (+24.2 %) |
 | `libc.o` / `libgfx.o` / `libsnd.o`, bytes | 9,720 / 67,332 / 52,944 | 11,692 / 76,540 / 59,508 |
 | `kernel.c32n` / `kernel-test.c32n`, bytes | 167,840 / 432,292 | 195,888 / 484,212 |
-| `cons32cc-self.c32n` (the compiler's own image), bytes | 207,652 | 254,096 (+22.4 %) |
+| `aevumcc-self.c32n` (the compiler's own image), bytes | 207,652 | 254,096 (+22.4 %) |
 
 The kernel's repeated global addresses rise 13 % and its recomputed address-and-load pairs 37 %
 against off; not investigated, since step 3's GVN and step 4's back end replace both.
@@ -1764,16 +1764,16 @@ in scenes. The cause is the frame traffic (boot window 34,360 → 1,194,502 fram
 the deeper stack it brings (REPL median 54 → 77, spills 17 times). The ConResize 128x64/63 row's
 +200 % is two extra 160,000-clock frame periods, not work. The only measure past a stated limit
 is the longest interrupts-off span (8,395 against 8,295), step 4's to fix. Correctness is met:
-after the review fixes (b21eb2b) `rm -rf build && make test CONS32CC_SSA=1` passes in full, the
+after the review fixes (b21eb2b) `rm -rf build && make test AEVUMCC_SSA=1` passes in full, the
 test kernel at 175 passed and 0 failed, and `make test` passes on the default build (run for
 this commit). Compile time and memory are not a concern.
 
-## 2026-12-01: cons32cc phase 2, step 3: SCCP, GVN, LICM and DCE on the naive lowering (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, step 3: SCCP, GVN, LICM and DCE on the naive lowering (branch codegen-ssa)
 
 Step 3 of the [SSA plan](../designs/2026-11-30-compiler-ssa-design.md) adds the passes
 (SCCP, GVN with store forwarding, LICM, then DCE, the four run twice) between the lift and the
 step 2 naive lowering, which is unchanged. Method as in step 2: two clean exports of `HEAD`
-(dacee1e), **off** (the default, `CONS32CC_SSA=0`) and **ssa** (`make CONS32CC_SSA=1`, passes on),
+(dacee1e), **off** (the default, `AEVUMCC_SSA=0`) and **ssa** (`make AEVUMCC_SSA=1`, passes on),
 each built from scratch, `fullbench.sh` run on each with each bench alone. Guest clocks are
 simulated, so one figure each. Besides off, the ssa build is set against the step 2 ssa numbers
 (logged above, b21eb2b) so the passes' own effect shows; the kernel and the compiler's sources
@@ -1789,7 +1789,7 @@ against 635,893,662 edges), so the step 2 column is the guide, not a controlled 
 | HELLO `elf_parse` | 343,558 | 460,252 | 457,295 | +33.1 % | -0.6 % |
 | `bench-console`: boot to the first phase | 11,214,925 | 19,452,360 | 18,645,424 | +66.3 % | -4.1 % |
 | idle (handlers only) | 647,718 | 689,004 | 689,054 | +6.4 % | 0.0 % |
-| `cons32_puts` of 40 characters | 7,095 | 13,808 | 14,291 | +101.4 % | +3.5 % |
+| `aevum_puts` of 40 characters | 7,095 | 13,808 | 14,291 | +101.4 % | +3.5 % |
 | scroll | 34,171 | 41,721 | 42,545 | +24.5 % | +2.0 % |
 | Print line that scrolls | 50,854 | 66,491 | 68,068 | +33.8 % | +2.4 % |
 | ConPutAt | 737 | 783 | 741 | +0.5 % | -5.4 % |
@@ -1878,7 +1878,7 @@ the task slots' data peak 1,031, 829, 831, return 4,096 each. All stay well insi
 | `.text` ROBOLISP | 229,382 | 284,988 | 276,806 | -2.9 % |
 | `libc.o` / `libgfx.o` / `libsnd.o`, bytes | 9,720 / 67,332 / 52,944 | 11,692 / 76,540 / 59,508 | 11,704 / 74,716 / 57,668 | 0 / -2.4 / -3.1 % |
 | `kernel.c32n` / `kernel-test.c32n`, bytes | 167,840 / 432,308 | 195,888 / 484,212 | 192,332 / 476,576 | -1.8 / -1.6 % |
-| `cons32cc-self.c32n`, bytes | 228,628 | 254,096 | 275,628 | the compiler grew by the step 3 files; vs off +20.6 % (step 2 +22.4 %) |
+| `aevumcc-self.c32n`, bytes | 228,628 | 254,096 | 275,628 | the compiler grew by the step 3 files; vs off +20.6 % (step 2 +22.4 %) |
 
 The recomputed address-and-load pairs that step 2 saw rise (79 to 108) now fall under off's
 (53 against 79), the repeated global addresses are 6 % under off's, and `.text` is 2 to 3.5 %
@@ -1970,13 +1970,13 @@ console show path 353 clocks over its bound and with the REPL's stack depth (med
 dispatches deeper than 64, 159,787 spills) as its two measures. `make test` passes (default
 build).
 
-## 2026-12-01: cons32cc phase 2, step 4: stack allocation and lowering, headline (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, step 4: stack allocation and lowering, headline (branch codegen-ssa)
 
 Step 4 of the [SSA plan](../designs/2026-11-30-compiler-ssa-design.md) replaces the naive
 lowering on the SSA path: values get stack slots or frame words from liveness and the cost model
 (`ssa_alloc.c`, `ssa_interfere.c`), block parameters are written by parallel copies at each edge
 (`ssa_edges.c`), and the stack-locals pass no longer runs on SSA output. These are headline figures
-from one `make CONS32CC_SSA=1` build of the working tree, each bench alone; the full measurement
+from one `make AEVUMCC_SSA=1` build of the working tree, each bench alone; the full measurement
 (off against ssa, profiles, `.text`, compile cost) is step 4's measurement task. Step 3's ssa and
 off columns are copied from the entry above.
 
@@ -1994,7 +1994,7 @@ No budget was changed. Still to come before the SSA path can match off: shuffle 
 first is a slot), and opening slots with their first store as ADR 0034 does (each opened slot is
 a `LIT 0` and a `DROP` per call today).
 
-## 2026-12-01: cons32cc phase 2, step 4b: the on-chip stack as registers (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, step 4b: the on-chip stack as registers (branch codegen-ssa)
 
 Step 4b treats the 64-entry data-stack buffer as a register file and the RAM stack and frames as
 the program stack. A function's slots are no longer capped at 12: it takes as many positions as
@@ -2010,7 +2010,7 @@ more is word-aligned by a 2-byte pad `NOP` that layout puts in only where the he
 an odd half-word (`image_layout.c`). Software only: spills stay legal.
 
 Builds are scratch exports of the working tree, each bench alone; guest clocks are exact. **off**
-is `CONS32CC_SSA=0`, **step 4** is 707206f with `CONS32CC_SSA=1`, **4b** is this entry with the
+is `AEVUMCC_SSA=0`, **step 4** is 707206f with `AEVUMCC_SSA=1`, **4b** is this entry with the
 chosen constants (`SSA_REG_CAP` 12, `VALUE_SSA_ENTRY_DEPTH` 31, `VALUE_CALLEE_DEPTH` 23).
 Profiles and spills come from the phase 1 scratch tool (exact opcode profile, data-stack depth and
 the entries moved between buffer and RAM, from DSP, DS_Base and Buffered).
@@ -2072,7 +2072,7 @@ of 31 the budget itself stops near 24. 8 is 1.3 % slower on the REPL, which is s
 
 Higher values charge more calls, so fewer spills but more frame traffic; 31 is best overall (26
 gains 0.3 % on the loader and console and loses 2.7 % on the REPL). `VALUE_CALLEE_DEPTH` 23 is the
-median `stack_need` of the 6,953 function lowerings of a `CONS32CC_SSA=1` build (p10 5, p90 34).
+median `stack_need` of the 6,953 function lowerings of a `AEVUMCC_SSA=1` build (p10 5, p90 34).
 
 **Loop-head alignment**, measured at entry depth 26 with and without the pads: loader −1.4 %, DUEL
 −0.8 %, console −1.3 %, REPL −1.8 %. Its size cost is 0.14 to 0.24 % of `.text` (kernel.o +236
@@ -2096,7 +2096,7 @@ whose first stretch stored under a temporary back to the old path; that build wa
 loader (13,922,138 at cap 8) than the fixed one, so for some functions the old path's code still
 beats step 4's. Finding which is the next measurement.
 
-### cons32cc phase 2, step 4b, fix round 1
+### aevumcc phase 2, step 4b, fix round 1
 
 Four changes after review, then the benches again (same method). **ld starts each object's
 `.text` at a word**, after a short `NOP` when the text before it ends at an odd half-word, as
@@ -2141,7 +2141,7 @@ bound. 23 stays.
 The register-cap sweep above was taken before these fixes; the cap choice rests on it (ruling
 R14: every cap matched within ±1.5 %, and 12 had fewer spills than 8).
 
-## 2026-12-01: cons32cc phase 2, SSA against the normal path, a study (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, SSA against the normal path, a study (branch codegen-ssa)
 
 [The study](ssa-study-2026-12-01.md) ran exact profiles of ef525b4 on both paths: per opcode, per
 half-word alignment, per address and per function. `make test` exits 0 on both. Guest clocks are
@@ -2170,11 +2170,11 @@ GVN, SCCP, frameless leaves and region opening gain about 3.7 M. Masked spans ar
 slower on SSA. A per-instruction cost model with fetch alignment fits within 0.5 % on three
 workloads. The study ranks the fixes, all compiler-only.
 
-## 2026-12-01: cons32cc phase 2, task R1: operand order and compares (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R1: operand order and compares (branch codegen-ssa)
 
 The SSA review's items 1a and 2, measured with the study's exact profiles (`vmprof3`) on the same
 four fixed-end workloads. Base is e7d0bf2 (task R0); "normal" is the final tree built with
-`CONS32CC_SSA=0`. Guest clocks are exact, so the builds and runs shared the host.
+`AEVUMCC_SSA=0`. Guest clocks are exact, so the builds and runs shared the host.
 
 | Workload | Base SSA | 1a | 1a + 2 | Normal | Final vs normal |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -2195,13 +2195,13 @@ four fixed-end workloads. Base is e7d0bf2 (task R0); "normal" is the final tree 
   98,204 to 94,440 bytes, `LISP.o` 153,680 to 149,636). REPL buffer spills are 2,377 entries
   (base 2,722, normal 4,774).
 
-## 2026-12-01: cons32cc phase 2, task R2: repricing the call charge (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R2: repricing the call charge (branch codegen-ssa)
 
 The SSA review's item 3, measured as R1 was: the four fixed-end workloads with exact profiles
 (`vmprof3`), plus the console bench, the study's console run (`kernel-console-bench.c32n` from
 phase 1 to its halt), buffer spills from `vmprof2` and the longest interrupts-off span from the
 console bench's "masked max" column. Base is 9f853f3 (R1). "Normal" is the same tree built with
-`CONS32CC_SSA=0`. Guest clocks are exact.
+`AEVUMCC_SSA=0`. Guest clocks are exact.
 
 What changed (`ssa_alloc_calls.c`, `ssa_cost.c`, `ssa_alloc.c`, `ssa_sched.c`):
 
@@ -2261,7 +2261,7 @@ filled. "Frame ops" is the dynamic `LDL` + `STL` count over the four workloads.
   which liveness and interference would have to know before the homes are chosen. The win is 1
   clock a use plus one `STL`. The review's LICM profit test (item 9) would stop the hoist instead.
 
-### cons32cc phase 2, task R2, fix round 1: known callees, self-recursion, unknown share
+### aevumcc phase 2, task R2, fix round 1: known callees, self-recursion, unknown share
 
 At share 8 the call charge equals the old one, so this round tries the review's own model. A call
 is charged in full when its words with the function's pass 64. It is also charged in full when the
@@ -2306,12 +2306,12 @@ table above because the guest CC is itself built from those sources.
 - **Console bench rows** are within 0.1 %, except `hold save` and `GraphicsResume`, whose rows are
   bounded by sleeps and step by a tick (hold save 1 page: 5,275,305 to 5,435,311).
 
-## 2026-12-01: cons32cc phase 2, task R3: tree-order emission (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R3: tree-order emission (branch codegen-ssa)
 
 The SSA review's item 1b, measured as R1 and R2 were: the four fixed-end workloads with exact
 profiles (`vmprof3`), the study's console run, buffer spills from `vmprof2` and the console
 bench's longest interrupts-off span. Base is 2a96ad9 (R2, fix round 1). "Normal" is that tree
-built with `CONS32CC_SSA=0`. Guest clocks are exact. The CC row's guest compiler is built from
+built with `AEVUMCC_SSA=0`. Guest clocks are exact. The CC row's guest compiler is built from
 each tree's own sources.
 
 What changed (`ssa_settle.c`, new, and `ssa_sched.c`, read by the dry run, the interference walk,
@@ -2363,12 +2363,12 @@ the opening scan, the emitter and the call depth):
 | replay | 16,026 | 17,214 | 16,886 | 28 % |
 | All 35 system objects | 522,888 | 585,824 | 559,644 | 42 % |
 
-## 2026-12-01: cons32cc phase 2, task R4: sink increments, coalesce before colouring (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R4: sink increments, coalesce before colouring (branch codegen-ssa)
 
 The SSA review's item 4, measured as R1 to R3 were: the four fixed-end workloads with exact
 profiles (`vmprof3`), the study's console run, buffer spills from `vmprof2` and the console
 bench's longest interrupts-off span. Base is 2197aab (R3). "Normal" is R2's tree built with
-`CONS32CC_SSA=0`. Guest clocks are exact.
+`AEVUMCC_SSA=0`. Guest clocks are exact.
 
 What changed:
 
@@ -2421,10 +2421,10 @@ What changed:
   92,404 to 91,872, `LISP.o` 139,352 to 138,912, libgfx 47,166 to 47,018, replay 16,886 to 16,842.
   The loops are short, so the bytes saved are few.
 
-## 2026-12-01: cons32cc phase 2, task R5: long literals and half-word order (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R5: long literals and half-word order (branch codegen-ssa)
 
 The SSA review's item 5 (Cause 6), with the `NOP` placement of item 9, measured as R1 to R4 were.
-Base is 3a38f07 (R4). "Normal" is this task's sources built with `CONS32CC_SSA=0`, so that the
+Base is 3a38f07 (R4). "Normal" is this task's sources built with `AEVUMCC_SSA=0`, so that the
 guest CC, which is the compiler itself, carries the same source on both paths; R4's normal column
 (R2's sources) is given where it matters. Guest clocks are exact.
 
@@ -2560,7 +2560,7 @@ comes from how much time the fetch has, not from the half-word.
 already at R4** (278 and 42,865 there; 289 and 42,749 with this task's order and pads; normal 203 and
 41,437). No hold limit can bring them to normal.
 
-Final (this commit; normal is the same sources with `CONS32CC_SSA=0`):
+Final (this commit; normal is the same sources with `AEVUMCC_SSA=0`):
 
 | Workload | Base (R4) | R5 final | Change | Normal | vs normal |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -2579,7 +2579,7 @@ Final (this commit; normal is the same sources with `CONS32CC_SSA=0`):
 - Longest interrupts-off span 6,548 (base 6,239), under the bound of 8,295. Static `.text`
   unchanged (557,388 bytes): order and pads change no size.
 
-## 2026-12-01: cons32cc phase 2, task R6: SSA against the normal path, re-measured (branch codegen-ssa)
+## 2026-12-01: aevumcc phase 2, task R6: SSA against the normal path, re-measured (branch codegen-ssa)
 
 [The follow-up study](ssa-study-2026-12-01-followup.md) repeats the SSA study on c669459, after
 R0 to R5. Both paths are built from the same sources; guest clocks are exact.
@@ -2614,11 +2614,11 @@ R0 to R5. Both paths are built from the same sources; guest clocks are exact.
 - The largest remaining loss is `save_copy`, +8.9 M on the console run, from frame words under R2's
   call charge.
 
-## cons32cc phase 2, allocator close-out (2026-12-01)
+## aevumcc phase 2, allocator close-out (2026-12-01)
 
 The four fixed-end workloads take 115,729,451 SSA clocks versus 117,752,971 normal (-1.72%). The complete console script takes 1,040,637,338 versus 1,052,957,220 clocks and spills 29,301 versus 40,540 data-stack words. The near-expiry case is still seven clocks later with SSA. The normal compiler remains the default. See the [close-out measurements](ssa-phase2-closeout.md) and [ADR 0036](../adr/0036-ssa-optimiser.md).
 
-## cons32cc returning regions, immediate ADD and timer calibration (2026-12-01)
+## aevumcc returning regions, immediate ADD and timer calibration (2026-12-01)
 
 The four fixed jobs take 115,446,897 SSA clocks versus 117,877,024 normal (2.06% fewer). The
 complete console spills 29,026 versus 39,988 physical words. Near-expiry lateness is 9/10 versus
@@ -2769,7 +2769,7 @@ Where the time goes now, from a profile with `TimeEdges` around each step (it co
 
 - **Masked spans.** The `make test-libgfx` probe now bounds a band by timing two bands less one. Results: 1 × 162 at 3,775 edges, 8 × 91 at 3,199, 320 × 4 at 3,660 and 1,024 × 1 at 3,272. A 1 × 1 call costs 1,519. The old whole-call figures with 2,560-edge bands were 4,281 at most.
 - **`make bench-console`** (clocks, against `gui-g2`):
-  - `cons32_putc` costs 652, from 641, for the row stamp.
+  - `aevum_putc` costs 652, from 641, for the row stamp.
   - A scrolling `Print` line costs 51,310, from 51,135.
   - `ConClear` costs 39,617, from 38,911.
   - A quiet `ConResize` costs 68,107, from 79,460: the spare grid is blanked with one `FILLW`, and the stamps are set with one.
@@ -2810,7 +2810,7 @@ Stages 1 and 2 add the display layout table, the V2 device beside V1, the CPU bu
 
 ## 2026-12-11: Graphics V2 stages 3 to 6 on V1 machines (branch claude/graphics-v2-impl, e80d177d against HEAD)
 
-Stages 3 to 6 add the command processor, snapshot and ABI work and the host tools. Stage 6 itself changes only host code and the bench's `CONS32_EMULATOR_GRAPHICS` selection (V1 unless set). An unpaired run after Stage 6 read 81.93 MHz for the duel against 89.12 before, so it was measured as an interleaved A/B: a detached build of e80d177d (end of Stage 2) and HEAD, alternated A, B, six pairs, the same host load (load average 5 to 7).
+Stages 3 to 6 add the command processor, snapshot and ABI work and the host tools. Stage 6 itself changes only host code and the bench's `AEVUM_EMULATOR_GRAPHICS` selection (V1 unless set). An unpaired run after Stage 6 read 81.93 MHz for the duel against 89.12 before, so it was measured as an interleaved A/B: a detached build of e80d177d (end of Stage 2) and HEAD, alternated A, B, six pairs, the same host load (load average 5 to 7).
 
 | Pair | e80d177d duel | HEAD duel | e80d177d panel | HEAD panel |
 | ---: | ---: | ---: | ---: | ---: |
@@ -2968,7 +2968,7 @@ COPBLIT2's submit, on an idle device, for its 25-command frame list:
 | --- | ---: |
 | After the object moved (12 lines changed) | 117,693 |
 | Unchanged | 103,279 |
-| Rebuilt (`CONS32_G2_REBUILD`) | 162,689 |
+| Rebuilt (`AEVUM_G2_REBUILD`) | 162,689 |
 
 An unchanged submit still walks and measures all 25 commands; the shadow of incremental writes
 saves about 60,000 edges of bank writes against a rebuild. A display Copper commit of the demo's
@@ -3018,7 +3018,7 @@ or the baseline does not measure it.
 
 One linked binary on both machines, buffered 1024 × 768. After one warm-up, take all
 values from the shortest of five complete frames. The frame includes the timing probes.
-The queue uses `CONS32_GFX_AT_VBLANK`. V1 waits for the queue before flipping. V2 records
+The queue uses `AEVUM_GFX_AT_VBLANK`. V1 waits for the queue before flipping. V2 records
 the queue into the current batch and commits at present.
 
 | Guest edges unless specified | V1 | V2 compatibility |
@@ -3047,7 +3047,7 @@ and records each entry again at submit. V1 already has the descriptors in scratc
 ### Transfer and band costs · `bench-video-v2` and `bench-video`
 
 Each cell gives **device edges (pixels/edge)**. V1 times one buffered Blitter START
-through retirement with `cons32-videobench --transfers`. V2 publishes a one-transfer
+through retirement with `aevum-videobench --transfers`. V2 publishes a one-transfer
 LIBG2 raw list, pauses the guest, and pairs `FRAME_COST` with MCP `gfx_timeline`.
 Each V2 cell includes 64 base edges, the command, END and memory. The command alone
 takes one edge more than the corresponding V1 operation. A line connects opposite
@@ -3334,7 +3334,7 @@ contention and SDRAM bursts could reduce the margin on hardware.
 ### Visual comparison · `compare-duel-v2`
 
 The separate comparison advances the replay clock by one physics tick per
-iteration. Once each machine settles, `cons32-gfxdiff` compares the composed
+iteration. Once each machine settles, `aevum-gfxdiff` compares the composed
 RGB images. V1 and native V2 matched at all 601 checkpoints from kickoff
 through both five-second halves. The timed builds use the normal game clock.
 
@@ -4460,9 +4460,9 @@ The fixed trace and guest counters have different window boundaries.
 compositors on the V2 machine at 16 MHz with 64/16/32 KiB TRAM.
 
 ```sh
-PATH="/usr/bin:$PATH" make build/gui.img build/gui-v2.img build/cons32-mcp build/kernel.c32n build/cons32-disk
+PATH="/usr/bin:$PATH" make build/gui.img build/gui-v2.img build/aevum-mcp build/kernel.c32n build/aevum-disk
 for image in build/gui.img build/gui-v2.img; do
-    GRAPHICS_ARGS="--graphics v2" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk "$image"
+    GRAPHICS_ARGS="--graphics v2" sh tests/gui/bench.sh build/aevum-mcp build/kernel.c32n build/aevum-disk "$image"
 done
 ```
 
@@ -5254,7 +5254,7 @@ GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows (r
 | GUI2 per echo | Text pane | TERM |
 | --- | ---: | ---: |
 | LIBGFXCORE list recording and submit (`gc_words`, `dispatch_cost`, `gc_charge`, `flush_descriptor`, ...) | 0.083M | 0.165M |
-| Memory copies and fills (`cons32_scalar_copy`, `forward`, `memset`, `memcpy`, ...) | 0.024M | 0.089M |
+| Memory copies and fills (`aevum_scalar_copy`, `forward`, `memset`, `memcpy`, ...) | 0.024M | 0.089M |
 | LIBG2 driver (`g2_copy_words` 0.038M, `check_owner`, `g2_raw_named_write`, ...) | 0.015M | 0.084M |
 | `memcmp`: `gc_constant`'s constant search and the text band's remap check | 0.009M | 0.050M |
 | Text batching and tile drawing (`TextEntries`, `TextFlush`, `SmoothRamp`, `TileUpload`, ...) | 0.008M | 0.037M |

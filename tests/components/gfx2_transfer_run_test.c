@@ -50,7 +50,7 @@ static void run(uint8_t *state)
     assert(gfx2_commit(state) == 0);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, 0x320) == 1);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static uint8_t *vram_copy(uint8_t *state)

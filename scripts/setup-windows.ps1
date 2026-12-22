@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param(
-    [string] $ToolsDirectory = "$env:LOCALAPPDATA\CONS-32\tools",
+    [string] $ToolsDirectory = "$env:LOCALAPPDATA\AEVUM\tools",
     [string] $OutputDirectory,
     [switch] $Build,
     [switch] $Avx2,
@@ -70,7 +70,7 @@ function Assert-ToolFiles([string] $directory) {
 
 # Stage on the same volume so a failed download never replaces a working toolchain.
 $parent = (New-Item -ItemType Directory -Path $ToolsDirectory -Force).FullName
-$root = Join-Path $parent 'cons32-x64-v1'
+$root = Join-Path $parent 'aevum-x64-v1'
 $makeDir = 'xpack-windows-build-tools-4.4.1-3/bin'
 if (!(Test-Path -LiteralPath $root)) {
     $stage = Join-Path $parent ("setup-" + [guid]::NewGuid().ToString('N'))

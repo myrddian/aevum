@@ -9,10 +9,10 @@ package main
 import "core:fmt"
 import "core:io"
 import "core:os"
-import "cons32:mcp"
-import "cons32:microcode"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:mcp"
+import "aevum:microcode"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 main :: proc() {
 	options, message := parse_options(os.args[1:])
@@ -28,7 +28,7 @@ main :: proc() {
 run_machine :: proc(options: Options) -> bool {
 	system: machine.Machine
 	if !machine.init(&system, ram_bytes = options.ram_bytes, config = options.config) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return false
 	}
 	defer machine.destroy(&system)
@@ -68,7 +68,7 @@ load_program_file :: proc(system: ^machine.Machine, path: string) -> bool {
 	}
 	program, valid := microcode.read_image(data[:count])
 	if !valid || !machine.load_program(system, &program) {
-		fmt.eprintfln("%s: invalid CONS-32 microprogram image", path)
+		fmt.eprintfln("%s: invalid AEVUM microprogram image", path)
 		return false
 	}
 	return true

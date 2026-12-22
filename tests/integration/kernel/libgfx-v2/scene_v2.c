@@ -15,9 +15,9 @@ static uint16_t entries[64];
 
 static int32_t scene_inputs(void)
 {
-    Cons32GfxBackground ground = {CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 3, 5,
+    AevumGfxBackground ground = {AEVUM_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 3, 5,
                                   {65536, 0, 0, 65536}, 0, 0};
-    Cons32GfxSprite sprite = {40, 40, 0, 0, 2000, 2, 2, CONS32_GFX_SPRITE_ENABLE, 0, 1,
+    AevumGfxSprite sprite = {40, 40, 0, 0, 2000, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 0, 1,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     for (uint32_t i = 0; i < 64u; i++) {
@@ -35,7 +35,7 @@ static int32_t scene_inputs(void)
 
 static int32_t hints_of_scene(uint32_t *bytes)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(scene_shown());
     OK(gfx_frame_status(&frame));
@@ -72,22 +72,22 @@ static int32_t row_table_reuse(void)
 {
     uint32_t first, kept, again, changed;
 
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, AEVUM_COPPER_BACKDROP, 11));
     OK(gfx_copper_commit(NULL));
     PART(hints_of_scene(&first));
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, AEVUM_COPPER_BACKDROP, 11));
     PART(hints_of_scene(&kept));
     OK(gfx_copper_commit(NULL));
     PART(hints_of_scene(&again));
     CHECK(kept < first && kept == again);
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 12));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, AEVUM_COPPER_BACKDROP, 12));
     OK(gfx_copper_commit(NULL));
     PART(hints_of_scene(&changed));
     CHECK(changed == first);
-    OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
+    OK(gfx_copper_disable(AEVUM_GFX_COPPER_SCENE, NULL));
     return 0;
 }
 
@@ -97,7 +97,7 @@ static int32_t row_table_reuse(void)
 static int32_t shared_frames(void)
 {
     uint32_t fence = 0, seq = *COMMIT_SEQ, started = *FRAME_STARTED;
-    Cons32DeviceStatus status = CONS32_DEVICE_BUSY;
+    AevumDeviceStatus status = AEVUM_DEVICE_BUSY;
 
     OK(gfx_fill(10, 10, 20, 20, 4));
     OK(gfx_scene_submit(&fence));
@@ -108,12 +108,12 @@ static int32_t shared_frames(void)
     for (int32_t i = 0; i < 100; i++) {
         OK(gfx_fill(i, 0, 1, 1, 3));
     }
-    CHECK(gfx_scene_submit(&fence) == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 2u);
-    for (uint32_t i = 0; i < 600u && status == CONS32_DEVICE_BUSY; i++) {
+    CHECK(gfx_scene_submit(&fence) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 2u);
+    for (uint32_t i = 0; i < 600u && status == AEVUM_DEVICE_BUSY; i++) {
         WaitFrame();
         status = gfx_scene_submit(&fence);
     }
-    CHECK(status == CONS32_DEVICE_OK && *COMMIT_SEQ == seq + 3u);
+    CHECK(status == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq + 3u);
     OK(gfx_scene_wait(fence));
     return 0;
 }
@@ -125,26 +125,26 @@ static int32_t pipeline(void)
     uint32_t a, b = 123, c;
     uint32_t fronts = *V2_REGISTER(0x308u) & 0x3000u;
 
-    CHECK(gfx_scene_submit_next(2, &b) == CONS32_DEVICE_INVALID);
-    CHECK(gfx_scene_submit_next(0, NULL) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_scene_submit_next(2, &b) == AEVUM_DEVICE_INVALID);
+    CHECK(gfx_scene_submit_next(0, NULL) == AEVUM_DEVICE_INVALID);
     /* Keep A running long enough to queue B and exercise a third submit. */
     OK(gfx_fill(0, 0, 640, 480, 1));
     WaitFrame();
     OK(gfx_scene_submit_next(0, &a));
-    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_STARTED, 1000));
-    CHECK(gfx_scene_submit(&b) == CONS32_DEVICE_BUSY && b == 123);
+    OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_STARTED, 1000));
+    CHECK(gfx_scene_submit(&b) == AEVUM_DEVICE_BUSY && b == 123);
     OK(gfx_fill(0, 0, 8, 8, 1));
-    OK(gfx_scene_submit_next(CONS32_GFX_FLIP, &b));
-    CHECK(gfx_scene_poll(a) == CONS32_DEVICE_CONFLICT);
+    OK(gfx_scene_submit_next(AEVUM_GFX_FLIP, &b));
+    CHECK(gfx_scene_poll(a) == AEVUM_DEVICE_CONFLICT);
     c = 123;
-    CHECK(gfx_scene_submit_next(0, &c) == CONS32_DEVICE_BUSY && c == 123);
-    OK(gfx_frame_wait(b, CONS32_GFX_FRAME_STARTED, 1000));
-    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_PUBLISHED, 1000));
-    CHECK(gfx_scene_poll(b) == CONS32_DEVICE_PENDING);
+    CHECK(gfx_scene_submit_next(0, &c) == AEVUM_DEVICE_BUSY && c == 123);
+    OK(gfx_frame_wait(b, AEVUM_GFX_FRAME_STARTED, 1000));
+    OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_PUBLISHED, 1000));
+    CHECK(gfx_scene_poll(b) == AEVUM_DEVICE_PENDING);
     CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x2000u));
-    OK(gfx_scene_submit_next(CONS32_GFX_FLIP, &c));
-    OK(gfx_frame_wait(c, CONS32_GFX_FRAME_STARTED, 1000));
-    OK(gfx_frame_wait(b, CONS32_GFX_FRAME_PUBLISHED, 1000));
+    OK(gfx_scene_submit_next(AEVUM_GFX_FLIP, &c));
+    OK(gfx_frame_wait(c, AEVUM_GFX_FRAME_STARTED, 1000));
+    OK(gfx_frame_wait(b, AEVUM_GFX_FRAME_PUBLISHED, 1000));
     CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x1000u));
     OK(gfx_scene_wait(c));
     CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x2000u));
@@ -183,7 +183,7 @@ static int32_t odd_entries(void)
  * submit after the frame's publication commits the scene. */
 static int32_t crowded_part(void)
 {
-    Cons32GfxSprite sprite = {0, 60, 0, 0, 0, 2, 2, CONS32_GFX_SPRITE_ENABLE, 0, 1,
+    AevumGfxSprite sprite = {0, 60, 0, 0, 0, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 0, 1,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     uint32_t fence = 0, seq;
 
@@ -199,14 +199,14 @@ static int32_t crowded_part(void)
     }
     seq = *COMMIT_SEQ;
     __builtin_di();
-    Cons32DeviceStatus status = gfx_scene_submit(&fence);
+    AevumDeviceStatus status = gfx_scene_submit(&fence);
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
-    for (uint32_t i = 0; i < 600u && status == CONS32_DEVICE_BUSY; i++) {
+    CHECK(status == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
+    for (uint32_t i = 0; i < 600u && status == AEVUM_DEVICE_BUSY; i++) {
         WaitFrame();
         status = gfx_scene_submit(&fence);
     }
-    CHECK(status == CONS32_DEVICE_OK && *COMMIT_SEQ == seq + 2u);
+    CHECK(status == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq + 2u);
     OK(gfx_scene_wait(fence));
     OK(gfx_sprites_disable(0, 128));
     return 0;
@@ -219,7 +219,7 @@ static int32_t no_tile_endpoint(void)
     uint32_t job = 0x12345678u, seq = *COMMIT_SEQ;
 
     CHECK(gfx_tile_upload_prepare(0, (const uint8_t *)tiles, 32, &job) ==
-          CONS32_DEVICE_FAULT_UNAVAILABLE);
+          AEVUM_DEVICE_FAULT_UNAVAILABLE);
     CHECK(job == 0x12345678u && *COMMIT_SEQ == seq);
     return 0;
 }
@@ -229,9 +229,9 @@ static int32_t no_tile_endpoint(void)
  * Evicting the older background cannot free any space for the sprite. */
 static int32_t low_eviction(void)
 {
-    Cons32GfxBackground ground = {CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
+    AevumGfxBackground ground = {AEVUM_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
                                   {65536, 0, 0, 65536}, 0, 0};
-    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 64, 64, CONS32_GFX_SPRITE_ENABLE, 0, 0,
+    AevumGfxSprite sprite = {0, 0, 0, 0, 0, 64, 64, AEVUM_GFX_SPRITE_ENABLE, 0, 0,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     uint32_t warm, after;
 
@@ -252,7 +252,7 @@ static int32_t low_eviction(void)
     OK(gfx_scene_sprite(0, &sprite));
     PART(scene_shown());
     OK(gfx_sprites_disable(0, 1));
-    ground.control = CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0);
+    ground.control = AEVUM_BG_CTRL(1, 1, 0, 0, 0, 0, 0);
     OK(gfx_scene_background(0, &ground));
     PART(hints_of_scene(&after));
     CHECK(after == warm);

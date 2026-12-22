@@ -18,11 +18,11 @@ case "$policy" in native|trial|both|prepare) ;; *) exit 2 ;; esac
 case "$mode" in default|early|ahead|load) ;; *) exit 2 ;; esac
 mkdir -p "$results"
 
-odin build tools/seqbench -collection:cons32=. -o:speed \
+odin build tools/seqbench -collection:aevum=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/wavbench"
-build/cons32cc --isa=7 -I kernel/include -o "$results/wav.o" tests/benchmarks/sequencer-wav.c
-build/cons32cc --isa=7 -I kernel/include -o "$results/wav-load.o" tests/benchmarks/sequencer-wav-load.c
-build/cons32-ld --libc build/libc.o -o "$results/SEQWAV" "$results/wav.o" "$results/wav-load.o"
+build/aevumcc --isa=7 -I kernel/include -o "$results/wav.o" tests/benchmarks/sequencer-wav.c
+build/aevumcc --isa=7 -I kernel/include -o "$results/wav-load.o" tests/benchmarks/sequencer-wav-load.c
+build/aevum-ld --libc build/libc.o -o "$results/SEQWAV" "$results/wav.o" "$results/wav-load.o"
 python3 - "$results" <<'PY'
 import math
 from pathlib import Path
@@ -77,8 +77,8 @@ for file_layout in aligned standard; do
         continue
     fi
     cp build/shell.img "$results/$file_layout.img"
-    build/cons32-disk "$results/$file_layout.img" put "$results/SEQWAV" /BIN/SEQWAV
-    build/cons32-disk "$results/$file_layout.img" put "$results/$file_layout.wav" /STREAM.WAV
+    build/aevum-disk "$results/$file_layout.img" put "$results/SEQWAV" /BIN/SEQWAV
+    build/aevum-disk "$results/$file_layout.img" put "$results/$file_layout.wav" /STREAM.WAV
     for disk_policy in native trial; do
         if [ "$policy" = both ] || [ "$policy" = "$disk_policy" ]; then
             record "$disk_policy" "$file_layout"

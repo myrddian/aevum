@@ -9,7 +9,7 @@
 
 /* Custom bindings are mutable independently of scene edits. Keep one revision per
  * selected effect for all appearances of this world in a draft. */
-static Cons32DeviceStatus capture(SceneWorld *world)
+static AevumDeviceStatus capture(SceneWorld *world)
 {
     for (uint32_t i = 0; i < SCENE_DRAWS; i++) {
         SceneDraw *draw = &world->draws[i];
@@ -18,7 +18,7 @@ static Cons32DeviceStatus capture(SceneWorld *world)
             SCENE_TRY(gc_capture(draw->effect, &draw->capture));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static void thaw(SceneWorld *world)
@@ -51,14 +51,14 @@ static CoreBinding selected(const SceneDraw *draw)
     return draw->effect ? draw->capture : draw->builtin;
 }
 
-static Cons32DeviceStatus record(CoreFrame *frame, CoreView target, SceneWorld *world)
+static AevumDeviceStatus record(CoreFrame *frame, CoreView target, SceneWorld *world)
 {
     const SceneConfig *config = &world->config;
     uint32_t first = 0;
     bool opaque = false;
     /* A custom program can read DST or skip OUT even on an OPAQUE layer. */
     for (uint32_t i = 0; i < config->layer_count; i++) {
-        if (config->layers[i].flags == CONS32_SCENE_OPAQUE && !world->draws[i].effect) {
+        if (config->layers[i].flags == AEVUM_SCENE_OPAQUE && !world->draws[i].effect) {
             opaque = true;
             first = i;
         }
@@ -78,29 +78,29 @@ static Cons32DeviceStatus record(CoreFrame *frame, CoreView target, SceneWorld *
         SceneDraw *draw = &world->draws[SCENE_BATCH];
         SCENE_TRY(gc_sprites(frame, selected(draw), &draw->inputs, &world->batch));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus render(CoreFrame *frame, CoreView target, SceneId id, bool close)
+static AevumDeviceStatus render(CoreFrame *frame, CoreView target, SceneId id, bool close)
 {
     SceneWorld *world = scene_world(id);
     if (!world || !gc_frame(frame) || gc_in_bands() || world->epoch != gc_epoch() ||
         !scene_views(&world->config)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
-    Cons32DeviceStatus status = world->frozen ? CONS32_DEVICE_OK : capture(world);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = world->frozen ? AEVUM_DEVICE_OK : capture(world);
+    if (status == AEVUM_DEVICE_OK) {
         status = record(frame, target, world);
     }
-    if (status == CONS32_DEVICE_OK && close) {
+    if (status == AEVUM_DEVICE_OK && close) {
         status = core_end_bands(frame);
     }
-    if (status == CONS32_DEVICE_OK && !world->frozen && !gc_hook(completed, id)) {
-        status = CONS32_DEVICE_NO_SPACE;
+    if (status == AEVUM_DEVICE_OK && !world->frozen && !gc_hook(completed, id)) {
+        status = AEVUM_DEVICE_NO_SPACE;
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         gc_pp_finish();
         gc_rollback(&mark);
         if (!world->frozen) {
@@ -114,15 +114,15 @@ static Cons32DeviceStatus render(CoreFrame *frame, CoreView target, SceneId id, 
         !world->draws[0].effect && !world->draws[1].effect && !world->draws[SCENE_BATCH].effect;
     gc_note_scene(builtin && close ? &source : NULL);
     world->frozen = true;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus scene_begin_bands(CoreFrame *frame, CoreView target, SceneId id)
+AevumDeviceStatus scene_begin_bands(CoreFrame *frame, CoreView target, SceneId id)
 {
     return render(frame, target, id, false);
 }
 
-Cons32DeviceStatus scene_render(CoreFrame *frame, CoreView target, SceneId id)
+AevumDeviceStatus scene_render(CoreFrame *frame, CoreView target, SceneId id)
 {
     return render(frame, target, id, true);
 }

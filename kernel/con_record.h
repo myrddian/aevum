@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_CON_RECORD_H
-#define CONS32_KERNEL_CON_RECORD_H
+#ifndef AEVUM_KERNEL_CON_RECORD_H
+#define AEVUM_KERNEL_CON_RECORD_H
 
 /* The console record (spec/abi/kernel-v6.md#the-console-record, ADR 0028 section 5): a copy of the
  * console table in RAM, which info-block word 18 points at, for the MCP host to read, and one

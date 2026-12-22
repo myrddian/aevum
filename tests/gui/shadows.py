@@ -126,7 +126,7 @@ def disabled(build, directory):
     cfg = directory / "BOOT.CFG"
     shutil.copyfile(IMAGE, disk)
     cfg.write_text("SESSION=/BIN/GUI\nTHEME=FRIENDLY\nDESKTOP=ON\nSHADOWS=OFF\n")
-    subprocess.run([build / "cons32-disk", disk, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+    subprocess.run([build / "aevum-disk", disk, "write", cfg, "/SYS/BOOT.CFG"], check=True)
     with guest(build, disk) as m:
         settle(m, 8)
         before = edges(m, 144, 96)

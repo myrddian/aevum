@@ -19,7 +19,7 @@ case "$mode" in
     *) exit 2 ;;
 esac
 
-home=${LOGO_HOME:-"$HOME/.cons32/logo"}
+home=${LOGO_HOME:-"$HOME/.aevum/logo"}
 mkdir -p "$home"
 disk="$home/$version.img"
 lock="$disk.lock"
@@ -38,15 +38,15 @@ if [ "$mode" = gui ]; then
 else
     printf 'SESSION=/BIN/LOGO\n' >"$lock/boot.cfg"
 fi
-build/cons32-disk "$disk" get /SYS/BOOT.CFG "$lock/current.cfg"
+build/aevum-disk "$disk" get /SYS/BOOT.CFG "$lock/current.cfg"
 if ! cmp -s "$lock/current.cfg" "$lock/boot.cfg"; then
     cp "$disk" "$lock/new.img"
-    build/cons32-disk "$lock/new.img" write "$lock/boot.cfg" /SYS/BOOT.CFG
+    build/aevum-disk "$lock/new.img" write "$lock/boot.cfg" /SYS/BOOT.CFG
     mv "$lock/new.img" "$disk"
 fi
 echo "Logo personal disk: $disk"
 if [ "${3:-}" != "--prepare" ]; then
-    build/cons32-desktop --graphics "$version" --disk "$disk" build/kernel.c32n
+    build/aevum-desktop --graphics "$version" --disk "$disk" build/kernel.c32n
 fi
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

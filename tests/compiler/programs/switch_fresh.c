@@ -14,7 +14,7 @@
 // waits for two more ticks with interrupts still on, then switches back. main was saved with
 // IE = 0, so it resumes with IE = 0 although the switch ran with IE = 1: no further tick
 // arrives while the source stays pending.
-#include <cons32.h>
+#include <aevum.h>
 #include <stdint.h>
 
 #define WORDS 256
@@ -30,7 +30,7 @@ static volatile int ticks_seen;
 
 __interrupt void tick(void)
 {
-    *CONS32_IRQ_ACK = 1;
+    *AEVUM_IRQ_ACK = 1;
     ticks++;
 }
 
@@ -64,7 +64,7 @@ static int wait_pending(void)
     int n;
 
     for (n = 0; n < SPIN; n++) {
-        if ((*CONS32_IRQ_PENDING & 1u) != 0) {
+        if ((*AEVUM_IRQ_PENDING & 1u) != 0) {
             return 1;
         }
     }
@@ -79,18 +79,18 @@ int main(void)
 
     __builtin_setivec(tick);
     make_fresh();
-    *CONS32_TIMER_PERIOD(0) = 2000;
-    *CONS32_IRQ_ENABLE = 1;
+    *AEVUM_TIMER_PERIOD(0) = 2000;
+    *AEVUM_IRQ_ENABLE = 1;
     __builtin_di();
     pending = wait_pending();
     __builtin_switch_context(ctx_main, ctx_fresh);
     after = ticks;
     for (n = 0; n < 20000; n++) {
     }
-    pending = pending && (*CONS32_IRQ_PENDING & 1u) != 0;
-    *CONS32_TIMER_PERIOD(0) = 0;
-    *CONS32_IRQ_ENABLE = 0;
-    *CONS32_IRQ_ACK = 1;
+    pending = pending && (*AEVUM_IRQ_PENDING & 1u) != 0;
+    *AEVUM_TIMER_PERIOD(0) = 0;
+    *AEVUM_IRQ_ENABLE = 0;
+    *AEVUM_IRQ_ACK = 1;
     if (!pending) {
         return 0xBAD1;
     }

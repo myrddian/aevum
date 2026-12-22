@@ -315,7 +315,7 @@ do not authenticate tasks.
 
 ## Using the library
 
-Include [cons32_gui.h](../../compiler/runtime/include/cons32_gui.h) and link
+Include [aevum_gui.h](../../compiler/runtime/include/aevum_gui.h) and link
 `/SYS/LIB/LIBGUI.O` with libc. Start with a zero-initialised `GuiWindow` in
 the task that will own it. The same task makes all calls, but for `gui_wake`, which another thread
 of the program makes (below). Do not copy a live
@@ -417,7 +417,7 @@ the body colour. LIBKIT's `kit_window_open` rounds its size up this way and repo
 `w.width` and `w.height`.
 
 The close box `[X]` of a resizable window asks before it closes: the GUI
-posts the close-request word `0x0D000000` (`CONS32_EVENT_CLOSE`, type 13,
+posts the close-request word `0x0D000000` (`AEVUM_EVENT_CLOSE`, type 13,
 no payload) and leaves the window open, raised and focused. The client
 closes its window with `gui_close` when it is ready, or keeps it, for
 instance to ask whether to save first. LIBKIT decodes the word as
@@ -543,12 +543,12 @@ card is open; another press closes it. The card lists each `NAME.THM` in
 after a separator, each of DESKTOP's windows by its title's name in pane
 slot order, with the focused one checked and each minimised one marked
 with `-`, then a separator and `About
-CONS-32`. The card is built as it opens, so it lists the windows whichever
+ÆVUM`. The card is built as it opens, so it lists the windows whichever
 window's menus the bar shows. Choosing a theme switches to it as the
 `theme` command does. Choosing a window raises and focuses it, and shows it
-again when it was minimised. `About CONS-32` opens a small text pane, 400 × 96
-pixels on DESKTOP, titled `About CONS-32`, holding the line the boot log
-prints, `CONS-32 kernel` and the kernel's release; it stays until closed.
+again when it was minimised. `About AEVUM` opens a small text pane, 400 × 96
+pixels on DESKTOP, titled `About AEVUM`, holding the line the boot log
+prints, `AEVUM kernel` and the kernel's release; it stays until closed.
 The corner's card follows the menu rules above except that Left and Right do
 nothing in it and it belongs to no window, so a focus change leaves it open.
 The full Settings notebook is later work.
@@ -559,7 +559,7 @@ so a release lost during the loan can neither leave Alt held nor swallow a
 later release.
 
 Choosing posts the menu event word `0x0A000000 | command`
-(`CONS32_EVENT_MENU`, type 10) to the window, which LIBKIT decodes as
+(`AEVUM_EVENT_MENU`, type 10) to the window, which LIBKIT decodes as
 `KIT_EV_MENU`, but only when the window is still the one the menu opened
 for and its tree's generation is still the one the menu opened with. The
 GUI also closes an open menu whose window sends a new tree, closes or loses
@@ -605,7 +605,7 @@ The GUI coalesces motion between buttons or keys within a frame. The
 window receiving a left press gets its release even outside the pane.
 When a pixel window gains the keyboard, by a click, F11, a new window or the
 command line (the Run box on V2) giving it back, the GUI posts the focus word
-`0x0E000001` (`CONS32_EVENT_FOCUS`, type 14), and `0x0E000000` when it loses
+`0x0E000001` (`AEVUM_EVENT_FOCUS`, type 14), and `0x0E000000` when it loses
 the keyboard to another window or the command line. A client that tracks modifier keys
 forgets them on a loss, since their releases go elsewhere. LIBKIT decodes
 the word as `KIT_EV_FOCUS` with `pressed` set for a gain.
@@ -792,7 +792,7 @@ must hold two images of the stated size and must not already be a window,
 launch record or clipboard item. A size outside 4 to 1024 (a multiple of 4)
 by 1 to 736 is `KERR_INVALID`. On success the GUI releases its mapping of
 the old range and shows image A of the new one in full. The resize event
-word is type 11, `CONS32_EVENT_SURFACE` in `cons32.h`, unlike the
+word is type 11, `AEVUM_EVENT_SURFACE` in `aevum.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which
 counts cells.
 
@@ -892,7 +892,7 @@ accent. An index is 0 to 15, a theme colour, or 64 to 95, a workstation colour
 theme switch. A request with a payload gets `KERR_INVALID`.
 
 After each successful `theme NAME`, the GUI posts the theme-changed event word
-`0x0C000000` (`CONS32_EVENT_THEME`, type 12 with no payload) once to the event
+`0x0C000000` (`AEVUM_EVENT_THEME`, type 12 with no payload) once to the event
 port of every pixel window, once the new theme is current. A window whose
 port is full misses it. A client that redraws on this event reloads the roles
 with theme get, and can compare stamps to notice a switch it missed. LIBKIT's

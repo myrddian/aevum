@@ -52,7 +52,7 @@ def compare(machine, width, height, phase, frames):
 
 
 def run(image, args, width=0, height=0, verify_frames=0, program="sc"):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
         m.await_prompt("/>")
         m.line(f"run {program} {args}")
         if args == "checks":
@@ -103,7 +103,7 @@ def measure(image, width, height, path, check, managed=False):
 def prepare_image(directory, managed):
     image = directory / "system.img"
     shutil.copyfile("build/system-v2.img", image)
-    disk = ["build/cons32-disk", str(image)]
+    disk = ["build/aevum-disk", str(image)]
     installed = directory / "installed.o"
     library = "libscene2.o" if managed else "libscene.o"
     subprocess.run(disk + ["get", "/SYS/LIB/" + library.upper(), str(installed)], check=True)

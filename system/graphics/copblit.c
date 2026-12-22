@@ -6,8 +6,8 @@
 
 #include "copblit.h"
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -62,15 +62,15 @@ static bool paint_stage(void)
 
 static bool prepare_display(void)
 {
-    Cons32GfxComposition composition = {
+    AevumGfxComposition composition = {
         0, LOGO_X, LOGO_Y, {0, 0, RASTER_WIDTH, RASTER_HEIGHT}, SKY_INDEX,
     };
-    if (!demo_setup_logo() || gfx_scene_compose(&composition) != CONS32_DEVICE_OK ||
+    if (!demo_setup_logo() || gfx_scene_compose(&composition) != AEVUM_DEVICE_OK ||
         !demo_setup_display()) {
         return false;
     }
     for (uint32_t page = 0; page < 2; page++) {
-        if (!paint_stage() || gfx_present(NULL) != CONS32_DEVICE_OK) {
+        if (!paint_stage() || gfx_present(NULL) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -82,24 +82,24 @@ static bool draw_frame(uint32_t frame)
     uint32_t fence;
     if (!demo_fill(OBJECT_X, OBJECT_Y, OBJECT_WIDTH, OBJECT_HEIGHT, SKY_INDEX) ||
         !demo_draw_object(frame) || !demo_wobble(frame) ||
-        gfx_scene_submit(&fence) != CONS32_DEVICE_OK ||
-        gfx_present(NULL) != CONS32_DEVICE_OK) {
+        gfx_scene_submit(&fence) != AEVUM_DEVICE_OK ||
+        gfx_present(NULL) != AEVUM_DEVICE_OK) {
         return false;
     }
-    return gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+    return gfx_scene_wait(fence) == AEVUM_DEVICE_OK;
 }
 
 int main(void)
 {
-    if ((*CONS32_IRQ_ENABLE & (1u << 8)) && (*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2)) {
+    if ((*AEVUM_IRQ_ENABLE & (1u << 8)) && (*AEVUM_SYSTEM_FEATURES & AEVUM_FEATURE_GRAPHICS_V2)) {
         return demo_solid_v2(&quit_requested);
     }
-    if (gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) != CONS32_DEVICE_OK) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, AEVUM_GFX_HIDDEN) != AEVUM_DEVICE_OK) {
         Print("COPBLIT: graphics device busy\n");
         return 1;
     }
     Print("COPBLIT. Q or Ctrl-C returns to the shell.\n");
-    if (!prepare_display() || !draw_frame(0) || gfx_reveal() != CONS32_DEVICE_OK) {
+    if (!prepare_display() || !draw_frame(0) || gfx_reveal() != AEVUM_DEVICE_OK) {
         Print("COPBLIT: transfer refused\n");
         return 1;
     }
@@ -109,7 +109,7 @@ int main(void)
             return 1;
         }
     }
-    return gfx_close() == CONS32_DEVICE_OK ? 0 : 1;
+    return gfx_close() == AEVUM_DEVICE_OK ? 0 : 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

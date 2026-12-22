@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
@@ -15,7 +15,7 @@
  * gfx_blit, gfx_blit_key, gfx_expand and gfx_line in a buffered session of each raster mode,
  * presented before each checkpoint. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 
 typedef struct {
     int32_t width, height;
@@ -24,7 +24,7 @@ typedef struct {
 
 static int32_t blit(const TwinOp *op, const Page *page)
 {
-    Cons32GfxBlit b = {page->sprite, CONS32_GFX_RASTER, op->sx, op->sy, op->x, op->y,
+    AevumGfxBlit b = {page->sprite, AEVUM_GFX_RASTER, op->sx, op->sy, op->x, op->y,
                        (uint32_t)op->w, (uint32_t)op->h, op->color};
 
     OK(op->op == TWIN_KEY ? gfx_blit_key(&b) : gfx_blit(&b));
@@ -33,7 +33,7 @@ static int32_t blit(const TwinOp *op, const Page *page)
 
 static int32_t expand(const TwinOp *op, const Page *page)
 {
-    uint32_t bg = (op->color & TWIN_OPAQUE) != 0 ? (op->color >> 8) & 255u : CONS32_GFX_TRANSPARENT;
+    uint32_t bg = (op->color & TWIN_OPAQUE) != 0 ? (op->color >> 8) & 255u : AEVUM_GFX_TRANSPARENT;
 
     OK(gfx_expand(op->x, op->y, page->bits, (uint32_t)op->w, (uint32_t)op->h, op->color & 255u,
                   bg));
@@ -66,7 +66,7 @@ static int32_t draw(const TwinOp *op, const Page *page)
 
 static int32_t frame(const TwinFrame *f, const Page *page, uint32_t checkpoint)
 {
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_fill(0, 0, (uint32_t)page->width, (uint32_t)page->height, f->background));
     for (uint32_t i = 0; i < f->count; i++) {
         int32_t result = draw(&f->ops[i], page);
@@ -96,12 +96,12 @@ static int32_t session(uint32_t index)
     Page page = {index == 0 ? 1024 : 640, index == 0 ? 768 : 480, 0, 0};
     int32_t result;
 
-    OK(gfx_open(index == 0 ? CONS32_GFX_BUFFERED_1024 : CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(index == 0 ? AEVUM_GFX_BUFFERED_1024 : AEVUM_GFX_BUFFERED_640, 0));
     result = resources(&page);
     for (uint32_t i = 0; result == 0 && i < TWIN_CHECKPOINTS; i++) {
         result = frame(&twin_frames[i], &page, index * TWIN_CHECKPOINTS + i + 1u);
     }
-    if (result == 0 && gfx_close() != CONS32_DEVICE_OK) {
+    if (result == 0 && gfx_close() != AEVUM_DEVICE_OK) {
         result = __LINE__;
     }
     return result;

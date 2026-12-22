@@ -15,13 +15,13 @@
  * is a V1 machine, so the register is not read there. */
 uint32_t gfx_driver_detect(void)
 {
-    if ((*CONS32_IRQ_ENABLE & GFX_SEQ_IRQ) == 0) {
-        return CONS32_GFX_DRIVER_V1;
+    if ((*AEVUM_IRQ_ENABLE & GFX_SEQ_IRQ) == 0) {
+        return AEVUM_GFX_DRIVER_V1;
     }
-    if ((*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2) != 0) {
-        return CONS32_GFX_DRIVER_V2;
+    if ((*AEVUM_SYSTEM_FEATURES & AEVUM_FEATURE_GRAPHICS_V2) != 0) {
+        return AEVUM_GFX_DRIVER_V2;
     }
-    return CONS32_GFX_DRIVER_V1;
+    return AEVUM_GFX_DRIVER_V1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

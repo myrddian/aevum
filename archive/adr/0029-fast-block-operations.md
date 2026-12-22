@@ -95,7 +95,7 @@ The descriptor is 8 words:
 
 - **Version.** It amends native ISA v6 in place rather than adding v7 (*ruling*). v6 is still Proposed, and the owner has ruled out compatibility with old ISA versions for now. The edge tables in the spec are replaced with the new measurements.
 - **Compiler.** It gains `__builtin_mover`, `__builtin_fillr` and `__builtin_movek`, each taking the descriptor's address. Both dialects (C and HolyC32) and the on-machine CC support them (R6).
-- **Callers.** Program code calls these only through a small arch header, `system/include/cons32_block.h`, with plain C functions such as `cons32_copy_rect`. GUI code stays free of ISA details. Runtime libraries (libc, LIBGFX, LIBSND and the Lisp runtime) are the arch layer and may use the builtins directly (R9).
+- **Callers.** Program code calls these only through a small arch header, `system/include/aevum_block.h`, with plain C functions such as `aevum_copy_rect`. GUI code stays free of ISA details. Runtime libraries (libc, LIBGFX, LIBSND and the Lisp runtime) are the arch layer and may use the builtins directly (R9).
 - **libc crossovers.** They were measured again: copy 40, overlap 16, fill 24 units.
 - **Lisp.** `COPY-BYTE-RECT` and `FILL-BYTE-RECT` are primitives over MOVER and FILLR (R7, R10).
 

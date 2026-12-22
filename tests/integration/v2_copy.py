@@ -81,7 +81,7 @@ def copies(m, listed):
 
 
 def run(disk, *options):
-    return Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--disk-volatile", *options)
+    return Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--disk-volatile", *options)
 
 
 def verify(folder):
@@ -90,9 +90,9 @@ def verify(folder):
     for name, guest in [("libgfx", "LIBGFX"), ("libg2", "LIBG2"), ("libg2-debug", "LIBG2D"),
                         ("libg2-driver", "LIBG2DRV")]:
         obj = folder / name
-        subprocess.run(["build/cons32-disk", disk, "get", "/SYS/LIB/" + guest + ".O", obj], check=True)
+        subprocess.run(["build/aevum-disk", disk, "get", "/SYS/LIB/" + guest + ".O", obj], check=True)
         assert obj.read_bytes() == Path("build/" + name + ".o").read_bytes(), guest
-    subprocess.run(["build/cons32-disk", disk, "put", "build/v2-copy", "/BIN/COPYTEST"], check=True)
+    subprocess.run(["build/aevum-disk", disk, "put", "build/v2-copy", "/BIN/COPYTEST"], check=True)
     for legacy in ("emulator_1", "emulator_2"):
         with run(disk, "--graphics", legacy) as m:
             m.await_prompt("/>")

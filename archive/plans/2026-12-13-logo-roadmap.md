@@ -5,11 +5,11 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Logo roadmap
+# ÆVUM Logo roadmap
 
 A child should be able to start with `FD 100`, invent a word to draw a flower, then use
 their own words to build animations, games and musical instruments. The goal is to make
-Logo a first-class programming language alongside Lisp, C and HolyC32 on CONS-32.
+Logo a first-class programming language alongside Lisp, C and HolyC32 on ÆVUM.
 
 Keep the first screen simple. The same `/BIN/LOGO` ships on the default V2 images and the legacy V1 images.
 Typing `LOGO` opens a window if the desktop is running and goes full screen from the

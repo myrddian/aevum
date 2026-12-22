@@ -250,7 +250,7 @@ interpreter's handlers, brains and sounds and returns control to the prompt.
 ## Implementation boundary
 
 Keep the interpreter in guest C under [system/basic](../../system/basic).
-Build it with cons32cc and use the existing guest ABI for files, consoles and
+Build it with aevumcc and use the existing guest ABI for files, consoles and
 devices. Keep the prompt usable from both the text shell and a desktop pane.
 No host-side BASIC engine is required. Consider native compilation for measured
 hot procedures after the interpreter defines their observable behaviour.

@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 
 #define STEP 7u
 #define END 56u
@@ -67,14 +67,14 @@ static void make_worker(void)
 
 static __interrupt void timer_tick(void)
 {
-    *CONS32_TIMER_PERIOD(0) = 0;
-    *CONS32_IRQ_ACK = 1;
+    *AEVUM_TIMER_PERIOD(0) = 0;
+    *AEVUM_IRQ_ACK = 1;
     __builtin_switch_context_v5_1(irq_context, worker_context);
 }
 
 uint32_t _start(void)
 {
-    uint32_t mode = *CONS32_MAILBOX_RECEIVE;
+    uint32_t mode = *AEVUM_MAILBOX_RECEIVE;
 
     if (mode >= LIMIT_RUN) {
         __builtin_wrctx(2, __builtin_rdctx(0) - (mode - LIMIT_RUN) * 4u);
@@ -87,7 +87,7 @@ uint32_t _start(void)
     if (mode == IRQ_RUN) {
         make_worker();
         __builtin_setivec(timer_tick);
-        *CONS32_IRQ_ENABLE = 1;
+        *AEVUM_IRQ_ENABLE = 1;
         __builtin_ei();
         original_dsp = __builtin_rdctx(0);
     }
@@ -96,7 +96,7 @@ uint32_t _start(void)
     }
     if (mode == IRQ_RUN) {
         __builtin_di();
-        *CONS32_IRQ_ENABLE = 0;
+        *AEVUM_IRQ_ENABLE = 0;
         if (worker_status != WORKER_OK || irq_context[7] != 0u) {
             return 2u;
         }

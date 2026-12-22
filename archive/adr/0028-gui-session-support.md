@@ -65,12 +65,12 @@ This extends ADR 0011 (MCP records), ADR 0013 and ADR 0017 (graphics ownership),
 - **Palette.** `I32 PaletteSet(I32 index, U32 rgb)` writes one raster palette entry.
   - Entries 16 to 255 are shared by every pane and may be set by any task.
   - Entries 0 to 15 may be set only by the graphics owner, since they are the theme's (design, "the current graphics hardware").
-- **LIBGFX pane backend (`libgfx-v2`).** When the caller's console is a pixel console, `gfx_open(CONS32_GFX_DEFAULT, 0)` opens a pane session on its surface instead of the hardware. The calls stay the same:
+- **LIBGFX pane backend (`libgfx-v2`).** When the caller's console is a pixel console, `gfx_open(AEVUM_GFX_DEFAULT, 0)` opens a pane session on its surface instead of the hardware. The calls stay the same:
   - The drawing calls draw into the surface on the CPU: clip, pixel, lines, rect, fill, text, bitmaps, blit and keyed blit, with bitmaps held in RAM.
   - `gfx_palette_set` goes through `PaletteSet`.
   - `gfx_present` reports the damage since the last present.
   - `gfx_wait_frame` waits for the next frame.
-  - The scene engine, the Copper and buffered bands return `CONS32_GFX_REFUSED`, because those calls belong to full-screen programs.
+  - The scene engine, the Copper and buffered bands return `AEVUM_GFX_REFUSED`, because those calls belong to full-screen programs.
   - Every other mode, opened on any console, keeps today's hardware session.
 
 ### 3. Lending the screen to a full-screen program
@@ -156,7 +156,7 @@ This extends ADR 0011 (MCP records), ADR 0013 and ADR 0017 (graphics ownership),
 
 ## Amendment 1 (2026-11-29): the GUI on the new hardware
 
-After this ADR was written, the owner had three hardware ADRs built, and found that the GUI budgets assumed a 40 MHz clock when CONS-32 runs at 16 MHz, a frame of 266,666 edges. This amendment rebuilds the GUI's kernel support on that hardware. Where it conflicts with the sections above, it wins.
+After this ADR was written, the owner had three hardware ADRs built, and found that the GUI budgets assumed a 40 MHz clock when ÆVUM runs at 16 MHz, a frame of 266,666 edges. This amendment rebuilds the GUI's kernel support on that hardware. Where it conflicts with the sections above, it wins.
 
 - **[ADR 0029](0029-fast-block-operations.md):** fast block operations, MOVER, FILLR and MOVEK.
 - **[ADR 0030](0030-glyph-plane.md):** the glyph plane, the Blitter interrupt and lock waits.
@@ -250,7 +250,7 @@ The scene engine renders a scene of up to 640 × 480, and composition places it 
 - the regions.
 
 **The Blitter stays with the graphics owner (*ruling*).** The lessee gets no Blitter in version 1:
-- its LIBGFX scene session refuses blits with `CONS32_GFX_REFUSED`;
+- its LIBGFX scene session refuses blits with `AEVUM_GFX_REFUSED`;
 - it moves tiles with MOVER and MOVEK, which reach tile RAM through the CPU.
 
 Sharing the Blitter queue between two owners waits for a later ADR.
@@ -263,7 +263,7 @@ Sharing the Blitter queue between two owners waits for a later ADR.
 - **A return writes nothing.** The owner gets the scene engine as the lessee left it, so the last published scene stays in the pane after the lessee traps (Review Focus 7).
 - **The sequencer.** A graphics sequencer job needs the graphics claim, so a lessee gets -1 from `SeqOpen` for one and has none to end; mmio-v12 has no scene-only authority.
 - **`SceneLessee`** (*addition*). LIBGFX checks the lease on every scene call. A third export, `SceneLessee`, appended after `SceneReturn`, reads the lessee's id without the lock, so the check and the call's writes share one span with interrupts off and no return can fall between them.
-- **The lessee's session.** `gfx_open(CONS32_GFX_DEFAULT, 0)` by the lessee opens a scene session: the scene calls, the scene Copper and `gfx_wait_frame` work, everything the owner keeps is refused with `CONS32_GFX_REFUSED`, and after a return the scene calls give `CONS32_DEVICE_CONFLICT`. While a lease is held the owner's own scene calls are refused, but `gfx_scene_compose` stays the owner's.
+- **The lessee's session.** `gfx_open(AEVUM_GFX_DEFAULT, 0)` by the lessee opens a scene session: the scene calls, the scene Copper and `gfx_wait_frame` work, everything the owner keeps is refused with `AEVUM_GFX_REFUSED`, and after a return the scene calls give `AEVUM_DEVICE_CONFLICT`. While a lease is held the owner's own scene calls are refused, but `gfx_scene_compose` stays the owner's.
 
 ### A5. Faster console scrolling in the kernel (ruling R14 of the block-operations plan)
 
@@ -277,7 +277,7 @@ This extends ruling R9's arch layer to the kernel's console code, and those call
 
 ### A6. MCP `frame_read` reads what is shown
 
-With the glyph plane, regions and scene composition, the raster page is not what the screen shows. `frame_read` returns the composed RGB of a rectangle from `cons32_video_compose`. The host already uses that for frame export. A `layer` argument can instead ask for the raster page's indices, as §5 first said.
+With the glyph plane, regions and scene composition, the raster page is not what the screen shows. `frame_read` returns the composed RGB of a rectangle from `aevum_video_compose`. The host already uses that for frame export. A `layer` argument can instead ask for the raster page's indices, as §5 first said.
 
 ### A7. Budgets at 16 MHz
 
@@ -375,7 +375,7 @@ Each is set against the roughly 696 KiB of the reference board. Every later hard
 - the ring's top;
 - a mask of the rows it copied.
 
-- **Stamps.** Every grid row keeps a stamp, the change counter after its last write. Characters, `ConPutAt`, a scroll's blank row and a clear's rows stamp it. A character costs one more store: `cons32_putc` measured 652 clocks, from 641 (`make bench-console`).
+- **Stamps.** Every grid row keeps a stamp, the change counter after its last write. Characters, `ConPutAt`, a scroll's blank row and a clear's rows stamp it. A character costs one more store: `aevum_putc` measured 652 clocks, from 641 (`make bench-console`).
 - **The ring order** (*ruling*). A reader that keeps its shadow in the ring's order sees a scroll by k as the top moving by k. Only the blanked row is new, so the scroll needs no row compare. `ConCells` still reads in console order for its other callers.
 - **One choice span.** The counter, the top and the rows to copy are taken in one span with interrupts off. Each chosen row is then copied under the lock on its own. A row written after the choice carries a stamp after the returned counter, so the next call copies it, as `ConCells`' tearing rule already allowed.
 - **The block path.** Rows go by `MOVEW` (§A5's `vcon_copy_cells`), and so does `ConCells`, which copied with a byte loop.

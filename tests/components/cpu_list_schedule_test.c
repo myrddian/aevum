@@ -35,21 +35,21 @@ static void fair_scalar_and_batched(void)
 
     for (uint32_t grant = 0; grant < 36; grant++) {
         uint32_t words[8], channel = (grant / 8) % 4;
-        assert(list_bench_step(&scalar, words) == CONS32_RETIRED && words[0] == CONS32_BUS_IDLE);
-        assert(list_bench_step(&scalar, words) == CONS32_RETIRED && words[5] == channel + 2 && words[7] == 0);
-        assert(list_bench_step(&scalar, words) == CONS32_RETIRED && words[5] == channel + 2 && words[7] == 1);
+        assert(list_bench_step(&scalar, words) == AEVUM_RETIRED && words[0] == AEVUM_BUS_IDLE);
+        assert(list_bench_step(&scalar, words) == AEVUM_RETIRED && words[5] == channel + 2 && words[7] == 0);
+        assert(list_bench_step(&scalar, words) == AEVUM_RETIRED && words[5] == channel + 2 && words[7] == 1);
     }
     uint32_t retired, clocks;
     for (uint32_t i = 0; i < 4; i++) {
-        assert(cons32_machine_run(batch.cpu, batch.ram, batch.rom, CONS32_RAM_BYTES, batch.devices,
-                                   27, 1, &clocks, &retired) == CONS32_RETIRED);
+        assert(aevum_machine_run(batch.cpu, batch.ram, batch.rom, AEVUM_RAM_BYTES, batch.devices,
+                                   27, 1, &clocks, &retired) == AEVUM_RETIRED);
         assert(clocks == 27 && retired == 27);
     }
     Cpu *a = scalar.cpu, *b = batch.cpu;
     assert(a->exec.clocks == 109 && b->exec.clocks == 109);
     assert(a->idle.empty == 1 && b->idle.empty == 1);
     assert(memcmp(&a->list, &b->list, sizeof(a->list)) == 0);
-    assert(memcmp(scalar.devices, batch.devices, CONS32_DEVICE_BYTES) == 0);
+    assert(memcmp(scalar.devices, batch.devices, AEVUM_DEVICE_BYTES) == 0);
     bench_free(&batch);
     bench_free(&scalar);
 }
@@ -76,14 +76,14 @@ static void own_and_prefetch_priority(void)
     cpu->fetch.npc = 0x2000;
     ready_urgent(cpu);
 
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, 0, 1);
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
-    list_bench_expect_port(&bench, CONS32_BUS_WRITE, VOICE, 3);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, 0, 1);
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
+    list_bench_expect_port(&bench, AEVUM_BUS_WRITE, VOICE, 3);
     uint32_t words[8];
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED && words[5] == 3);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, 0x2000, 1);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED && words[5] == 3);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, 0x2000, 1);
     bench_free(&bench);
 }
 
@@ -95,20 +95,20 @@ static void timed_move_waits_for_rom(void)
     Bench bench;
     list_bench_init(&bench, &program);
     Cpu *cpu = bench.cpu;
-    cpu->exec.a[0] = CONS32_ROM_BASE;
-    assert(list_bench_step(&bench, NULL) == CONS32_ADVANCED);
+    cpu->exec.a[0] = AEVUM_ROM_BASE;
+    assert(list_bench_step(&bench, NULL) == AEVUM_ADVANCED);
     list_bench_timed(cpu, 0, 3);
     uint32_t words[8];
     for (uint32_t offset = 0; offset < 2; offset++) {
-        assert(list_bench_step(&bench, words) == CONS32_ADVANCED);
-        assert(words[1] == CONS32_ROM_BASE && words[4] == offset && words[5] == 1);
+        assert(list_bench_step(&bench, words) == AEVUM_ADVANCED);
+        assert(words[1] == AEVUM_ROM_BASE && words[4] == offset && words[5] == 1);
         assert(words[7] == 0);
     }
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
-    assert(words[1] == CONS32_ROM_BASE && words[4] == 2 && words[5] == 1 && words[7] == 1);
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
+    assert(words[1] == AEVUM_ROM_BASE && words[4] == 2 && words[5] == 1 && words[7] == 1);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[1] == VOICE && words[5] == 2 && words[7] == 1 && cpu->exec.clocks == 6);
-    assert(cpu->exec.phase == CONS32_HALTED && cpu->list.timed_channel == 0);
+    assert(cpu->exec.phase == AEVUM_HALTED && cpu->list.timed_channel == 0);
     bench_free(&bench);
 }
 
@@ -124,17 +124,17 @@ static void unfinished_list_freezes(void)
         .config = {.list_base = LIST_WORD, .list_count = 1},
         .phase = LIST_PHASE_PAIR0, .generation = 1, .state = LIST_ACCEPTED,
     };
-    assert(list_bench_step(&bench, NULL) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, NULL) == AEVUM_RETIRED);
     uint32_t words[8];
-    assert(list_bench_step(&bench, words) == CONS32_RETIRED);
+    assert(list_bench_step(&bench, words) == AEVUM_RETIRED);
     assert(words[1] == LIST_WORD && words[5] == 2 && words[7] == 0);
-    assert(list_bench_step(&bench, words) == CONS32_IDLE);
+    assert(list_bench_step(&bench, words) == AEVUM_IDLE);
     assert(words[0] == 0 && words[5] == 0 && words[7] == 0);
     assert(cpu->list.channels[0].phase == LIST_PHASE_PAIR0 && cpu->list_bus.waited == 1);
-    list_bench_expect_port(&bench, CONS32_BUS_READ, LIST_WORD, 2);
-    cons32_cpu_reset(cpu);
+    list_bench_expect_port(&bench, AEVUM_BUS_READ, LIST_WORD, 2);
+    aevum_cpu_reset(cpu);
     assert(!cpu->list_bus.enabled);
-    list_bench_expect_port(&bench, CONS32_BUS_IDLE, 0, 0);
+    list_bench_expect_port(&bench, AEVUM_BUS_IDLE, 0, 0);
     bench_free(&bench);
 }
 

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Robo Maze sound on the CONS-32
+# Robo Maze sound on the ÆVUM
 
 ## Compact V2 on the Mac emulator
 

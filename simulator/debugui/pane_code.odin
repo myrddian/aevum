@@ -8,9 +8,9 @@ package debugui
 
 import "core:fmt"
 import "core:strings"
-import "cons32:native"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import mu "vendor:microui"
 
 // The Disassembly pane (archive/adr/0014-host-debugger.md, "The look"). One line per instruction:

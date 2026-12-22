@@ -16,19 +16,19 @@
 static uint32_t row_words[GFX_PUSH_ROWS * G2_LINE_BYTES / 4u];
 
 /* Place `place`'s 16 rows to copy `copy`. */
-static Cons32DeviceStatus place_upload(const G2Place *place, uint32_t copy, uint32_t *bytes)
+static AevumDeviceStatus place_upload(const G2Place *place, uint32_t copy, uint32_t *bytes)
 {
     static const uint8_t *columns[G2_LINE_BYTES];
     const uint8_t *held = g2_atlas.glyphs + place->line * G2_LINE_BYTES + place->offset;
     uint8_t *row = (uint8_t *)row_words;
     uint32_t vram = g2_atlas.vram[copy] + place->line * G2_LINE_BYTES * G2_GLYPH_ROWS +
                     place->offset;
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     for (uint32_t c = 0; c < place->width; c++) {
         columns[c] = g2_font_rows(held[c]);
     }
-    for (uint32_t r = 0; r < G2_GLYPH_ROWS && status == CONS32_DEVICE_OK; r += GFX_PUSH_ROWS) {
+    for (uint32_t r = 0; r < G2_GLYPH_ROWS && status == AEVUM_DEVICE_OK; r += GFX_PUSH_ROWS) {
         uint8_t *next = row;
         for (uint32_t i = 0; i < GFX_PUSH_ROWS; i++) {
             for (uint32_t c = 0; c < place->width; c++) {
@@ -43,11 +43,11 @@ static Cons32DeviceStatus place_upload(const G2Place *place, uint32_t copy, uint
 
 /* Every place stale in the current copy, when the submit names the atlas. A place stays stale
  * until all its rows are sent, so a submit that stops here sends it whole next time. */
-Cons32DeviceStatus g2_atlas_upload(uint32_t *bytes)
+AevumDeviceStatus g2_atlas_upload(uint32_t *bytes)
 {
     uint32_t copy = g2_atlas.current;
     uint8_t bit = (uint8_t)(1u << copy);
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     if (!g2_atlas.naming) {
         return status;
@@ -58,7 +58,7 @@ Cons32DeviceStatus g2_atlas_upload(uint32_t *bytes)
             continue;
         }
         status = place_upload(place, copy, bytes);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         place->stale &= (uint8_t)~bit;

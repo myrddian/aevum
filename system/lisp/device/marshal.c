@@ -43,7 +43,7 @@ static bool number(LispWorld *world, char type, LispValue value, uint32_t *out)
 static bool scalar(LispWorld *world, char type, LispValue value, uint32_t *out)
 {
     if (type == 'r' && value == LISP_NIL) {
-        *out = CONS32_GFX_RASTER;
+        *out = AEVUM_GFX_RASTER;
         return true;
     }
     DeviceResource kind;
@@ -289,7 +289,7 @@ bool lisp_device_prepare(LispWorld *world, const DeviceSignature *signature,
         return word(call, (uint32_t)&call->output[0]) && word(call, (uint32_t)&call->output[1]);
     }
     bool output_pointer = signature->action == DEVICE_CALL || signature->action == DEVICE_POLL;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     output_pointer = output_pointer || signature->action == DEVICE_SOUND_AWAIT;
 #endif
     if (signature->output[0] != 0 && output_pointer) {

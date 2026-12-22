@@ -110,7 +110,7 @@ static int32_t parse_halfword(uint32_t size, const ElfObject *parsed, uint32_t a
     return elf_parse((uint8_t *)damaged, size, &reparsed, scratch, sizeof scratch);
 }
 
-/* Damage to .text itself, refused by the scan as cons32cc compiles it (compiler/elf_text.c): an
+/* Damage to .text itself, refused by the scan as aevumcc compiles it (compiler/elf_text.c): an
  * illegal opcode, FE FE, a short branch into the operand of a long instruction that follows a
  * short one, and the last instruction, a short one, made the prefix of a truncated long one. */
 static bool rejects_bad_text(uint32_t size, const ElfObject *parsed)
@@ -136,7 +136,7 @@ static bool rejects_bad_text(uint32_t size, const ElfObject *parsed)
            parse_halfword(size, parsed, last, 0xFEu, OP_LIT) == KERR_CORRUPT;
 }
 
-/* elf_parse refuses what breaks elf-v1.md: -9 for no CONS-32 object, -8 for a corrupt one. */
+/* elf_parse refuses what breaks elf-v1.md: -9 for no AEVUM object, -8 for a corrupt one. */
 bool test_elf_parse_checks(void)
 {
     ElfObject parsed;

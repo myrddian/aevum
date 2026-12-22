@@ -6,7 +6,7 @@
 
 #include "condition.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 typedef struct ConditionClass {
@@ -153,7 +153,7 @@ void lisp_condition_report(LispWorld *world, LispValue condition)
     if (record != NULL) {
         lisp_print_aesthetic(world, record[CONDITION_REPORT]);
     } else {
-        cons32_puts("storage-condition: cannot allocate condition");
+        aevum_puts("storage-condition: cannot allocate condition");
     }
 }
 

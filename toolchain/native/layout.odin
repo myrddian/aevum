@@ -10,7 +10,7 @@ import "base:runtime"
 import "core:encoding/endian"
 import "core:fmt"
 import "core:strings"
-import "cons32:native"
+import "aevum:native"
 
 prepare :: proc(state: ^Source) -> Diagnostic {
 	for &entry in state.entries {

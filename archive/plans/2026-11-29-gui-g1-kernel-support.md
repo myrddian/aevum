@@ -95,7 +95,7 @@ The hardware this plan builds on is in [ADR 0029](../adr/0029-fast-block-operati
 
 **Files:**
 - **New:** `kernel/vcon_resize.c`.
-- **Changed:** `kernel/vcon_calls.c` (`ConPush` refuses types 8 and 9), `kernel/input_queue.c` and the `GetChar` path (skip types 8 and 9), `kernel/exports.c`, `kernel/include/kernel.h` and `compiler/runtime/include/cons32.h`.
+- **Changed:** `kernel/vcon_calls.c` (`ConPush` refuses types 8 and 9), `kernel/input_queue.c` and the `GetChar` path (skip types 8 and 9), `kernel/exports.c`, `kernel/include/kernel.h` and `compiler/runtime/include/aevum.h`.
 - **Tests:** `kernel/test/vcon_resize_test.c`.
 - **Spec:** `spec/abi/kernel-v6.md`, which starts here with a pointer from `kernel-v5.md`.
 
@@ -105,7 +105,7 @@ The hardware this plan builds on is in [ADR 0029](../adr/0029-fast-block-operati
   - `I32 ConCursor(I32 id, I32 *x, I32 *y)`
   - `U32 DiskFree(void)`, exported first
   - event type 8
-  - `CONS32_EVENT_RESIZE 8` and `CONS32_EVENT_GRAPHICS 9` in `cons32.h`
+  - `AEVUM_EVENT_RESIZE 8` and `AEVUM_EVENT_GRAPHICS 9` in `aevum.h`
 
 - [ ] **Step 1: Write failing tests.**
   - **Shrinking.** An 80 × 30 console holding rows "R0".."R29" resized to 40 × 10 keeps rows "R20".."R29" at rows 0–9. A cursor at (70, 29) becomes (39, 9). `ConChanged` rises, and the queue holds one event `0x08000A28`.
@@ -145,7 +145,7 @@ The hardware this plan builds on is in [ADR 0029](../adr/0029-fast-block-operati
     - `console_cells {id}`, which returns `{w, h, lines[]}`, CP437 mapped as in `console_read`, with trailing blanks trimmed;
     - `console_send {id, text? | events?, clocks?}`, which returns `{pushed}`;
     - `frame_read {x, y, w, h, layer?}` (Amendment 1 §A6).
-      - It returns `{w, h, rows[]}` as hex strings of the composed RGB from `cons32_video_compose`, which is what the screen shows: scene, regions and glyph plane.
+      - It returns `{w, h, rows[]}` as hex strings of the composed RGB from `aevum_video_compose`, which is what the screen shows: scene, regions and glyph plane.
       - With `layer: "raster"` it returns the displayed raster page's palette indices instead.
       - It is limited to 64 × 64 per call.
 
@@ -203,32 +203,32 @@ The hardware this plan builds on is in [ADR 0029](../adr/0029-fast-block-operati
   - `pane_draw.c`, for clip, pixel, the lines, rect and fill;
   - `pane_text.c`, for glyphs read from Font RAM;
   - `pane_bitmap.c`, for RAM bitmaps, blit and keyed blit.
-- **Changed:** `system/libgfx/session.c`, whose dispatch makes every call that isn't supported in a pane return `CONS32_GFX_REFUSED`.
+- **Changed:** `system/libgfx/session.c`, whose dispatch makes every call that isn't supported in a pane return `AEVUM_GFX_REFUSED`.
 - **Tests:** a guest test program `tests/libgfx/pane.c` (or next to the existing LIBGFX tests) and its integration script.
 - **Spec:** `spec/abi/libgfx-v2.md`.
 
 **Interfaces:**
 - **Consumes:** Task 3's calls.
 - **Produces:**
-  - **The pane session.** `gfx_open(CONS32_GFX_DEFAULT, 0)` on a pixel console opens a pane session whose raster is the surface, with the clip set to the surface.
+  - **The pane session.** `gfx_open(AEVUM_GFX_DEFAULT, 0)` on a pixel console opens a pane session whose raster is the surface, with the clip set to the surface.
   - **Presenting.** `gfx_present(&fence)` calls `ConDamage` with the union of drawing since the last present and returns OK.
   - **Waiting.** `gfx_wait_frame` sleeps until the next frame: one 16 ms tick (*ruling*).
   - **The palette.** `gfx_palette_set` calls `PaletteSet`.
-  - **Refused calls.** The scene, Copper and buffered-bands calls, and every mode other than DEFAULT, on a pixel console return `CONS32_GFX_REFUSED`.
+  - **Refused calls.** The scene, Copper and buffered-bands calls, and every mode other than DEFAULT, on a pixel console return `AEVUM_GFX_REFUSED`.
 
 - [ ] **Step 1: Write failing tests.**
   - **Drawing.** On a 64 × 32 pixel console, a child draws `gfx_fill(0,0,64,32,5)`, `gfx_pixel(3,4,9)`, `gfx_line(0,0,63,31,7)` and `gfx_text(0,16,"A",1,2,TRANSPARENT)`, then presents. The surface bytes match expected values: the fill, the pixel, the line's end points, and the glyph's first row from Font RAM.
   - **Damage.** `ConDamageTake` covers the whole surface.
   - **Bitmaps.** A bitmap uploaded and keyed-blitted at (60, 30) is clipped to the surface.
-  - **Refusals.** `gfx_scene_submit` returns REFUSED, and `gfx_open(CONS32_GFX_BUFFERED_1024, 0)` on a pixel console returns REFUSED.
+  - **Refusals.** `gfx_scene_submit` returns REFUSED, and `gfx_open(AEVUM_GFX_BUFFERED_1024, 0)` on a pixel console returns REFUSED.
   - **Text consoles.** The existing LIBGFX tests on a text console pass unchanged.
 - [ ] **Step 2: Run.** Expect FAIL.
 - [ ] **Step 3: Implement.**
   - **Bitmaps** are allocated from the program's C library heap, never from graphics scratch.
-  - **Fills, copies and keyed copies** use the rectangle operations, through `cons32_block.h` (`cons32_fill_rect`, `cons32_copy_rect`, `cons32_copy_rect_key`).
+  - **Fills, copies and keyed copies** use the rectangle operations, through `aevum_block.h` (`aevum_fill_rect`, `aevum_copy_rect`, `aevum_copy_rect_key`).
   - **Lines** use the v11 tie rule, the same as LIBGFX's other paths.
   - **`gfx_blit_mode`** applies to every pane drawing call, as a read-modify-write (ruling B-R18 of the Blitter v2 plan).
-  - **Refused in a pane session:** the glyph-plane calls, the queue calls, `gfx_expand`'s Blitter path and `gfx_region_set`. They return `CONS32_GFX_REFUSED`, and `gfx_expand` falls back to the CPU.
+  - **Refused in a pane session:** the glyph-plane calls, the queue calls, `gfx_expand`'s Blitter path and `gfx_region_set`. They return `AEVUM_GFX_REFUSED`, and `gfx_expand` falls back to the CPU.
 - [ ] **Step 4: Run** `LC_ALL=C make test`. Expect PASS.
 - [ ] **Step 5: Commit** `libgfx: the pane backend on pixel consoles`.
 
@@ -334,7 +334,7 @@ The hardware this plan builds on is in [ADR 0029](../adr/0029-fast-block-operati
   - `I32 SceneReturn(void)`: the lessee or task end may call it.
   - **What the lessee owns:** scene registers, tile RAM, maps, the sprite table, the scene palette, the scene Copper banks and SUBMIT.
   - **What the owner keeps:** the raster, the presentation registers, the display Copper, the glyph plane and the regions.
-  - **Blitter calls in the lessee's LIBGFX session** return `CONS32_GFX_REFUSED` (*ruling*: the Blitter stays with the owner).
+  - **Blitter calls in the lessee's LIBGFX session** return `AEVUM_GFX_REFUSED` (*ruling*: the Blitter stays with the owner).
 
 - [ ] **Step 1: Write the failing tests.**
   - **A game in a pane.** The owner, in raster 1, leases to the guest. The guest sets up tiles and sprites and submits, and the owner places the scene with PRESENT_ORIGIN, the clip and the key. `frame_read` then shows the scene inside the pane rectangle only.

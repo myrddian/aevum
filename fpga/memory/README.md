@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 main SDRAM
+# ÆVUM main SDRAM
 
 The controller targets the MiSTer XS-DS 128 MiB module with two Alliance
 AS4C32M16SB x16 chips, using the slower -7 timing grade. The controller runs
@@ -12,7 +12,7 @@ at 128 MHz and the CPU at 16 MHz. The default guest RAM window is 16 MiB.
 · [Alliance timing, table 16](https://www.alliancememory.com/wp-content/uploads/AllianceMemory_512M_SDRAM_Bdie_AS4C32M16SB-7TXN-6TIN-7BIN__Rev1.4_June2024NK.pdf#page=22)
 
 The [compact board](../mister/README.md#compact-v2) stages
-[`compact/cons32_sdram.sv`](compact/cons32_sdram.sv) in place of the original
+[`compact/aevum_sdram.sv`](compact/aevum_sdram.sv) in place of the original
 controller. It shares the chip mapping and decoder. Its [registered interface](../../archive/adr/0051-compact-sdram.md)
 has variable waits, a [64 MHz pin clock](../../archive/adr/0052-sdram-capture.md)
 and [two explicit column commands per word](../../archive/adr/0057-sdram-columns.md).
@@ -38,7 +38,7 @@ ACT by three clocks. A write samples its data and enables on READY. A canceled
 write masks both halfwords, and a committed write finishes across a warm reset.
 For the latest read, the high halfword passes from DQ to the guest and is also
 latched on the response edge for a held request.
-[CONS-32 memory bus](../../spec/bus/memory-v1.md)
+[ÆVUM memory bus](../../spec/bus/memory-v1.md)
 
 An ACT or refresh reserves nine memory clocks (70.3125 ns). Eight clocks would
 give 62.5 ns, below the chip's 63 ns row-cycle and refresh-recovery minima.

@@ -91,7 +91,7 @@ static bool fast_sprite(const uint32_t *args, int32_t *result)
 
 static bool idle_input(void)
 {
-    return !input_paused && !PipeInput() && !*CONS32_INPUT_COUNT &&
+    return !input_paused && !PipeInput() && !*AEVUM_INPUT_COUNT &&
            !input_ready(vcon_caller()->id, TaskId(), false);
 }
 

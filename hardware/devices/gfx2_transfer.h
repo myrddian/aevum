@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_TRANSFER_H
-#define CONS32_GFX2_TRANSFER_H
+#ifndef AEVUM_GFX2_TRANSFER_H
+#define AEVUM_GFX2_TRANSFER_H
 
 #include "gfx2_cp.h"
 #include "video_blit.h"

@@ -11,7 +11,7 @@ Format v4 snapshots the Phase 5a machine: [CPU v1](../microarchitecture/processo
 
 Superseded by [format v5](format-v5.md); restore rejects v4.
 
-The monitor saves a complete machine at an edge boundary, after a CPU tick and a device tick, as in v3. Restoring starts from that same edge and replays the same later edges. Before the next edge Odin recomputes the IRQ level from the restored devices and calls `cons32_cpu_set_irq`. The stored IRQ sample is the level of the last `cons32_cpu_set_irq` call.
+The monitor saves a complete machine at an edge boundary, after a CPU tick and a device tick, as in v3. Restoring starts from that same edge and replays the same later edges. Before the next edge Odin recomputes the IRQ level from the restored devices and calls `aevum_cpu_set_irq`. The stored IRQ sample is the level of the last `aevum_cpu_set_irq` call.
 
 | Byte offset | Length | Contents |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ The block is the [format v3 CPU block](format-v3.md#cpu-block) with two reserved
 | Index | Field | Notes |
 | --- | --- | --- |
 | 37 | IE | 0 or 1. Reset state 0 |
-| 38 | IRQ sample | 0 or 1, the level of the last `cons32_cpu_set_irq` |
+| 38 | IRQ sample | 0 or 1, the level of the last `aevum_cpu_set_irq` |
 | 39–63 | Reserved | Zero |
 
 The frame pointer (A12) and the native interrupt handler address (A13) are scratchpad words and are stored in the A scratchpad range, indices 128–383. Every other index and every field meaning is unchanged from v3.

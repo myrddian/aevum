@@ -5,7 +5,7 @@
  */
 
 #include "bass-score.h"
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <stdbool.h>
 
 static uint32_t acid, sub, previous_tick;
@@ -40,7 +40,7 @@ void rm_bass_stop(void)
  * sample attacks, including row 63 crossing the order and the end-of-song jump. */
 static bool heard_tick(SndModPosition *p)
 {
-    if (snd_mod_position(p) != CONS32_DEVICE_OK || p->state != SND_MOD_PLAYING || p->orders == 0 ||
+    if (snd_mod_position(p) != AEVUM_DEVICE_OK || p->state != SND_MOD_PLAYING || p->orders == 0 ||
         p->speed == 0) {
         return false;
     }
