@@ -5487,21 +5487,34 @@ the cause nor the bench changes in between were investigated here.
 
 ## Class registry
 
-2026-12-23, 1045be8d. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2`, a
-rescan of `/SYS/CLASSES` and then a lookup of the last class in the table. Edges are at 16 MHz.
-Two runs gave the same edges.
+2026-12-23, b7e9928e. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2`: the scan of
+`/SYS/CLASSES` when the desktop starts, then on the idle desktop a rescan and a lookup of the last
+class in the table. Edges are at 16 MHz.
 
-| Classes | `gui_class_rescan` | `gui_class_find` |
-| ---: | ---: | ---: |
-| 21, as shipped | 2,755,109 edges, 172.19 ms | 256,876 edges, 16.05 ms |
-| 64, the limit | 8,843,666 edges, 552.73 ms | 235,461 edges, 14.72 ms |
+| Classes | Scan at start | `gui_class_rescan` | `gui_class_find` |
+| ---: | ---: | ---: | ---: |
+| 21, as shipped | 5,062,508 edges, 316.41 ms | 2,819,735 edges, 176.23 ms | 259,779 edges, 16.24 ms |
+| 64, the limit | 10,488,686 edges, 655.54 ms | 8,349,557 edges, 521.85 ms | 336,949 edges, 21.06 ms |
 
-Each figure is the call as a program sees it, so it includes the wait for the desktop to take the
+The plan asked for the owner to be told when a scan of 21 classes takes more than 250 ms. The scan at
+start is over that line, at 316 ms. The rescan is under it, at 176 ms. With 64 classes both are over.
+No cache was added.
+
+The scan at start is timed inside the GUI, around `ClassesLoad` in `GuiStart`, by a build of the GUI
+that only this bench boots (`tests/gui/scan_bench.HC`). It includes whatever other tasks run
+meanwhile, but no wait for the desktop. Why it takes longer than a rescan was not investigated. The
+other two are the call as a program sees it, so they include the wait for the desktop to take the
 request. The desktop takes requests once a turn of its loop, and a turn waits for a frame (16.7 ms)
-unless the last draw presented. A lookup is about one frame, so the figure is mostly that wait and
-says little about the search itself. 21 classes are under the 250 ms at which the plan asked for the
-owner to be told, and no cache was added. The scan at start is not measured here: a temporary print
-while it was written gave about 320 ms for 21 classes.
+unless the last draw presented. Those figures are therefore good to about one frame, and a lookup,
+at about one frame, is mostly that wait and says little about the search itself.
+
+Each figure is one sample. A second run gave the same edges, as the simulated machine is
+deterministic, so it says nothing about the spread.
+
+An earlier entry, measured at 1045be8d, had 172.19 ms and 552.73 ms for the rescan and 16.05 ms and
+14.72 ms for the lookup. It put the scan at start at about 320 ms for 21 classes. That was no timing
+of the scan: it was how much later MAIN's shell reached its prompt with the scan than without,
+sampled every 0.1 s.
 
 ## About window
 
