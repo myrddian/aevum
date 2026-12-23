@@ -6,97 +6,160 @@
 
 #include "studio.h"
 
-const int *menu_positions(void)
+void set_speed(int value)
 {
-    static const int normal[] = {0, 52, 104, 172, 248, 324, 416, 480};
-    static const int sample[] = {0, 84, 160, 244, 368, 480};
-    return trial ? sample : normal;
+    speed = value;
+    edited();
 }
 
-void menu_click(int x)
+/* Run or step. On a page with an example this opens the example first, and Step on blank paper with
+ * nothing to run borrows the spiral example. */
+static void start(bool step)
 {
-    const int *positions = menu_positions();
-    for (int i = 0; i < (trial ? 5 : 7); i++) {
-        if (x < positions[i + 1]) {
-            toolbar(i < 5 ? i : i + 4);
-            return;
-        }
-    }
-}
-
-static void menu(int i)
-{
-    if (learning && i < 5) {
-        if (!vm.depth) {
-            coach_action(i);
-        }
-        return;
-    }
-    if (!vm.depth && !trial && (i == 9 || i == 10)) {
-        if (i == 9) {
-            gallery();
-        } else {
-            learn();
-        }
-        return;
-    }
-    if (vm.depth) {
-        return;
-    }
-    if (i == 4) {
-        inspect = !inspect;
-        dirty = true;
-    } else if (i == 0) {
-        if (trial) {
-            book_action(4);
-        } else {
-            file_menu(FILES);
-        }
-    } else if (i == 1) {
-        change_panel(panel == BOOK ? DRAW : BOOK);
-    } else if (i == 2) {
-        change_panel(panel == EDIT ? DRAW : EDIT);
-    } else if (i == 3 && trial) {
-        book_action(3);
-    } else if (i == 3) {
-        choice = project->entries ? project->entries - 1 : 0;
-        change_panel(HISTORY_VIEW);
-    }
-}
-
-void toolbar(int i)
-{
-    if (i == 6 && !trial && !vm.depth && panel == DRAW && !project->draft[0] &&
+    if (step && !trial && !vm.depth && panel == DRAW && !project->draft[0] &&
         !project->editor.code[0]) {
         lesson = SPIRAL_LESSON;
+        word_book = false;
         change_panel(BOOK);
     }
-    if (!vm.depth && panel == BOOK && (i == 5 || i == 6)) {
-        if (lesson < LESSONS) {
-            book_action(5);
-            if (panel == EDIT) {
-                run(i == 6);
-            }
-        }
-        return;
+    bool shown = !vm.depth && ((panel == BOOK && !word_book) || manual_example());
+    if (shown) {
+        perform_action(ACT_EDIT_EXAMPLE);
     }
-    if (i == 5) {
-        run(false);
-        return;
+    if (!shown || panel == EDIT) {
+        run(step);
     }
-    if (i == 6) {
-        run(true);
-        return;
-    }
-    if (i == 7) {
+}
+
+/* The two bars of the child's own paper and of an example. */
+static bool bar_action(int action)
+{
+    switch (action) {
+    case ACT_RUN:
+    case ACT_STEP:
+        start(action == ACT_STEP);
+        return true;
+    case ACT_STOP:
         stop_run();
-        return;
-    }
-    if (i == 8) {
+        return true;
+    case ACT_RESET:
         reset_drawing();
-        return;
+        return true;
+    case ACT_SPEED:
+        set_speed((speed + 1) % 3);
+        return true;
+    case ACT_FILE:
+        file_menu(FILES);
+        return true;
+    case ACT_EDITOR:
+        change_panel(panel == EDIT ? DRAW : EDIT);
+        return true;
+    case ACT_HISTORY:
+        choice = project->entries ? project->entries - 1 : 0;
+        change_panel(HISTORY_VIEW);
+        return true;
+    case ACT_INSPECT:
+        inspect = !inspect;
+        return true;
+    case ACT_MY_WORK:
+        gallery();
+        return true;
+    case ACT_LEARN:
+        learn();
+        return true;
+    default:
+        return false;
     }
-    menu(i);
+}
+
+/* The Book's pages, My work, and the bars of Learn and of the debugger. */
+static bool page_action(int action)
+{
+    switch (action) {
+    case ACT_HINT:
+    case ACT_RETRY:
+    case ACT_CHALLENGE:
+        coach_action(action);
+        return true;
+    case ACT_LEAVE:
+        if (learning) {
+            coach_action(action);
+        } else {
+            book_action(action);
+        }
+        return true;
+    case ACT_PREVIOUS:
+    case ACT_NEXT:
+        if (panel == GALLERY) {
+            gallery_page(action == ACT_NEXT ? 1 : -1);
+        } else {
+            book_action(action);
+        }
+        return true;
+    case ACT_TRY:
+    case ACT_EDIT_EXAMPLE:
+    case ACT_KEEP:
+    case ACT_KEEP_EXAMPLE:
+        book_action(action);
+        return true;
+    case ACT_NEW_PICTURE:
+        fresh_page();
+        return true;
+    case ACT_COPY:
+        copy_page();
+        return true;
+    case ACT_WATCH:
+        toggle_watch();
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* The File menu, its questions and names, and History. */
+static void file_action(int action)
+{
+    switch (action) {
+    case ACT_SAVE_PROGRAM:
+        file_menu(SAVE_AS);
+        break;
+    case ACT_SAVE_AS:
+        save_as();
+        break;
+    case ACT_OPEN_PROGRAM:
+        file_menu(OPEN);
+        break;
+    case ACT_SAVE_PICTURE:
+        file_menu(PICTURE);
+        break;
+    case ACT_NEW:
+        leave_picture(CLEAR_ALL);
+        break;
+    case ACT_QUIT:
+        leave_picture(LEAVE);
+        break;
+    case ACT_CONFIRM:
+    case ACT_CANCEL:
+        answer_question(action == ACT_CONFIRM);
+        break;
+    case ACT_NAMED:
+        choose_file();
+        break;
+    case ACT_KEEP_ALL:
+        keep_history(true);
+        break;
+    case ACT_BACK:
+        change_panel(DRAW);
+        break;
+    }
+}
+
+void perform_action(int action)
+{
+    dirty = true;
+    if (!shelf_action(action) && !bar_action(action) && !page_action(action)) {
+        file_action(action);
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

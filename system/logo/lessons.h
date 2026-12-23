@@ -9,7 +9,7 @@
 
 #define LESSONS 10
 #define SPIRAL_LESSON 5
-#define BOOK_END 16
+#define WORD_PAGES 6 /* of the word book */
 extern const char *lesson_title[LESSONS], *question[LESSONS], *example[LESSONS];
 
 #endif

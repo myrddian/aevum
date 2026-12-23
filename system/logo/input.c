@@ -7,17 +7,29 @@
 #include "studio.h"
 
 static bool ctrl, shift, dragging;
+/* A button was outlined when Enter went down. The run it would stop may end before the character
+ * arrives, which must not reach the prompt then. */
+static bool enter_taken;
+
+static bool typing_name(void)
+{
+    return panel >= SAVE_AS && panel <= PICTURE;
+}
 
 static void back(void)
 {
-    if (vm.depth) {
+    if (vm.depth) { /* a run ends first, whichever button is outlined */
         stop_run();
+    } else if (focus && panel != EDIT && !only_buttons()) {
+        focus_clear();
+    } else if (panel == EDIT && !focus) {
+        focus_move(1);
+    } else if (panel == CONFIRM) {
+        perform_action(ACT_CANCEL);
     } else if (panel != DRAW) {
-        change_panel(DRAW);
-    } else if (learning) {
-        coach_action(0);
-    } else if (trial) {
-        book_action(4);
+        perform_action(ACT_BACK);
+    } else if (trial && !project->draft[0]) {
+        perform_action(ACT_LEAVE);
     } else {
         if (project->draft[0]) {
             edited();
@@ -25,50 +37,31 @@ static void back(void)
         project->draft[0] = 0;
         project->cursor = 0;
         project->recall = 0;
-        focus = 0;
         message("");
     }
 }
 
-static void file_action(int n)
-{
-    if (n == 0) {
-        file_menu(SAVE_AS);
-    } else if (n == 1) {
-        file_menu(OPEN);
-    } else if (n == 2) {
-        file_menu(PICTURE);
-    } else if (n == 3) {
-        confirm(CLEAR_ALL);
-    } else if (n == 4) {
-        confirm(LEAVE);
-    } else {
-        back();
-    }
-}
-
+/* Enter in the main area. A question has none, so Enter without a button answers nothing. */
 static void accept(void)
 {
     if (panel == GALLERY) {
         gallery_open();
-    } else if (panel == FILES) {
-        file_action(choice);
-    } else if (panel == CONFIRM) {
-        confirm(pending);
     } else if (panel == BOOK) {
-        book_action(2);
+        perform_action(ACT_TRY);
+    } else if (panel == MANUAL) {
+        manual_accept();
     } else if (panel == HISTORY_VIEW) {
         if (project->entries) {
             keep_history(false);
         }
     } else if (panel == DRAW) {
         if (learning && solved && !project->draft[0]) {
-            coach_action(4);
+            perform_action(ACT_CHALLENGE);
         } else {
             run(false);
         }
-    } else {
-        choose_file();
+    } else if (typing_name()) {
+        perform_action(ACT_NAMED);
     }
 }
 
@@ -77,54 +70,34 @@ void press(int x, int y)
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) {
         return;
     }
-    focus = 0;
-    if (vm.paused && y < 416) {
+    focus_clear();
+    if (click_control(x, y)) {
+        return;
+    }
+    if (vm.paused) {
         debug_click(x, y);
-    } else if (y < 32) {
-        menu_click(x);
-    } else if (y >= 416) {
-        if (x < 300) {
-            toolbar(5 + x / 75);
-        } else {
-            speed = (x - 300) / 60;
-            edited();
-        }
     } else if (vm.depth) {
         return;
     } else if (panel == GALLERY) {
         gallery_click(x, y);
+    } else if (panel == MANUAL) {
+        manual_click(y);
     } else if (panel == EDIT) {
         edit_click(x, y, false);
         dragging = true;
-    } else if (panel == BOOK && y >= 312 && y < 352) {
-        book_action(x < 80 ? 0 : x < 160 ? 1 : x < 244 ? 2 : x < 324 ? 5 : x < 400 ? 3 : 4);
-    } else if (panel == FILES && y >= 88 && y < 328) {
-        file_action((y - 88) / 40);
-    } else if (panel == CONFIRM && y >= 200 && y <= 248) {
-        if (x < 160) {
-            back();
-        } else if (x < 320) {
-            file_menu(SAVE_AS);
-        } else {
-            confirm(pending);
-        }
     } else if (panel == OPEN && y >= 128 && y < 328) {
         int n = (y - 128) / 20;
         if (n < file_count) {
             strcpy(filename, files[n]);
-            choose_file();
+            perform_action(ACT_NAMED);
         }
-    } else if (panel == HISTORY_VIEW && y >= 316 && x >= 336) {
-        keep_history(true);
     } else if (panel == HISTORY_VIEW && y >= 72 && y < 312) {
         int n = (y - 72) / 20 + history_top();
         if (n < project->entries) {
             choice = n;
             accept();
         }
-    } else if (panel >= SAVE_AS && panel <= PICTURE && y >= 70 && y < 120) {
-        choose_file();
-    } else if (panel == DRAW && inspect && y < 352) {
+    } else if (panel == DRAW && inspect && y >= 32 && y < 352) {
         message("Position shown in the inspector.");
     }
 }
@@ -135,7 +108,9 @@ static void menu_arrow(int scan)
     if (panel == GALLERY) {
         gallery_move((scan == 82 || scan == 81) ? 3 * move : move);
     } else if (panel == BOOK) {
-        book_action(move > 0);
+        perform_action(move > 0 ? ACT_NEXT : ACT_PREVIOUS);
+    } else if (panel == MANUAL) {
+        manual_move(move);
     } else if (panel == DRAW) {
         if (scan == 82 || scan == 81) {
             history(-move);
@@ -145,7 +120,7 @@ static void menu_arrow(int scan)
             project->cursor++;
         }
     } else {
-        int n = panel == FILES ? 6 : panel == OPEN ? file_count : project->entries;
+        int n = panel == OPEN ? file_count : project->entries;
         if (n) {
             choice = (choice + n + move) % n;
         }
@@ -158,34 +133,89 @@ static void menu_arrow(int scan)
 static void shortcut(int scan)
 {
     if (scan == 21) {
-        reset_drawing();
+        perform_action(learning ? ACT_RETRY : ACT_RESET);
         return;
     }
     if (vm.depth) {
         return;
     }
     if (scan == 10 && !trial) {
-        gallery();
+        perform_action(ACT_MY_WORK);
     } else if (scan == 23 && !trial) {
-        learn();
-    } else if (scan == 22 && !trial && shift) {
-        copy_page();
+        perform_action(ACT_LEARN);
     } else if (scan == 22 && !trial) {
-        file_menu(SAVE_AS);
+        perform_action(shift ? ACT_COPY : ACT_SAVE_PROGRAM);
     } else if (scan == 18 && !trial) {
-        file_menu(OPEN);
+        perform_action(ACT_OPEN_PROGRAM);
     } else if (scan == 20) {
-        if (learning) {
-            coach_action(0);
-        } else if (trial) {
-            book_action(4);
-        } else {
-            confirm(LEAVE);
-        }
+        perform_action(trial ? ACT_LEAVE : ACT_QUIT);
     } else if (scan == 29 && panel == DRAW) {
         undo_reset();
     } else if (panel == EDIT) {
         edit_key(scan, shift, true);
+    }
+}
+
+/* The button that F1 to F9 stand for, or 0. During a run only F5 to F8 work, and F3 in the
+ * debugger. */
+static int function_key(int scan)
+{
+    switch (scan) {
+    case 62:
+        return ACT_RUN;
+    case 63:
+        return ACT_STEP;
+    case 64:
+        return ACT_STOP;
+    case 65:
+        return ACT_SPEED;
+    }
+    if (vm.depth) {
+        return vm.paused && scan == 60 ? ACT_WATCH : 0;
+    }
+    switch (scan) {
+    case 58:
+        return learning ? ACT_HINT : ACT_BOOK;
+    case 59:
+        return ACT_EDITOR;
+    case 60:
+        return learning ? 0 : ACT_INSPECT;
+    case 61:
+        return learning ? ACT_EDITOR : trial ? ACT_KEEP : ACT_HISTORY;
+    case 66:
+        return trial ? 0 : ACT_MY_WORK;
+    }
+    return 0;
+}
+
+/* The keys that move the outline. In the editor's main area Tab belongs to the program. */
+static bool outline_key(int scan)
+{
+    if (scan == 43 && (focus || panel != EDIT)) {
+        focus_move(shift ? -1 : 1);
+        return true;
+    }
+    if (focus && scan >= 79 && scan <= 82) {
+        focus_move(scan == 79 || scan == 81 ? 1 : -1);
+        return true;
+    }
+    return false;
+}
+
+static void prompt_key(int scan)
+{
+    char *next = project->draft + project->cursor;
+    if (scan == 74) {
+        project->cursor = 0;
+    } else if (scan == 77) {
+        project->cursor = strlen(project->draft);
+    } else if (scan == 75 && project->scroll < ROWS - 2) {
+        project->scroll++;
+    } else if (scan == 78 && project->scroll) {
+        project->scroll--;
+    } else if (scan == 76 && *next) {
+        edited();
+        memmove(next, next + 1, strlen(next));
     }
 }
 
@@ -196,55 +226,31 @@ static void key(int scan)
         return;
     }
     if (ctrl) {
-        shortcut(scan);
+        if (panel != CONFIRM || scan == 20) { /* Ctrl+Q also works in a question */
+            shortcut(scan);
+        }
         return;
+    }
+    if (outline_key(scan) || panel == CONFIRM) { /* a question shows all its other keys */
+        return;
+    }
+    if (scan >= 74 && scan <= 78) { /* Home, Page Up, Delete, End and Page Down act on the text */
+        focus_clear();
     }
     if (debug_key(scan)) {
         return;
     }
-    if (learning && scan == 59 && !vm.depth) {
-        coach_action(3);
-    } else if (scan == 58) {
-        toolbar(1);
-    } else if (scan == 59) {
-        toolbar(2);
-    } else if (scan == 60) {
-        toolbar(4);
-    } else if (scan == 61) {
-        toolbar(3);
-    } else if (scan == 62) {
-        toolbar(5);
-    } else if (scan == 63) {
-        toolbar(6);
-    } else if (scan == 64) {
-        toolbar(7);
-    } else if (scan == 65) {
-        speed = (speed + 1) % 3;
-        edited();
-    } else if (scan == 66 && !trial) {
-        toolbar(9);
+    int action = function_key(scan);
+    if (action) {
+        perform_action(action);
     } else if (vm.depth) {
         return;
-    } else if (scan == 43 && panel != EDIT) {
-        int total = trial ? 10 : 12;
-        focus = (focus + (shift ? total - 1 : 1)) % total;
     } else if (panel == EDIT) {
         edit_key(scan, shift, false);
     } else if (scan >= 79 && scan <= 82) {
         menu_arrow(scan);
     } else if (panel == DRAW) {
-        if (scan == 74) {
-            project->cursor = 0;
-        }
-        if (scan == 77) {
-            project->cursor = strlen(project->draft);
-        }
-        if (scan == 75 && project->scroll < ROWS - 2) {
-            project->scroll++;
-        }
-        if (scan == 78 && project->scroll) {
-            project->scroll--;
-        }
+        prompt_key(scan);
     }
 }
 
@@ -265,51 +271,62 @@ static void prompt_char(int c)
     }
 }
 
+/* A letter that stands for a button, on a screen where nothing is typed. */
+static void letter_key(int c)
+{
+    if (panel == CONFIRM) {
+        int action = c == 'S' ? ACT_SAVE_AS : c == 'K' ? ACT_KEEP : c == 'N' ? ACT_CANCEL : 0;
+        if (offered(action)) {
+            perform_action(action);
+        }
+    } else if (panel == HISTORY_VIEW && c == 'A') {
+        perform_action(ACT_KEEP_ALL);
+    } else if (panel == BOOK && c == 'E') {
+        perform_action(ACT_EDIT_EXAMPLE);
+    } else if (panel == BOOK && c == 'K') {
+        perform_action(ACT_KEEP_EXAMPLE);
+    } else if (panel == BOOK && c == 'B') {
+        perform_action(ACT_BACK);
+    }
+}
+
+static void name_char(int c)
+{
+    int n = strlen(filename);
+    if ((c == 8 || c == 127) && n) {
+        filename[n - 1] = 0;
+    } else if (c >= 32 && c < 127 && n < 40) {
+        filename[n] = c;
+        filename[n + 1] = 0;
+    }
+}
+
 static void character(int c)
 {
-    if (ctrl || c == 27) {
+    bool enter = c == '\r' || c == '\n';
+    if (ctrl || c == 27 || c == '\t') { /* Tab acts on its key, as not every host types it */
         return;
     }
+    if (!vm.depth) {
+        notice[0] = 0;
+    }
+    if (enter && (focus_press() || enter_taken)) {
+        enter_taken = false;
+        return;
+    }
+    focus_clear();
     if (vm.depth) {
         type_answer(c);
-        return;
-    }
-    notice[0] = 0;
-    if ((c == '\r' || c == '\n') && focus) {
-        toolbar(focus - 1);
-        focus = 0;
     } else if (panel == EDIT) {
         edit_char(c);
-    } else if (c == '\r' || c == '\n') {
+    } else if (enter) {
         accept();
     } else if (panel == DRAW) {
         prompt_char(c);
-    } else if (panel == CONFIRM) {
-        if (upper(c) == 'S') {
-            file_menu(SAVE_AS);
-        } else if (upper(c) == 'N') {
-            back();
-        }
-    } else if (panel == HISTORY_VIEW && upper(c) == 'A') {
-        keep_history(true);
-    } else if (panel == BOOK) {
-        if (upper(c) == 'E') {
-            book_action(5);
-        }
-        if (upper(c) == 'K') {
-            book_action(3);
-        }
-        if (upper(c) == 'B') {
-            book_action(4);
-        }
-    } else if (panel >= SAVE_AS && panel <= PICTURE) {
-        int n = strlen(filename);
-        if ((c == 8 || c == 127) && n) {
-            filename[n - 1] = 0;
-        } else if (c >= 32 && c < 127 && n < 40) {
-            filename[n] = c;
-            filename[n + 1] = 0;
-        }
+    } else if (typing_name()) {
+        name_char(c);
+    } else {
+        letter_key(upper(c));
     }
 }
 
@@ -319,6 +336,9 @@ void input(uint32_t event)
     bool down = (event & 65536) != 0;
     dirty = true;
     if (kind == 1) {
+        if (scan == 40 || scan == 88) { /* Enter, also on the keypad. Its release forgets it. */
+            enter_taken = down && focus;
+        }
         if (scan == 224 || scan == 228) {
             ctrl = down;
         } else if (scan == 225 || scan == 229) {

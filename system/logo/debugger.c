@@ -41,14 +41,15 @@ static int page_count(void)
     return (world->bindings + WATCH_ROWS - 1) / WATCH_ROWS;
 }
 
-/* Preserve the original coordinates and put the panels opposite the turtle. */
+/* Preserve the original coordinates and put the panels opposite the turtle. The lower position
+ * ends at the hint line. */
 static int top(void)
 {
     int y = 160 - pixel(sheet->t.y);
     if (sheet->t.edge == WRAPPING) {
         y = wrap(y, PAPER);
     }
-    return y >= 192 ? 32 : 244;
+    return y >= 186 ? 32 : 234;
 }
 
 static void turn_page(int step)
@@ -65,9 +66,7 @@ bool debug_key(int scan)
     if (!vm.paused) {
         return false;
     }
-    if (scan == 60) {
-        paper_only = !paper_only;
-    } else if (!paper_only && (scan == 75 || scan == 78 || scan == 80 || scan == 79)) {
+    if (!paper_only && (scan == 75 || scan == 78 || scan == 80 || scan == 79)) {
         turn_page(scan == 75 || scan == 80 ? -1 : 1);
     } else if (!paper_only && (scan == 81 || scan == 82) && world->bindings) {
         int count = world->bindings;
@@ -83,10 +82,6 @@ bool debug_key(int scan)
 
 void debug_click(int x, int y)
 {
-    if (y < 32 && x >= 384) {
-        debug_key(60);
-        return;
-    }
     int row = y - top();
     if (paper_only || row < 0 || row >= 144 || x < DIVIDE) {
         return;
@@ -106,7 +101,6 @@ static void status(void)
     char name[17];
     int iteration, count;
     int depth = watch_context(name, sizeof name, &iteration, &count);
-    box(0, 0, WIDTH, 32, 1);
     text(8, 8, "Paused", 10, 1);
     text(76, 8, depth ? name : vm.prompt ? "Prompt" : "Program", 7, 1);
     if (depth) {
@@ -121,8 +115,6 @@ static void status(void)
         format(count * UNIT, label + strlen(label));
         text(244, 8, label, 11, 1);
     }
-    box(384, 3, 92, 26, 12);
-    text(396, 8, paper_only ? "F3 Watch" : "F3 Paper", 1, 12);
 }
 
 /* Each word retains the offset in the source that produced it. RUN can
@@ -227,9 +219,9 @@ static void variables(int y)
 static void detail(int y)
 {
     int i = selection();
-    box(0, y, WIDTH, 28, 0);
+    box(0, y, WIDTH, 22, 0);
     if (i < 0) {
-        text(12, y + 6, "F6 Step   F5 Continue   G Global   L Local", 7, 0);
+        text(12, y + 3, "G Global   L Local", 7, 0);
         return;
     }
     Binding *b = &world->vars[i];
@@ -247,7 +239,17 @@ static void detail(int y)
     int room = sizeof line - strlen(line);
     preview_value(value, room < (int)sizeof value ? room : (int)sizeof value, b->value);
     strcat(line, value);
-    text(12, y + 6, line, 10, 0);
+    text(12, y + 3, line, 10, 0);
+}
+
+bool watch_hidden(void)
+{
+    return paper_only;
+}
+
+void toggle_watch(void)
+{
+    paper_only = !paper_only;
 }
 
 void debug_draw(void)
@@ -255,7 +257,7 @@ void debug_draw(void)
     status();
     if (!paper_only) {
         int y = top();
-        box(0, y, WIDTH, 172, 1);
+        box(0, y, WIDTH, 166, 1);
         box(0, y, WIDTH, 1, 13);
         box(DIVIDE, y, 1, 144, 13);
         code_view(y);

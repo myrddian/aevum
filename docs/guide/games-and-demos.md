@@ -9,6 +9,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 What to run on the standard disk, and how to play it. [Programs](../software/programs.md#demos-and-examples) lists where each one lives.
 
+For drawing games with a turtle, start [Logo](logo.md) and choose **Learn**.
+
 ## Demos
 
 **Bundled demos.** Type `help demos` at the shell prompt on the standard V2
