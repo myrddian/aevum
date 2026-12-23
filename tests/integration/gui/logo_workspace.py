@@ -7,16 +7,17 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 from logo import Logo, boot, key
 
 
-def prepare(home, version, mode):
-    args = ["sh", "tools/logo-session.sh", version, mode, "--prepare"]
+def prepare(home, mode):
+    args = ["sh", "tools/logo-session.sh", mode, "--prepare"]
     subprocess.run(args, check=True, env=dict(os.environ, LOGO_HOME=str(home)))
-    return home / (version + ".img")
+    return home / "v2.img"
 
 
 def create(app):
@@ -106,27 +107,50 @@ def corrupt(disk, home):
     subprocess.run(["build/aevum-disk", disk, "write", bad, "/WORK/LOGO/DESK/002.LWS"], check=True)
 
 
+def old_disk(disk, home):
+    """A home that holds only a disk of the display before this one gives its work to a new disk."""
+    old = home / "old"
+    old.mkdir()
+    shutil.copyfile(disk, old / "v1.img")
+    note = old / "note"
+    note.write_text("FD 1\n")
+    subprocess.run(["build/aevum-disk", old / "v1.img", "write", note, "/WORK/LOGO/MY ART.LGO"],
+                   check=True)
+    before = (old / "v1.img").read_bytes()
+    new = prepare(old, "studio")
+    assert (old / "v1.img").read_bytes() == before
+    for path in ("MY ART.LGO", "LEARN.DAT", "DESK/001.LWS", "DESK/002.LWS"):
+        copies = []
+        for image in (old / "v1.img", new):
+            copy = old / "copy"
+            subprocess.run(["build/aevum-disk", image, "get", "/WORK/LOGO/" + path, copy], check=True)
+            copies.append(copy.read_bytes())
+        assert copies[0] == copies[1], path
+    return new
+
+
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
-    for version in ("v1", "v2"):
-        disk = prepare(root, version, "studio")
-        with boot(disk, version) as machine:
-            logo = Logo(machine, "logo")
-            create(logo)
-            practice(logo)
-        prepare(root, version, "gui")
-        with boot(disk, version) as machine:
-            resume(Logo(machine, "gui", fresh=False))
-        prepare(root, version, "studio")
-        with boot(disk, version) as machine:
-            draft(Logo(machine, "logo", fresh=False))
-        corrupt(disk, root)
-        with boot(disk, version) as machine:
-            logo = Logo(machine, "logo", fresh=False)
-            logo.expect(36, 120, 1)
-            logo.send(events=key(59))
-            logo.expect(240, 122, 11)
-        print("Logo", version, "personal disk, gallery, progress, drafts and recovery passed")
+    disk = prepare(root, "studio")
+    with boot(disk) as machine:
+        logo = Logo(machine, "logo")
+        create(logo)
+        practice(logo)
+    prepare(root, "gui")
+    with boot(disk) as machine:
+        resume(Logo(machine, "gui", fresh=False))
+    prepare(root, "studio")
+    with boot(old_disk(disk, root)) as machine:
+        Logo(machine, "logo", fresh=False).expect(329, 14, 11)  # a saved picture is open
+    with boot(disk) as machine:
+        draft(Logo(machine, "logo", fresh=False))
+    corrupt(disk, root)
+    with boot(disk) as machine:
+        logo = Logo(machine, "logo", fresh=False)
+        logo.expect(36, 120, 1)
+        logo.send(events=key(59))
+        logo.expect(240, 122, 11)
+    print("Logo personal disk, gallery, progress, drafts and recovery passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

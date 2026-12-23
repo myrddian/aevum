@@ -18,11 +18,12 @@ build/programs/LOGO: build/system-objs/LOGO.o build/libgui.o build/compat/libgfx
 
 .PHONY: run-logo run-logo-v2 run-logo-gui run-logo-gui-v2 test-logo
 
-run-logo run-logo-gui: build/aevum-desktop build/kernel.c32n build/system-v1.img
-	sh tools/logo-session.sh v1 $(if $(findstring gui,$@),gui,studio)
+run-logo run-logo-gui: build/aevum-desktop build/kernel.c32n build/system-v2.img
+	sh tools/logo-session.sh $(if $(findstring gui,$@),gui,studio)
 
-run-logo-v2 run-logo-gui-v2: build/aevum-desktop build/kernel.c32n build/system-v2.img
-	sh tools/logo-session.sh v2 $(if $(findstring gui,$@),gui,studio)
+# Older names for the same two.
+run-logo-v2: run-logo
+run-logo-gui-v2: run-logo-gui
 
 LOGO_LANGUAGE = $(addprefix system/logo/,arithmetic.c control.c engine.c io.c lessons.c lists.c numbers.c \
                 reader.c targets.c turtle.c values.c watch.c words.c)
@@ -44,18 +45,18 @@ build/logo-manual: tests/logo/manual.c system/logo/manual.c system/logo/manual.h
 	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< system/logo/manual.c $(LOGO_LANGUAGE) -o $@
 
 .PHONY: test-logo-workspace
-test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img
+test-logo-workspace: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_workspace.py
 
 .PHONY: test-logo-debug
-test-logo-debug: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/gui-v1.img build/gui-v2.img build/default.img build/shell.img
+test-logo-debug: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v2.img build/gui-v2.img build/default.img build/shell.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
 
 # Each of these boots Logo many times at once. Apart, each stays under 60 seconds.
 LOGO_KEY_TESTS = test-logo-keys test-logo-walk test-logo-outline test-logo-safe test-logo-typing \
                  test-logo-manual test-logo-tries test-logo-leave test-logo-help test-logo-journey
 .PHONY: $(LOGO_KEY_TESTS)
-$(LOGO_KEY_TESTS): test-logo-%: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v1.img build/system-v2.img build/default.img build/font8x16.bin
+$(LOGO_KEY_TESTS): test-logo-%: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v2.img build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_$*.py
 
 test-logo: test-logo-workspace test-logo-debug $(LOGO_KEY_TESTS) build/logo-language build/logo-controls build/logo-manual

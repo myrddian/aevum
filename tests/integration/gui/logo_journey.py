@@ -3,8 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Use Logo from its start to its end without a mouse, doing only what the screen and manual say.
-Of the key tests this one also runs on the V2 hardware's own display."""
+"""Use Logo from its start to its end without a mouse, doing only what the screen and manual say."""
 
 from logo import Logo, key
 from logo_keys import EDITOR, EMPTY_PROMPT, FONT, PRESS, hint, letters, pixels, run_all, shows
@@ -202,7 +201,7 @@ def shell_lines(machine):
     return [line for line in machine.tool("console_cells", id=1)["lines"] if line]
 
 
-def shell(machine, version):
+def shell(machine):
     """Type LOGO at the prompt of a machine that runs no GUI."""
     keyboard_only(machine)
     for _ in range(2):
@@ -220,17 +219,13 @@ def shell(machine, version):
     return app
 
 
-def desktop(machine, version):
+def desktop(machine, base=0):
     """Press F10 on the desktop, type logo and press Enter, as HELP LOGO says."""
     keyboard_only(machine)
-    if version == "v1":  # its desktop has no floating windows, so Logo gets half of the screen
-        machine.step(50_000_000)
-        machine.step(50_000_000)
-        machine.tool("console_send", id=1, events=letters("GUI\n"))
     app = Logo(machine, "logo", fresh=False)
     app.window = True
-    app.base, app.x, app.y = (0, 256, 160) if version != "v1" else (240, 512, 32)
-    app.shells(3 if version != "v1" else 2)
+    app.base, app.x, app.y = base, 256, 160
+    app.shells(3)
     for _ in range(3):
         machine.step(50_000_000)
 
@@ -252,13 +247,14 @@ def desktop(machine, version):
     return app
 
 
+def work_desktop(machine):
+    return desktop(machine, base=240)
+
+
 RUNS = (
-    ("v1", "build/system-v1.img", shell),
-    ("v2", "build/system-v2.img", shell),
-    ("v1", "build/system-v1.img", desktop),
-    ("v2", "build/default.img", desktop),
-    ("hardware", "build/system-v2.img", shell),
-    ("hardware", "build/default.img", desktop),
+    ("build/system-v2.img", shell, None),
+    ("build/default.img", desktop, None),
+    ("build/default.img", work_desktop, "WORK"),
 )
 
 if __name__ == "__main__":

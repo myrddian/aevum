@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from logo import Logo, boot, key
+from logo_keys import letters, use_theme
 
 
 def check_binary(disk, name):
@@ -111,7 +112,7 @@ with tempfile.TemporaryDirectory() as directory:
     # desktop object, the seventh.
     for target in ("shell", "default"):
         check_binary("build/" + target + ".img", root / target)
-    with boot("build/default.img", "v2", "--disk-out", str(root / "floating.img")) as machine:
+    with boot("build/default.img", "--disk-out", str(root / "floating.img")) as machine:
         app = Logo(machine, "desktop")
         app.send("FD 30\n", clocks=25_000_000)
         app.expect(240, 162, 11)
@@ -127,28 +128,25 @@ with tempfile.TemporaryDirectory() as directory:
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
         app.quit()
 
-    for version in ("v1", "v2"):
-        suffix = "-" + version + ".img"
-        system = "build/shell.img" if version == "v2" else "build/system-v1.img"
-        check_binary("build/system" + suffix, root / ("shell-" + version))
-        check_binary("build/gui" + suffix, root / ("gui-" + version))
-        for window in (False, True):
-            disk = root / ("session" + suffix)
-            shutil.copyfile(system, disk)
-            with boot(disk, version) as machine:
-                if window:
-                    machine.step(50_000_000)
-                    machine.step(50_000_000)
-                    machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in "GUI\n"])
-                    # V1 defaults to WORK and needs the alternate palette.
-                    # V2 starts FRIENDLY, which already has Logo's colours.
-                    mode = "desktop" if version == "v2" else "gui"
-                    debug(Logo(machine, mode, fresh=False), 0 if version == "v2" else 240)
-                else:
-                    app = Logo(machine, "system")
-                    sample(app)
-                    debug(app, 0)
-        print("Logo", version, "default images, shell and live GUI debugger passed")
+    for target in ("system-v2", "gui-v2"):
+        check_binary("build/" + target + ".img", root / target)
+    disk = root / "session.img"
+    for theme in (None, "FRIENDLY", "WORK"):  # full screen, then in a window of each theme
+        shutil.copyfile("build/shell.img", disk)
+        if theme:
+            use_theme(disk, theme)
+        with boot(disk) as machine:
+            if theme:
+                machine.step(50_000_000)
+                machine.step(50_000_000)
+                machine.tool("console_send", id=1, events=letters("GUI\n"))
+                # WORK needs the alternate palette. FRIENDLY already has Logo's colours.
+                debug(Logo(machine, "desktop", fresh=False), 240 if theme == "WORK" else 0)
+            else:
+                app = Logo(machine, "system")
+                sample(app)
+                debug(app, 0)
+    print("Logo default images, shell and live GUI debugger passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

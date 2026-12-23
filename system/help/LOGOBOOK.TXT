@@ -1362,13 +1362,13 @@ It has no variables and no lines from the prompt.
 Will the work still be there tomorrow?
 
 Start Logo with a personal disk to keep the work:
-make run-logo-v2 or make run-logo-gui-v2.
+make run-logo or make run-logo-gui.
 The disk is in the folder .aevum/logo at home.
 
 LOGO_HOME picks another folder, so each child can
 have a disk. Copy the disk only while Logo is closed.
 
-make run-gui-v2 starts with a disk that is thrown away.
+make run-gui starts with a disk that is thrown away.
 There, green means saved until you close it.
 -
 Limits

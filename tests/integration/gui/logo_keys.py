@@ -237,33 +237,32 @@ def shows_example(app):
     hint(app, EMPTY_PROMPT)
 
 
-def full_screen(machine, version):
+def full_screen(machine):
     app = Logo(machine, "system")
     app.base = 0
     return app
 
 
-def window(machine, version):
-    if version == "v2":
-        app = Logo(machine, "desktop")
-        app.base = 0
-        return app
-    # V1 starts the WORK theme, where Logo paints with palette entries 240 to 255.
-    machine.step(50_000_000)
-    machine.step(50_000_000)
-    machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in "GUI\n"])
-    app = Logo(machine, "gui", fresh=False)
-    app.base = 240
-    app.expect(240, 192, app.base + 11, tries=200)
+def window(machine):
+    app = Logo(machine, "desktop")
+    app.base = 0
     return app
 
 
+def work_window(machine):
+    """In the WORK theme Logo paints with palette entries 240 to 255."""
+    app = Logo(machine, "desktop", fresh=False)
+    app.base = 240
+    app.expect(240, 192, app.base + 11, tries=60)
+    return app
+
+
+# The image, how Logo starts and the theme, where it is not the one of the image.
 RUNS = (
-    ("v1", "build/system-v1.img", full_screen),
-    ("v2", "build/system-v2.img", full_screen),
-    ("v1", "build/system-v1.img", window),
-    ("v2", "build/default.img", window),
+    ("build/system-v2.img", full_screen, None),
+    ("build/default.img", window, None),
 )
+WORK = ("build/default.img", work_window, "WORK")
 
 
 def lose_my_work(disk):
@@ -272,22 +271,32 @@ def lose_my_work(disk):
         subprocess.run(["build/aevum-disk", disk, *args], check=True)
 
 
-def check(directory, tests, version, source, start, prepare=None):
+def use_theme(disk, theme):
+    config = Path(f"{disk}.cfg")
+    subprocess.run(["build/aevum-disk", disk, "get", "/SYS/BOOT.CFG", config], check=True)
+    lines = [line for line in config.read_text().splitlines() if not line.startswith("THEME=")]
+    config.write_text("\n".join(lines + ["THEME=" + theme, ""]))
+    subprocess.run(["build/aevum-disk", disk, "write", config, "/SYS/BOOT.CFG"], check=True)
+
+
+def check(directory, tests, source, start, theme, prepare=None):
     """Run these tests one after another in one Logo on a disk of its own."""
     change = prepare.__name__ if prepare else "stock"
-    disk = Path(directory) / "-".join((tests[0].__name__, change, start.__name__, version + ".img"))
+    disk = Path(directory) / "-".join((tests[0].__name__, change, start.__name__ + ".img"))
     shutil.copyfile(source, disk)
     if prepare:
         prepare(disk)
-    with boot(disk, version) as machine:
-        app = start(machine, version)
+    if theme:
+        use_theme(disk, theme)
+    with boot(disk) as machine:
+        app = start(machine)
         app.disk = disk
         for test in tests:
             test(app)
         for _ in range(3):  # the disk must be idle at the end, so let the autosave finish
             machine.step(40_000_000)
     names = ", ".join(test.__name__.replace("_", " ") for test in tests)
-    print("Logo", version, start.__name__.replace("_", " "), "passed:", names)
+    print("Logo", start.__name__.replace("_", " "), "passed:", names)
 
 
 def run_all(groups, prepared=(), desktop=(), runs=RUNS):
@@ -299,7 +308,7 @@ def run_all(groups, prepared=(), desktop=(), runs=RUNS):
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(workers) as pool:
         jobs = [(None, tests) for tests in groups] + list(prepared)
         todo = [(prepare, tests, run) for prepare, tests in jobs for run in runs]
-        todo += [(None, tests, RUNS[3]) for tests in desktop]
+        todo += [(None, tests, RUNS[1]) for tests in desktop]
         for job in [pool.submit(check, directory, tests, *run, prepare)
                     for prepare, tests, run in todo]:
             job.result()
@@ -307,7 +316,7 @@ def run_all(groups, prepared=(), desktop=(), runs=RUNS):
 
 if __name__ == "__main__":
     run_all(((shows_keys, shows_outline, shows_running, shows_open_screen, shows_panels,
-              shows_editor_keys, shows_example),))
+              shows_editor_keys, shows_example),), runs=RUNS + (WORK,))
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

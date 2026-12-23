@@ -13,13 +13,13 @@ Logo is turtle graphics for children: type `FD 100` and the turtle draws a line.
 
 | From | Do this | Logo opens |
 | --- | --- | --- |
-| The host, to keep the work | `make run-logo-v2` | Full screen, with no desktop |
-| The host, to keep the work | `make run-logo-gui-v2`, then F10, `logo` and Enter | In a window |
+| The host, to keep the work | `make run-logo` | Full screen, with no desktop |
+| The host, to keep the work | `make run-logo-gui`, then F10, `logo` and Enter | In a window |
 | The shell, with no desktop running | `logo` | Full screen |
 | The desktop | F10, `logo` and Enter, or click the **Logo** object | In a window |
 | A shell on the desktop | `logo` | In a window |
 
-Ctrl+Q quits. Under `make run-logo-v2` Logo is the whole session, so there Ctrl+Q saves and shows My work. The same targets without `-v2` start the obsolete `emulator_1` profile.
+Ctrl+Q quits. Under `make run-logo` Logo is the whole session, so there Ctrl+Q saves and shows My work.
 
 ## Find the keys
 
@@ -35,13 +35,13 @@ Edit `system/help/LOGOBOOK.TXT` to change the manual. The [file format](../../sp
 
 Logo saves the open picture and program by itself in `/WORK/LOGO/DESK` on the guest disk. The square beside **My work** turns green when that is done. Programs and pictures saved by name go to `/WORK/LOGO`.
 
-The four `run-logo` targets keep that disk on the host, as `v1.img` or `v2.img` in `$HOME/.aevum/logo`. Set `LOGO_HOME` to use another folder, for example one for each child. `make run-gui` starts from a copy of the disk that is thrown away. See [Keeping your work](../../spec/tools/logo-v1.md#keeping-your-work).
+`make run-logo` and `make run-logo-gui` keep that disk on the host, as `v2.img` in `$HOME/.aevum/logo`. If only an older `v1.img` is there, the first start copies its work to `v2.img`. Set `LOGO_HOME` to use another folder, for example one for each child. `make run-gui` starts from a copy of the disk that is thrown away. See [Keeping your work](../../spec/tools/logo-v1.md#keeping-your-work).
 
 The desktop's close box does not ask about a changed example, as Esc and Ctrl+Q do. Logo saves the change as `RECOVER1.LGO`, or the next free number, in `/WORK/LOGO`.
 
 ## Tests
 
-`make test-logo`, part of `make test`, runs all of these. The guest tests run full screen and in a window on the obsolete `emulator_1` and `emulator_2` display profiles, with the V1 and V2 images. `test-logo-journey` also runs both ways on `--graphics v2`, the V2 hardware that `make run-logo-v2` uses. `test-logo-help` and the check of the desktop's close box run on `emulator_2` only.
+`make test-logo`, part of `make test`, runs all of these. The guest tests run full screen and in a window on `--graphics v2`, the display that `make run-logo` uses. `test-logo-keys`, `test-logo-journey` and `test-logo-debug` also use a window in the WORK theme, where Logo needs its own palette entries.
 
 | Target | What it checks |
 | --- | --- |

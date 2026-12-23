@@ -16,10 +16,6 @@ import time
 
 from lisp_demos import Machine
 
-# The suites that use the mouse or read glyph cells need one of the first two, which are obsolete.
-# The third is the V2 hardware. It shows the V2 images.
-DISPLAYS = {"v1": "emulator_1", "v2": "emulator_2", "hardware": "v2"}
-
 
 def key(scan):
     return [0x01010000 | scan, 0x01000000 | scan]
@@ -75,8 +71,10 @@ class Logo:
                     self.m.step(500_000)
 
     def click(self, x, y):
-        motion = 0x02000000 | ((self.y + y) << 10) | (self.x + x)
-        self.send(events=[motion, 0x03010001, 0x03000001])
+        x, y = self.x + x, self.y + y
+        if self.window:  # the board reports 640 x 480 positions, also over the 1024 x 768 desktop
+            x, y = (x * 639 + 511) // 1023, (y * 479 + 383) // 767
+        self.send(events=[0x02000000 | (y << 10) | x, 0x03010001, 0x03000001])
 
     def pixel(self, x, y):
         part = self.m.tool("frame_read", layer="raster", x=self.x+x, y=self.y+y, w=1, h=1)
@@ -102,7 +100,7 @@ class Logo:
             self.m.step(125_000)
         assert control() != idle
         self.send(events=key(41), clocks=125_000)
-        for elapsed in range(1, 81):
+        for elapsed in range(1, 121):
             if control() == idle:
                 break
             self.m.step(125_000)
@@ -186,7 +184,7 @@ class Logo:
             return [t["id"] for t in self.m.tool("task_list")["tasks"] if t["name"] == "LOGO"]
 
         # From an idle desktop, give the logo command twice before gui_open can reply.
-        assert shells()[-1] == (3, 128, 43), shells()
+        assert shells()[-1] == (3, 128, 46), shells()
         twice = (key(67) + [0x07000000 | ord(c) for c in "logo\n"]) * 2
         # These are desktop commands on console 1. Splitting them into
         # LIBGUI mailbox chunks can send the remaining keys to the new
@@ -197,7 +195,7 @@ class Logo:
         self.click(252, 430)
         self.expect(240, 192, 11)
         ids = logo_tasks()
-        assert len(ids) == 1 and shells()[-1] == (3, 64, 43), (ids, shells())
+        assert len(ids) == 1 and shells()[-1] == (3, 64, 46), (ids, shells())
         self.send("FD 40\n", clocks=25_000_000)
         self.expect(240, 152, 11)
 
@@ -213,16 +211,16 @@ class Logo:
         self.send("BK 40\n", clocks=25_000_000)
         self.expect(240, 192, 11)
         self.quit()
-        assert shells()[2] == (3, 128, 43), shells()
+        assert shells()[2] == (3, 128, 46), shells()
 
         # The F10 launch in a half-width pane must leave room for the bottom controls.
         command("split")
         before = shells()
         command("logo")
-        self.y = 272
+        self.y = 320
         self.expect(240, 192, 11)
         self.expect(12, 420, 11)
-        assert len(shells()) == len(before) and shells()[-1][2] == 14, shells()
+        assert len(shells()) == len(before) and shells()[-1][2] == 17, shells()
         self.click(252, 430)
         self.quit()
         assert shells() == before, shells()
@@ -251,50 +249,47 @@ def slot():
 
 
 @contextmanager
-def boot(disk, gfx, *args):
-    gfx = DISPLAYS[gfx]
-    with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx,
+def boot(disk, *args):
+    with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", "v2",
                          *args) as machine:
         yield machine
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        for version in ("v1", "v2"):
-            suffix = "-" + version + ".img"
-            saved = Path(directory) / ("saved" + suffix)
-            cfg = Path(directory) / "BOOT.CFG"
-            cfg.write_text("SESSION=/BIN/LOGO\n")
-            shutil.copyfile("build/system" + suffix, saved)
-            subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
-            with boot(saved, version) as m:
-                app = Logo(m, "logo")
-                app.interrupt_walk()
-                app.draw()
-                app.author()
-            source = Path(directory) / ("trip-" + version + ".lgo")
-            subprocess.run(["build/aevum-disk", saved, "get", "/WORK/LOGO/TRIP.LGO", source], check=True)
-            assert source.read_text() == "TO LINE :X\nFD :X\nEND\nLINE 72\n", source.read_text()
-            cfg.write_text("SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n")
-            subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
-            with boot(saved, version) as m:
-                app = Logo(m, "gui", fresh=False)
-                app.expect(240, 90, 11)
-                app.click(382, 430)
-                app.reopen()
-                app.click(252, 430)
-                app.interrupt_walk()
-                app.draw()
-                app.quit()
-                app.desktop()
-            shell = Path(directory) / ("shell" + suffix)
-            shutil.copyfile("build/system" + suffix, shell)
-            with boot(shell, version) as m:
-                app = Logo(m, "system")
-                app.send("FD 45\n")
-                app.expect(240, 147, 11)
-                app.quit()
-            print("Logo", version, "boot, shell, GUI, stepping, Stop, book, audio and saved procedure passed")
+        saved = Path(directory) / "saved.img"
+        cfg = Path(directory) / "BOOT.CFG"
+        cfg.write_text("SESSION=/BIN/LOGO\n")
+        shutil.copyfile("build/system-v2.img", saved)
+        subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+        with boot(saved) as m:
+            app = Logo(m, "logo")
+            app.interrupt_walk()
+            app.draw()
+            app.author()
+        source = Path(directory) / "trip.lgo"
+        subprocess.run(["build/aevum-disk", saved, "get", "/WORK/LOGO/TRIP.LGO", source], check=True)
+        assert source.read_text() == "TO LINE :X\nFD :X\nEND\nLINE 72\n", source.read_text()
+        cfg.write_text("SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n")
+        subprocess.run(["build/aevum-disk", saved, "write", cfg, "/SYS/BOOT.CFG"], check=True)
+        with boot(saved) as m:
+            app = Logo(m, "gui", fresh=False)
+            app.expect(240, 90, 11)
+            app.click(382, 430)
+            app.reopen()
+            app.click(252, 430)
+            app.interrupt_walk()
+            app.draw()
+            app.quit()
+            app.desktop()
+        shell = Path(directory) / "shell.img"
+        shutil.copyfile("build/system-v2.img", shell)
+        with boot(shell) as m:
+            app = Logo(m, "system")
+            app.send("FD 45\n")
+            app.expect(240, 147, 11)
+            app.quit()
+        print("Logo boot, shell, GUI, stepping, Stop, book, audio and saved procedure passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

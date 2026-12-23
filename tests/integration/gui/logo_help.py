@@ -29,7 +29,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         disk = Path(directory) / "shell.img"
         shutil.copyfile("build/system-v2.img", disk)
-        with boot(disk, "v2") as m:
+        with boot(disk) as m:
             for _ in range(3):
                 m.step(50_000_000)
             m.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in "help logobook\n"])

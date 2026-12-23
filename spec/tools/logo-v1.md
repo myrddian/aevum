@@ -11,13 +11,12 @@ The native program `/BIN/LOGO` includes a [Logo interpreter](../lang/logo-v1.md)
 an animated turtle, a project gallery, six challenges, ten illustrated
 examples with editable code and a manual. Every part of it works from the
 keyboard alone. It uses the same
-480 × 320 paper on both graphics devices. A step is one pixel.
+480 × 320 paper full screen and in a window. A step is one pixel.
 See the [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md)
 for completed milestones and planned features.
 
-Plain `make` installs the same `/BIN/LOGO` in the V2 desktop and shell
-images, `build/default.img` and `build/shell.img`. The legacy V1 images also
-include it. Type **LOGO** in either shell. The program looks for the live
+Plain `make` installs the same `/BIN/LOGO` in the desktop and shell
+images, `build/default.img` and `build/shell.img`. Type **LOGO** in either shell. The program looks for the live
 `gui.v1` service, so it also opens a window after you start `GUI` by hand.
 If the desktop is out of space, Logo reports the problem and leaves it running.
 
@@ -25,8 +24,8 @@ If the desktop is out of space, Logo reports the problem and leaves it running.
 | --- | --- | --- |
 | `LOGO` from the ordinary foreground shell | Full screen | Return to the shell |
 | `LOGO` in a desktop shell, the **Logo** desktop object or F10 `logo` | A floating window on DESKTOP or a pane in a tiled frame | Save and close the window |
-| `make run-logo` or `make run-logo-v2` | Full screen on a personal disk | Save and return to My work |
-| `make run-logo-gui` or `make run-logo-gui-v2`, then F10 `logo` | A window on the same personal disk | Save and close the window |
+| `make run-logo` | Full screen on a personal disk | Save and return to My work |
+| `make run-logo-gui`, then F10 `logo` | A window on the same personal disk | Save and close the window |
 
 The **Logo** object on the desktop, `LOGO.OBJ` with the turtle icon, opens
 Logo while leaving the shell free. Open it again to return to the same
@@ -274,22 +273,24 @@ Check for duplicate procedure names when combining examples.
 
 ## Keeping your work
 
-The four Logo launch targets above use [a personal disk](../../tools/logo-session.sh).
-V2 uses `$HOME/.aevum/logo/v2.img` and V1 uses `$HOME/.aevum/logo/v1.img`.
-The first launch copies the matching system image once. Subsequent launches
+The two Logo launch targets above use [a personal disk](../../tools/logo-session.sh),
+`$HOME/.aevum/logo/v2.img`. `run-logo-v2` and `run-logo-gui-v2` are other names for them.
+The first launch copies the system image once. If the folder holds a `v1.img`
+from before, the first launch also copies its saved work to the new disk and
+leaves `v1.img` as it is. If both disks exist, only `v2.img` is used. Subsequent launches
 reuse that image, including its installed programs. Switching modes changes
 `/SYS/BOOT.CFG` on a staged copy. Only one launcher can use a disk at once.
 Back up the image while the simulator is closed. Use a separate directory
 for another child or a fresh install. For example, these commands share
-one V2 workspace.
+one workspace.
 
 ```sh
-LOGO_HOME="$HOME/.aevum/ada" make run-logo-v2
-LOGO_HOME="$HOME/.aevum/ada" make run-logo-gui-v2
+LOGO_HOME="$HOME/.aevum/ada" make run-logo
+LOGO_HOME="$HOME/.aevum/ada" make run-logo-gui
 ```
 
-The ordinary `make run-gui` and `make run-gui-v2` targets use temporary
-disks. A green light there means saved for this simulator session only.
+The ordinary `make run-gui` target uses a temporary
+disk. A green light there means saved for this simulator session only.
 
 ### My work
 
@@ -300,7 +301,7 @@ on a fresh page. Stop a running program and wait for green before closing
 the simulator normally. Forced termination can lose work.
 
 Press Ctrl+G or choose **My work** to see six previews per page, most recent
-first. F9 also works full screen and on V1. The V2 desktop uses F9 to switch
+first. F9 also works full screen. The desktop uses F9 to switch
 frames. Use the arrows and Enter or click a picture. **New** starts a
 different project. **Copy mine** or Ctrl+Shift+S creates a separate copy
 of the current project. Reset clears the current drawing and autosaves the
@@ -350,14 +351,14 @@ program in a window.
 Run `make test-logo`. The [guide](../../docs/guide/logo.md#tests) lists its
 targets. The [language tests](../../tests/logo/language.c)
 exercise the same sources as the guest. The [guest test](../../tests/integration/gui/logo.py)
-boots V1 and V2, drives input, reads the raster, measures audio, exports a disk
+boots Logo, drives input, reads the raster, measures audio, exports a disk
 and reopens a saved procedure under the desktop. The [workspace test](../../tests/integration/gui/logo_workspace.py)
 switches a private test disk between standalone and GUI sessions, checks
 challenge progress, restores a draft and simulates a damaged file. The
 [debugger test](../../tests/integration/gui/logo_debug.py) checks the installed
 binary and reads the highlighted source and changing values from the display
 after launching from the shell and a manually started GUI. It also minimises
-and restores a drawing in the default V2 floating desktop. The book illustrations are
+and restores a drawing in the default floating desktop. The book illustrations are
 [generated](../../tools/logo-book.c) by executing the bundled lessons at build
 time. The guest executes editable Logo when the lesson runs.
 
