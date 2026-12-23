@@ -9,14 +9,15 @@
 
 #include "protocol.h"
 
-/* The class registry probe (tests/integration/gui/classes.py): a console program with no window,
- * which takes one verb and prints what came of it, then END.
+/* The class registry probe (tests/integration/gui/classes.py, tests/gui/class_bench.py): a console
+ * program with no window, which takes one verb and prints what came of it, then END.
  *   list           CLASS name server run files for each class, then COUNT and the number
  *   find NAME      FOUND name code, or FIND and the error
  *   rescan         RESCAN and the new number
  *   add NAME FILE  writes a valid program class called NAME to /SYS/CLASSES/FILE: ADDED
  *   fill N         writes N classes z00, z01 and so on: FILLED
  *   clear          deletes every file in the folder, then the folder: CLEARED
+ *   time NAME      EDGES n for one rescan, then EDGES n for one find of NAME
  *   refuse         PASS and a name for each malformed request the desktop answers KERR_INVALID */
 
 #define CLASS_DIR "/SYS/CLASSES"
@@ -82,6 +83,24 @@ static void fill(int32_t count)
         }
     }
     Print("FILLED\n");
+}
+
+/* Each call is timed as its caller sees it, so the wait for the desktop to take it counts too. */
+static void timed(const char *name)
+{
+    GuiClassInfo info;
+    uint32_t start = TimeEdges();
+    int32_t count = gui_class_rescan();
+    uint32_t scanned = TimeEdges();
+    int32_t result = gui_class_find(name, &info);
+    uint32_t found = TimeEdges();
+
+    if (count <= 0 || result) {
+        Print("FAIL time %d %d\n", count, result);
+        return;
+    }
+    Print("EDGES %u\n", scanned - start);
+    Print("EDGES %u\n", found - scanned);
 }
 
 static int32_t number(const char *text)
@@ -181,6 +200,8 @@ int main(int argc, char **argv)
         fill(number(argv[2]));
     } else if (!strcmp(verb, "clear")) {
         clear();
+    } else if (!strcmp(verb, "time") && argc > 2) {
+        timed(argv[2]);
     } else if (!strcmp(verb, "refuse")) {
         refuse();
     }

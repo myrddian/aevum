@@ -5484,3 +5484,21 @@ first sound to frame 3 or 4 at two of the shifted phases, where main stayed at 1
 
 The idle desktop with TERM, about 63 % busy, is far above the 13.3 % logged under "TERM". Neither
 the cause nor the bench changes in between were investigated here.
+
+## Class registry
+
+2026-12-23, 1045be8d. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2`, a
+rescan of `/SYS/CLASSES` and then a lookup of the last class in the table. Edges are at 16 MHz.
+Two runs gave the same edges.
+
+| Classes | `gui_class_rescan` | `gui_class_find` |
+| ---: | ---: | ---: |
+| 21, as shipped | 2,755,109 edges, 172.19 ms | 256,876 edges, 16.05 ms |
+| 64, the limit | 8,843,666 edges, 552.73 ms | 235,461 edges, 14.72 ms |
+
+Each figure is the call as a program sees it, so it includes the wait for the desktop to take the
+request. The desktop takes requests once a turn of its loop, and a turn waits for a frame (16.7 ms)
+unless the last draw presented. A lookup is about one frame, so the figure is mostly that wait and
+says little about the search itself. 21 classes are under the 250 ms at which the plan asked for the
+owner to be told, and no cache was added. The scan at start is not measured here: a temporary print
+while it was written gave about 320 ms for 21 classes.

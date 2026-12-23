@@ -155,6 +155,12 @@ test-expose-backlog: build/kit-probe build/aevum-mcp build/kernel.c32n build/aev
 bench-create: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
 
+# The class registry's scan and lookup (tests/gui/class_bench.py): a measurement, in no test target.
+.PHONY: bench-classes
+bench-classes: build/class-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+               build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/class_bench.py
+
 # TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.
 .PHONY: bench-term
 bench-term: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img \
