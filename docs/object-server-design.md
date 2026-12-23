@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # The object server
 
-**Status: approved by the owner on 23 December 2026, then revised the same day. The revision is not approved yet.** Project 1 is built inside the GUI, as first designed; nothing else is. This is a design to plan from. Project 1 followed its [plan](object-server-plan-1.md). The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
+**Status: approved by the owner on 23 December 2026, revised the same day and approved again.** Project 1 is built inside the GUI, as first designed; nothing else is. This is a design to plan from. Project 1 followed its [plan](object-server-plan-1.md), and project 1b has [one](object-server-plan-1b.md). The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
 
-Items marked *(call)* were filled in by the author of this document. The owner approved the first version with its calls in it, without ruling on each.
+Items marked *(call)* were filled in by the author of this document. The owner approved both versions with their calls in them, without ruling on each.
 
 The revision makes two changes, both suggested by the owner:
 
