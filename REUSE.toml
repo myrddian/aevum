@@ -17,6 +17,7 @@ path = [
     "archive/research/**/*.patch",
     "archive/research/**/*.tsv",
     "archive/designs/2026-11-28-gui-shell-concept.svg",
+    "docs/screenshots/*.png",
     "examples/basic/*.BAS",
     "examples/basic/*.PX",
     "examples/lisp/demo-index.txt",
