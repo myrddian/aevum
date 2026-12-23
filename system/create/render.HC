@@ -5,9 +5,9 @@
  */
 
 // What the map and art views share. Map cells, tiles and sprite frames are content: they draw the
-// world's own colour indices, scaled, straight into the canvas's pixels, and then say so with
-// kit_canvas_pixels for a window that draws with lists. Their frames are chrome, drawn in theme
-// roles.
+// world's own colour indices, scaled, from its surfaces (sheets.HC). Without those they draw straight
+// into the canvas's pixels, and then say so with kit_canvas_pixels for a window that draws with lists.
+// Their frames are chrome, drawn in theme roles.
 #define LINE_MAX 512
 
 // Copies n indices to row y from x, within the canvas's clip.
