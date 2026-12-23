@@ -27,11 +27,12 @@ build/programs/OBJSERV: system/objserv/objserv.HC $(OBJSERV_SOURCES) build/libc.
 build/system-v1.img: build/programs/OBJSERV build/libobj.o $(CLASS_FILES) make/objserv.mk
 
 build/class-probe: $(wildcard tests/integration/objserv/*.c tests/integration/objserv/*.h) $(LIBOBJ_HEADERS) \
-                   build/libobj.o build/libc.o build/aevumcc build/aevum-ld
+                   system/libgui/protocol.h system/gui/desktop_protocol.h build/libobj.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@.o tests/integration/objserv/class_probe.c
 	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@-server.o tests/integration/objserv/server_verbs.c
 	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@-gui.o tests/integration/objserv/gui_verbs.c
-	build/aevum-ld --libc build/libc.o -o $@ $@.o $@-server.o $@-gui.o build/libobj.o
+	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@-handles.o tests/integration/objserv/handle_verbs.c
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $@-server.o $@-gui.o $@-handles.o build/libobj.o
 
 # ClassParse, the object server's class file parser, runs on the host, over the system's files too.
 .PHONY: test-class-file

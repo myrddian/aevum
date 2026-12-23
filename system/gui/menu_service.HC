@@ -7,7 +7,7 @@
 // GUI_MENU_SET (gui.v1 type 15): a GuiMenuSet naming the sender's window by its image handle and a
 // range holding the count and the records. The GUI copies the range, releases its mapping before
 // replying and checks the copy (menu_tree.HC) before it replaces the window's tree. The range must
-// be no window, launch record or clipboard item, since releasing it would drop that mapping too.
+// be none that the GUI holds (ranges.HC).
 // V1 keeps the tree but has no bar to show it.
 
 static I32 MenuCopy(KSharedRange *range)
@@ -50,7 +50,7 @@ static I32 MenuSet(class GuiState *g, KMessage *msg)
     }
     p = &g->panes[slot];
     if (p->task != msg->sender || ClientPort(p->task) != p->events || set.tree.handle <= 0 ||
-        SurfaceInUse(g, set.tree.handle)) {
+        RangeHeld(g, set.tree.handle)) {
         return KERR_INVALID;
     }
     result = MenuCopy(&set.tree);

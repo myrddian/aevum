@@ -64,6 +64,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "console_service.HC"
 #include "service.HC"
 #include "registry.HC"
+#include "ranges.HC"
 #include "menu_tree.HC"
 #include "pixmap.HC"
 #ifdef GUI_V2

@@ -36,7 +36,7 @@ static void refuse_gui(void)
 }
 
 /* Waits up to 10 seconds for a watch request on port. Returns whether one came. */
-static bool asked(int32_t port, ObjClassWatch *watch)
+bool asked(int32_t port, ObjClassWatch *watch)
 {
     KMessage msg;
 
@@ -82,7 +82,7 @@ static void unasked(int32_t gui)
 }
 
 /* Answers the watch request with one class. Returns whether the desktop then let its range go. */
-static bool answer(const ObjClassWatch *watch)
+bool answer(const ObjClassWatch *watch)
 {
     unended(watch->out.handle, 1);
     ShmClose(watch->out.handle);
@@ -184,6 +184,8 @@ void serve_gui(const char *verb)
         pose();
     } else if (!strcmp(verb, "late")) {
         late();
+    } else if (!strcmp(verb, "handles")) {
+        handles();
     } else if (!strcmp(verb, "ranges")) {
         ranges();
     } else {
