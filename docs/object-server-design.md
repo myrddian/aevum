@@ -151,7 +151,7 @@ The object server is `/BIN/OBJSERV`, with one port, `objects.v1`. *(call on both
 - A refresh posts a rescan. After any rescan, from the desktop or from `classes --rescan`, the server posts that the list changed and the GUI asks for it again.
 - The list carries the scan's first problem, for the bar message.
 - Until the first list arrives, only the desktop's built-in classes are known. Objects of other classes are shown without a badge, not as unknown, and opening one says that classes are still loading.
-- If no list arrives in 5 seconds, a bar message says that the object server is not running. The desktop's built-in classes still work, and an ordinary file still opens in EMACS as a `document`, so a person can always read and repair a text file. *(call)*
+- If no list arrives in 5 seconds and `/SYS/BOOT.CFG` has a `SERVICE=` line, a bar message says that the object server is not running, or that it is not answering when its port is there. The desktop's built-in classes still work, and an ordinary file still opens in EMACS as a `document`, so a person can always read and repair a text file. *(call)*
 
 **Client library.** The calls move from LIBGUI to a small library with no GUI in it, `LIBOBJ.O`, so a command-line program can use them. *(call)* LIBKIT and the GUI use the same one.
 

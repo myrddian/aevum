@@ -183,6 +183,14 @@ finish "$scratch/emptyservice.img"
 expect_lines 1 'boot: starting session' '/>' "$WORKSPACE" "$LAUNCH_SHELL" "$GREETING"
 expect_count 1 0 'service:'
 
+# A SERVICE path of 256 bytes is too long and names no service either.
+image longservice "SERVICE=/$(printf '%255s' '' | tr ' ' A)\nSESSION=/BIN/SHELL\n"
+start longservice
+screen
+finish "$scratch/longservice.img"
+expect_lines 1 'boot: starting session' '/>' "$WORKSPACE" "$LAUNCH_SHELL" "$GREETING"
+expect_count 1 0 'service:'
+
 # A service that reads the console waits for ever: the session gets every key.
 image input 'SERVICE=/BIN/TST/ECHO\nSESSION=/BIN/SHELL\n'
 start input

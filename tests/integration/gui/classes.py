@@ -7,7 +7,9 @@
 each class list it takes: at start, after a rescan from the Run box or another program, and from the server
 that follows one that ended. The bar shows the scan's first problem, but not over a newer message. Where
 the server cannot start the bar says so and the desktop still works, and where BOOT.CFG names none nothing
-is said. A false server's lists do no harm. gui.v1 refuses the requests of its own old registry. Each guest
+is said. Nor does it say that before five seconds have passed, or twice in one outage, and a server that
+runs but gives no list is not called missing. What is posted to a full port or no server is posted again.
+A false server's lists do no harm. gui.v1 refuses the requests of its own old registry. Each guest
 runs on its own copy of the image, all at once."""
 
 import subprocess
@@ -24,6 +26,7 @@ from menus import BUILD, F10, NOTE_END, char, gui_log, tap, text  # noqa: E402
 from objserv import SHIPPED, Probe, all_passed, image, step  # noqa: E402
 
 NOT_RUNNING = "Object server not running"
+NOT_ANSWERING = "Object server not answering"
 NOTE = "The object server is not needed to read this.\n"
 
 
@@ -100,6 +103,47 @@ def restarted(m, probe):
     until(m, "a new shell", lambda: any("AEVUM shell" in line for number, lines in consoles(m).items()
                                         if number not in before for line in lines))
     assert not shows(m, NOT_RUNNING)
+
+
+def places_held(m, probe):
+    """A server that runs but has no place for the desktop is not called missing. It gives the list later."""
+    path = probe.start("hold", True)
+    for _ in range(40):
+        step(m)
+        assert not shows(m, NOT_RUNNING)
+        if shows(m, NOT_ANSWERING):
+            break
+    else:
+        raise AssertionError((text(m, 60, 0, 63), m.console()))
+    assert probe.finish(path) == ["KILLED", "PASS places_held"]
+    until(m, "the next list", lambda: lists(m) == ["GUI classes %d generation 1" % SHIPPED] * 2)
+    until(m, "the message's end", lambda: not shows(m, NOT_ANSWERING))
+
+
+def outage(m, probe):
+    """With its program gone the server stays away. The bar says so on the fifth of the desktop's checks,
+    one a second, for five seconds and only once."""
+    m.tool("console_send", id=probe.console, text="rm /BIN/OBJSERV\n")
+    probe.start("kill")
+    until(m, "the server's end", lambda: all(t["name"] != "OBJSERV" for t in m.tool("task_list")["tasks"]))
+    shown = []
+    for _ in range(80):
+        shown.append(shows(m, NOT_RUNNING))
+        assert not shows(m, NOT_ANSWERING)
+        step(m)
+    first = shown.index(True)
+    length = shown.count(True)
+    assert 15 <= first <= 22 and 16 <= length <= 26, (first, length)
+    assert all(shown[first:first + length]), shown
+
+
+def refreshed_unserved(m, probe):
+    """A refresh with no server there is kept for the next one, which can have read the folder before it."""
+    free = probe("ranges")
+    command(m, "desktop")
+    step(m)
+    all_passed(probe, "late", 4)
+    assert probe("ranges") == free
 
 
 def quiet_start(m):
@@ -193,6 +237,7 @@ def no_program(disk):
 GUESTS = {
     "broken": ({"BAD.CLS": "CLASS=bad\n"}, None, (first_list,), (refreshed, refused, restarted)),
     "shipped": ({}, None, (quiet_start,), (suffix, limit, missing, after_a_newer_message)),
+    "outage": ({}, None, (quiet_start,), (places_held, outage, refreshed_unserved)),
     "stopped": ({}, no_program, (not_running,), ()),
     "alone": ({}, lambda disk: service(disk, ""), (not_wanted,), (false_server,)),
 }

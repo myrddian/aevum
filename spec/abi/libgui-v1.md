@@ -806,14 +806,15 @@ events come to `gui.v1`. It only posts to the server and never waits for it.
 
 - It asks for the list at start, when a new server appears and when the list has changed. It looks once a
   second, also while a full-screen program has the screen. `desktop` in the Run box, unless it is
-  `desktop mkdir`, posts a rescan.
+  `desktop mkdir`, posts a rescan. One that finds no server, or a full port, is posted once it can be.
 - One request is open at a time. The desktop closes its range when the list comes, when the server's port has
   gone or after 5 seconds without an answer, and asks again after the last two.
 - It takes a list only for its open request and with a generation above 0 and at most 64 classes. It ends
   every string itself. Each new list logs `GUI classes COUNT generation N` on console 1.
 - The bar shows the list's problem. After 5 seconds without a server, or without a list from the server
-  there is, it shows `Object server not running`, once until the next list, and only if `/SYS/BOOT.CFG` has a
-  `SERVICE=` line. Either waits while another message shows, the Run box is open or a full-screen program has
+  there is, it shows `Object server not running` when the server's port is missing and `Object server not
+  answering` when it is there, one of them once until the next list, and only if `/SYS/BOOT.CFG` has a
+  `SERVICE=` line. Any of these waits while another message shows, the Run box is open or a full-screen program has
   the screen.
 - The desktop starts and works without the server, and keeps its last list when the server ends.
 
@@ -1060,8 +1061,9 @@ figure, and the window must open with no toolbar atlas.
 
 Run `make test-gui-v2-classes`, part of `make test-gui`, for the desktop's [copy of the class
 list](../../tests/integration/gui/classes.py): the lists it logs and the bar's messages at start, after a
-rescan and after the server ends, an image whose service is missing, one that names none, and a probe that
-serves false lists. It also checks that types 16 and 19 to 21 are refused.
+rescan and after the server ends, the five seconds before it is called missing, a server with no place free,
+a full or closed server port, an image whose service is missing, one that names none, and a probe that serves
+false lists. It also checks that types 16 and 19 to 21 are refused.
 
 Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
 [window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each

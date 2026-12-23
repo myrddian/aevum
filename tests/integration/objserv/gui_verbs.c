@@ -116,6 +116,52 @@ static void pose(void)
     expect("range_closed_again", answer(&third));
 }
 
+/* Waits up to milliseconds for nobody to hold the range handle. Returns whether that came. */
+static bool let_go(int32_t handle, int32_t milliseconds)
+{
+    for (int32_t i = 0; i < milliseconds / 10; i++) {
+        if (!ShmMap(handle, 0, 1)) {
+            return true;
+        }
+        ShmClose(handle);
+        TaskSleep(10);
+    }
+    return false;
+}
+
+/* The desktop was refreshed while there was no server. The port is full for some of its turns, so it
+ * has to post the rescan and the watch request again. Then the port closes with that request open. */
+static void late(void)
+{
+    ObjClassWatch watch = {0};
+    KMessage msg;
+    bool full = true;
+    int32_t rescans = 0;
+    int32_t port = PortCreate(OBJ_SERVICE);
+
+    for (int32_t i = 0; i < (int32_t)PORT_DEPTH; i++) {
+        post(port, 1, "", 0);
+    }
+    TaskSleep(2500);
+    for (int32_t i = 0; i < (int32_t)PORT_DEPTH; i++) {
+        full = MsgReceive(port, &msg, MSG_POLL) == 0 && msg.type == 1 && full;
+    }
+    expect("port_was_full", full);
+    for (int32_t i = 0; i < 150 && !watch.port; i++) {
+        if (MsgReceive(port, &msg, MSG_POLL)) {
+            TaskSleep(10);
+        } else if (msg.type == OBJ_CLASS_RESCAN && !msg.token && msg.size == 0) {
+            rescans++;
+        } else if (msg.type == OBJ_CLASS_WATCH) {
+            memcpy(&watch, msg.data, sizeof watch);
+        }
+    }
+    PortClose(port);
+    expect("rescan_was_kept", rescans == 1);
+    expect("asks_once_there_is_room", watch.port > 0);
+    expect("range_freed_with_the_port", watch.port > 0 && let_go(watch.out.handle, 2500));
+}
+
 static void ranges(void)
 {
     int32_t handles[SHM_CAPACITY];
@@ -136,6 +182,8 @@ void serve_gui(const char *verb)
         refuse_gui();
     } else if (!strcmp(verb, "pose")) {
         pose();
+    } else if (!strcmp(verb, "late")) {
+        late();
     } else if (!strcmp(verb, "ranges")) {
         ranges();
     } else {

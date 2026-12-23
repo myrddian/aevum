@@ -54,6 +54,16 @@ ERRORS = {  # logged by each scan of the fixtures
 }
 
 
+# Records for the output of classes. The first has every value at its longest.
+FIELDS = (
+    {"CLASS": "ProcessClass-15", "VERSION": "65535", "NAME": "N" * 31, "ICON": "i" * 15, "SERVER": "process",
+     "CODE": "/BIN/" + "C" * 90, "INTERFACES": ",".join("%015d" % i for i in range(3)) + ",abcdefghijklmno",
+     "FILES": ".ABCDEFG,.HIJKLMN,.OPQRSTU,.VWX"},
+    {"CLASS": "conprog", "VERSION": "2", "NAME": "Console program", "ICON": "file", "SERVER": "program",
+     "RUN": "console", "CODE": "/BIN/EMACS"},
+)
+
+
 def step(m):
     """A quarter of a second, after which console 1 shows no error but the registry's own."""
     m.step(CLOCK // 4)
@@ -63,9 +73,9 @@ def step(m):
 class Probe:
     """Runs the probe from the shell on console, its output redirected to a file of its own."""
 
-    def __init__(self, m, console=1, step=step):
+    def __init__(self, m, console=1, step=step, scratch=None):
         self.m, self.console, self.step, self.runs = m, console, step, 0
-        self.scratch = None  # a host folder for the checks' files
+        self.scratch = scratch  # a host folder for the checks' files
 
     def start(self, args, background=False):
         """Types the command and returns the file its output goes to."""
@@ -266,17 +276,30 @@ def command_lists(m, probe):
     assert classes(m, "--rescan") == (0, "%d classes\n" % SHIPPED)
 
 
-def command_describes(m, probe):
-    """A class is printed as a class file: a program's, an app's without a name and a desktop's without code."""
-    shipped = {keys["CLASS"]: keys for keys in shipped_records()}
+def describes(m, probe, keys):
+    """The class is printed as a class file that the parser takes."""
     order = "CLASS VERSION NAME ICON SERVER RUN CODE INTERFACES FILES".split()
+    text = "".join("%s=%s\n" % (key, keys[key]) for key in order if key in keys)
+    assert classes(m, keys["CLASS"]) == (0, text)
+    printed = Path(probe.scratch) / "PRINTED.CLS"
+    printed.write_text(text)
+    subprocess.run([BUILD / "class-file-test", printed], check=True, stdout=subprocess.DEVNULL)
+
+
+def command_describes(m, probe):
+    """A program's class, an app's without a name and a desktop's without code."""
+    shipped = {keys["CLASS"]: keys for keys in shipped_records()}
     for name in ("sprite", "Button", "console"):
-        keys = shipped[name]
-        text = "".join("%s=%s\n" % (key, keys[key]) for key in order if key in keys)
-        assert classes(m, name) == (0, text)
-        printed = Path(probe.scratch) / (name + ".CLS")
-        printed.write_text(text)
-        subprocess.run([BUILD / "class-file-test", printed], check=True, stdout=subprocess.DEVNULL)
+        describes(m, probe, shipped[name])
+
+
+def command_shows_fields(m, probe):
+    """Both forms of the output with a process, a console program and the longest value of every key."""
+    out = classes(m)[1].splitlines()
+    assert out[-1] == "%d classes" % (SHIPPED + len(FIELDS)), out
+    for keys in FIELDS:
+        assert "%-16s%-8s%s" % (keys["CLASS"], keys["SERVER"], keys["CODE"]) in out, out
+        describes(m, probe, keys)
 
 
 def command_refuses(m, probe):
@@ -323,6 +346,8 @@ GUESTS = {
     "broken": (FIXTURES, (first_scan, listed, looked_up, second_server, from_memory, together, overtaken, orphan,
                           watched, killed, scan_lost, command_beside_a_problem)),
     "shipped": ({}, (command_lists, command_describes, command_refuses, suffix, limit, empty, unreadable)),
+    "fields": ({"FIELD%d.CLS" % i: "".join("%s=%s\n" % pair for pair in keys.items())
+                for i, keys in enumerate(FIELDS)}, (command_shows_fields,)),
     "alone": ({}, (absent, command_unserved)),
 }
 
@@ -336,8 +361,7 @@ def run(tmp, name):
         no_service(disk)
     with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, "--disk-volatile", "--graphics", "v2") as m:
         m.await_state("the prompt", lambda lines: any(line.startswith("/>") for line in lines))
-        probe = Probe(m)
-        probe.scratch = folder
+        probe = Probe(m, scratch=folder)
         for check in checks:
             check(m, probe)
             print("objserv: %s passed" % check.__name__, flush=True)

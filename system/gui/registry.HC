@@ -20,7 +20,7 @@ static I32 registry_range;       // the open request's range, or 0
 static I32 registry_open;        // the turns it has been open
 static I32 registry_missing;     // the turns without a list from the server there is now
 static Bool registry_changed;    // that server has a later list
-static Bool registry_rescan;     // a rescan is still to be posted: the server's port was full
+static Bool registry_rescan;     // a rescan is still to be posted: no server, or its port was full
 static U8 registry_note[64];     // a message that waits for the bar
 static U32 registry_noted;       // the message_at of the last one shown
 
@@ -72,12 +72,14 @@ static U0 RegistryAsk(I32 port)
     }
 }
 
-// Copies the list at from, of count classes, and ends its strings, whatever they hold.
-static U0 RegistryCopy(ObjClassTable *from, U32 count)
+// Copies the list at from and ends its strings, whatever they hold. Another program may still write to it,
+// so its generation and count are the ones that RegistryTake checked.
+static U0 RegistryCopy(ObjClassTable *from, U32 generation, U32 count)
 {
     ObjClassInfo *c;
 
     memcpy(&registry, from, sizeof(registry));
+    registry.generation = generation;
     registry.count = count;
     registry.problem[sizeof(registry.problem) - 1] = 0;
     for (c = registry.classes; c < registry.classes + count; c++) {
@@ -107,7 +109,7 @@ static U0 RegistryTake(class GuiState *g)
         return;
     }
     if (registry_port != registry_from || generation != registry.generation) {
-        RegistryCopy(from, count);
+        RegistryCopy(from, generation, count);
         "GUI classes %u generation %u\n", count, generation;
         strcpy(registry_note, registry.problem);
     }
@@ -135,8 +137,9 @@ static U0 RegistryEvent(class GuiState *g, KMessage *msg)
     }
 }
 
-// Has the server read the class files again. It then posts that the list changed. A server that is
-// not there needs no request, as the next one reads them when it starts.
+// Has the server read the class files again. It then posts that the list changed. What cannot be posted
+// stays due. That holds for a server that is not there too: it reads the files before it makes its port,
+// so the next one may have read them already.
 static U0 RegistryRefresh()
 {
     I32 port = PortFind(OBJ_SERVICE);
@@ -144,7 +147,7 @@ static U0 RegistryRefresh()
 
     memset(&msg, 0, sizeof(msg));
     msg.type = OBJ_CLASS_RESCAN;
-    registry_rescan = port > 0 && MsgSend(port, &msg, NULL) == KERR_BUSY;
+    registry_rescan = port <= 0 || MsgSend(port, &msg, NULL) != 0;
 }
 
 // Once a second, also while a program has the screen. A request that the server never answers, as
@@ -169,7 +172,7 @@ static U0 RegistryTurn(class GuiState *g)
     } else if (registry_missing < REGISTRY_WAIT) {
         registry_missing++;
         if (registry_missing == REGISTRY_WAIT && service_named) {
-            strcpy(registry_note, "Object server not running");
+            strcpy(registry_note, port > 0 ? "Object server not answering" : "Object server not running");
         }
     }
     RegistrySay(g);

@@ -15,7 +15,8 @@
 
 #define TASKS 64 /* the kernel's task table */
 #define CROWD 12 /* more than the server has places for: one scan's caller and eight for the next */
-#define GONE_WATCHERS 5 /* one more than it has places for */
+#define WATCH_PLACES 4
+#define GONE_WATCHERS (WATCH_PLACES + 1)
 
 static int32_t counts[TASKS];
 
@@ -285,6 +286,30 @@ static void watch(void)
     expect("places_come_back", gone == GONE_WATCHERS);
 }
 
+/* Ends the server and takes every place of the next one before the desktop asks it. Keeps them for 8
+ * seconds and does not read its ports meanwhile. */
+static void hold(void)
+{
+    const ObjClassTable *t;
+    int32_t ports[WATCH_PLACES];
+    int32_t handles[WATCH_PLACES];
+    int32_t held = 0;
+
+    kill_named("OBJSERV", "KILLED");
+    while (PortFind(OBJ_SERVICE) < 0) {
+        TaskSleep(10);
+    }
+    for (int32_t i = 0; i < WATCH_PLACES; i++) {
+        ports[i] = PortCreate(0);
+        handles[i] = watch_post(ports[i], &t);
+    }
+    TaskSleep(8000);
+    for (int32_t i = 0; i < WATCH_PLACES; i++) {
+        held += event(ports[i], handles[i]) == OBJ_EVENT_TABLE;
+    }
+    expect("places_held", held == WATCH_PLACES);
+}
+
 /* The verbs that ask the server for more than a client does. */
 void serve(const char *verb, bool rescanning)
 {
@@ -306,6 +331,8 @@ void serve(const char *verb, bool rescanning)
         table();
     } else if (!strcmp(verb, "watch")) {
         watch();
+    } else if (!strcmp(verb, "hold")) {
+        hold();
     } else if (!strcmp(verb, "refuse")) {
         refuse();
     } else {
