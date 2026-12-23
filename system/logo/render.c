@@ -31,16 +31,6 @@ void digits(int x, int y, int n, int ink, int paper)
     text(x, y, buf, ink, paper);
 }
 
-void tile(int x, int y, int w, const char *s, int colour, bool selected)
-{
-    Box(x, y, w, 26, colour);
-    int left = x + (w - (int)strlen(s) * 8) / 2;
-    text(left & ~3, y + 5, s, 1, colour);
-    if (selected) {
-        Border(x - 2, y - 2, w + 4, 30, 10);
-    }
-}
-
 static void dot(int x, int y, int r, int colour)
 {
     int half = 0;
@@ -157,52 +147,160 @@ void paper_view(void)
     }
 }
 
-static void menus(void)
+void screen_now(Screen *out)
 {
-    Box(0, 0, WIDTH, 32, 1);
-    const int *pos = menu_positions();
-    if (learning) {
-        coach_bar();
-    } else {
-        text(8, 8, trial ? "Back" : "File", 11, 1);
-        text(pos[1] + 8, 8, "Book", panel == BOOK ? 10 : 7, 1);
-        text(pos[2] + 8, 8, "Editor", panel == EDIT ? 10 : 7, 1);
-        text(pos[3] + 8, 8, trial ? "Keep" : "History", 7, 1);
-        text(pos[4] + 8, 8, "Inspect", inspect ? 10 : 7, 1);
-        if (!trial) {
-            Box(328, 13, 6, 6, save_colour());
-            text(340, 8, "My work", panel == GALLERY ? 10 : 7, 1);
-            tile(420, 3, 56, "Learn", 10, false);
-        }
+    memset(out, 0, sizeof *out);
+    out->panel = panel;
+    out->entries = project->entries;
+    out->files = file_count;
+    out->pictures = picture_count();
+    out->learning = learning;
+    out->trial = trial;
+    out->solved = solved;
+    out->running = vm.depth > 0;
+    out->paused = vm.paused;
+    out->session = session;
+    out->draft = project->draft[0] != 0;
+    out->reference = word_book;
+    shelf_screen(out);
+    out->replacing = pending == REPLACE;
+    out->keeping = pending == LEAVE_EXAMPLE;
+    out->answering = vm.waiting != 0;
+    out->one_key = vm.waiting == LETTER;
+    out->paper_only = watch_hidden();
+    out->last = last_challenge();
+}
+
+/* A name in the top bar is yellow while what it opens is showing. */
+static bool showing(int action)
+{
+    bool book = panel == SHELF || panel == BOOK || panel == MANUAL;
+    return (action == ACT_BOOK && book) || (action == ACT_MY_WORK && panel == GALLERY) ||
+           (action == ACT_EDITOR && panel == EDIT && !learning) ||
+           (action == ACT_INSPECT && inspect);
+}
+
+static void centred(const Control *c, int y, const char *s, int ink, int paper)
+{
+    int left = c->x + (c->w - (int)strlen(s) * 8) / 2;
+    text(left & ~3, y, s, ink, paper);
+}
+
+/* Most of the top bar is names on the dark background. Three buttons are filled. While a program
+ * runs, every button waits in one muted colour. */
+static void top_button(const Control *c, bool waiting)
+{
+    if (c->action == ACT_MY_WORK) {
+        Box(328, 13, 6, 6, save_colour());
     }
-    if (focus >= 1 && focus <= 5) {
-        Border(pos[focus - 1] + 2, 2, pos[focus] - pos[focus - 1] - 4, 28, 10);
-    } else if (focus >= 10 && !trial) {
-        int i = focus - 5;
-        Border(pos[i] + 2, 2, pos[i + 1] - pos[i] - 4, 28, 10);
+    if (waiting) {
+        centred(c, c->y, c->name, 13, 1);
+        centred(c, c->y + 16, c->key, 13, 1);
+        return;
+    }
+    if (c->action == ACT_LEARN || c->action == ACT_CHALLENGE || c->action == ACT_WATCH) {
+        Box(c->x, c->y, c->w, c->h, c->colour);
+        centred(c, c->y, c->name, 1, c->colour);
+        centred(c, c->y + 16, c->key, 1, c->colour);
+        return;
+    }
+    centred(c, c->y, c->name, showing(c->action) ? 10 : c->colour, 1);
+    centred(c, c->y + 16, c->key, 6, 1);
+}
+
+/* The two dark rows on top keep the hint line's descenders off the button. */
+static void bottom_button(const Control *c)
+{
+    Box(c->x, c->y, c->w, c->h, c->colour);
+    centred(c, c->y, c->name, 1, c->colour);
+    centred(c, c->y + 16, c->key, 1, c->colour);
+    Box(c->x, c->y, c->w, 2, 1);
+}
+
+static void speed_slider(const Control *c)
+{
+    text(304, c->y, "Walk", speed == 0 ? 10 : 7, 1);
+    text(412, c->y, "Instant", speed == 2 ? 10 : 7, 1);
+    Box(348, c->y + 8, 52, 3, 6);
+    Box(348 + 22 * speed, c->y + 2, 8, 14, 10);
+    text(364, c->y + 16, c->key, 6, 1); /* under the line, not the whole control */
+}
+
+/* These are one line high, so the key goes beside the name where there is room. */
+static void screen_button(const Control *c)
+{
+    int name = (int)strlen(c->name) * 8, both = name + 12 + (int)strlen(c->key) * 8;
+    Box(c->x, c->y, c->w, c->h, c->colour);
+    if (!*c->key || both + 16 > c->w) {
+        centred(c, c->y + 5, c->name, 1, c->colour);
+        return;
+    }
+    int left = (c->x + (c->w - both) / 2) & ~3;
+    text(left, c->y + 5, c->name, 1, c->colour);
+    text(left + name + 12, c->y + 5, c->key, 1, c->colour);
+}
+
+/* No button is red, and white parts the red from the button. The three pixels fit in the blank rows
+ * above the name and below the key. */
+static void outline(const Control *c)
+{
+    static const int colours[] = {8, 8, 7};
+    for (int i = 0; i < 3; i++) {
+        Border(c->x + i, c->y + i, c->w - 2 * i, c->h - 2 * i, colours[i]);
     }
 }
 
-static void bars(void)
+/* The top bar keeps its place during a run. Its buttons are not in the list then, because they
+ * cannot be used, so take them from the same screen at rest. */
+static void waiting_bar(const Screen *now)
 {
-    if (!vm.paused) {
-        menus();
+    Screen rest = *now;
+    Control list[MAX_CONTROLS];
+    rest.running = false;
+    int count = list_controls(&rest, list);
+    for (int i = 0; i < count; i++) {
+        if (list[i].y == TOP_BAR) {
+            top_button(&list[i], true);
+        }
     }
-    tile(8, 417, 64, vm.depth && !vm.paused ? "Pause" : "Run", 11, focus == 6);
-    tile(84, 417, 60, "Step", 12, focus == 7);
-    tile(156, 417, 64, "Stop", 14, focus == 8);
-    tile(232, 417, 60, "Reset", 7, focus == 9);
-    text(304, 422, "Walk", speed == 0 ? 10 : 7, 1);
-    text(412, 422, "Instant", speed == 2 ? 10 : 7, 1);
-    Box(348, 429, 52, 3, 6);
-    Box(348 + 22 * speed, 422, 8, 16, 10);
+}
+
+void draw_controls(void)
+{
+    Screen now;
+    Control list[MAX_CONTROLS];
+    screen_now(&now);
+    int count = list_controls(&now, list);
+    char hint[58];
+    strcpy(hint, screen_hint(&now));
+    if (now.running && !now.paused) {
+        waiting_bar(&now);
+    }
+    for (int i = 0; i < count; i++) {
+        const Control *c = &list[i];
+        if (c->y == TOP_BAR) {
+            top_button(c, false);
+        } else if (c->action == ACT_SPEED) {
+            speed_slider(c);
+        } else if (c->y == BOTTOM_BAR) {
+            bottom_button(c);
+        } else {
+            screen_button(c);
+        }
+        if (c->action == focus) {
+            outline(c);
+            strcpy(hint, c->hint);
+            strcat(hint, now.running ? "   Enter: press   Esc: stop" : "   Enter: press   Esc: back");
+        }
+    }
+    text(12, 400, hint, 6, 1);
 }
 
 static void conversation(void)
 {
     int i = (project->log - project->scroll + ROWS) % ROWS;
-    text(12, 354, project->messages[(i + ROWS - 1) % ROWS], 7, 1);
-    text(12, 374, *notice ? notice : project->messages[i], *notice ? 10 : 7, 1);
+    text(12, 352, project->messages[(i + ROWS - 1) % ROWS], 7, 1);
+    text(12, 368, *notice ? notice : project->messages[i], *notice ? 10 : 7, 1);
     const char *s = vm.waiting ? answer : project->draft;
     int n = vm.waiting ? (int)strlen(answer) : project->cursor;
     int start = n;
@@ -215,18 +313,18 @@ static void conversation(void)
     if (end) {
         *end = 0;
     }
-    text(12, 394, vm.waiting ? ">" : "?", 11, 1);
-    text(32, 394, line, 7, 1);
+    text(12, 384, vm.waiting ? ">" : "?", 11, 1);
+    text(32, 384, line, 7, 1);
     if (panel == DRAW && (!vm.depth || vm.waiting)) {
-        Box(32 + 8 * (n - start), 409, 8, 2, 11);
+        Box(32 + 8 * (n - start), 398, 8, 2, 11);
     }
 }
 
 void render(uint8_t *page)
 {
     PaintPage(page);
+    Box(0, 0, WIDTH, 32, 1);
     Box(0, 352, WIDTH, HEIGHT - 352, 1);
-    bars();
     if (panel == DRAW) {
         paper_view();
     } else if (panel == GALLERY) {
@@ -239,6 +337,7 @@ void render(uint8_t *page)
     if (vm.paused) {
         debug_draw();
     }
+    draw_controls();
     if (standalone && mx >= 0 && my >= 0 && mx < WIDTH - 10 && my < HEIGHT - 15) {
         for (int i = 0; i < 14; i++) {
             Box(mx, my + i, 2 + i / 2, 1, 1);

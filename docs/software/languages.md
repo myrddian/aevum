@@ -286,7 +286,7 @@ Type `basic` for the `BASIC>` prompt, or `FILE.BAS` at the shell to run a listin
 
 ## Logo
 
-Logo teaches programming with a turtle. `/BIN/LOGO` is a C program ([system/logo](../../system/logo/)) that holds the interpreter, an animated turtle on 480 × 320 paper, an editor, a step-through debugger, a book of illustrated examples, six challenges and a gallery of saved work. See [logo-v1](../../spec/lang/logo-v1.md) and the workspace guide, [tools/logo-v1](../../spec/tools/logo-v1.md).
+Logo teaches programming with a turtle. `/BIN/LOGO` is a C program ([system/logo](../../system/logo/)) that holds the interpreter, an animated turtle on 480 × 320 paper, an editor, a step-through debugger, a book of illustrated examples, a manual, six challenges and a gallery of saved work. See [logo-v1](../../spec/lang/logo-v1.md) for the language, [tools/logo-v1](../../spec/tools/logo-v1.md) for the workspace and the [Logo guide](../guide/logo.md) for a first start.
 
 ### Example
 
