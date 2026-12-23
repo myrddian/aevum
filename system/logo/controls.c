@@ -346,7 +346,7 @@ const char *screen_hint(const Screen *screen)
     case PICTURE:
         return "Type a name   Enter: save   Esc: cancel";
     case HISTORY_VIEW:
-        return screen->entries ? "Up, Down: choose   Enter: keep it   Tab: buttons"
+        return screen->entries ? "Up, Down: choose   Enter: keep   Esc: back   Tab: buttons"
                                : "Nothing typed yet.   Esc: back   Tab: buttons";
     case GALLERY:
         return screen->pictures ? "Arrows: choose   Enter: open   Tab: buttons"

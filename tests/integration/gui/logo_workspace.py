@@ -7,7 +7,6 @@
 
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
@@ -107,30 +106,37 @@ def corrupt(disk, home):
     subprocess.run(["build/aevum-disk", disk, "write", bad, "/WORK/LOGO/DESK/002.LWS"], check=True)
 
 
-def old_disk(disk, home):
-    """A home that holds only a disk of the display before this one gives its work to a new disk."""
-    old = home / "old"
-    old.mkdir()
-    shutil.copyfile(disk, old / "v1.img")
-    note = old / "note"
-    note.write_text("FD 1\n")
-    subprocess.run(["build/aevum-disk", old / "v1.img", "write", note, "/WORK/LOGO/MY ART.LGO"],
-                   check=True)
-    before = (old / "v1.img").read_bytes()
-    new = prepare(old, "studio")
-    assert (old / "v1.img").read_bytes() == before
-    for path in ("MY ART.LGO", "LEARN.DAT", "DESK/001.LWS", "DESK/002.LWS"):
-        copies = []
-        for image in (old / "v1.img", new):
-            copy = old / "copy"
-            subprocess.run(["build/aevum-disk", image, "get", "/WORK/LOGO/" + path, copy], check=True)
-            copies.append(copy.read_bytes())
-        assert copies[0] == copies[1], path
-    return new
+def start(home):
+    """What a start that only prepares the disk returns and says on stderr."""
+    done = subprocess.run(["sh", "tools/logo-session.sh", "studio", "--prepare"], text=True,
+                          stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                          env=dict(os.environ, LOGO_HOME=str(home)))
+    return done.returncode, done.stderr
+
+
+def old_disk(home):
+    """An older v1.img is named at every start and never changed."""
+    home.mkdir()
+    old, disk, lock = home / "v1.img", home / "v2.img", home / "v2.img.lock"
+    notice = (f"{old} is an older Logo disk that is no longer opened.\n"
+              "It has been left as it is.\n")
+    assert start(home) == (0, "")
+    assert start(home) == (0, "")
+    disk.unlink()
+    old.write_bytes(bytes(range(256)) * 16)
+    for _ in ("v1.img alone", "both disks"):
+        assert start(home) == (0, notice)
+        assert disk.exists() and old.read_bytes() == bytes(range(256)) * 16
+    old.unlink()
+    lock.mkdir()
+    code, said = start(home)
+    assert code == 1 and str(lock) in said and "remove" in said.lower(), said
+    assert lock.is_dir()
 
 
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
+    old_disk(root / "old")
     disk = prepare(root, "studio")
     with boot(disk) as machine:
         logo = Logo(machine, "logo")
@@ -140,8 +146,6 @@ with tempfile.TemporaryDirectory() as directory:
     with boot(disk) as machine:
         resume(Logo(machine, "gui", fresh=False))
     prepare(root, "studio")
-    with boot(old_disk(disk, root)) as machine:
-        Logo(machine, "logo", fresh=False).expect(329, 14, 11)  # a saved picture is open
     with boot(disk) as machine:
         draft(Logo(machine, "logo", fresh=False))
     corrupt(disk, root)

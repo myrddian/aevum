@@ -334,6 +334,10 @@ static void hints(void)
     assert(strstr(screen_hint(&s), "Esc: back"));
     s.reference = true;
     assert(strstr(screen_hint(&s), "Esc: back"));
+    s.panel = HISTORY_VIEW;
+    assert(strstr(screen_hint(&s), "Esc: back"));
+    s.entries = 1;
+    assert(!strcmp(screen_hint(&s), "Up, Down: choose   Enter: keep   Esc: back   Tab: buttons"));
     s.panel = MANUAL;
     assert(!strcmp(screen_hint(&s), "Up, Down: choose   Enter: open   Esc: back   Tab: buttons"));
     s.reading = true;

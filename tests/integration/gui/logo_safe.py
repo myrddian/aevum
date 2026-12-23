@@ -203,7 +203,7 @@ def enter_never_discards(app):
     app.send(events=F2)
     app.send(events=ESC)
     app.send(events=F4)
-    history = "Up, Down: choose   Enter: keep it   Tab: buttons"
+    history = "Up, Down: choose   Enter: keep   Esc: back   Tab: buttons"
     ways_out(app, ctrl(20), DISCARD, history,
              lambda: shows(app, 20, 72, "FD 60", 0, 64, ink=10))
     app.send(events=ESC)
@@ -239,7 +239,7 @@ def enter_never_opens_over_work(app):
 
 
 def ignores_other_keys(app, button, question):
-    """F1 to F9 and the Ctrl shortcuts belong to other screens. Ctrl+Q asks again, tested apart. The
+    """F1 to F9 and the Ctrl shortcuts belong to other screens. Ctrl+Q still quits, tested apart. The
     desktop takes F9 for itself."""
     keys = [key(scan) for scan in range(58, 66 if app.window else 67)]
     keys += [ctrl(scan) for scan in (4, 6, 10, 18, 21, 22, 23, 25, 27, 28, 29)]

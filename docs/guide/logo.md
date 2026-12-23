@@ -35,7 +35,7 @@ Edit `system/help/LOGOBOOK.TXT` to change the manual. The [file format](../../sp
 
 Logo saves the open picture and program by itself in `/WORK/LOGO/DESK` on the guest disk. The square beside **My work** turns green when that is done. Programs and pictures saved by name go to `/WORK/LOGO`.
 
-`make run-logo` and `make run-logo-gui` keep that disk on the host, as `v2.img` in `$HOME/.aevum/logo`. If only an older `v1.img` is there, the first start copies its work to `v2.img`. Set `LOGO_HOME` to use another folder, for example one for each child. `make run-gui` starts from a copy of the disk that is thrown away. See [Keeping your work](../../spec/tools/logo-v1.md#keeping-your-work).
+`make run-logo` and `make run-logo-gui` keep that disk on the host, as `v2.img` in `$HOME/.aevum/logo`. An older `v1.img` there is no longer opened. Each start names it and leaves it as it is. Set `LOGO_HOME` to use another folder, for example one for each child. `make run-gui` starts from a copy of the disk that is thrown away. See [Keeping your work](../../spec/tools/logo-v1.md#keeping-your-work).
 
 The desktop's close box does not ask about a changed example, as Esc and Ctrl+Q do. Logo saves the change as `RECOVER1.LGO`, or the next free number, in `/WORK/LOGO`.
 

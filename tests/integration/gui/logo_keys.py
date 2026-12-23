@@ -168,7 +168,7 @@ def shows_panels(app):
     app.send("FD 5\n")
     hint(app, EMPTY_PROMPT)
     app.send(events=key(61))
-    hint(app, "Up, Down: choose   Enter: keep it   Tab: buttons")
+    hint(app, "Up, Down: choose   Enter: keep   Esc: back   Tab: buttons")
     shows(app, 8, 322, "", 0, 320)  # left of Keep all, nothing repeats the hint
     app.send(events=key(41))
     app.click(24, 12)

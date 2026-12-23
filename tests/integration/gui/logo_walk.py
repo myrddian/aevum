@@ -106,7 +106,7 @@ def walks_files(app):
 def walks_history_and_pictures(app):
     app.send("FD 5\n", clocks=25_000_000)
     app.send(events=F4)
-    walk_screen(app, "Up, Down: choose   Enter: keep it   Tab: buttons",
+    walk_screen(app, "Up, Down: choose   Enter: keep   Esc: back   Tab: buttons",
                 ["Keep every line you typed."] + BARS)
     app.send(events=ESC)
     main = "Arrows: choose   Enter: open   Tab: buttons"

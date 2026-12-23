@@ -226,7 +226,7 @@ static void key(int scan)
         return;
     }
     if (ctrl) {
-        if (panel != CONFIRM || scan == 20) { /* in a question Ctrl+Q asks again */
+        if (panel != CONFIRM || scan == 20) { /* Ctrl+Q also works in a question */
             shortcut(scan);
         }
         return;

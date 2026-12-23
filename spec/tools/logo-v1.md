@@ -126,7 +126,8 @@ the drawing without asking, and Ctrl+Z brings it back until something new is dra
 **Cancel** is outlined first, so Enter alone changes nothing. Cancel, Esc and N
 return to the screen that asked, with its typed name and outlined button as they
 were. The function keys and the Ctrl shortcuts do nothing in a question, except
-Ctrl+Q, which asks again.
+Ctrl+Q, which works as on other screens: it asks if My work cannot be saved or an
+example was changed. Otherwise it saves and quits.
 
 | Question | When | Answers |
 | --- | --- | --- |
@@ -275,10 +276,9 @@ Check for duplicate procedure names when combining examples.
 
 The two Logo launch targets above use [a personal disk](../../tools/logo-session.sh),
 `$HOME/.aevum/logo/v2.img`. `run-logo-v2` and `run-logo-gui-v2` are other names for them.
-The first launch copies the system image once. If the folder holds a `v1.img`
-from before, the first launch also copies its saved work to the new disk and
-leaves `v1.img` as it is. If both disks exist, only `v2.img` is used. Subsequent launches
-reuse that image, including its installed programs. Switching modes changes
+The first launch copies the system image once. Subsequent launches
+reuse that image, including its installed programs. An older `v1.img` in the
+same folder is no longer opened, and each start says so and leaves it as it is. Switching modes changes
 `/SYS/BOOT.CFG` on a staged copy. Only one launcher can use a disk at once.
 Back up the image while the simulator is closed. Use a separate directory
 for another child or a fresh install. For example, these commands share

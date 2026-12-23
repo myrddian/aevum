@@ -15,36 +15,24 @@ esac
 
 home=${LOGO_HOME:-"$HOME/.aevum/logo"}
 mkdir -p "$home"
+home=$(cd "$home" && pwd)
+if [ -e "$home/v1.img" ]; then
+    echo "$home/v1.img is an older Logo disk that is no longer opened." >&2
+    echo "It has been left as it is." >&2
+fi
 disk="$home/v2.img"
 lock="$disk.lock"
 if ! mkdir "$lock" 2>/dev/null; then
     echo "Cannot lock $disk. Close the other Logo session first." >&2
+    if [ -d "$lock" ]; then
+        echo "If no Logo session is open, remove the folder $lock." >&2
+    fi
     exit 1
 fi
-trap 'rm -f "$lock/file" "$lock/list" "$lock/new.img" "$lock/boot.cfg" "$lock/current.cfg"; rmdir "$lock"' EXIT
+trap 'rm -f "$lock/new.img" "$lock/boot.cfg" "$lock/current.cfg"; rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
-
-# Logo once kept its work in v1.img, for a display that is gone. Copy that work
-# to the new disk and leave the old one as it is.
-copy_old_work() {
-    for folder in /WORK/LOGO /WORK/LOGO/DESK; do
-        build/aevum-disk "$home/v1.img" ls "$folder" >"$lock/list" 2>/dev/null || return 0
-        build/aevum-disk "$lock/new.img" mkdir "$folder"
-        cut -f1 "$lock/list" | while IFS= read -r name; do
-            case "$name" in
-                */) continue ;;
-            esac
-            build/aevum-disk "$home/v1.img" get "$folder/$name" "$lock/file"
-            build/aevum-disk "$lock/new.img" write "$lock/file" "$folder/$name"
-        done
-    done
-}
-
 if [ ! -f "$disk" ]; then
     cp build/system-v2.img "$lock/new.img"
-    if [ -f "$home/v1.img" ]; then
-        copy_old_work
-    fi
     mv "$lock/new.img" "$disk"
 fi
 if [ "$mode" = gui ]; then
