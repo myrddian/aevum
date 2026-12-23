@@ -137,6 +137,11 @@ def check_tools(client):
             "disk.status", "disk.checkpoint", "guest.run", "fs.search", "elf.inspect"} <= names, names
 
 
+# Boot reads the disk, and OBJSERV reads the class files beside the shell. A write finds the filesystem
+# busy meanwhile, and its checkpoint waits (docs/guide/mcp.md). That is over this long after the prompt.
+SCANNED = 24_000_000
+
+
 def check_directory(client, path):
     created = client.tool("fs.mkdir", path=path)
     assert created["created"] and created["checkpoint"] == "Saved", created
@@ -158,10 +163,8 @@ def headless(directory, mcp, kernel, source, disk):
     with Client(mcp, kernel, "--disk", image) as client:
         check_tools(client)
         assert client.tool("fs.list", path="/work")["entries"] == []
-        # Boot reads the disk, and OBJSERV reads the class files beside the shell. A write finds the
-        # filesystem busy meanwhile, and its checkpoint waits (docs/guide/mcp.md).
         client.wait_for_prompt()
-        client.tool("run_until", clocks=24_000_000)
+        client.tool("run_until", clocks=SCANNED)
         client.error("fs.list", "in /WORK", path="/WORK/../HOME")
         client.error("fs.read", "in /WORK", path="/HOME/N.TXT")
         client.error("fs.write", "base64", path="/WORK/BIN", contentBase64="====")
@@ -262,6 +265,11 @@ def desktop(directory, mcp, kernel, source, disk, executable):
                 if "/>" in result.get("structuredContent", {}).get("lines", []):
                     break
                 assert app.poll() is None and time.monotonic() < deadline, result
+                time.sleep(0.05)
+            scanned = client.tool("machine_status")["clocks"] + SCANNED
+            deadline = time.monotonic() + 12
+            while client.tool("machine_status")["clocks"] < scanned:
+                assert app.poll() is None and time.monotonic() < deadline, "the desktop does not run"
                 time.sleep(0.05)
             result = client.request("tools/call", {
                 "name": "fs.list", "arguments": {"path": "/WORK"},
