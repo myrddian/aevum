@@ -19,9 +19,10 @@ Two checkpoints follow the desktop through losing what it drew with lists, which
 posting the expose event: after the project's game borrowed the display and gave it back (a loan),
 and after the shell's window covered the code view while it scrolled, then CREATE was raised.
 
-The six runs are independent machines and run side by side. The desktop logs a window's first list
-("GUI lists <slot>"), which the runs with lists must show for CREATE and those in pixels must not,
-so the comparison is never between two runs in pixels. The boot TERMs' own lines are left out."""
+The six runs are independent machines and run side by side, as far as machine_slots.py lets them. The
+desktop logs a window's first list ("GUI lists <slot>"), which the runs with lists must show for CREATE
+and those in pixels must not, so the comparison is never between two runs in pixels. The boot TERMs'
+own lines are left out."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,6 +35,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "integration" / "gui"))
 
 from lisp_demos import Machine  # noqa: E402
+from machine_slots import slot  # noqa: E402
 from create_screen import BODY, CTRL, ENTER, Desk, chars, key, motion, tap  # noqa: E402
 from create_code import BAR_W, VIEW_Y, cell, park  # noqa: E402
 from create_frame import DIVIDER, first  # noqa: E402
@@ -309,7 +311,7 @@ def run(tmp, replay, command):
         seed_long(image, folder)
     if replay is art_screen:
         create.fixtures(folder, image)
-    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
+    with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         d = Replay(m)
         d.step(8)
         boot = boot_lists(d)

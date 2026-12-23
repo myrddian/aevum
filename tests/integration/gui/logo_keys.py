@@ -6,13 +6,13 @@
 """Check that Logo shows its keys and hints, full screen and in a window."""
 
 from concurrent.futures import ThreadPoolExecutor
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 from logo import Logo, boot, key
+from machine_slots import LIMIT
 
 FONT = Path("build/font8x16.bin").read_bytes()
 PRESS = "   Enter: press   Esc: back"
@@ -302,10 +302,9 @@ def check(directory, tests, source, start, theme, prepare=None):
 def run_all(groups, prepared=(), desktop=(), runs=RUNS):
     """Run each group of tests in every presentation. A prepared group comes with a function that
     changes its disk first, and a desktop group needs the desktop. boot() waits while too many
-    machines run, counting those of the other Logo suites that make runs alongside.
+    machines run, counting those of the other suites that share the places.
     """
-    workers = os.cpu_count()
-    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(workers) as pool:
+    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(LIMIT) as pool:
         jobs = [(None, tests) for tests in groups] + list(prepared)
         todo = [(prepare, tests, run) for prepare, tests in jobs for run in runs]
         todo += [(None, tests, RUNS[1]) for tests in desktop]
