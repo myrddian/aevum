@@ -83,7 +83,8 @@ the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
 to disable them. Run `make test-compact-gui` for raster, input
 and scrollback checks. Use `make bench-compact-gui` for [visible update
 rates and latency](../../archive/research/gui-compact-pp.md). FPS counts GUI
-updates per guest second and settles at zero when idle.
+updates per guest second and settles at zero when idle. `make bench-compact-music`
+prints how soon MUSIC sounds and moves after Play, against targets.
 
 Consoles keep [128 lines of scrollback](../../spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home

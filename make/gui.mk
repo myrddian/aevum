@@ -322,7 +322,7 @@ build/gui-console-load: build/gui-console-load.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $<
 
 COMPACT_GUI_DEPS = build/aevum-mcp build/kernel.c32n build/default.img build/aevum-disk build/gui-console-load
-.PHONY: test-compact-gui bench-compact-gui
+.PHONY: test-compact-gui bench-compact-gui bench-compact-music
 # compact.py and scrollback.py boot TERM=OFF (R14): compact.py compares the boot window's geometry,
 # console size and raster, and scrollback.py drives the text pane's own scrollback. shadows.py and
 # compact_handoff.py run on default.img, TERM=ON, and assert that no GPU upload is refused.
@@ -334,6 +334,9 @@ test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.
 
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
+
+bench-compact-music: $(COMPACT_GUI_DEPS)
+	PYTHONPATH=tests/integration python3 -B tests/gui/music_bench.py
 
 # Keep the historical glyph-plane checks alongside the raster-only session. Its desktop run boots
 # TERM=OFF (R14): it compares the boot window's titles, console ids and sizes, and pixels, at exact
