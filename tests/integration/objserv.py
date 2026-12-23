@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from lisp_demos import Machine
+from machine_slots import slot
 
 BUILD = Path("build")
 CLOCK = 16_000_000
@@ -359,7 +360,8 @@ def run(tmp, name):
     disk = image(folder, BUILD / "shell.img", "disk.img", fixtures)
     if name == "alone":
         no_service(disk)
-    with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, "--disk-volatile", "--graphics", "v2") as m:
+    with slot(), Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, "--disk-volatile",
+                         "--graphics", "v2") as m:
         m.await_state("the prompt", lambda lines: any(line.startswith("/>") for line in lines))
         probe = Probe(m, scratch=folder)
         for check in checks:

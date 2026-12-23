@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 """What an input event costs CREATE on the V2 desktop: hovering the toolbar, a wheel notch in the code, a
-press in the project tree and on the map. A measurement, not a test.
+press in the project tree and on the map, and the map and the tiles drawn again whole. A measurement, not a test.
 
 Latency is the cycles from pushing the event to the region showing what it leads to, in 250K-cycle steps:
 each case first runs its events and settles to learn that image, undoes them, then pushes them again,
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration" / "gu
 from lisp_demos import Machine  # noqa: E402
 from create_screen import BODY, DOWN, UP, Desk, motion  # noqa: E402
 from create_code import VIEW_Y, cell, park  # noqa: E402
-from create_views import Map, VIEW  # noqa: E402
+from create_views import TILE_PITCH, TILE_ROW, VIEW, Map, tile_at, tree_open  # noqa: E402
 import create  # noqa: E402
 
 STEP, SAMPLE, WINDOW = 250_000, 100_000, 300
@@ -88,6 +88,17 @@ def cases(desk):
     x, y = m.at(4, 2)
     box = (x - m.cell // 2, y - m.cell // 2, m.cell, m.cell)
     measure(desk, "map press", box, [motion(x, y), DOWN, UP], [motion(x, y), RIGHT_DOWN, RIGHT_UP])
+    # A brush picked redraws the whole window, the map or the tiles with it.
+    px, py = m.palette
+    p, q = [motion(px + 30 * i + 14, py + 14) for i in (2, 1)]
+    measure(desk, "map redrawn whole", (px, py, 120, 46), [p, DOWN, UP], [q, DOWN, UP])
+    desk.menu(VIEW, 1)
+    desk.step(20)
+    tree_open(desk, "Tiles")
+    desk.step(10)
+    px, py = tile_at(0)
+    p, q = [motion(px + TILE_PITCH * i + 18, py + 18) for i in (2, 1)]
+    measure(desk, "tiles redrawn", (px, py, TILE_PITCH * 4, TILE_ROW), [p, DOWN, UP], [q, DOWN, UP])
 
 
 def main():

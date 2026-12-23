@@ -109,12 +109,12 @@ build/libaevum.a: $(C_OBJECTS) $(C_UNIT_CHECKS)
 	rm -f $@.tmp && $(AR) rcs $@.tmp $(C_OBJECTS) && mv $@.tmp $@
 
 build/aevum-monitor: $(MACHINE_SOURCES) $(wildcard simulator/monitor/*.odin) build/libaevum.a
-	$(ODIN) build simulator/monitor $(ODIN_FLAGS) $(ODIN_STYLE) -out:$@
+	$(ODIN) build simulator/monitor $(ODIN_FLAGS) $(ODIN_STYLE) -o:speed -out:$@
 
 MCP_SOURCES = $(filter-out %_test.odin,$(wildcard mcp/*.odin simulator/debugview/*.odin))
 
 build/aevum-mcp: $(MACHINE_SOURCES) $(MCP_SOURCES) $(wildcard mcp/cmd/*.odin) build/libaevum.a
-	$(ODIN) build mcp/cmd $(ODIN_FLAGS) $(ODIN_STYLE) -out:$@
+	$(ODIN) build mcp/cmd $(ODIN_FLAGS) $(ODIN_STYLE) -o:speed -out:$@
 
 build/aevum-microasm: $(MICROCODE_SOURCES) $(wildcard toolchain/microassembler/*.odin) | build
 	$(ODIN) build toolchain/microassembler $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
@@ -2861,7 +2861,16 @@ test-lisp-band: build/kernel-supervisor.c32n build/aevum-monitor build/aevum-mcp
 	    build/aevum-monitor build/aevum-mcp build/kernel.c32n \
 	    build/aevum-disk build/shell.img build/lisp-band.img
 
-test-all: test test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop test-lisp-media-native
+# Each job keeps about one core busy, so make test-all runs TEST_JOBS of them at once whatever -j it is
+# given. The suites that start several machines themselves share as many places among them.
+TEST_JOBS ?= 4
+
+.PHONY: test-all test-all-suites
+test-all:
+	AEVUM_TEST_MACHINES=$(TEST_JOBS) $(MAKE) -j$(TEST_JOBS) test-all-suites
+
+test-all-suites: test test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop \
+                 test-lisp-media-native
 
 clean:
 	rm -rf build

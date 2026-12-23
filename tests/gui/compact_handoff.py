@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from compact_bench import CLOCK, DOWN, UP, desk_shell, guest, keys, motion, pixels, send, settle
+from machine_slots import slot
 
 STARTS = 12
 START = 600_000  # clocks between start times
@@ -127,7 +128,7 @@ def music(m, delay=0):
 
 
 def run(check, *args):
-    with guest(Path("build")) as machine:
+    with slot(), guest(Path("build")) as machine:
         return check(machine, *args)
 
 

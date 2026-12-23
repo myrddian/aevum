@@ -77,7 +77,7 @@ The top-level `Makefile` holds the core recipes and includes one fragment per la
 | `make test` | Before every commit | `make check`, then every suite that finishes in under 60 seconds: component tests of the C model, the tools, the compiler, the kernel, the libraries, MCP and headless guest sessions. These include `test-mmu-model` (the MMU guests on the reference model), `test-mmu-kernel-model` (the protected test kernel's system calls, faults and drivers) and `test-volumes` (the disk loader, three targets, the `/KERNEL.OLD` fallback and per-volume writes) |
 | `make test-desktop` | When desktop code changed | Desktop attach and workspace tests with dummy SDL drivers |
 | `make test-slow` | Through `test-all` | The longer kernel shell, game and saved Lisp world suites |
-| `make test-all` | Once before a branch is offered for merge | `test`, `test-slow`, `test-desktop` and the desktop media checks |
+| `make test-all` | Once before a branch is offered for merge | `test`, `test-slow`, `test-desktop` and the desktop media checks, `TEST_JOBS` (4) at a time whatever `-j` says |
 | `make test-selfhost` | Only when asked | Builds the compiler on the guest from `selfhost.img` in the monitor and checks that its objects match the host build byte for byte. It takes about 14 minutes |
 
 Every suite belongs to exactly one of `test` and `test-slow`. Most integration tests are shell or Python scripts in [tests/integration/](../../tests/integration/) that boot the real kernel in `aevum-mcp` or the monitor, type at the console and compare what comes back.

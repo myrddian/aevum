@@ -76,6 +76,7 @@ static Bool ProjectSwitch()
     strcpy(previous, name);
     kit_window_close(studio);
     studio = NULL;
+    SheetsForget();
     status = NULL;
     log_list = NULL;
     if (ProjectLoad(next_name, next_mode)) {

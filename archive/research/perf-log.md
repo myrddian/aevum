@@ -5665,6 +5665,26 @@ From power on, the two shells of `build/compat/default.img` had their prompts af
 and 7.6 and 8.2 s after. Tests that typed into the second at 8 s now wait for its prompt. The stock icons keep
 16,384 more bytes of VRAM. No ISA, image or file format changed.
 
+## CREATE's art as surfaces
+
+2026-12-23. CREATE's tiles, at each scale it shows them, its sprite banks and a picture of its map became
+surfaces, where every draw had enlarged them into its page and sent the pixels. `make bench-create`, which
+gained the last two cases, main (7f4f6402) against the branch, one run each, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| map press | 3,333,333 | 1,500,000 | 1,400,000 | 1,100,000 |
+| map redrawn whole | 14,166,666 | 10,000,000 | 7,600,000 | 6,700,000 |
+| tiles redrawn | 8,416,666 | 6,666,666 | 5,500,000 | 4,000,000 |
+
+Drawing the whole map as one command for each of its 300 cells took 24,000,000 cycles and 13,700,000 of work, so
+the map has a picture of its own, and only the cells painted since are drawn over it.
+
+The cases without art did not change. The same build measured from three start moments, 1 to 4.4M cycles
+apart, gave a toolbar hover 1.7 to 2.3M cycles of work, the next button 2.0 to 2.5M and a tree selection 0.3 to
+1.1M, with latencies within 0.1M. So single runs that differ by less than about 0.8M of work show nothing,
+which goes for most of the work savings in the table of the entry above. Its latencies stand.
+
 ## MUSIC's playhead at a change of bar
 
 2026-12-24, on b6fa8465 with the fix. MUSIC (`system/music`) was started at 48 times, 170,000 clocks

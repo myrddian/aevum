@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
 from compact_bench import DOWN, IMAGE, UP, guest, motion, send  # noqa: E402
 from desk_shell import boot_shell  # noqa: E402
+from machine_slots import slot  # noqa: E402
 from menus import BUILD, F10, NOTE_END, char, gui_log, tap, text  # noqa: E402
 from objserv import SHIPPED, Probe, all_passed, image, step  # noqa: E402
 
@@ -281,7 +282,7 @@ def run(tmp, name):
     disk = image(folder, IMAGE, "disk.img", fixtures)
     if change:
         change(disk)
-    with guest(BUILD, disk) as m:
+    with slot(), guest(BUILD, disk) as m:
         until(m, "the desktop", lambda: m.tool("video_inspect")["width"] == 1024)
         for check in first:
             check(m)

@@ -11,7 +11,6 @@
 // the 16 tiles, 32 pixels square in 36 pixel frames 40 apart, of which a click selects the first
 // that a tile import fills.
 #define ART_TOP 40
-#define ART_FRAME 64
 #define ART_TILE 40
 #define ART_TILE_ROW 56
 
@@ -114,7 +113,7 @@ static U0 ArtSprites(KitCanvas *canvas, KitObject *self, I32 x, I32 y)
     kit_text(canvas, x, y, text, KIT_ROLE_PANE_INK, KIT_ROLE_PANE);
     for (I32 f = 0; f < a->frames; f++) {
         I32 fx = x + f * (ART_FRAME + 8);
-        Preview(canvas, a->pixels[f], a->side, fx, y + 24, ART_FRAME / a->side);
+        FrameDraw(canvas, self->command % 4, f, fx, y + 24);
         Outline(canvas, fx - 1, y + 23, ART_FRAME + 2, ART_FRAME + 2, KIT_ROLE_DARK);
     }
 }
@@ -130,7 +129,7 @@ static U0 ArtTiles(KitCanvas *canvas, KitObject *self, I32 x, I32 y)
         I32 tx = x + ART_TILE * (i % cols);
         I32 ty = y + 24 + ART_TILE_ROW * (i / cols);
         U8 role = i == brush ? KIT_ROLE_ACCENT : KIT_ROLE_DARK;
-        Preview(canvas, world.tiles[i], 8, tx + 2, ty + 2, 4);
+        TileDraw(canvas, i, tx + 2, ty + 2, 4);
         Outline(canvas, tx, ty, 36, 36, role);
         label[0] = hex[i];
         kit_text(canvas, tx + 14, ty + 37, label, i == brush ? KIT_ROLE_ACCENT : KIT_ROLE_PANE_INK,
