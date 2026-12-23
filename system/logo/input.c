@@ -334,7 +334,9 @@ void input(uint32_t event)
 {
     int kind = event >> 24, scan = event & 65535;
     bool down = (event & 65536) != 0;
-    dirty = true;
+    if (kind != 1 || down) { /* letting go of a key changes nothing that shows */
+        dirty = true;
+    }
     if (kind == 1) {
         if (scan == 40 || scan == 88) { /* Enter, also on the keypad. Its release forgets it. */
             enter_taken = down && focus;

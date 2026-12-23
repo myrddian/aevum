@@ -5383,6 +5383,25 @@ The scrolled line and Page Up were measured with the bounded follow in place; ne
 In the idle case the two watcher threads spend 0.42M in 10 s and TERM's main tasks 0.26M, 0.68M
 together against the 1.60M the polling main tasks spent. TERM's echo is still about 0.3M, one
 frame, behind a text pane's.
+
+## Logo sends only the rows that changed
+
+2026-12-24. Logo drew its page and sent all 480 x 448 pixels of it on every input event. It now compares the page
+with what is shown and sends the bands of rows that differ, and a key's release no longer repaints. Busy guest
+clocks in the 8,000,000 that follow each input, main (9a4c6c5f) against the branch, mean of 8, on a loaded host:
+
+| Input | full screen, before | full screen, after | desktop, before | desktop, after |
+| --- | ---: | ---: | ---: | ---: |
+| none | 500,000 | 500,000 | 2,140,000 | 2,170,000 |
+| Tab | 5,030,000 | 3,480,000 | 5,100,000 | 4,590,000 |
+| a letter | 3,660,000 | 2,650,000 | 4,870,000 | 4,180,000 |
+
+In `logo.py` the Stop button changes 3,875,000 clocks after Esc full screen, from 5,125,000, and 7,750,000 on
+the desktop, from 11,875,000. Drawing and comparing the page take about 2,000,000 clocks of what is left.
+
+The Logo suites took 820 s of host CPU in `make test-all`, from 883 s, one run each. The other suites took
+more in the second run, so the host was not equally quiet. About a quarter of the suites' CPU is booting.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
