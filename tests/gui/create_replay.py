@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""CREATE draws the same screens with draw lists as with pixels. Two replays run twice each, once with
+"""CREATE draws the same screens with draw lists as with pixels. Three replays run twice each, once with
 CREATE's window forced to pixels (create -pixels) and once drawing with lists, and the studio's
 window (palette indices) must be equal at every checkpoint:
 
@@ -11,13 +11,15 @@ window (palette indices) must be equal at every checkpoint:
 - on a seeded 120-line project LONG, whose whole view takes more than one 16 KiB list: the wheel,
   keys, Page Down and the scroll bar, then a tooltip over the code view while it scrolls, Select All
   and a resize between two wheel notches, with scrolling keys sent alongside the resize. Last, a
-  Build that fails marks the error's line among lines in syntax colours, under Select All and after.
+  Build that fails marks the error's line among lines in syntax colours, under Select All and after;
+- on create test hc: the map, tiles and sprites through painting, imports, a loan and a change of
+  project, which the lists draw from surfaces.
 
 Two checkpoints follow the desktop through losing what it drew with lists, which it recovers by
 posting the expose event: after the project's game borrowed the display and gave it back (a loan),
 and after the shell's window covered the code view while it scrolled, then CREATE was raised.
 
-The four runs are independent machines and run side by side. The desktop logs a window's first list
+The six runs are independent machines and run side by side. The desktop logs a window's first list
 ("GUI lists <slot>"), which the runs with lists must show for CREATE and those in pixels must not,
 so the comparison is never between two runs in pixels. The boot TERMs' own lines are left out."""
 
@@ -35,7 +37,7 @@ from lisp_demos import Machine  # noqa: E402
 from create_screen import BODY, CTRL, ENTER, Desk, chars, key, motion, tap  # noqa: E402
 from create_code import BAR_W, VIEW_Y, cell, park  # noqa: E402
 from create_frame import DIVIDER, first  # noqa: E402
-from create_views import VIEW, Map  # noqa: E402
+from create_views import PROJECT, VIEW, Map, choose, tile_at, tree_open  # noqa: E402
 import create  # noqa: E402
 
 WHEEL_DOWN, WHEEL_UP = 0x03010007, 0x03010006
@@ -149,6 +151,51 @@ def scroll_screen(d):
     build_error(d)
 
 
+def art_screen(d):
+    """The map and the art, which the lists draw from surfaces: many cells painted since the map was last
+    pictured, the display lent and returned with the map shown, tiles and a sprite imported over loaded
+    ones, and another project's art after this one's."""
+    d.menu(VIEW, 1)
+    d.step(10)
+    mp = Map(d)
+    d.checkpoint("map")
+    mp.swatch(5)
+    for row in (2, 4, 6, 8):
+        mp.stroke((1, row), (18, row))
+    d.checkpoint("map-painted")
+    mp.swatch(3)
+    d.checkpoint("map-pictured-again")
+    mp.click(9, 9)
+    mp.swatch(1)
+    d.checkpoint("map-painted-over")
+    loan(d)
+    d.menu(PROJECT, 2)
+    choose(d, "/WORK/T.TIL")
+    d.checkpoint("map-tile-imported")
+    d.menu(VIEW, 1)
+    d.step(10)
+    d.checkpoint("map-unsplit")
+    tree_open(d, "Tiles")
+    d.checkpoint("tiles")
+    d.click(tile_at(7)[0] + 18, tile_at(7)[1] + 18)
+    d.menu(PROJECT, 2)
+    choose(d, "/WORK/T.TIL")
+    d.checkpoint("tiles-imported")
+    tree_open(d, "Sprites 0")
+    d.checkpoint("sprites")
+    d.menu(PROJECT, 1)
+    choose(d, "/WORK/PIXEL.SPR")
+    d.checkpoint("sprites-imported")
+    d.menu(create.FILE, 4)
+    d.step(10)
+    d.menu(create.FILE, 2)
+    choose(d, "/WORK/LONG")
+    d.wait(lambda: d.find("LONG", X, Y + 28, 120, 16), "LONG to open", ticks=80)
+    for part in ("Map", "Tiles", "Sprites 0"):
+        tree_open(d, part)
+        d.checkpoint("other-" + part.split()[0].lower())
+
+
 def width(d, pixels):
     for _ in range(24):
         d.m.step(25_000_000)
@@ -258,8 +305,10 @@ def run(tmp, replay, command):
     folder.mkdir()
     image = folder / "in.img"
     shutil.copyfile(create.IMAGE, image)
-    if replay is scroll_screen:
+    if replay is not same_screen:
         seed_long(image, folder)
+    if replay is art_screen:
+        create.fixtures(folder, image)
     with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         d = Replay(m)
         d.step(8)
@@ -279,8 +328,8 @@ def differ(name, pixels, lists):
 
 
 def main():
-    runs = [(same_screen, "test c"), (scroll_screen, "LONG")]
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as pool:
+    runs = [(same_screen, "test c"), (scroll_screen, "LONG"), (art_screen, "test hc")]
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(6) as pool:
         jobs = [(pool.submit(run, tmp, replay, "create -pixels " + project), pool.submit(run, tmp, replay,
                  "create " + project)) for replay, project in runs]
         pairs = [(pixels.result(), lists.result()) for pixels, lists in jobs]

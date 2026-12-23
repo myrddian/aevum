@@ -77,31 +77,25 @@ static U0 MapMeasure(KitObject *self, KitSize *wanted)
     wanted->h = MAP_H * 8 + 24 + SWATCH_ROW * 2;
 }
 
-// Each tile row is scaled once per draw, and each row of cells is built from them as a line of
-// indices, copied scale times.
+// The map: its picture and, of the cells that the clip reaches, those painted since.
 static U0 MapCells(KitCanvas *canvas, I32 x, I32 y, I32 scale)
 {
-    static U8 scaled[TILES][8][24];
-    U8 line[LINE_MAX];
+    KitRect c = canvas->clip;
     I32 cell = 8 * scale;
-    for (I32 i = 0; i < TILES; i++) {
-        for (I32 v = 0; v < 8; v++) {
-            for (I32 u = 0; u < 8; u++) {
-                __builtin_fillb(scaled[i][v] + u * scale, world.tiles[i][v * 8 + u], scale);
-            }
-        }
-    }
+    Bool shown = MapPicture(canvas, x, y, scale);
     for (I32 row = 0; row < MAP_H; row++) {
-        for (I32 v = 0; v < 8; v++) {
-            for (I32 col = 0; col < MAP_W; col++) {
-                memcpy(line + col * cell, scaled[world.map[row][col]][v], cell);
-            }
-            for (I32 k = 0; k < scale; k++) {
-                ContentLine(canvas, x, y + row * cell + v * scale + k, line, MAP_W * cell);
+        I32 cy = y + row * cell;
+        if (cy >= c.y + c.h || cy + cell <= c.y) {
+            continue;
+        }
+        for (I32 col = 0; col < MAP_W; col++) {
+            I32 cx = x + col * cell;
+            Bool same = shown && pictured[row][col] == world.map[row][col];
+            if (!same && cx < c.x + c.w && cx + cell > c.x) {
+                TileDraw(canvas, world.map[row][col], cx, cy, scale);
             }
         }
     }
-    ContentDone(canvas, x, y, MAP_W * cell, MAP_H * cell);
 }
 
 static U0 MapPalette(KitCanvas *canvas, class MapView *m, I32 x, I32 y)
@@ -110,7 +104,7 @@ static U0 MapPalette(KitCanvas *canvas, class MapView *m, I32 x, I32 y)
     for (I32 i = 0; i < TILES; i++) {
         I32 sx = x + SWATCH * (i % m->cols);
         I32 sy = y + SWATCH_ROW * (i / m->cols);
-        Preview(canvas, world.tiles[i], 8, sx + 2, sy + 2, 3);
+        TileDraw(canvas, i, sx + 2, sy + 2, 3);
         Outline(canvas, sx, sy, 28, 28, i == brush ? KIT_ROLE_ACCENT : KIT_ROLE_DARK);
         label[0] = hex[i];
         kit_text(canvas, sx + 10, sy + 29, label, i == brush ? KIT_ROLE_ACCENT : KIT_ROLE_PANE_INK,
