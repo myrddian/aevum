@@ -72,10 +72,6 @@ static U0 TermWaitCheck(class GuiState *g)
             continue;
         }
         term_wait_task[i] = 0;
-        if (!term_wait_shell[i] && !g->cmdline_message[0]) {
-            // Unless the desktop refused its window and has said why (DeskOpen).
-            CmdlineMessage(g, "No room for another window. Close one first", "");
-        }
         if (term_wait_shell[i]) {
             "GUI term shell lost\n";
             I32 pane = PaneSplit(g, NULL, GUI_SHELL, NULL);
@@ -96,6 +92,7 @@ static U0 TermTileClosed(class GuiState *g, I32 i)
 
     if (p->used && p->kind == PANE_SHARED && p->reserved_task) {
         term_tile_shell[i] = false;
+        StartDone(p->reserved_task);
         if (TermLive(p->reserved_task)) {
             TaskTreeKill(p->reserved_task, true);
         }

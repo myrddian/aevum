@@ -114,6 +114,36 @@ AevumDeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, ui
     return AEVUM_DEVICE_OK;
 }
 
+/* Whether core_alloc would find bytes of VRAM once the freed allocations were released. They stay as
+ * they are, and one that a draft or an unfinished frame uses cannot be released yet. */
+AevumDeviceStatus core_fits(CoreContext ctx, uint32_t bytes, const CoreResource *freed, uint32_t count)
+{
+    uint32_t assets[GC_RESOURCES];
+    uint32_t live = 0;
+
+    if (!gc_context(ctx) || !bytes || count > GC_RESOURCES ||
+        !gc_buffer(freed, count * sizeof(*freed))) {
+        return AEVUM_DEVICE_INVALID;
+    }
+    if (gc_state.lost) {
+        return AEVUM_DEVICE_LOST;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        GcAllocation *a = gc_allocation(freed[i]);
+        if (!a || !a->asset) {
+            return AEVUM_DEVICE_INVALID;
+        }
+        assets[i] = a->asset;
+    }
+    for (uint32_t i = 0; i < GC_RESOURCES; i++) {
+        live += allocations[i].id != 0;
+    }
+    if (live - count >= GC_RESOURCES) {
+        return AEVUM_DEVICE_NO_SPACE;
+    }
+    return g2_asset_fits(bytes, assets, count);
+}
+
 AevumDeviceStatus gc_pin_status(CoreResource resource)
 {
     GcAllocation *a = gc_allocation(resource);

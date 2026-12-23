@@ -87,6 +87,7 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     class Pane *p = &g->panes[slot];
 
     p->task = sender;
+    StartDone(sender);
     TermTreeAdopt(p, sender);
     p->events = req->events;
     p->shared_id = req->handle;
@@ -147,6 +148,13 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
     g->opening.kind = PANE_TEXT;
     if (slot < 0) {
         ShmClose(req->handle);
+        Bool told = !StartDone(sender);
+#ifdef GUI_V2
+        told = told || ON_DESK(g); // DeskOpen has said why
+#endif
+        if (!told) {
+            CmdlineMessage(g, "no room for a pane: ", req->title);
+        }
         return KERR_NO_SPACE;
     }
     Bool focus = TermWaitTakes(sender);
@@ -297,6 +305,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
         memset(p->patch, 0, sizeof(p->patch));
         p->patch_part_count = 0;
         p->surface = p->shared_base + range.offset;
+#ifdef GUI_V2
+        p->copy_stale = false;
+#endif
         p->shared_dirty = true;
         return 0;
     }

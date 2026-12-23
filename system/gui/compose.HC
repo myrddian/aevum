@@ -5,7 +5,9 @@
  */
 
 #include "draw_gpu.HC"
+#include "picture_room.HC"
 #include "pictures.HC"
+#include "draw_start.HC"
 
 static Bool covered[GUI_PANES_MAX], patching;
 
@@ -205,9 +207,10 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         dirty[1] = 0;
         dirty[2] = w;
         dirty[3] = h;
-    }
-    if (!failure && (update || damage)) {
-        if (!update && p->kind == PANE_SHARED && p->patch_part_count > 1 &&
+        PictureFill(p);
+        PatchDamage(g, p, z, dirty);
+    } else if (!failure && damage) {
+        if (p->kind == PANE_SHARED && p->patch_part_count > 1 &&
             p->patch_part_count <= GUI_PATCH_PARTS) {
             ScreenUploadParts(p, p->patch_parts, p->patch_part_count);
             // Two distant patches need not repaint the intervening surface.

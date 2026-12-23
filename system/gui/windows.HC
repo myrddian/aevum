@@ -21,21 +21,20 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
-// Window textures to release at the next frame. retired holds at most one a slot: the compositor
-// allocates a window's next texture only after releasing all of them, so a pane with a live texture
-// never has one pending there. retired_start holds the texture GpuStart replaced (draw_gpu.HC), which
-// a pane with a live texture may have pending: the two never overwrite each other, so a window that
-// closes in the same turn as its first GPU list leaks neither.
-static CoreResource retired[GUI_PANES_MAX];
-static CoreResource retired_start[GUI_PANES_MAX];
+// Window textures to release at the next frame (TexturesRelease). Several can come from one slot
+// between two frames, as when a window closes and another opens and closes in its place, so they are a
+// list. Each is a live allocation, of which CORE has RETIRED_MAX in all: the list cannot fill.
+#define RETIRED_MAX 64
+static CoreResource retired[RETIRED_MAX];
+static I32 retired_count;
 static I32 desk_textures; // window textures allocated and not yet released
 
 // Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).
 // Close may arrive while another program owns the graphics device.
-static U0 TextureRetire(class Pane *p, I32 slot)
+static U0 TextureRetire(class Pane *p)
 {
     if (p->texture) {
-        retired[slot] = p->texture;
+        retired[retired_count++] = p->texture;
         p->texture = 0;
     }
 }
@@ -184,7 +183,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
     class GuiFrame *f = &g->frames[p->frame];
-    TextureRetire(p, slot);
+    TextureRetire(p);
     if (p->events == capture_port) {
         capture_port = 0;
     }

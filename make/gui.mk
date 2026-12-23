@@ -259,10 +259,14 @@ test-gui-v2-menus: build/menu-probe build/aevum-mcp build/kernel.c32n build/aevu
 test-gui-v2-kit-tall: build/gui-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_tall.py
 
-# DESKTOP's window limit and what it does when the windows' pictures fill the video memory.
-.PHONY: test-gui-v2-window-limit
+# DESKTOP's window limit and what it does when the windows' pictures fill the video memory. The second,
+# which goes on while that or the kernel's ports are short, is part of make test-slow.
+.PHONY: test-gui-v2-window-limit test-gui-v2-window-room
 test-gui-v2-window-limit: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_limit.py
+
+test-gui-v2-window-room: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile

@@ -11,12 +11,12 @@
 // and shared panes that send no lists, keep the staging path. A pane keeps its texture while another
 // frame is shown; closing it or a new size retires the texture, as for a desktop window.
 
-// Gives the pane its texture, drawn the first time from the GUI's copy of the whole surface. A
+// Gives the pane its texture, drawn whole the first time (PictureFill). A
 // texture the device has no room for leaves the pane on the software path, which needs none.
 static U0 TileTexture(class Pane *p)
 {
     Bool made;
-    I32 status = PaneTexture(p, &made, PICTURE_COPY);
+    I32 status = PaneTexture(p, &made, PICTURE_UNSEEN);
 
     if (status) {
         if (p->texture) {
@@ -29,7 +29,7 @@ static U0 TileTexture(class Pane *p)
         if (p->draw_gpu) {
             DrawExpose(p);
         }
-        ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
+        PictureFill(p);
         p->pages = GUI_RASTER_PAGES;
     }
 }

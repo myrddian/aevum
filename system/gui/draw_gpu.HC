@@ -243,62 +243,6 @@ static Bool DrawDesk(class GuiState *g)
     return ON_DESK(g);
 }
 
-#define PICTURE_COPY -1
-#define PICTURE_OPEN -2
-static I32 PaneTexture(class Pane *p, Bool *made, I32 below); // pictures.HC
-
-// Gives the pane a fresh texture for GpuStart's copy and retires the old one in retired_start,
-// released once no list or frame reads it (TexturesRelease): the frame shown, and one pending,
-// compose the window from the old one, and the device refuses an upload into a texture they read
-// (ruling R18). False when no fresh texture can be had, or the last one replaced is not yet
-// released: the pane keeps its texture untouched and this list takes the software path, as a tiled
-// pane does when VRAM is short (TileTexture), so nothing is uploaded into a texture a frame reads.
-static Bool GpuFresh(class Pane *p, I32 slot)
-{
-    CoreResource old = p->texture;
-    CoreView image = p->image;
-    Bool made;
-
-    if (!old || retired_start[slot]) {
-        return false;
-    }
-    p->texture = 0;
-    p->image = 0;
-    if (PaneTexture(p, &made, PICTURE_COPY) == 0) {
-        retired_start[slot] = old;
-        return true;
-    }
-    // A texture made whose view failed goes back at once: nothing has read it.
-    if (p->texture && core_release(display, p->texture) == 0) {
-        desk_textures--;
-    }
-    p->texture = old;
-    p->image = image;
-    return false;
-}
-
-// The pane's first list on the GPU: its texture gets the GUI's copy once, in a fresh texture
-// (GpuFresh), and the patch still owed is shown with the step. False, with nothing changed, when
-// there is no fresh texture: the caller runs the list in software.
-static Bool GpuStart(class Pane *p)
-{
-    I32 merged[4];
-
-    // Lists still to run may use the texture.
-    GpuSettle();
-    if (!GpuFresh(p, p - gui.panes)) {
-        return false;
-    }
-    ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
-    // The copy has no smooth text shades: the texture no longer shows the pool's pairs.
-    p->smooth_pairs = 0;
-    PixelsUnion(p->patch, p->draw_held, merged);
-    memcpy(p->draw_held, merged, sizeof(merged));
-    memset(p->patch, 0, sizeof(p->patch));
-    p->draw_gpu = !failure;
-    return true;
-}
-
 // The smooth text pool pairs an open window's texture may show (smooth_text.HC).
 static U32 SmoothShown()
 {

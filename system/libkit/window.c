@@ -192,13 +192,13 @@ static int32_t resize(KitWindow *kw)
     return 0;
 }
 
-/* A theme event reloads the theme. When the desktop cannot give it, the previous theme stays and
- * the window is redrawn all the same. */
+/* A theme event reloads the theme. When the desktop cannot give it, the previous theme stays, for
+ * theme_check to find, and the window is redrawn all the same. */
 static void theme_changed(KitWindow *kw, KitEvent *e)
 {
     struct KitTheme fresh;
 
-    if (kit_theme_load(&kw->gui, &fresh) == 0) {
+    if (kit_theme_ask(&kw->gui, &fresh, false) == 0) {
         kw->theme = fresh;
     }
     deliver(kw, e);
@@ -274,7 +274,7 @@ static void theme_check(KitWindow *kw)
     struct KitTheme now;
     KitEvent e = {KIT_EV_THEME, 0, 0, 0, false};
 
-    if (kit_theme_load(&kw->gui, &now) == 0 && now.stamp != kw->theme.stamp) {
+    if (kit_theme_ask(&kw->gui, &now, false) == 0 && now.stamp != kw->theme.stamp) {
         theme_changed(kw, &e);
     }
 }

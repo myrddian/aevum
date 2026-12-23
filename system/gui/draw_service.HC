@@ -72,12 +72,14 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 
 // The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
 // (DrawExpose), on the GPU path now that their frame shows. A window that has bound no list is not
-// one of them, whatever its slot last held. FrameSwitch calls it.
+// one of them, whatever its slot last held, and a starved one waits for its picture (PicturesReturn).
+// FrameSwitch calls it.
 static U0 DrawShown(class GuiState *g)
 {
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         class Pane *p = &g->panes[i];
-        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame) {
+        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame &&
+            !p->starved) {
             draw_hidden[i] = false;
             DrawExpose(p);
         }
@@ -96,6 +98,7 @@ static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
     }
     draw_hidden[p - g->panes] = p->frame != g->frame || p->starved;
     p->draw_gpu = false;
+    p->copy_stale = true;
     p->drawn = true;
     p->close_asked = false;
     return 0;
@@ -107,6 +110,7 @@ static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
 {
     I32 bounds[4];
 
+    p->copy_stale = true;
     GpuList(p, page, draw_words, req->list.size / 4, bounds);
     if (failure) {
         DrawExpose(p);

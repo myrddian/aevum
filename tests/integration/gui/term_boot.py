@@ -93,8 +93,9 @@ def textures(t):
 
 def term_flash_textures(t):
     """Five windows each close in the desktop turn of their first draw list, which runs on the GPU
-    with a fresh texture, retiring the old one (GpuStart): the desktop holds as many textures after
-    them as before, and no frame failed releasing one."""
+    with a fresh texture, retiring the old one (GpuFresh), and in five more such turns a window closes
+    and another opens and closes in its slot: the desktop holds as many textures after them as before,
+    and no frame failed releasing one."""
     terms_with_shells(t, 2, "two boot TERMs with SHELL")
     console = t.console_of(max(t.task_ids("TERM")))
     before = textures(t)

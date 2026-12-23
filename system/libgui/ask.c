@@ -9,7 +9,8 @@
 
 /* A request a program makes once, such as an open. The desktop's queue holds PORT_DEPTH messages, fewer
  * than the windows that can draw at once, so a full one is waited out for a while. Draws and presents
- * are not sent this way: their callers keep what they hold and go on. */
+ * are not sent this way: their callers keep what they hold and go on. Nor is what a program asks again
+ * and again: it goes without until the next time, rather than leave its own events waiting. */
 int32_t gui_ask(int32_t service, KMessage *msg)
 {
     KMessage request = *msg;

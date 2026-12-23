@@ -143,12 +143,14 @@ static Bool Repair(class GuiState *g, I32 z, CoreRect area, I32 stop)
 
 // Pixels arriving behind a window must never invalidate its covering
 // title, body or borders. Save visible fragments for each page separately.
+// A window whose snapshot is dragged covers nothing where it was (DragCapture).
 static U0 DamageVisible(class GuiState *g, I32 z, CoreRect r)
 {
     while (z < stack_size) {
-        class Pane *p = &g->panes[stack_order[z++]];
+        I32 slot = stack_order[z++];
+        class Pane *p = &g->panes[slot];
         CoreRect hit;
-        if (!p->hidden && Intersect(r, Bounds(p), &hit)) {
+        if (!p->hidden && !(captured && slot == held_window) && Intersect(r, Bounds(p), &hit)) {
             CoreRect rest[4];
             I32 n = Outside(r, hit, rest);
             for (I32 i = 0; i < n; i++) {

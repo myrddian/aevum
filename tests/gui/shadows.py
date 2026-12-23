@@ -111,7 +111,8 @@ def stack(m):
     act(m, 178, 150, UP)
     assert pixels(m, 664, 225, 8, 64) == moving
     # Exercise the maximum stack and the clipper with overlapping shadows.
-    # Each opens before the next click, which the desktop can otherwise miss while a TERM starts. The
+    # Each opens before the next click. The desktop drops a click it handles within half a second of the
+    # last, as a double click's second (folders.HC), and a TERM that starts can bring two that close. The
     # shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
     for count in range(6, 16):
         act(m, 50, 65, DOWN, UP)

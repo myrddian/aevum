@@ -6,8 +6,8 @@
 """DESKTOP's window limit and its video memory, on V2. Twelve windows open and the next is refused with a
 message; each has a labelled taskbar button that reaches it. Large windows then use the video memory up.
 A window is refused once those that show need all of it. A minimised one gives its picture up to another
-and is drawn again when restored. When that takes the picture of a window that shows, the bar says so,
-the rest of the desktop goes on, and the window is drawn again by itself once another closes."""
+and is drawn again when restored. That takes the picture of the lowest window that shows: the bar says
+so, the rest of the desktop goes on, and the window is drawn again by itself once another closes."""
 
 import sys
 from pathlib import Path
@@ -107,8 +107,8 @@ def strip(m, place):
     return b"".join(pixels(m, STRIP * place, y, STRIP, 32) for y in (88, 120))
 
 
-def alive(m):
-    """The pointer moves and what the front window prints shows."""
+def alive(m, line="help"):
+    """The pointer moves and what the front window prints for line shows."""
     park(m)
     away = pixels(m, 500, 724, 24, 16)
     send(m, motion(504, 726))
@@ -116,7 +116,7 @@ def alive(m):
     assert pixels(m, 500, 724, 24, 16) != away, "the pointer stopped"
     park(m)
     before = [pixels(m, 320, y, 64, 64) for y in (88, 152)]
-    send(m, *keys("help\n"))
+    send(m, *keys(line + "\n"))
     settle(m, 2)
     assert [pixels(m, 320, y, 64, 64) for y in (88, 152)] != before, "typing does not show"
 
@@ -126,17 +126,23 @@ def body(m, place):
     return b"".join(pixels(m, STRIP * place + x, 88, 64, 48) for x in range(0, 448, 64))
 
 
-def shortage(m):
-    """MAIN's pane has slot 0, the shell 1 and large window n slot n + 2, button n + 1 on the taskbar."""
-    console = boot_shell(m.tool, lambda: settle(m, 1))
+def fill(m, console):
+    """Large windows until one is refused. Returns how many opened."""
     count = 0
     while count < LIMIT and large(m, console, count):
         count += 1
     assert 3 < count < LIMIT - 2, count
+    return count
+
+
+def shortage(m):
+    """MAIN's pane has slot 0, the shell 1 and large window n slot n + 2, button n + 1 on the taskbar."""
+    console = boot_shell(m.tool, lambda: settle(m, 1))
+    count = fill(m, console)
     note(m, "Close or minimise a window first")
     assert terms(m) == count + 2, terms(m)
-    # The shell is covered by the rest, so it gave its picture up before anything was refused.
-    assert pictures(m, "dropped") == [1], gui_log(m)[-12:]
+    # The covered shell's picture would not have made room, so the refused window did not take it.
+    assert not pictures(m, "dropped"), gui_log(m)[-12:]
     alive(m)
     print("PASS refused_when_all_show")
     first = strip(m, 0)
@@ -145,37 +151,42 @@ def shortage(m):
     tapped(m, count + 1, count)
     assert body(m, count - 1) != front, "the front window did not minimise"
     assert large(m, console, count), text(m, 60, 0, 64)
-    tapped(m, count + 2, count + 1)
-    assert large(m, console, count + 1), text(m, 60, 0, 64)
-    assert pictures(m, "dropped") == [1, count + 1, count + 2], gui_log(m)[-12:]
+    assert pictures(m, "dropped") == [count + 1], gui_log(m)[-12:]
     assert strip(m, 0) == first, "a window that shows lost its picture to one that opened"
-    print("PASS minimised_give_way")
-    tapped(m, count + 3, count)
+    print("PASS minimised_gives_way")
+    tapped(m, count + 2, count)
     settle(m, 1)
     assert body(m, count - 1) == front, "the restored window is not drawn as it was"
-    assert strip(m, 0) == first and pictures(m, "back") == [count + 1], gui_log(m)[-12:]
     print("PASS restored_is_drawn_again")
     starved(m, count, first)
 
 
 def starved(m, count, first):
-    """The second minimised window comes back too, and takes the picture of the lowest that shows, which
-    goes without until a window closes."""
-    tapped(m, count + 3, count + 1)
-    settle(m, 1)
+    """The restored window took the picture of the lowest that shows, and only that: it goes without until
+    a window closes."""
     note(m, "No video memory for every window. Close or minimise one")
-    assert pictures(m, "dropped")[-1] == 2 and pictures(m, "back")[-1] == count + 2, gui_log(m)[-12:]
+    assert pictures(m, "dropped") == [count + 1, 2] and pictures(m, "back") == [count + 1], gui_log(m)[-12:]
     assert len(set(strip(m, 0))) == 1, "the starved window does not show a plain body"
-    said = len(pictures(m, "dropped"))
-    alive(m)
-    assert len(pictures(m, "dropped")) == said, gui_log(m)[-12:]
+    alive(m, "ps")
+    assert len(pictures(m, "dropped")) == 2, gui_log(m)[-12:]
     print("PASS starved_desktop_lives")
-    click(m, STRIP * count + W - 12, TITLE_Y)
+    click(m, STRIP * (count - 1) + W - 12, TITLE_Y)
     settle(m, 3)
     park(m)
     assert pictures(m, "back")[-1] == 2, gui_log(m)[-12:]
     assert strip(m, 0) == first, "the starved window did not come back as it was"
     print("PASS starved_window_returns")
+
+
+def starved_desktop(m, console):
+    """Fills DESKTOP, then opens one more large window while the front one is minimised, and shows that
+    again: the lowest large window goes without. Returns how many were open before."""
+    count = fill(m, console)
+    tapped(m, count + 1, count)
+    assert large(m, console, count), text(m, 60, 0, 64)
+    tapped(m, count + 2, count)
+    settle(m, 1)
+    return count
 
 
 def main():

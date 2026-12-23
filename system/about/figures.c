@@ -102,14 +102,18 @@ static void read_uptime(char *out)
     add_number(out, seconds % 60u, 2);
 }
 
-static bool desktop_status(GuiStatus *out)
+static bool desktop_status(GuiStatus *out, bool wait)
 {
     KMessage msg;
     int32_t service = PortFind(GUI_SERVICE);
 
     memset(&msg, 0, sizeof msg);
     msg.type = GUI_STATUS_GET;
-    if (service < 0 || gui_ask(service, &msg) != 0 || msg.type != 0 || msg.size < sizeof *out) {
+    if (service < 0) {
+        return false;
+    }
+    int32_t result = wait ? gui_ask(service, &msg) : MsgSend(service, &msg, &msg);
+    if (result != 0 || msg.type != 0 || msg.size < sizeof *out) {
         return false;
     }
     memcpy(out, msg.data, sizeof *out);
@@ -117,11 +121,11 @@ static bool desktop_status(GuiStatus *out)
 }
 
 /* The device is named only where the registers say it is Graphics V2's compact profile. */
-static void read_desktop(char *display, char *rate)
+static void read_desktop(char *display, char *rate, bool wait)
 {
     GuiStatus status;
 
-    if (!desktop_status(&status)) {
+    if (!desktop_status(&status, wait)) {
         return;
     }
     bool v2 = (*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
@@ -133,11 +137,11 @@ static void read_desktop(char *display, char *rate)
     add(rate, " per second");
 }
 
-void about_figures_read(AboutFigures *out)
+void about_figures_read(AboutFigures *out, bool wait)
 {
     memset(out, 0, sizeof *out);
     add(out->text[KERNEL], KernelRelease());
-    read_desktop(out->text[DISPLAY], out->text[FRAME_RATE]);
+    read_desktop(out->text[DISPLAY], out->text[FRAME_RATE], wait);
     read_memory(out->text[MEMORY]);
     read_disk(out->text[DISK]);
     read_uptime(out->text[UPTIME]);

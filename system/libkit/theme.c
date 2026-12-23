@@ -5,11 +5,12 @@
  * redistribution.
  */
 
-#include "kit.h"
+#include "kit_internal.h"
 
 #include <string.h>
 
 #include "protocol.h"
+#include "window_state.h"
 
 /* The toolbar icon atlas (spec/abi/libgui-v1.md): a 32-bit little-endian count, then that many
  * KIT_ICON_SIZE squared bitmaps of palette indices. One copy serves every theme. */
@@ -52,7 +53,7 @@ int32_t kit_theme_parse(const uint8_t *data, int32_t size, struct KitTheme *out)
     return 0;
 }
 
-int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
+int32_t kit_theme_ask(GuiWindow *w, struct KitTheme *out, bool wait)
 {
     KMessage msg;
     int32_t service = w && w->service > 0 ? w->service : PortFind(GUI_SERVICE);
@@ -66,7 +67,7 @@ int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
     }
     memset(&msg, 0, sizeof msg);
     msg.type = GUI_THEME_GET;
-    result = gui_ask(service, &msg);
+    result = wait ? gui_ask(service, &msg) : MsgSend(service, &msg, &msg);
     if (result == 0) {
         result = (int32_t)msg.type;
     }
@@ -82,6 +83,11 @@ int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
     out->icons = atlas_count ? atlas + 4 : 0;
     out->icon_count = atlas_count;
     return 0;
+}
+
+int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
+{
+    return kit_theme_ask(w, out, true);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -191,13 +191,6 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         SurfaceInUse(g, s.new_handle)) {
         return KERR_INVALID;
     }
-#ifdef GUI_V2
-    // A slot retires one texture at a time. Once retired, a window has no live texture until the
-    // next frame has released the old one and allocated anew.
-    if (p->texture && retired[slot]) {
-        return KERR_BUSY;
-    }
-#endif
     base = ShareMap(s.new_handle, GUI_HEADER_BYTES + 2 * s.width * s.height);
     if (base == NULL) {
         return KERR_INVALID;
@@ -212,10 +205,8 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
     p->pages = GUI_RASTER_PAGES;
     memset(p->patch, 0, sizeof(p->patch));
 #ifdef GUI_V2
-    if (p->texture) {
-        retired[slot] = p->texture;
-        p->texture = 0;
-    }
+    TextureRetire(p);
+    p->copy_stale = false;
     if (p->draw_gpu) {
         DrawExpose(p);
     }
