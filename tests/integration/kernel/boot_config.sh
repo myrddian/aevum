@@ -7,7 +7,8 @@
 # Usage: boot_config.sh MCP KERNEL.c32n DISK-TOOL SYSTEM-IMG
 # Session boot (spec/abi/kernel-v1.md#session): KernelMain runs the program that /SYS/BOOT.CFG names
 # and falls back to /BIN/SHELL, with one line saying why, when the file or the program is
-# missing or the program keeps ending at once.
+# missing or the program keeps ending at once. It also runs the service that the file names, beside
+# the session and without console input.
 set -eu
 
 mcp=$1
@@ -39,6 +40,16 @@ image() {
         printf "$2" >"$scratch/$1.cfg"
         "$disk_tool" "$scratch/$1.img" put "$scratch/$1.cfg" /SYS/BOOT.CFG
     fi
+}
+
+# expect_count STEP COUNT TEXT: COUNT lines of step STEP's screen hold TEXT. A service prints from a
+# task of its own, so its lines can come anywhere, after the shell's prompt too.
+expect_count() {
+    jq -e -s --argjson n "$1" --argjson count "$2" --arg text "$3" '
+        map(select(.id == 1000 + $n))[0].result.structuredContent.lines |
+        map(select(contains($text))) | length == $count
+    ' "$out" >/dev/null ||
+        fail "step $1, not $2 of '$3': $(jq -s -c "map(select(.id == 1000 + $1))[0].result.structuredContent.lines" "$out")"
 }
 
 # The system disk names the shell, and boots as it always did.
@@ -135,6 +146,54 @@ clocks "$ECHO_CLOCKS"
 screen
 finish "$scratch/echo.img"
 expect_lines 1 'boot: launching /BIN/TST/ECHO' '' "ECHO got 2: hi"
+
+# A service that ends at once is run five times beside the shell, which starts and answers meanwhile.
+image service 'SERVICE=/BIN/TST/HELLO\nSESSION=/BIN/SHELL\n'
+start service
+clocks "$BOOT_CLOCKS"
+clocks "$BOOT_CLOCKS"
+screen
+cmd 'help'
+finish "$scratch/service.img"
+expect_count 1 5 "$hello"
+expect_count 1 1 'service: /BIN/TST/HELLO quit within a second 5 times'
+expect_count 1 1 "$GREETING"
+expect_count 2 1 'Commands:'
+
+# A service that is not on the disk, and one that is no program: one line says so, and the shell runs.
+image noservice 'SERVICE=/BIN/NOPE\nSESSION=/BIN/SHELL\n'
+start noservice
+screen
+finish "$scratch/noservice.img"
+expect_count 1 1 'service: no /BIN/NOPE'
+expect_count 1 1 "$GREETING"
+image badservice 'SERVICE=/README.TXT\nSESSION=/BIN/SHELL\n'
+start badservice
+screen
+finish "$scratch/badservice.img"
+expect_count 1 1 'service: /README.TXT did not start, error -9'
+expect_count 1 1 "$GREETING"
+
+# An empty SERVICE line names no service, and the boot log is as it is without one.
+image emptyservice 'SERVICE=\nSESSION=/BIN/SHELL\n'
+start emptyservice
+screen
+finish "$scratch/emptyservice.img"
+expect_lines 1 'boot: starting session' '/>' "$WORKSPACE" "$LAUNCH_SHELL" "$GREETING"
+expect_count 1 0 'service:'
+
+# A service that reads the console waits for ever: the session gets every key.
+image input 'SERVICE=/BIN/TST/ECHO\nSESSION=/BIN/SHELL\n'
+start input
+keys 'help\n'
+clocks "$ECHO_CLOCKS"
+screen
+call task_list
+finish "$scratch/input.img"
+jq -e -s 'map(select(.id == 2001))[0].result.structuredContent.tasks |
+    any(.name == "ECHO" and .state == "blocked")' "$out" >/dev/null || fail "ECHO does not run as the service"
+expect_count 1 1 'Commands:'
+expect_count 1 0 'ECHO got'
 
 echo "boot config: all tests passed"
 

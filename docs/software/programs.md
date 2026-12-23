@@ -44,7 +44,7 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/DEMO/LISP` | Sources and compiled modules (`*.LSP`, `*.C32M`) of the Lisp demos. |
 | `/MUSIC` | MOD files for `modplay` (`TEST.MOD`) and RAILBALL's sound bank. |
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
-| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
+| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, optionally `SERVICE=` ([boot](boot-and-kernel.md#bootcfg-and-the-session)), and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
 | `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT`, `DEMOS.TXT` and the Logo manual `LOGOBOOK.TXT` ([sources](../../system/help/)). |

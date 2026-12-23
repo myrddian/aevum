@@ -47,7 +47,7 @@ The code at address 0 calls `_start`, as for every C program ([startup](c-callin
 
 ### Session
 
-`KernelMain` first reads `/SYS/BOOT.CFG`, a text file that names the session program, and then supervises that program. The default V2 disk selects `SESSION=/BIN/GUI`. The GUI reads `DESKTOP=ON` and `THEME=FRIENDLY` to open the object desktop, and `TERM=ON` to open its console windows in TERM ([libgui v1](libgui-v1.md)). The explicit shell image selects `SESSION=/BIN/SHELL` and keeps those GUI settings for manual launch.
+`KernelMain` first reads `/SYS/BOOT.CFG`, a text file that names the session program and may name a service, and then supervises the session. A task of its own supervises the service. The default V2 disk selects `SESSION=/BIN/GUI`. The GUI reads `DESKTOP=ON` and `THEME=FRIENDLY` to open the object desktop, and `TERM=ON` to open its console windows in TERM ([libgui v1](libgui-v1.md)). The explicit shell image selects `SESSION=/BIN/SHELL` and keeps those GUI settings for manual launch.
 
 - **The file.** Only its first 512 bytes are read. It is split into lines at `0A`, and each line loses any `0D` and spaces at its end. The first line that begins with `SESSION=`, in uppercase, names the session: the rest of the line is its path, used as given. Every other line is ignored. A path that is empty or longer than 255 bytes names no session.
 - **`U8 *SessionPath()`** (in C, `const char *SessionPath(void)`) returns that path, or `/BIN/SHELL` when the file is missing, unreadable or names no session. It is set once, before the session first runs, and any task may call it.
@@ -57,6 +57,11 @@ The code at address 0 calls `_start`, as for every C program ([startup](c-callin
   - When `TaskRun` returns -7 (no task slot) or -3 (no space), `KernelMain` calls `TaskSleep(1000)` and tries again, and these tries print nothing and do not count as quick ends. The shell is tried for as long as it takes. A session other than the shell is tried 5 times in a row, and then supervision stops with that error.
   - Any other error of `TaskRun` stops supervision.
 - **The shell.** When supervision of `/BIN/SHELL` stops, `KernelMain` prints `error: no /BIN/SHELL` for -1, `error: /BIN/SHELL ended 5 times in a row within a second; not restarting it` after 5 quick ends, or `error: /BIN/SHELL did not start, error <code>`. Then it returns, so the machine idles.
+- **The service.** The first line that begins with `SERVICE=` names a program to run beside the session. The line is read by the rules of `SESSION=`, in the same 512 bytes. A file with no such line, or with an empty or too long path, names no service and nothing is printed. Otherwise `KernelMain` spawns a task named `service`, at system priority, just before it starts the session. If that task cannot be made, `KernelMain` prints `service: did not start, error <code>`.
+  - The task supervises the service by the rules of a session other than the shell: interactive priority, the pause after a quick end, 5 quick ends or 5 tries in a row on a full system.
+  - When supervision stops, the task prints one line and ends, and nothing runs in the service's place: `service: no <path>` when `TaskRun` returns -1, `service: <path> did not start, error <code>` for any other error, and `service: <path> quit within a second 5 times` after 5 quick ends.
+  - The session does not wait for the service, so the service may start, print or fail at any point of the session's start.
+  - The supervisor never makes the service the home task or the foreground task of console input. A service that calls `GetChar` blocks.
 
 The kernel replaces the runtime's `start.c` (it is built with [`-nostart`](../lang/c-builtins-v1.md#target-options)), so it also defines `abort`, `exit` and `abs` for its own code, where a call of `abort` or `exit` panics. Programs reach the exported `abort` and `exit` instead ([exports](#exports)).
 
