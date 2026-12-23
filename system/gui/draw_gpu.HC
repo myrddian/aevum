@@ -10,11 +10,10 @@
 // through the staging ring (draw_ring.HC) and are a draw_copy or a draw_key from there. SURFACE copies
 // from an image kept in video memory, and the shapes are lines and fills (pixmap_gpu.HC). On V2 TEXT
 // is drawn by the tile program, in batches (dl_text.HC). Elsewhere, and for a run the tile program
-// cannot take, TEXT runs in software into the GUI's copy of the window, whose glyph cells then go
-// the way of PIXELS: a cell writes every pixel it covers, so the stale copy around it does not
-// matter. Every command is clipped by the list's CLIP, and they land in list order. On this path
-// the GUI's copy is no longer kept, so when the texture is lost the client is sent
-// GUI_EVENT_EXPOSE and redraws the whole window.
+// cannot take, TEXT runs in software into a strip one glyph high, which then goes the way of PIXELS: a
+// cell writes every pixel it covers, so what the strip held before does not matter. Every command is
+// clipped by the list's CLIP, and they land in list order. On this path the GUI's copy is no longer
+// kept, so when the texture is lost the client is sent GUI_EVENT_EXPOSE and redraws the whole window.
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 
@@ -24,6 +23,7 @@
 #define TEXT_PREFIX (5 + 4 * DL_STYLES)
 
 static U32 text_words[TEXT_PREFIX + GUI_DRAW_BYTES / 4];
+static U32 text_strip[GUI_KIT_W_MAX * DL_GLYPH_H / 4];
 
 // DrawHold: whether the frame is held for an open step, and since when.
 #define DRAW_HOLD_MS 250
@@ -35,7 +35,6 @@ class GpuRun {
     U8 *page;      // the client's writable image
     I32 clip[4];   // x0, y0, x1, y1 within the image
     I32 box[4];    // the union of what the list drew, x0, y0, x1, y1
-    I32 text[4];   // glyph cells drawn into the GUI's copy, still to copy to the texture
     U8 fg[DL_STYLES];
     U8 bg[DL_STYLES];
     U32 styled;    // a bit for each style the list has set
@@ -93,27 +92,20 @@ static U0 PageStage(class GpuRun *r, U8 *page, I32 *v, I32 op, U32 key)
     RingStage(r->p->image, page + v[1] * stride + v[0], stride, v, op, key);
 }
 
-static U0 GpuTextFlush(class GpuRun *r)
-{
-    if (r->text[2] > r->text[0]) {
-        PageStage(r, r->p->surface, r->text, GPU_COPY, 0);
-    }
-    memset(r->text, 0, sizeof(r->text));
-}
-
-// A one-command list with the run's clip and styles, drawn by the software executor. Runs that
-// continue one another on the same rows are copied to the texture together.
+// A one-command list with the run's clip and styles, drawn by the software executor into text_strip,
+// whose top row is the run's.
 static U0 GpuText(class GpuRun *r, U32 *c)
 {
-    class Pane *p = r->p;
+    U8 *strip = (U8 *)text_strip;
+    I32 stride = r->p->surface_w;
     U32 words = c[0] >> 16;
+    I32 top = c[2];
     I32 n = 5;
     I32 tb[4];
     I32 v[4];
     DlTarget t;
 
     if (CompactDisplay()) {
-        GpuTextFlush(r);
         if (!GpuVisible(r, c[1], c[2], DL_GLYPH_W * (I32)c[3], DL_GLYPH_H, v) || TextAdd(c, r->clip, v)) {
             return;
         }
@@ -123,7 +115,7 @@ static U0 GpuText(class GpuRun *r, U32 *c)
 
     text_words[0] = DL_CLIP | 5 << 16;
     text_words[1] = r->clip[0];
-    text_words[2] = r->clip[1];
+    text_words[2] = r->clip[1] - top;
     text_words[3] = r->clip[2] > r->clip[0] ? r->clip[2] - r->clip[0] : 0;
     text_words[4] = r->clip[3] > r->clip[1] ? r->clip[3] - r->clip[1] : 0;
     for (I32 k = 0; k < DL_STYLES; k++) {
@@ -136,22 +128,17 @@ static U0 GpuText(class GpuRun *r, U32 *c)
         }
     }
     memcpy(text_words + n, c, words * 4);
-    t.pixels = p->surface;
-    t.stride = p->surface_w;
-    t.height = p->surface_h;
-    t.page = r->page;
+    text_words[n + 2] = 0;
+    memset(&t, 0, sizeof(t));
+    t.pixels = strip;
+    t.stride = stride;
+    t.height = DL_GLYPH_H;
     t.font = software_font();
     t.smooth = aevum_smooth_font;
     dl_draw(&t, text_words, n + words, tb);
-    if (!tb[2] || !GpuVisible(r, tb[0], tb[1], tb[2], tb[3], v)) {
-        return;
+    if (tb[2] && GpuVisible(r, tb[0], top + tb[1], tb[2], tb[3], v)) {
+        RingStage(r->p->image, strip + (v[1] - top) * stride + v[0], stride, v, GPU_COPY, 0);
     }
-    if (r->text[2] == v[0] && r->text[1] == v[1] && r->text[3] == v[3]) {
-        r->text[2] = v[2];
-        return;
-    }
-    GpuTextFlush(r);
-    memcpy(r->text, v, sizeof(v));
 }
 
 #include "pixmap_gpu.HC"
@@ -187,26 +174,23 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
         TextStyle(k, c[2], c[3], smooth);
     } else if (op == DL_TEXT) {
         GpuText(r, c);
-    } else {
-        GpuTextFlush(r);
-        if (op == DL_COPY && GpuVisible(r, c[5], c[6], c[3], c[4], v)) {
-            CoreRect from = {(I32)c[1] + v[0] - (I32)c[5], (I32)c[2] + v[1] - (I32)c[6], v[2] - v[0], v[3] - v[1]};
-            I32 source[4] = {from.x, from.y, from.x + from.w, from.y + from.h};
-            TextTouch(source);
-            TextTouch(v);
-            RingCommand(image, GPU_COPY, v[0], v[1], from, 0);
-        } else if (op == DL_FILL && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
-            CoreRect rect = {v[0], v[1], v[2] - v[0], v[3] - v[1]};
-            TextTouch(v);
-            RingCommand(image, GPU_FILL, 0, 0, rect, c[5]);
-        } else if ((op == DL_PIXELS || op == DL_KEYED) && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
-            TextTouch(v);
-            PageStage(r, r->page, v, op == DL_KEYED ? GPU_KEY : GPU_COPY, c[5]);
-        } else if (op == DL_SURFACE) {
-            GpuSurface(r, c);
-        } else if (op >= DL_LINE && op <= DL_TRIANGLE) {
-            GpuShape(r, c);
-        }
+    } else if (op == DL_COPY && GpuVisible(r, c[5], c[6], c[3], c[4], v)) {
+        CoreRect from = {(I32)c[1] + v[0] - (I32)c[5], (I32)c[2] + v[1] - (I32)c[6], v[2] - v[0], v[3] - v[1]};
+        I32 source[4] = {from.x, from.y, from.x + from.w, from.y + from.h};
+        TextTouch(source);
+        TextTouch(v);
+        RingCommand(image, GPU_COPY, v[0], v[1], from, 0);
+    } else if (op == DL_FILL && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
+        CoreRect rect = {v[0], v[1], v[2] - v[0], v[3] - v[1]};
+        TextTouch(v);
+        RingCommand(image, GPU_FILL, 0, 0, rect, c[5]);
+    } else if ((op == DL_PIXELS || op == DL_KEYED) && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
+        TextTouch(v);
+        PageStage(r, r->page, v, op == DL_KEYED ? GPU_KEY : GPU_COPY, c[5]);
+    } else if (op == DL_SURFACE) {
+        GpuSurface(r, c);
+    } else if (op >= DL_LINE && op <= DL_TRIANGLE) {
+        GpuShape(r, c);
     }
 }
 
@@ -225,7 +209,6 @@ static U0 GpuList(class Pane *p, U8 *page, U32 *words, I32 count, I32 *bounds)
     for (I32 at = 0; at < count && !failure; at += words[at] >> 16) {
         GpuStep(&r, words + at);
     }
-    GpuTextFlush(&r);
     TextFlush();
     RingDrain(p->image);
     list_running = false;

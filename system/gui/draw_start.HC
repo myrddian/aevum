@@ -58,7 +58,7 @@ static Bool GpuStart(class Pane *p)
     // Lists still to run may use the texture.
     GpuSettle();
     PixelsUnion(p->patch, p->draw_held, owed);
-    if (owed[2] && !GpuCopy(p, owed)) {
+    if (owed[2] && p->surface && !GpuCopy(p, owed)) {
         return false;
     }
     memcpy(p->draw_held, owed, sizeof(owed));

@@ -117,7 +117,7 @@ typedef struct {
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4]);
 
 /* dl_run's validation alone, for a desktop that runs a list some other way: 0, or DL_INVALID. Only the
- * target's stride and height are read. */
+ * target's stride and height are read, and whether it has a page: PIXELS and KEYED need one. */
 int32_t dl_check(const DlTarget *t, const uint32_t *words, int32_t count);
 
 /* The drawing pass alone, without the validation, for a list that may change under it. It reads each

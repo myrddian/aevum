@@ -223,7 +223,7 @@ static U0 PaneEnd(class Pane *p, I32 number)
             *(volatile U32 *)p->shared_base = 1;
             ShmClose(p->shared_id);
         }
-        if (p->draw_handle > 0) {
+        if (p->draw_handle > 0 && p->draw_handle != p->shared_id) {
             ShmClose(p->draw_handle);
         }
         PixmapsEnd(p->events);

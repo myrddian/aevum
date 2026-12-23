@@ -87,7 +87,10 @@ static U0 PictureFill(class Pane *p)
         ScreenUpload(p, 0, 0, whole.w, whole.h);
     } else if (ScreenDraft()) {
         failure = draw_fill(&draft, p->image, whole, gui.theme.body, 0);
-        DrawExpose(p);
+        // One that has sent no list since it opened or changed size is about to (DrawableRun).
+        if (p->drawn) {
+            DrawExpose(p);
+        }
     }
     // Nothing is owed: an upload to a texture the draft has just filled would be refused.
     p->shared_dirty = failure != 0;

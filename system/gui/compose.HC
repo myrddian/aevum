@@ -245,7 +245,7 @@ static U0 DeskImages(class GuiState *g)
         if (preview && p->image && !glyph_damage.count && !(g->dirty & GUI_DIRTY_DESKTOP)) {
             continue;
         }
-        if (!covered[slot] && p->surface) {
+        if (!covered[slot] && (p->surface || p->drawable)) {
             DeskUpload(g, p, z);
         }
     }

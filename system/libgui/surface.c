@@ -10,11 +10,6 @@
 /* Surfaces: a window's images in the desktop's video memory. The pixels go over in a shared range that
  * lasts only until the desktop has replied. */
 
-static bool open(const GuiWindow *w)
-{
-    return w && w->base && *(volatile uint32_t *)w->base == 0;
-}
-
 static int32_t ask(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes)
 {
     KMessage msg = {0};
@@ -63,7 +58,7 @@ static int32_t give(GuiWindow *w, int32_t handle, int32_t width, int32_t height)
 int32_t gui_surface_load(GuiWindow *w, const uint8_t *pixels, int32_t stride, int32_t width, int32_t height)
 {
     uint8_t *to;
-    if (!open(w) || !pixels || !side_ok(width) || !side_ok(height) || stride < width) {
+    if (!gui_alive(w) || !pixels || !side_ok(width) || !side_ok(height) || stride < width) {
         return KERR_INVALID;
     }
     int32_t handle = range(width, height, &to);
@@ -79,7 +74,7 @@ int32_t gui_surface_load(GuiWindow *w, const uint8_t *pixels, int32_t stride, in
 int32_t gui_surface_file(GuiWindow *w, const char *path, uint32_t offset, int32_t width, int32_t height)
 {
     uint8_t *to;
-    if (!open(w) || !path || !side_ok(width) || !side_ok(height) || width % 4) {
+    if (!gui_alive(w) || !path || !side_ok(width) || !side_ok(height) || width % 4) {
         return KERR_INVALID;
     }
     int32_t handle = range(width, height, &to);
@@ -98,7 +93,7 @@ int32_t gui_surface_file(GuiWindow *w, const char *path, uint32_t offset, int32_
 
 int32_t gui_surface_free(GuiWindow *w, int32_t surface)
 {
-    if (!open(w)) {
+    if (!gui_alive(w)) {
         return KERR_INVALID;
     }
     GuiSurfaceFree request = {w->handle, surface};
@@ -108,7 +103,7 @@ int32_t gui_surface_free(GuiWindow *w, int32_t surface)
 int32_t gui_surface_stock(GuiWindow *w, uint32_t which, GuiSurfaceInfo *info)
 {
     KMessage msg = {0};
-    if (!open(w) || !info) {
+    if (!gui_alive(w) || !info) {
         return KERR_INVALID;
     }
     msg.type = GUI_SURFACE_STOCK;

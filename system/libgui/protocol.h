@@ -39,7 +39,8 @@
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
 #define GUI_OPEN_KIT 13u
-/* A GuiImages request: the resizable window's image moves to a new shared range. */
+/* A GuiImages request: the resizable window's image moves to a new shared range. For a window without
+ * images (GUI_OPEN_DRAWABLE) a new_handle of 0 gives it a new size, and a range gives it images. */
 #define GUI_IMAGES 14u
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
@@ -139,6 +140,14 @@ typedef struct GuiDraw {
  * with every window. It is never freed. */
 #define GUI_SURFACE_STOCK 24u
 
+/* A GuiOpenKit request, answered as GUI_OPEN_KIT's: a resizable window without images, which its program
+ * draws with lists alone and the desktop keeps only in video memory. handle names one range of
+ * GUI_DRAWABLE_BYTES, the closed flag and, at GUI_DRAWABLE_LIST, the command allocation, for the
+ * window's life. A GuiDraw then has page 0, and PIXELS and KEYED are refused. */
+#define GUI_OPEN_DRAWABLE 25u
+#define GUI_DRAWABLE_LIST 4096u
+#define GUI_DRAWABLE_BYTES (GUI_DRAWABLE_LIST + GUI_DRAW_BYTES)
+
 /* The kinds of surface. A pixmap is an image of palette indices, loaded once. */
 #define GUI_KIND_PIXMAP 1u
 #define GUI_SURFACE_SIDE 1024          /* the widest and highest */
@@ -203,7 +212,7 @@ typedef struct GuiOpenKit {
     char title[GUI_TITLE_BYTES];
 } GuiOpenKit;
 
-/* The window's current handle, the fresh one holding two images of the new size, and the size. */
+/* The window's current handle, the fresh one holding two images of the new size, or 0, and the size. */
 typedef struct GuiImages {
     int32_t old_handle;
     int32_t new_handle;
