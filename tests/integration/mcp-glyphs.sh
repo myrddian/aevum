@@ -18,9 +18,9 @@ trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
 "$mcp" <<'REQUESTS' | jq -e -s '
+    (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     length == 12 and
     all(.[]; tojson | length <= 65536) and
-    (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     ($r["2"].tools[] | select(.name == "glyph_read") | .inputSchema ==
         {type: "object", required: ["x", "y", "w", "h"], additionalProperties: false,
          properties: {x: {type: "integer", minimum: 0, maximum: 127},
@@ -53,8 +53,8 @@ REQUESTS
 
 "$native" asm "$(dirname "$0")/mcp/glyph-fill.s32" >"$scratch/fill.c32n"
 "$mcp" "$scratch/fill.c32n" <<'REQUESTS' | jq -e -s '
-    length == 5 and all(.[]; tojson | length <= 65536) and
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
+    length == 5 and all(.[]; tojson | length <= 65536) and
     $r["2"].structuredContent.stop == "Halted" and
     ($r["3"] | .isError == false and .structuredContent.cells == [[4294967295, 4294967295]]) and
     ($r["4"] | .isError and (.content[0].text | test("65536-byte response cap"))) and

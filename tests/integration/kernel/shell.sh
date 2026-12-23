@@ -71,8 +71,8 @@ set -- $(sys_ls_names /BIN)
 bin_count=$#
 
 jq -e -s '(map(select(.id == 1001))[0].result.structuredContent.lines) as $l |
-    ($l | index("boot: starting session")) != null and
-    ($l | index("boot: launching /BIN/SHELL")) as $start | $start != null and
+    ($l | index("boot: launching /BIN/SHELL")) as $start |
+    ($l | index("boot: starting session")) != null and $start != null and
     $l[$start + 1:$start + 3] == ["AEVUM shell. Type help for the commands.", "/>"]' \
     "$out" >/dev/null || fail "no greeting and prompt: $(jq -s -c 'map(select(.id == 1001))' "$out")"
 expect 2 '/> help' '.[0] == "Commands:" and all(.[]; test("^  ls ") | not) and any(.[]; test("^  cat ")) and
@@ -263,8 +263,8 @@ start noshell
 screen
 finish "$scratch/noshell.img"
 jq -e -s '(map(select(.id == 1001))[0].result.structuredContent.lines) as $l |
-    ($l | index("boot: starting session")) != null and
-    ($l | index("boot: launching /BIN/SHELL")) as $start | $start != null and
+    ($l | index("boot: launching /BIN/SHELL")) as $start |
+    ($l | index("boot: starting session")) != null and $start != null and
     $l[$start + 1:$start + 3] == ["error: no /BIN/SHELL", ""]' "$out" >/dev/null ||
     fail "no message for a missing shell: $(jq -s -c 'map(select(.id == 1001))' "$out")"
 
