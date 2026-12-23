@@ -59,6 +59,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "saved.HC"
 #include "commands.HC"
 #include "clipboard.HC"
+#include "status.HC"
 #include "console_service.HC"
 #include "service.HC"
 #include "menu_tree.HC"
@@ -74,6 +75,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "desktop.HC"
 #include "menudrop.HC"
 #include "runbox.HC"
+#include "about_open.HC"
 #include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
@@ -91,8 +93,6 @@ static U0 ResetCapture(class GuiState *g);
 #include "draw_service.HC"
 #include "launcher.HC"
 #include "session.HC"
-
-#define GUI_SECOND_MS 1000
 
 // Console 1's events, routed as they come (route.HC), so a key reaches the focused pane's console
 // in the frame the GUI takes it; then a dragged divider moves.
@@ -122,35 +122,6 @@ static U0 EventsDrain(class GuiState *g)
         RouteEvent(g, last);
     }
     RouteFrame(g);
-}
-
-// Once a second: the frame rate over that second and the free disk, redrawn when they change.
-// Only the who line shows them, so without it they are not measured. Returns whether the second
-// ended.
-static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
-{
-    U32 now = TimeMs();
-    U32 free_kib;
-
-    if (now - *since < GUI_SECOND_MS) {
-        return false;
-    }
-    if (rows_gone) {
-        *since = now;
-        *frames = 0;
-        return true;
-    }
-    free_kib = DiskFree() * 512 / 1024;
-    U32 elapsed = now - *since;
-    U32 rate = (*frames * GUI_SECOND_MS + elapsed / 2) / elapsed;
-    if (rate != g->fps || free_kib != g->free_kib) {
-        g->fps = rate;
-        g->free_kib = free_kib;
-        g->dirty |= GUI_DIRTY_WHO;
-    }
-    *since = now;
-    *frames = 0;
-    return true;
 }
 
 static U0 GuiStart(class GuiState *g)
@@ -371,6 +342,7 @@ I32 main()
         ServiceDrain(&gui);
 #ifdef GUI_V2
         DesktopDrain(&gui);
+        AboutCheck(&gui);
 #endif
         LogoCheck(&gui);
         second = StatusTick(&gui, &since, &frames);

@@ -123,9 +123,7 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
         p->history = ConScrollback(p->console);
     }
     ConChildren(p->console);
-    if (kind->spawn) {
-        p->task = TaskSpawnFn(kind->spawn, "GUIPANE", TASK_INTERACTIVE, 0);
-    } else if (kind->arg_bytes) {
+    if (kind->arg_bytes) {
         p->task = TaskRunArgs(path, args, kind->arg_bytes, TASK_INTERACTIVE, 0, 0);
     } else {
         p->task = TaskRunWith(path, args, TASK_INTERACTIVE, 0);

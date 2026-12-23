@@ -11,7 +11,8 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
-               kit_window_open kit_window_root kit_window_step kit_window_owed kit_window_input kit_window_inputs kit_window_damage \
+               kit_window_open kit_window_open_status kit_window_root kit_window_step kit_window_owed \
+               kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_resizer kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
                kit_window_theme kit_window_gui kit_window_close kit_window_scoped kit_damage \
                kit_window_scroll kit_scroll kit_window_draw_mode kit_window_drawer \

@@ -17,6 +17,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Spec:** [object-server-design.md](object-server-design.md), project 1 of its [order of work](object-server-design.md#order-of-work).
 
+**Renumbered on merging main:** the class requests that this plan numbers 18 to 20 are gui.v1 types 19 (list), 20 (find) and 21 (rescan), because main uses 18 for `GUI_STATUS_GET`.
+
 ## Global Constraints
 
 - The registry describes classes and nothing else. No setting, preference or program state goes in it.

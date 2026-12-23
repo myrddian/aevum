@@ -241,10 +241,15 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
         if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
         }
+#ifdef GUI_V2
+        if (CommandIs(path, GUI_ABOUT)) {
+            return AboutOpen(g);
+        }
+#endif
         if (CommandIs(path, GUI_TERM)) {
             return CommandTerm(g, focused, args);
         }
-        if (!PixelsListed(path, &g->opening) && !g->opening.spawn) {
+        if (!PixelsListed(path, &g->opening)) {
             pane = TermOpen(g, focused, path, args, g->opening.arg_bytes);
             if (pane != TERM_NOT_STARTED) {
                 return pane;

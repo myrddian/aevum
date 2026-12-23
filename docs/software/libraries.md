@@ -225,7 +225,7 @@ LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's
 | Concept | Calls |
 | --- | --- |
 | Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify`, `kit_query` |
-| A window that hosts an object tree | `kit_window_open`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
+| A window that hosts an object tree | `kit_window_open`, `kit_window_open_status`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |
 | Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
@@ -236,7 +236,7 @@ Colours come from 16 theme roles (ink, face, light, dark, selection and so on), 
 
 **Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS` and `KEYED`. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
 
-CREATE, the studio, and TERM, the terminal, are built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into them on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
+CREATE, the studio, TERM, the terminal, and ABOUT, the About window, are built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into them on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
 
 ## LIBSND
 

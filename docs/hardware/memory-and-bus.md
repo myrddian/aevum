@@ -351,8 +351,8 @@ These items are approved and not finished.
 
 - **SDRAM freeze.** The hardware specification freezes once the SDRAM work is settled. The
   refresh constants in bus memory v9 are marked provisional until the board is measured.
-- **CPU upgrades.** The branch predictor, radix-4 divider and five-stage pipeline change CPU timing.
-  They do not change the bus or the CSC contract.
+- **CPU upgrade.** The five-stage pipeline will change CPU timing.
+  It does not change the bus or the CSC contract.
 
 ## Where it lives
 

@@ -52,6 +52,7 @@
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
 #define GUI_LOGO "/BIN/LOGO"
 #define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
+#define GUI_ABOUT "/BIN/ABOUT" // the LIBKIT program behind the System corner's About item (about_open.HC)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -112,7 +113,6 @@ class PaneKind {
     I32 kind;
     U32 arg_bytes; // packed arguments when nonzero
     Bool require_task; // refuse the split if TaskRunWith fails
-    U0 (*spawn)();     // a text pane runs this function of the GUI's as a task, not a program
     I32 error;
     I32 w;
     I32 h;
@@ -301,6 +301,7 @@ static U0 DeskClose(class GuiState *g, I32 slot);
 static U0 DeskFocus(class GuiState *g, I32 slot);
 static U0 DeskRaise(class GuiState *g, I32 slot);
 static U0 DeskToggle(class GuiState *g);
+static I32 AboutOpen(class GuiState *g);
 static U0 DeskCancel();
 static I32 DeskHit(class GuiState *g);
 static Bool DeskPointer(class GuiState *g, U32 event);

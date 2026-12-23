@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The class registry (gui.v1 types 18 to 20, spec/abi/libgui-v1.md): the object classes that the
+// The class registry (gui.v1 types 19 to 21, spec/abi/libgui-v1.md): the object classes that the
 // files of /SYS/CLASSES describe, read into memory by a scan (class_scan.HC). Lookups and lists
 // come from memory and never read the disk.
 
@@ -31,7 +31,7 @@ static GuiClassInfo *ClassMap(class GuiState *g, KSharedRange *range, U32 bytes)
     return ShmMap(range->handle, range->offset, bytes);
 }
 
-// Type 18: the records, zeroes after them, into a range of GUI_CLASSES_MAX. Returns the count.
+// Type 19: the records, zeroes after them, into a range of GUI_CLASSES_MAX. Returns the count.
 static I32 ClassList(class GuiState *g, KMessage *msg)
 {
     KSharedRange range;
@@ -51,7 +51,7 @@ static I32 ClassList(class GuiState *g, KMessage *msg)
     return class_count;
 }
 
-// Type 19: the named class's record. Returns 0 or KERR_NOT_FOUND.
+// Type 20: the named class's record. Returns 0 or KERR_NOT_FOUND.
 static I32 ClassLookup(class GuiState *g, KMessage *msg)
 {
     GuiClassFind wanted;
@@ -77,7 +77,7 @@ static I32 ClassLookup(class GuiState *g, KMessage *msg)
     return found ? 0 : KERR_NOT_FOUND;
 }
 
-// The three registry requests, types 18 to 20.
+// The three registry requests, types 19 to 21.
 static I32 ClassRequest(class GuiState *g, KMessage *msg)
 {
     if (msg->type == GUI_CLASS_LIST) {

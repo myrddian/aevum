@@ -314,6 +314,8 @@ static I32 ServiceDrain(class GuiState *g)
                 result = ConsoleLaunch(g, &msg, service_port);
             } else if (msg.type == GUI_THEME_GET) {
                 result = ThemeGet(g, &msg);
+            } else if (msg.type == GUI_STATUS_GET) {
+                result = StatusGet(&msg);
             } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_SURFACE) {
                 result = SurfaceRequest(g, &msg);
                 msg.size = 0;

@@ -9,11 +9,10 @@
 // KIT_ICON_GEAR or else the theme's settings icon drawn in the bar's ink, opens a drop-down, the
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
 // one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
-// minimised one marked with a -, then About
-// AEVUM. Choosing a theme switches to it, and a window raises and focuses it, showing it again
-// when it was hidden, as its taskbar button does (desktop.HC); the tree is built as it
-// opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
-// pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
+// minimised one marked with a -, then About AEVUM. Choosing a theme switches to it, and a window
+// raises and focuses it, showing it again when it was hidden, as its taskbar button does
+// (desktop.HC); the tree is built as it opens, so the corner lists them whichever window's menus the
+// bar shows. About shows the About window (about_open.HC).
 
 #define SYS_ICON 16
 #define SYS_ICON_BYTES (SYS_ICON * SYS_ICON)
@@ -210,31 +209,6 @@ static U0 SysOpen(class GuiState *g)
     MenuDropFrom(g, SysTree(g), MENU_SYSTEM, -1, 0, GUI_COLUMNS);
 }
 
-// The About pane's task: the version line the boot log prints, then it sleeps until the pane's
-// close ends it, so that the title never shows done.
-static U0 SysAboutText()
-{
-    "AEVUM kernel %s\n", KernelRelease();
-    while (true) {
-        TaskSleep(1000);
-    }
-}
-
-static U0 SysAbout(class GuiState *g)
-{
-    class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
-    I32 pane;
-
-    g->opening.spawn = &SysAboutText;
-    pane = PaneSplit(g, focused, SYS_ABOUT_TITLE, NULL);
-    g->opening.spawn = NULL;
-    if (pane < 0) {
-        CmdlineMessage(g, "no room for a pane: ", SYS_ABOUT_TITLE);
-        return;
-    }
-    FocusSet(g, pane);
-}
-
 // A window item: focuses the window in pane slot slot, which raises it and shows it when hidden.
 static U0 SysWindowShow(class GuiState *g, I32 slot)
 {
@@ -249,7 +223,7 @@ static U0 SysWindowShow(class GuiState *g, I32 slot)
 static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
 {
     if (item->command == SYS_ABOUT) {
-        SysAbout(g);
+        AboutOpen(g);
     } else if (item->command == SYS_THEME && ThemeSwitch(g, item->label) != 0) {
         CmdlineMessage(g, "cannot load theme: ", item->label);
     } else if (item->command >= SYS_WINDOW && item->command - SYS_WINDOW < GUI_PANES_MAX) {
