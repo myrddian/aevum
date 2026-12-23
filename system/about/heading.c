@@ -54,7 +54,7 @@ static int32_t heading_set(KitObject *self, uint32_t property, const KitValue *v
 }
 
 const KitClassTable about_heading_class = {
-    KIT_OBJECT_V1, "AboutHeading", sizeof(AboutHeading), 0, 0, 0, 0, heading_draw, 0, 0, heading_set};
+    KIT_OBJECT_V2, "AboutHeading", sizeof(AboutHeading), 0, 0, 0, 0, heading_draw, 0, 0, heading_set, 0};
 
 static void rule_draw(KitObject *self, KitCanvas *canvas)
 {
@@ -66,7 +66,7 @@ static void rule_draw(KitObject *self, KitCanvas *canvas)
 }
 
 const KitClassTable about_rule_class = {
-    KIT_OBJECT_V1, "AboutRule", sizeof(KitObject), 0, 0, 0, 0, rule_draw, 0, 0, 0};
+    KIT_OBJECT_V2, "AboutRule", sizeof(KitObject), 0, 0, 0, 0, rule_draw, 0, 0, 0, 0};
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later

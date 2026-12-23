@@ -150,8 +150,10 @@ expect_lines 3 '/> peek 0x7ffff0' '/>' "007ffff0: 0000cafe"
 expect_lines 4 '/> peek 1018' '/>' "00001018: $(printf '%08x' "$export_count")"
 kernel=$protected
 
-# Session 2: programs and tasks. Ids are handed out in turn: kernel 1, SHELL 2, HELLO 3, ECHO 4,
-# SPIN 5, so the new shell after kill 2 is 6.
+# Session 2: programs and tasks. Ids are handed out in turn: after boot come HELLO, ECHO and SPIN, then
+# the new shell once the first is killed.
+task_ids
+spin=$((next_task + 2))
 start tasks
 cmd 'run /BIN/TST/HELLO'
 cmd 'run NOPE'
@@ -163,13 +165,13 @@ screen
 cmd 'help'
 cmd 'run /BIN/TST/SPIN &'
 cmd 'ps'
-cmd 'kill 5'
+cmd "kill $spin"
 cmd 'ps'
 cmd 'kill 99'
 cmd 'kill 0'
 cmd 'kill x'
 cmd 'ps x'
-cmd 'kill 2' "$BOOT_CLOCKS"
+cmd "kill $shell_task" "$BOOT_CLOCKS"
 cmd 'ps'
 cmd 'kill 1'
 cmd 'run /BIN/TST/SPLIT'
@@ -188,21 +190,23 @@ expect_lines 2 '/> run NOPE' '/>' "error: cannot run 'NOPE': not found in /BIN, 
 # Typed while ECHO runs, the line reaches ECHO, not the shell, and the shell answers afterwards.
 expect_lines 3 '/> run /BIN/TST/ECHO' '/>' "ECHO got 8: hi there" "exit 8"
 expect 4 '/> help' '.[0] == "Commands:"'
-expect_lines 5 '/> run /BIN/TST/SPIN &' '/>' "task 5 started"
+expect_lines 5 '/> run /BIN/TST/SPIN &' '/>' "task $spin started"
 expect 6 '/> ps' '.[0] == "ID STATE    PRIORITY    NAME            PAGES" and
     any(.[]; test("^ 0 ready    background  idle +0$")) and
     any(.[]; test("^ 1 blocked  system      kernel +0$")) and
-    any(.[]; test("^ 2 running  interactive SHELL +16$")) and
-    any(.[]; test("^ 5 (ready|running) +background  SPIN +16$"))'
-expect_lines 7 '/> kill 5' '/>' "killed task 5"
+    any(.[]; test("^ '"$shell_task"' running  interactive SHELL +16$")) and
+    any(.[]; test("^ '"$spin"' (ready|running) +background  SPIN +16$"))'
+expect_lines 7 "/> kill $spin" '/>' "killed task $spin"
 expect 8 '/> ps' 'any(.[]; test("SHELL")) and all(.[]; test("SPIN") | not)'
 expect_lines 9 '/> kill 99' '/>' "error: no task 99"
 expect_lines 10 '/> kill 0' '/>' "error: task 0 is the idle task; it cannot be killed"
 expect_lines 11 '/> kill x' '/>' "error: 'x' is not a task id; usage: kill id"
 expect_lines 12 '/> ps x' '/>' "error: too many arguments; usage: ps"
 # Killing the shell ends it, and the kernel starts it again.
-expect_lines 13 '/> kill 2' '/>' "AEVUM shell. Type help for the commands."
-expect 14 '/> ps' 'any(.[]; test("^ 6 running  interactive SHELL +16$")) and all(.[]; test("^ 2 ") | not)'
+expect_lines 13 "/> kill $shell_task" '/>' "AEVUM shell. Type help for the commands."
+expect 14 '/> ps' '
+    any(.[]; test("^ '"$((spin + 1))"' running  interactive SHELL +16$")) and
+    all(.[]; test("^ '"$shell_task"' ") | not)'
 # The kernel task, which restarts the shell, cannot be killed.
 expect_lines 15 '/> kill 1' '/>' "error: task 1 is the kernel task; it cannot be killed"
 # SPLIT defines a global Split, as the shell's own helper is named, and runs beside the shell.
@@ -269,20 +273,21 @@ jq -e -s '(map(select(.id == 1001))[0].result.structuredContent.lines) as $l |
     fail "no message for a missing shell: $(jq -s -c 'map(select(.id == 1001))' "$out")"
 
 # Session 5: with every task slot taken, a killed shell cannot start (-7), and the kernel tries
-# again each second until a slot is free. FILL (task 3) fills the table with threads 4 to 63,
-# then its thread SWAP (63, after the last of them ends) kills the shell, takes its slot (2) and
-# ends three seconds later.
+# again each second until a slot is free. FILL fills the table with threads up to 63, then its
+# thread SWAP (63, after the last of them ends) kills the shell, takes its slot and ends three seconds
+# later. The threads are all of the 64 tasks but those of the boot and FILL.
+threads=$((64 - next_task - 1))
 # A user task may fill the table but cannot start SWAP at system priority.
 start protected-table
 cmd 'run /BIN/TST/FILL &' $((2 * STEP_CLOCKS))
 finish
-expect_lines 1 '/> run /BIN/TST/FILL &' '' "task 3 started" "/> FILL holds 60 threads, error -7"
+expect_lines 1 '/> run /BIN/TST/FILL &' '' "task $next_task started" "/> FILL holds $threads threads, error -7"
 
 # The atomic kill and immediate reuse require a system-priority worker.
 kernel=$SUPERVISOR
 start full-table
 keys 'run /BIN/TST/FILL &\n'
-# FILL's 60 spawns, the kill and the take need about 5,000,000 clocks, so this step has twice that.
+# FILL's spawns, the kill and the take need about 5,000,000 clocks, so this step has twice that.
 clocks $((2 * STEP_CLOCKS))
 screen
 clocks "$BOOT_CLOCKS"
@@ -292,8 +297,10 @@ cmd 'help'
 finish
 
 # FILL prints after the shell's prompt, and the new shell's greeting follows its last line.
-expect_lines 1 '/> run /BIN/TST/FILL &' '' "task 3 started" "/> FILL holds 60 threads, error -7" "FILL took slot 2"
-expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task 3 started" "/> FILL holds 60 threads, error -7" "FILL took slot 2" \
+expect_lines 1 '/> run /BIN/TST/FILL &' '' "task $next_task started" \
+    "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task"
+expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task $next_task started" \
+    "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task" \
     "FILL frees task 63" "AEVUM shell. Type help for the commands."
 expect 3 '/> help' '.[0] == "Commands:"'
 

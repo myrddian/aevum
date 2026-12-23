@@ -27,4 +27,6 @@ Programs in /BIN:
   MODPLAY  play a MOD file     PIXEL    draw and animate game sprites
   TERM     a terminal window for a program in the GUI
   ABOUT    the About window: versions, memory, disk and frame rate
+  OBJSERV  the object server, which the kernel starts beside the session
+  CLASSES  show the classes of object that OBJSERV knows
 Options come before operands, and "--" ends options in file and text tools.

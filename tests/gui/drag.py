@@ -74,6 +74,19 @@ def position(m, origin):
     return 0
 
 
+def pass_second(m):
+    """Steps until the who line shows a new frame rate. The desktop counts the free disk and the frame rate
+    once a second, which can cost a drag one frame, so a drag starts just after that and not at a time that
+    depends on how long the programs took to load."""
+    rate = who = m.tool("glyph_read", x=0, y=47, w=128, h=1)["lines"][0]
+    for _ in range(SECOND // 100_000 + 1):
+        m.step(100_000)
+        who = m.tool("glyph_read", x=0, y=47, w=128, h=1)["lines"][0]
+        if who != rate:
+            return
+    raise AssertionError(who)
+
+
 def setup(m, six):
     for _ in range(3):
         m.step(50_000_000)
@@ -87,6 +100,7 @@ def setup(m, six):
     if six:
         assert len(m.tool("console_list")["consoles"]) == 9
         m.tool("console_send", id=4, text="/BIN/TST/FLOOD 300 1\n")
+        pass_second(m)
     return left
 
 

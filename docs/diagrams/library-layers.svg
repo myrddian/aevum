@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1080" viewBox="0 0 1700 1080" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 library layers</title>
-  <desc id="desc">Programs sit on top and link the libraries they need. In the middle are six groups: LIBKIT on LIBGUI for desktop apps, the frozen LIBGFX, the direct path of LIBSCENE on LIBG2, the managed V2 stack of LIBDRAW, LIBTEXT and LIBSCENE2 on LIBGFXCORE on the G2 driver, LIBMATH and LIBPP for pixel-processor work, and LIBSND. Below them, the C library is linked into every program and the kernel exports, reached by system calls, provide ports, the graphics and sound claims, pages, tasks, files and driver requests. At the bottom, the graphics drivers and LIBSND write the graphics and sound device registers, each access passing through the kernel's trapped-device driver for the claim's owner, and the kernel drives the system devices.</desc>
+  <desc id="desc">Programs sit on top and link the libraries they need. In the middle are seven groups: LIBKIT on LIBGUI for desktop apps, LIBOBJ for the object server's class registry, which needs no GUI, the frozen LIBGFX, the direct path of LIBSCENE on LIBG2, the managed V2 stack of LIBDRAW, LIBTEXT and LIBSCENE2 on LIBGFXCORE on the G2 driver, LIBMATH and LIBPP for pixel-processor work, and LIBSND. Below them, the C library is linked into every program and the kernel exports, reached by system calls, provide ports, the graphics and sound claims, pages, tasks, files and driver requests. At the bottom, the graphics drivers and LIBSND write the graphics and sound device registers, each access passing through the kernel's trapped-device driver for the claim's owner, and the kernel drives the system devices.</desc>
   <defs>
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#165ba1"/></marker>
     <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00766b"/></marker>
@@ -66,6 +66,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="150" y="405" class="med mid">LIBGUI.O</text>
   <text x="150" y="432" class="sub mid">windows, clipboard</text>
   <path d="M150,330 V366" class="link"/>
+
+  <!-- Object server client -->
+  <rect x="30" y="500" width="240" height="90" rx="12" class="cpu"/>
+  <text x="150" y="528" class="med mid">LIBOBJ.O</text>
+  <text x="150" y="553" class="sub mid">classes, from OBJSERV</text>
+  <text x="150" y="576" class="sub mid">needs no GUI</text>
 
   <!-- Frozen LIBGFX -->
   <rect x="300" y="240" width="220" height="350" rx="12" class="frozen"/>
@@ -143,7 +149,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="50" y="756" class="med">Kernel exports (kernel.h), called through slots and SYSCALL, no library needed</text>
   <rect x="50" y="772" width="280" height="60" rx="10" class="io"/>
   <text x="190" y="797" class="mid">Ports · shared memory</text>
-  <text x="190" y="820" class="sub mid">LIBGUI, LIBKIT</text>
+  <text x="190" y="820" class="sub mid">LIBGUI, LIBKIT, LIBOBJ</text>
   <rect x="350" y="772" width="350" height="60" rx="10" class="io"/>
   <text x="525" y="797" class="mid">Graphics claim · epoch · frames</text>
   <text x="525" y="820" class="sub mid">LIBGFX, LIBG2, G2 driver</text>

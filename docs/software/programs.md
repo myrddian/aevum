@@ -44,11 +44,12 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/DEMO/LISP` | Sources and compiled modules (`*.LSP`, `*.C32M`) of the Lisp demos. |
 | `/MUSIC` | MOD files for `modplay` (`TEST.MOD`) and RAILBALL's sound bank. |
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
-| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
-| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
+| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, optionally `SERVICE=` ([boot](boot-and-kernel.md#bootcfg-and-the-session)), and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
+| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, `LIBOBJ.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT`, `DEMOS.TXT` and the Logo manual `LOGOBOOK.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
+| `/SYS/CLASSES` | The class registry, one `NAME.CLS` text file a class ([sources](../../system/classes/), [format](../../spec/abi/objects-v1.md#class-files)). The [object server](#the-object-server) reads it. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
 | `/SYS/PIXELS.TXT` | Programs that the GUI always runs in a pixel pane, one `PATH W H` line each. |
@@ -126,6 +127,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `cmp [-s] LEFT RIGHT` | Compares two files byte for byte | [CMP.TXT](../../system/help/CMP.TXT) |
 | `hexdump [-r] [-s OFF] [-n COUNT] FILE` | Shows bytes in hex, or ELF sections, symbols and relocations | [HEXDUMP.TXT](../../system/help/HEXDUMP.TXT) |
 | `fsck [0-9]` | Checks the system volume, or the disk in the target given, read-only and reports damage. It does not repair. | [FSCK.TXT](../../system/help/FSCK.TXT) |
+| `classes [NAME \| --rescan]` | Lists the object classes, prints one as a class file, or has the [object server](#the-object-server) read them again | [CLASSES.TXT](../../system/help/CLASSES.TXT) |
 | `mem` | Shows installed RAM, page-pool use, the largest free run, code pages and system heap | [MEM.TXT](../../system/help/MEM.TXT) |
 | `help [NAME]` | Prints a help page, or the index | [HELP.TXT](../../system/help/HELP.TXT) |
 | `vi [FILE]` | A full-screen vi-style editor in HolyC32 | [VI.TXT](../../system/help/VI.TXT) |
@@ -208,6 +210,12 @@ The GUI keeps one About window ([about_open.HC](../../system/gui/about_open.HC))
 
 F5 saves, builds with the guest `cc` and `ld` (or with `LISPCART` for Lisp) and runs the game on a private virtual console. The game borrows the screen through the raster handoff, and Q returns to the studio. A game defines `update()` and uses the small API in [cart.h](../../system/create/cart.h): `btn`, `tap`, `ticks`, `tile`, `put`, `count`, `spr`, `tone` and `banner`. A compiled game is `/WORK/NAME/PLAY`, and it runs outside the studio too.
 
+## The object server
+
+`/BIN/OBJSERV` holds the class registry: which classes of object there are, and where the code of each is. It is a program of its own, on the shell and desktop images alike, so a program without a desktop can ask it too. The kernel starts it beside the session, from `SERVICE=` in `/SYS/BOOT.CFG`, and restarts it when it ends ([boot](boot-and-kernel.md#bootcfg-and-the-session)). It draws nothing and prints only what is wrong with a class file, on console 1.
+
+It reads `/SYS/CLASSES` at start and answers from memory on the port `objects.v1`. A rescan reads the folder on a second thread, and the old list answers until the new one is complete. Programs call it through [LIBOBJ](libraries.md#libobj), or post a watch request to be told of changes. The `classes` [command](#command-line-tools) is its command-line client. The desktop keeps a copy of the list ([registry.HC](../../system/gui/registry.HC)), which it asks for with posts and never waits for. It takes each new list, also from a server that was started again, and shows the first problem in the bar. `desktop` in the Run box has the folder read again. The server and its supervisor hold 160 KiB, and the desktop's first frame comes about 0.27 s later with it than without ([perf-log](../../archive/research/perf-log.md#object-server)). The full rules are in [objects-v1](../../spec/abi/objects-v1.md), and the on-machine page is [OBJSERV.TXT](../../system/help/OBJSERV.TXT).
+
 ## The GUI desktop
 
 ![What runs in a GUI session: the kernel, the GUI task, application tasks and the graphics device](../diagrams/desktop-session.svg)
@@ -234,7 +242,7 @@ The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar
 - **Windows** move by their title and resize by `[#]`. `[_]`, `[+]`, `[=]` and `[X]` minimise, maximise, restore and close. On V2 the whole window image follows the pointer, and a two-tone shadow falls to the right and below. Text windows keep 128 lines of scrollback.
 - **The menu bar.** On DESKTOP in the workstation look (FRIENDLY), row 0 shows the menus of the focused window, which LIBKIT sends as a menu tree. A window without menus shows the desktop's own menu: Run... (F10), New Shell, New Frame, Close Pane, Arrange Windows, and Show for each other frame.
 - **The top-right corner** is the System Settings corner, a gear at the right end of the menu bar. It lists every theme in `/SYS/THEMES`, then DESKTOP's windows, the focused one checked and minimised ones marked `-`, then **About AEVUM**, which shows the [About window](#about). Choosing a window raises and focuses it ([syscorner.HC](../../system/gui/syscorner.HC)).
-- **Bar messages.** The desktop's own messages, such as `not found: NAME` or `could not start: /BIN/TERM`, show at the right of the top bar, before the gear, for five seconds. A program the desktop starts that ends without a window is always reported there ([starts.HC](../../system/gui/starts.HC)). While the Run box is open they show inside it. Only the GUI posts them.
+- **Bar messages.** The desktop's own messages, such as `not found: NAME` or `could not start: /BIN/TERM`, show at the right of the top bar, before the gear, for five seconds. A program the desktop starts that ends without a window is always reported there ([starts.HC](../../system/gui/starts.HC)). While the Run box is open they show inside it. Only the GUI posts them. The first fault of the class files, such as `Bad class file NAME.CLS`, and `Object server not running` or `Object server not answering` wait until no other message shows and the Run box is closed.
 - **The taskbar** is DESKTOP's last row: a MAIN button, a DESKTOP button, then one button per window. Clicking MAIN shows the MAIN frame. Clicking a window's button focuses it or brings it back from minimised, and minimises it if it already has the focus. FRIENDLY marks the active task in mint and minimised tasks in amber. The buttons narrow when more than six windows are open.
 - **Desktop objects** are files in `/HOME/<user>/DESKTOP`. A `.OBJ` descriptor names an `ID`, a `CLASS` (`program`, `console`, `listener`, `folder`, `document`, `sprite` or `shadow`), a `NAME`, an `ICON` and a `TARGET`. A new desktop gets seven: Shell, Files, Pixel, Music, Create, Listener and Logo. Click opens an object and right-click inspects it. A shadow is a link to another object. A Lisp Listener can take over the open action for a class through the `desktop.v1` automation port ([V2 desktop objects](../../spec/abi/libgui-v1.md#v2-desktop-objects)).
 - **The Run box** is the command line. F10, or Run... in the Desktop menu, opens it as a card in the middle of the screen; Return runs the line and Escape closes it ([runbox.HC](../../system/gui/runbox.HC)). It takes `split`, `close`, `frame NAME`, `save NAME`, `forget NAME`, `pixels W H CMD`, `scene CMD`, `theme NAME`, `desktop`, `held` and `resume ID`. Any other name runs a saved command from `/HOME/<user>/COMMANDS.TXT`, then a program: a name with `/` is a path, and a bare name is tried in `/BIN`, `/DEMO` and `/HOME/<user>/BIN`. The program opens in a new pane, in TERM when `TERM=ON`. Tab completes, and history keeps 100 commands in `HISTORY.TXT`.
@@ -294,7 +302,7 @@ These items are approved but not built.
 
 - **Lisp as the shell.** The Lisp REPL is meant to become a system shell, SHELL and LISP in one prompt, rather than a separate language prompt. A HolyC32 REPL is planned in the same spirit. Today `/BIN/SHELL` and `/BIN/LISP` are separate programs.
 - **A new file system.** FAT v3 is to be replaced by an ext2-like file system under its own specification.
-- **More desktop classes.** The class registry (`GUI_CLASSES`) lists only LIBKIT's classes, which are linked into each application. Later versions may add classes that the desktop serves from another process.
+- **More desktop classes.** The class registry, the files of `/SYS/CLASSES`, can be listed and searched, but nothing is made from it yet: `kit_create` still makes only the classes linked into the program, and the desktop's own objects do not use its copy of the list. Classes that the desktop serves from a module or another process are planned ([object server design](../object-server-design.md)).
 
 ## Where it lives
 
@@ -304,6 +312,7 @@ These items are approved but not built.
 | Shell, TERM | [system/shell/](../../system/shell/), [system/term/](../../system/term/) |
 | Tools | [system/tools/](../../system/tools/), [system/tools/vi/](../../system/tools/vi/) |
 | GUI session program, themes | [system/gui/](../../system/gui/), [system/themes/](../../system/themes/) |
+| Object server, LIBOBJ | [system/objserv/](../../system/objserv/), [system/libobj/](../../system/libobj/) |
 | LIBGUI, LIBKIT, draw lists | [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/) |
 | Applications | [system/create/](../../system/create/), [system/emacs/](../../system/emacs/), [system/music/](../../system/music/), [system/pixel/](../../system/pixel/), [system/logo/](../../system/logo/), [system/basic/](../../system/basic/) |
 | Demos | [examples/](../../examples/), [system/graphics/](../../system/graphics/), [system/sound/](../../system/sound/) |

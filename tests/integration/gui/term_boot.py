@@ -34,6 +34,12 @@ def opened(t):
     return [line for line in t.log() if line.startswith("GUI open")]
 
 
+def shells_open(t, count):
+    """Waits for count text panes with SHELL. The GUI logs a lost shell before it opens the pane."""
+    t.wait(lambda: len(opened(t)) >= count, "%d text panes" % count)
+    assert [line.split()[-1] for line in opened(t)] == ["/BIN/SHELL"] * count, opened(t)
+
+
 def terms_with_shells(t, count, what):
     """Waits for count TERMs, each with a console that shows SHELL's banner."""
     def ready():
@@ -130,7 +136,7 @@ def term_lost_shell(t):
     t.wait(lambda: len(lost(t)) == 2, "text panes for the two boot shells", ticks=80)
     t.command("frame NEW")
     t.wait(lambda: len(lost(t)) == 3, "a text pane for the new frame's shell", ticks=80)
-    assert len([line for line in opened(t) if line.endswith("/BIN/SHELL")]) == 3, opened(t)
+    shells_open(t, 3)
     assert len(gui_consoles(t)) == 4, gui_consoles(t)
 
 
@@ -145,7 +151,7 @@ def term_slow_tile(t):
     assert lost(t) == ["GUI term shell lost"] and t.task_ids("TERM") == [desk_term], (t.names(), lost(t))
     t.wait(lambda: len(lost(t)) == 2, "DESKTOP's TERM to end with no window", ticks=200)
     assert not t.task_ids("TERM"), t.names()
-    assert len([line for line in opened(t) if line.endswith("/BIN/SHELL")]) == 2, opened(t)
+    shells_open(t, 2)
 
 
 def lost(t):

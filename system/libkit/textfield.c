@@ -183,6 +183,6 @@ static int32_t field_set(KitObject *self, uint32_t property, const KitValue *val
     return 0;
 }
 
-const KitClassTable kit_textfield_class = {KIT_OBJECT_V1, "TextField", sizeof(KitField), 0,           0,
+const KitClassTable kit_textfield_class = {KIT_OBJECT_V2, "TextField", sizeof(KitField), 0,           0,
                                            field_measure, field_place, field_draw,       field_event, field_get,
                                            field_set};

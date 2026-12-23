@@ -62,6 +62,8 @@ width() {
     jq -r -s "map(select(.id == 2000 + $1))[0].result.structuredContent.width" "$out"
 }
 
+task_ids
+thread=$((next_task + 1)) # after GFXCON
 start switch
 cmd 'run /BIN/TST/GFXCON &' "$START_CLOCKS"
 call video_inspect
@@ -75,20 +77,20 @@ console_key "$F12"
 screen
 call video_inspect
 console_key "$F1"
-cmd 'kill 4'
+cmd "kill $thread"
 call video_inspect
 cmd 'abcdefghijklmnopqrstuvwxyz01234'
 finish
 
-expect 1 '/> run /BIN/TST/GFXCON &' 'any(.[]; endswith("GFXCON console 2 task 4"))'
+expect 1 '/> run /BIN/TST/GFXCON &' "any(.[]; endswith(\"GFXCON console 2 task $thread\"))"
 [ "$(width 1)" = 1024 ] || fail "GFXCON did not take raster 1: width $(width 1)"
-expect 2 '/> run /BIN/TST/GFXCON &' '.[0] == "task 3 started" and any(.[]; startswith("/>"))'
+expect 2 '/> run /BIN/TST/GFXCON &' ".[0] == \"task $next_task started\" and any(.[]; startswith(\"/>\"))"
 [ "$(width 2)" = 640 ] || fail "Ctrl+Alt+F1 did not set raster 0: width $(width 2)"
 expect 3 '/> ps' 'any(.[]; test("gfxcon"))'
 expect 4 'GFXCON drawing' '.[0] == "GFXCON text shown"'
 expect 5 'GFXCON text shown' '.[0] == "GFXCON back, display 1 ran 1"'
 [ "$(width 3)" = 1024 ] || fail "Ctrl+Alt+F12 did not give raster 1 back: width $(width 3)"
-expect 6 '/> kill 4' '.[0] == "killed task 4" and any(.[]; endswith("GFXCON ended"))'
+expect 6 "/> kill $thread" ".[0] == \"killed task $thread\" and any(.[]; endswith(\"GFXCON ended\"))"
 [ "$(width 4)" = 640 ] || fail "the console's display did not come back: width $(width 4)"
 expect 7 '/> abcdefghijklmnopqrstuvwxyz01234' 'any(.[]; startswith("/>"))'
 echo "console switch: text consoles and the graphics console passed"

@@ -6,12 +6,13 @@
 
 #include "kernel.h"
 
-/* Supervise a session program from the kernel task (spec/abi/kernel-v1.md#session). The program
- * runs as a task at interactive priority, named for its file, as the home task of console input,
- * and runs again whenever it ends. One that ends within a second is run again only after a
- * second's pause, and after five such ends in a row supervision gives up, so a program that
- * fails at once cannot flood the console or the disk. A run that finds no task slot (-7) or no
- * memory (-3) is tried again every second, for as long as it takes or for a number of tries.
+/* Supervise a program (spec/abi/kernel-v1.md#session): the session from the kernel task, or the
+ * service from a task of its own. The program runs as a task at interactive priority, named for
+ * its file, and a session is the home task of console input. It runs again whenever it ends. One
+ * that ends within a second is run again only after a second's pause, and after five such ends in
+ * a row supervision gives up, so a program that fails at once cannot flood the console or the
+ * disk. A run that finds no task slot (-7) or no memory (-3) is tried again every second, for as
+ * long as it takes or for a number of tries.
  * session.c decides what runs and says why supervision stopped. */
 
 #define RESTART_PAUSE_MS 1000u /* the pause before a retry, and what counts as a quick end */
@@ -35,8 +36,9 @@ static int32_t start(const char *path, uint32_t tries)
 
 /* Runs path for as long as it keeps running. Returns the negative code of a run that failed, -7
  * and -3 included once full_tries runs in a row found the system full (never for 0), or
- * SUPERVISE_GAVE_UP after SUPERVISE_QUICK_ENDS quick ends in a row. */
-int32_t kernel_supervise(const char *path, uint32_t full_tries)
+ * SUPERVISE_GAVE_UP after SUPERVISE_QUICK_ENDS quick ends in a row. A session gets console
+ * input, and the wait for it serves the workspace, which only the kernel task may do. */
+int32_t kernel_supervise(const char *path, uint32_t full_tries, bool session)
 {
     uint32_t quick_ends = 0;
 
@@ -48,8 +50,12 @@ int32_t kernel_supervise(const char *path, uint32_t full_tries)
             return id;
         }
         started = TimeMs();
-        input_set_home(id);
-        task_wait_session(id);
+        if (session) {
+            input_set_home(id);
+            task_wait_session(id);
+        } else {
+            TaskWait(id);
+        }
         if (TimeMs() - started >= RESTART_PAUSE_MS) {
             quick_ends = 0;
             continue;

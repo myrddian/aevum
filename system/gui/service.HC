@@ -318,7 +318,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 }
 
 // Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
-// buffer handoff.
+// buffer handoff: the only ones with a meaning are the object server's (registry.HC).
 // Serves the requests waiting at the service port. Returns how many.
 static I32 ServiceDrain(class GuiState *g)
 {
@@ -354,8 +354,6 @@ static I32 ServiceDrain(class GuiState *g)
                 msg.size = 0;
             } else if (msg.type >= GUI_SURFACE_LOAD && msg.type <= GUI_SURFACE_STOCK) {
                 result = PixmapRequest(g, &msg);
-            } else if (msg.type == GUI_CLASSES) {
-                result = ClassesQuery(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;
@@ -365,6 +363,8 @@ static I32 ServiceDrain(class GuiState *g)
             }
             msg.type = result;
             MsgReply(msg.token, &msg);
+        } else {
+            RegistryEvent(g, &msg);
         }
     }
     SurfaceFlush(g);

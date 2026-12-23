@@ -123,6 +123,21 @@ expect_lines() {
         fail "step $n, after '$line': $(jq -s -c "map(select(.id == 1000 + $n))[0].result.structuredContent.lines" "$out")"
 }
 
+# task_ids [DISK]: boots once and sets shell_task, the first SHELL's id, and next_task, the id of the first
+# task that anything starts after boot. Ids are handed out in turn, and the machine is deterministic, so
+# both hold for every later session of the same kernel and disk. The services beside the session have ids
+# too, so a test does not know its own without looking.
+task_ids() {
+    start task-ids
+    call task_list
+    finish "$@"
+    shell_task=$(jq -s 'map(select(.id == 2001))[0].result.structuredContent.tasks |
+        map(select(.name == "SHELL"))[0].id' "$out")
+    next_task=$(jq -s 'map(select(.id == 2001))[0].result.structuredContent.tasks |
+        map(.id) | max + 1' "$out")
+    [ "$shell_task" -gt 0 ] || fail "no SHELL after boot"
+}
+
 # sys_ls_names PATH: the names ls -1 prints for PATH on the system disk, directories first, each group
 # by name without regard to case.
 sys_ls_names() {

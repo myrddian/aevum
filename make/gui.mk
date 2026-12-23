@@ -26,6 +26,9 @@ build/libgui-console.o: system/libgui/console.c system/libgui/protocol.h $(KERNE
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
+build/libgui-exchange.o: system/libgui/exchange.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
 build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
@@ -35,8 +38,8 @@ build/libgui-ask.o: system/libgui/ask.c system/libgui/protocol.h $(KERNEL_HEADER
 build/libgui-surface.o: system/libgui/surface.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-ask.o build/libgui-surface.o build/libgui-client.o build/libgui-console.o build/libgui-clipboard.o \
-                build/libgui-wake.o build/aevum-ld
+build/libgui.o: build/libgui-ask.o build/libgui-surface.o build/libgui-client.o build/libgui-console.o \
+               build/libgui-clipboard.o build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -203,7 +206,8 @@ test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-pr
 	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/draw.py
 
-GUI_SOURCES = system/include/aevum_block.h system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+GUI_SOURCES = system/include/aevum_block.h system/libgui/protocol.h system/libobj/protocol.h system/drawlist/drawlist.h \
+              $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
@@ -237,7 +241,7 @@ build/TOOLBAR.ICN: system/libkit/icons.py
 
 build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/aevum-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nSERVICE=/BIN/OBJSERV\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
 	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/aevum-disk $@.tmp mkdir /SYS/ICONS
@@ -246,7 +250,7 @@ build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLB
 
 build/desktop-v2.img: build/gui-v2.img build/aevum-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nSERVICE=/BIN/OBJSERV\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
 	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
@@ -284,9 +288,9 @@ run-gui-v2-tiled: build/aevum-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall \
-             test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface \
-             test-gui-v2-drawable
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
+             test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface \
+             test-gui-v2-patches test-gui-v2-drawable
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
@@ -310,8 +314,23 @@ test-gui-v2-window-limit: build/aevum-mcp build/kernel.c32n build/default.img bu
 test-gui-v2-window-loan: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_loan.py
 
-test-gui-v2-window-room: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+build/port-probe: tests/integration/gui/port_probe.c $(KERNEL_HEADERS) build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o
+
+test-gui-v2-window-room: build/port-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                         build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py
+
+# Several patches of one window in one frame, more than the packed upload holds.
+build/patch-probe: tests/integration/gui/patch_probe.c build/libgui.o build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
+.PHONY: test-gui-v2-patches
+test-gui-v2-patches: build/patch-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                     build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/patches.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile

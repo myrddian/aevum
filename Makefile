@@ -1535,6 +1535,7 @@ include make/term.mk
 include make/about.mk
 include make/logo.mk
 include make/dsp.mk
+include make/objserv.mk
 
 # Old register, bus and snapshot fixtures take an executable path and no extra options.
 # Keep their reference machine explicit even when they spawn another copy of the host.
@@ -1547,7 +1548,8 @@ build/aevum-monitor-v1 build/aevum-mcp-v1 build/aevum-desktop-v1: build/%-v1: bu
 # system/shell/shell.HC, which includes the other system/shell files) and the MOD player.
 # /BIN/TST holds each test program as a program object named by its stem, /DEMO holds the demo
 # programs, /MUSIC holds the bundled MOD, /README.TXT describes the disk and /SYS/BOOT.CFG names
-# the session program that the kernel runs at boot. /BIN/GUI and its /SYS/THEMES are in make/gui.mk.
+# the session program that the kernel runs at boot. /BIN/GUI and its /SYS/THEMES are in make/gui.mk,
+# and the service beside it, /BIN/OBJSERV, and its /SYS/CLASSES in make/objserv.mk.
 # /BIN/CC, /BIN/LD and /BIN/MAKE are the compiler, ld and make, /SYS/LIB/LIBC.O is the C library that LD links into each program (build/libc.o),
 # /SYS/INCLUDE holds the headers that CC searches after its -I directories, and /SRC/T
 # the sources and MAKEFILE of the compile-link-run tests (tests/integration/kernel/cc_ld.sh and
@@ -1632,7 +1634,7 @@ TST_LD_FLAGS_gfxlend = --libc build/libc.o build/compat/libgfx.o
 # The tools (ADR 0015) are one HolyC32 program each, system/tools/NAME.HC including tool.HC, built
 # as build/programs/NAME in uppercase and put on the disk as /BIN/NAME in the order listed. VI,
 # the editor, is several files in system/tools/vi that vi.HC includes, and is installed last.
-TOOL_NAMES = ls cp mv rm mkdir hexdump grep more help fsck mem find cmp stat lines search cat
+TOOL_NAMES = ls cp mv rm mkdir hexdump grep more help fsck mem find cmp stat lines search cat classes
 TOOL_PROGRAMS = $(addprefix build/programs/,$(shell echo $(TOOL_NAMES) | tr a-z A-Z)) build/programs/VI
 VI_SOURCES = $(wildcard system/tools/vi/*.HC)
 SYSTEM_PROGRAMS = build/programs/SHELL build/programs/MODPLAY build/programs/COPPER build/programs/SYNTH \
@@ -1797,9 +1799,10 @@ build/lisp-device.img: build/shell.img build/programs/LISP
 $(filter-out build/programs/BASIC build/programs/COPBLIT build/programs/LISP,$(SYSTEM_PROGRAMS)): build/programs/%: \
         build/system-objs/%.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o,$^) $(SOUND_LIBRARY)
+	build/aevum-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o build/libobj.o,$^) $(SOUND_LIBRARY)
 
 build/programs/SHELL: build/libgui.o
+build/programs/CLASSES: build/libobj.o
 
 SOUND_PROGRAMS = $(addprefix build/programs/,MODPLAY COPPER SYNTH)
 $(SOUND_PROGRAMS): SOUND_LIBRARY = build/libsnd.o
@@ -2033,6 +2036,7 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/aevum-disk $@.tmp put build/programs/LISP /BIN/LISP
 	build/aevum-disk $@.tmp put build/programs/EMACS /BIN/EMACS
 	build/aevum-disk $@.tmp put build/programs/GUI /BIN/GUI
+	build/aevum-disk $@.tmp put build/programs/OBJSERV /BIN/OBJSERV
 	build/aevum-disk $@.tmp put build/programs/MUSIC /BIN/MUSIC
 	build/aevum-disk $@.tmp put system/music/score.h /DEMO/SCORE.H
 	build/aevum-disk $@.tmp put examples/gui/loop.c /DEMO/LOOP.C
@@ -2047,9 +2051,14 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	for f in $(GUI_THEMES); do \
 		build/aevum-disk $@.tmp put "$$f" "/SYS/THEMES/$$(basename "$$f")" || exit 1; \
 	done
+	build/aevum-disk $@.tmp mkdir /SYS/CLASSES
+	for f in $(CLASS_FILES); do \
+		build/aevum-disk $@.tmp put "$$f" "/SYS/CLASSES/$$(basename "$$f")" || exit 1; \
+	done
 	build/aevum-disk $@.tmp mkdir /SYS/LIB
 	build/aevum-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O
 	build/aevum-disk $@.tmp put build/libgui.o /SYS/LIB/LIBGUI.O
+	build/aevum-disk $@.tmp put build/libobj.o /SYS/LIB/LIBOBJ.O
 	build/aevum-disk $@.tmp put build/compat/libgfx.o /SYS/LIB/LIBGFX.O
 	build/aevum-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/aevum-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY

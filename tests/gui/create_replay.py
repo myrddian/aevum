@@ -313,7 +313,7 @@ def run(tmp, replay, command):
         create.fixtures(folder, image)
     with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         d = Replay(m)
-        d.step(8)
+        d.boot()
         boot = boot_lists(d)
         create.launch(d, command)
         park(d)

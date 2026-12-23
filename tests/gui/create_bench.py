@@ -107,7 +107,7 @@ def main():
         shutil.copyfile(create.IMAGE, disk)
         with Machine("build/aevum-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as machine:
             desk = Desk(machine)
-            desk.step(8)
+            desk.boot()
             create.launch(desk, "create test")
             park(desk)
             desk.step(4)

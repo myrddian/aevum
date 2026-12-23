@@ -26,6 +26,7 @@ path = [
     "system/BOOT.CFG",
     "system/PIXELS.TXT",
     "system/README.TXT",
+    "system/classes/*.CLS",
     "system/help/*.TXT",
     "system/themes/*.THM",
     "tests/compiler/diagnostics/**",
