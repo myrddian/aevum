@@ -5,9 +5,14 @@
 
 """Run ordinary shell programs under the compact GUI and inspect the published raster."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from compact_bench import CLOCK, DOWN, UP, desk_shell, guest, keys, motion, pixels, send, settle
+
+STARTS = 12
+START = 600_000  # clocks between start times
+WORKERS = 6
 
 
 def shell(m):
@@ -83,27 +88,18 @@ def handoffs(m):
     print(f"V2 raster returned to Shell and Pixel after {len(games)} full-screen claims")
 
 
-def term_turn(m):
-    """Steps until TERM has just asked the desktop for its theme, as it does about twice a second. One of
-    those turns that falls in MUSIC's change of bar makes the desktop show two steps at once, so where they
-    fall must not depend on how long the programs took to load."""
-    for _ in range(CLOCK // 50_000):
-        m.step(50_000)
-        if any(t["name"] == "TERM" and t["state"] != "blocked" for t in m.tool("task_list")["tasks"]):
-            return
-    raise AssertionError("TERM did not run")
-
-
-def music(m):
+def music(m, delay=0):
+    """Plays two bars, delay clocks after MUSIC has opened."""
     settle(m, 8)
     send(m, motion(55, 307), DOWN, UP)
     settle(m, 3)
+    if delay:
+        m.step(delay)
 
     def button():
         return pixels(m, 272, 123, 16, 16)
 
     play = button()
-    term_turn(m)
     send(m, motion(297, 126), DOWN, UP)
     heard, live, seen, last = None, None, [], None
     for frame in range(1, 601):  # only ends a check that would otherwise wait for ever
@@ -127,14 +123,26 @@ def music(m):
     assert button() == play
     assert all(pixels(m, 320 + j * 26, 224, 1, 1) != bytes([11]) for j in range(16))
     assert not m.tool("sound_measure", clocks=CLOCK // 4)["nonsilent_frames"]
-    print("Compact Music started, showed 32/32 steps in order and stopped")
     return heard, live, seen
 
 
+def run(check, *args):
+    with guest(Path("build")) as machine:
+        return check(machine, *args)
+
+
+def main():
+    """MUSIC starts at STARTS times spread over more than two of its steps and most of TERM's half second:
+    what else the desktop has to do at a change of bar depends on it."""
+    with ThreadPoolExecutor(WORKERS) as pool:
+        jobs = [pool.submit(run, handoffs)] + [pool.submit(run, music, i * START) for i in range(STARTS)]
+        for job in jobs:
+            job.result()
+    print(f"Compact Music started, showed 32/32 steps in order and stopped, at {STARTS} start times")
+
+
 if __name__ == "__main__":
-    for check in (handoffs, music):
-        with guest(Path("build")) as machine:
-            check(machine)
+    main()
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

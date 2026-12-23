@@ -269,7 +269,8 @@ GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline p
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
              test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
-             test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface
+             test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface \
+             test-gui-v2-patches
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
@@ -300,6 +301,16 @@ build/port-probe: tests/integration/gui/port_probe.c $(KERNEL_HEADERS) build/lib
 test-gui-v2-window-room: build/port-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                          build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py
+
+# Several patches of one window in one frame, more than the packed upload holds.
+build/patch-probe: tests/integration/gui/patch_probe.c build/libgui.o build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
+.PHONY: test-gui-v2-patches
+test-gui-v2-patches: build/patch-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                     build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/patches.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile

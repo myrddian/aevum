@@ -54,9 +54,9 @@ static CoreResource patch_buffer;
 static CoreView patch_view;
 static class Pane *packed_client;
 
-// Pack patches side by side, each in its own columns of the shared rows, so one
-// upload carries them all; then copy each into the retained client image.
-static Bool PackParts(class Pane *p, I32 *rects, I32 n)
+// The size of n patches packed side by side, each in its own columns of the shared rows, or stacked:
+// then the result is true.
+static Bool PackSize(I32 *rects, I32 n, I32 *width, I32 *height)
 {
     I32 w = 0;
     I32 h = 0;
@@ -73,10 +73,19 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
         down += rects[i * 4 + 3];
     }
     Bool vertical = across * down < w * h;
-    if (vertical) {
-        w = across;
-        h = down;
-    }
+    *width = vertical ? across : w;
+    *height = vertical ? down : h;
+    return vertical;
+}
+
+// Pack patches so that one upload carries them all; then copy each into the
+// retained client image. The copy pins that image until the frame ends, so
+// nothing may be uploaded to it directly afterwards.
+static Bool PackParts(class Pane *p, I32 *rects, I32 n)
+{
+    I32 w;
+    I32 h;
+    Bool vertical = PackSize(rects, n, &w, &h);
     if (packed_client || h < 8 || w * h > sizeof(packed_patch)) {
         return false;
     }
@@ -143,37 +152,77 @@ static Bool UploadClip(class Pane *p, I32 *r)
     return r[2] > 0 && r[3] > 0;
 }
 
-// Only new damage crosses the upload port. Packed rows use one upload for
-// the entire vertical span.
+// Uploads a clipped patch straight to the image: whole rows in one upload, otherwise a guarded
+// upload for each row, which costs about a millisecond.
+static U0 UploadRows(class Pane *p, I32 *r)
+{
+    I32 stride = UploadStride(p);
+    CoreResource target = p->texture ? p->texture : pixels;
+    U8 *src = p->surface + r[1] * p->surface_w + r[0];
+    U32 offset = (p->texture ? 0 : p->image_offset) + r[1] * stride + r[0];
+    if (r[2] == p->surface_w && !failure) {
+        failure = core_upload(display, target, offset, src, r[2] * r[3], NULL);
+        return;
+    }
+    for (I32 row = 0; row < r[3] && !failure; row++) {
+        failure = core_upload(display, target, offset, src + row * p->surface_w, r[2], NULL);
+        offset += stride;
+    }
+}
+
+// Uploads the patches of a window with a texture, as many as fit in the frame's one packed upload.
+// The others go first, because the packed copy pins the texture: whole rows, which are cheap
+// anyway, then the patches of the fewest rows, and at last the rows of a single patch that is
+// still too large.
+static U0 UploadParts(class Pane *p, I32 *rects, I32 n)
+{
+    I32 w;
+    I32 h;
+    PackSize(rects, n, &w, &h);
+    while (n && !failure && (packed_client || h < 8 || w * h > sizeof(packed_patch))) {
+        I32 least = 0;
+        for (I32 i = 0; i < n; i++) {
+            if (rects[i * 4 + 2] == p->surface_w) {
+                least = i;
+                break;
+            }
+            if (rects[i * 4 + 3] < rects[least * 4 + 3]) {
+                least = i;
+            }
+        }
+        I32 *r = rects + least * 4;
+        I32 fit = sizeof(packed_patch) / r[2];
+        if (n == 1 && !packed_client && r[2] < p->surface_w && r[3] > fit && fit >= 8) {
+            I32 rest[4] = {r[0], r[1] + fit, r[2], r[3] - fit};
+            UploadRows(p, rest);
+            r[3] = fit;
+        } else {
+            UploadRows(p, r);
+            n--;
+            memcpy(r, rects + n * 4, 4 * sizeof(I32));
+        }
+        PackSize(rects, n, &w, &h);
+    }
+    if (n && !failure) {
+        PackParts(p, rects, n);
+    }
+}
+
+// Only new damage crosses the upload port.
 static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
 {
     I32 r[4] = {x, y, w, h};
     if (failure || !UploadClip(p, r)) {
         return;
     }
-    x = r[0];
-    y = r[1];
-    w = r[2];
-    h = r[3];
-    I32 stride = UploadStride(p);
-    CoreResource target = p->texture ? p->texture : pixels;
-    U8 *src = p->surface + y * p->surface_w + x;
-    U32 offset = (p->texture ? 0 : p->image_offset) + y * stride + x;
-    if (w == p->surface_w) {
-        failure = core_upload(display, target, offset, src, w * h, NULL);
-        return;
-    }
-    if (p->texture && CompactDisplay() && PackParts(p, r, 1)) {
-        return;
-    }
-    for (I32 row = 0; row < h && !failure; row++) {
-        failure = core_upload(display, target, offset, src + row * p->surface_w, w, NULL);
-        offset += stride;
+    if (p->texture && CompactDisplay() && r[2] < p->surface_w) {
+        UploadParts(p, r, 1);
+    } else {
+        UploadRows(p, r);
     }
 }
 
-// A shared window's separate patches: one packed upload where they fit
-// together, otherwise each patch on its own.
+// A shared window's separate patches.
 static U0 ScreenUploadParts(class Pane *p, I32 *parts, I32 n)
 {
     I32 rects[GUI_PATCH_PARTS * 4];
@@ -184,14 +233,12 @@ static U0 ScreenUploadParts(class Pane *p, I32 *parts, I32 n)
             kept++;
         }
     }
-    if (failure || !kept) {
-        return;
-    }
-    if (p->texture && CompactDisplay() && PackParts(p, rects, kept)) {
+    if (p->texture && CompactDisplay()) {
+        UploadParts(p, rects, kept);
         return;
     }
     for (I32 i = 0; i < kept && !failure; i++) {
-        ScreenUpload(p, rects[i * 4], rects[i * 4 + 1], rects[i * 4 + 2], rects[i * 4 + 3]);
+        UploadRows(p, rects + i * 4);
     }
 }
 

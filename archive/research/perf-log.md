@@ -5664,3 +5664,31 @@ investigated here.
 From power on, the two shells of `build/compat/default.img` had their prompts after 7.7 and 7.8 s before,
 and 7.6 and 8.2 s after. Tests that typed into the second at 8 s now wait for its prompt. The stock icons keep
 16,384 more bytes of VRAM. No ISA, image or file format changed.
+
+## MUSIC's playhead at a change of bar
+
+2026-12-24, on b6fa8465 with the fix. MUSIC (`system/music`) was started at 48 times, 170,000 clocks
+apart, on `build/default.img` with `--graphics v2`, and the step headers were read from the raster at
+each refresh. A second set of 48 times, 90,000 clocks later, ran on the fixed build only.
+
+| | Before | Fixed |
+| --- | ---: | ---: |
+| Start times with a skipped step | 8 of 48 | 0 of 96 |
+| Longest time between two steps shown | 28 frames | 19 frames |
+
+There were three causes:
+
+- **Patches merged.** The change of bar uploads 218,624 bytes, which keeps the desktop busy for about 14
+  frames, nearly two steps. MUSIC then had two steps to send, and the desktop could take both patches in
+  one turn, so only the second was seen. TERM's half-second request made that turn longer. MUSIC now
+  sleeps 10 ms after each picture it sends while it plays. That alone left 1 of 48.
+- **A patch just too large.** Two merged steps are 80 x 412 pixels, 32,960 bytes, and the packed upload
+  holds 32,768. The desktop then sent 412 rows, each its own guarded upload, in about 27 frames. Now only
+  the rows that do not fit go that way (`UploadParts`, `system/gui/staging.HC`).
+- **An upload refused.** Patches that did not fit together were sent one by one. The first was packed,
+  which pins the window's texture until the frame ends, so the next was refused with -6 and the window was
+  uploaded again whole. What does not fit now goes before the packed upload.
+
+`make bench-compact-music`, one run each: first sound 1 frame before and 2 after, LIVE button and first
+step 6 and 7, second bar 138 and 138, longest step gap 18 and 18. A change of bar still takes about 18
+frames, longer than two steps, because of its upload. That was not changed.
