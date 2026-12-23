@@ -55,6 +55,7 @@ expect_count() {
 # The system disk names the shell, and boots as it always did.
 "$disk_tool" "$system_img" get /SYS/BOOT.CFG "$scratch/system.cfg"
 [ "$(cat "$scratch/system.cfg")" = "SESSION=/BIN/SHELL
+SERVICE=/BIN/OBJSERV
 DESKTOP=ON
 THEME=FRIENDLY
 TERM=ON" ] ||

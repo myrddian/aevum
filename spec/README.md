@@ -41,6 +41,7 @@ The [kernel API page](../docs/software/kernel-api.md) gathers every kernel call 
 | --- | --- |
 | Graphics | [LIBGFX v3](abi/libgfx-v3.md), its [frames](abi/libgfx-v3-frames.md), [LIBG2](abi/libg2-v1.md), its [driver](abi/libg2-driver-v1.md), [LIBGFXCORE](abi/libgfxcore-v1.md), its [pixel programs](abi/libgfxcore-pp-v1.md), [LIBSCENE](abi/libscene-v1.md) and [LIBSCENE v2](abi/libscene-v2.md), which are two separate libraries, [LIBDRAW](abi/libdraw-v1.md), [LIBTEXT](abi/libtext-v1.md), [LIBPP](abi/libpp-v1.md) and [LIBMATH](abi/libmath-v1.md) |
 | Sound and windows | [LIBSND](abi/libsnd-v1.md) and [LIBGUI with LIBKIT](abi/libgui-v1.md) |
+| Object classes | [Objects v1](abi/objects-v1.md), the object server and LIBOBJ |
 | Languages | [C builtins](lang/c-builtins-v1.md), [HolyC32](lang/holyc32-v1.md), [Lisp](lang/lisp-v1.md), its [compiler](lisp/compiler-v1.md) and [saved worlds](lisp/band-v1.md), [BASIC](lang/basic-v1.md) and [Logo](lang/logo-v1.md) |
 | Programs | [make](tools/make-v1.md), [CREATE](tools/create-v1.md), [Logo](tools/logo-v1.md), [MUSIC](tools/music-v1.md), [PIXEL](tools/pixel-v1.md) and the [workbench tools](tools/workbench-v1.md) |
 | MCP and profiling | [Guest workspace](abi/workspace-v1.md) and [graphics profile](abi/gfx-profile-v1.md) |

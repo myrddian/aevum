@@ -45,11 +45,11 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/MUSIC` | MOD files for `modplay` (`TEST.MOD`) and RAILBALL's sound bank. |
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
 | `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, optionally `SERVICE=` ([boot](boot-and-kernel.md#bootcfg-and-the-session)), and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
-| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
+| `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, `LIBOBJ.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT`, `DEMOS.TXT` and the Logo manual `LOGOBOOK.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
-| `/SYS/CLASSES` | The GUI's class registry, one `NAME.CLS` text file a class ([sources](../../system/classes/), [format](../../spec/abi/libgui-v1.md#class-files)). The GUI reads it at start and again on `desktop` in the Run box. |
+| `/SYS/CLASSES` | The class registry, one `NAME.CLS` text file a class ([sources](../../system/classes/), [format](../../spec/abi/objects-v1.md#class-files)). The [object server](#the-object-server) reads it. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
 | `/SYS/PIXELS.TXT` | Programs that the GUI always runs in a pixel pane, one `PATH W H` line each. |
@@ -209,6 +209,12 @@ The GUI keeps one About window ([about_open.HC](../../system/gui/about_open.HC))
 
 F5 saves, builds with the guest `cc` and `ld` (or with `LISPCART` for Lisp) and runs the game on a private virtual console. The game borrows the screen through the raster handoff, and Q returns to the studio. A game defines `update()` and uses the small API in [cart.h](../../system/create/cart.h): `btn`, `tap`, `ticks`, `tile`, `put`, `count`, `spr`, `tone` and `banner`. A compiled game is `/WORK/NAME/PLAY`, and it runs outside the studio too.
 
+## The object server
+
+`/BIN/OBJSERV` holds the class registry: which classes of object there are, and where the code of each is. It is a program of its own, on the shell and desktop images alike, so a program without a desktop can ask it too. The kernel starts it beside the session, from `SERVICE=` in `/SYS/BOOT.CFG`, and restarts it when it ends ([boot](boot-and-kernel.md#bootcfg-and-the-session)). It draws nothing and prints only what is wrong with a class file, on console 1.
+
+It reads `/SYS/CLASSES` at start and answers from memory on the port `objects.v1`. A rescan reads the folder on a second thread, and the old list answers until the new one is complete. Programs call it through [LIBOBJ](libraries.md#libobj), or post a watch request to be told of changes. The GUI does not ask it yet. The full rules are in [objects-v1](../../spec/abi/objects-v1.md), and the on-machine page is [OBJSERV.TXT](../../system/help/OBJSERV.TXT).
+
 ## The GUI desktop
 
 ![What runs in a GUI session: the kernel, the GUI task, application tasks and the graphics device](../diagrams/desktop-session.svg)
@@ -305,6 +311,7 @@ These items are approved but not built.
 | Shell, TERM | [system/shell/](../../system/shell/), [system/term/](../../system/term/) |
 | Tools | [system/tools/](../../system/tools/), [system/tools/vi/](../../system/tools/vi/) |
 | GUI session program, themes | [system/gui/](../../system/gui/), [system/themes/](../../system/themes/) |
+| Object server, LIBOBJ | [system/objserv/](../../system/objserv/), [system/libobj/](../../system/libobj/) |
 | LIBGUI, LIBKIT, draw lists | [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/) |
 | Applications | [system/create/](../../system/create/), [system/emacs/](../../system/emacs/), [system/music/](../../system/music/), [system/pixel/](../../system/pixel/), [system/logo/](../../system/logo/), [system/basic/](../../system/basic/) |
 | Demos | [examples/](../../examples/), [system/graphics/](../../system/graphics/), [system/sound/](../../system/sound/) |

@@ -92,6 +92,7 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 - [GUI client library (LIBGUI)](system/libgui/LICENSE.md)
 - [GUI toolkit (LIBKIT)](system/libkit/LICENSE.md)
+- [Object server client library (LIBOBJ)](system/libobj/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
 [REUSE.toml](REUSE.toml). See [source provenance](docs/provenance/sources.md) for

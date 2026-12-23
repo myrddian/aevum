@@ -158,6 +158,10 @@ def headless(directory, mcp, kernel, source, disk):
     with Client(mcp, kernel, "--disk", image) as client:
         check_tools(client)
         assert client.tool("fs.list", path="/work")["entries"] == []
+        # Boot reads the disk, and OBJSERV reads the class files beside the shell. A write finds the
+        # filesystem busy meanwhile, and its checkpoint waits (docs/guide/mcp.md).
+        client.wait_for_prompt()
+        client.tool("run_until", clocks=24_000_000)
         client.error("fs.list", "in /WORK", path="/WORK/../HOME")
         client.error("fs.read", "in /WORK", path="/HOME/N.TXT")
         client.error("fs.write", "base64", path="/WORK/BIN", contentBase64="====")

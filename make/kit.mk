@@ -54,10 +54,10 @@ build/kit-probe: tests/integration/gui/kit_probe.c tests/integration/gui/kit_pro
 
 # The global menu bar's probe (tests/integration/gui/menus.py): a toolkit window that sends menus
 # and prints the commands and characters it gets.
-build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/libkit.o build/libgui.o build/libc.o \
-                  build/aevumcc build/aevum-ld
+build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/libkit.o build/libgui.o build/libobj.o \
+                  build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libkit -I system/libgui -o $@.o tests/integration/gui/menu_probe.c
-	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libkit.o build/libgui.o
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libkit.o build/libgui.o build/libobj.o
 
 .PHONY: test-libkit
 test-libkit: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img build/gui-v2.img

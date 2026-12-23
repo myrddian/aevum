@@ -29,8 +29,6 @@ SMALL_CLOSE = (692, 248)  # the close box of a shell opened over the full deskto
 PIXEL_ICON, MUSIC_ICON = (60, 228), (60, 308)
 KEY_Q = 0x14
 OTHER = "not found: nothing"
-# The console windows that leave one of the kernel's 16 ports free, with the desktop's own two.
-TERMS_BUT_ONE = 13
 
 
 def screen(m):
@@ -155,6 +153,20 @@ def tasks(m):
     return [t["name"] for t in m.tool("task_list")["tasks"]]
 
 
+def one_port_left(m):
+    """Opens shells until one finds no port, then closes the last that did. Services have ports too, so
+    the number of shells is not known."""
+    count = 0
+    while terms(m) > count:
+        count = terms(m)
+        command(m, "shell")
+        settle(m, 3)
+    note(m, NO_ROOM)
+    command(m, "close")
+    settle(m, 2)
+    assert terms(m) == count - 1, tasks(m)
+
+
 def ports(m):
     """Consoles in two tiled frames and on DESKTOP take every port but one. MUSIC needs two, and Pixel
     takes the last. Each program after that is reported, though the bar shows something else."""
@@ -166,9 +178,7 @@ def ports(m):
         settle(m, 3)
     send(m, *tap(F9))
     settle(m, 2)
-    while terms(m) < TERMS_BUT_ONE:
-        command(m, "shell")
-        settle(m, 3)
+    one_port_left(m)
     for icon, message in ((MUSIC_ICON, NO_ROOM), (PIXEL_ICON, None), (PIXEL_ICON, NO_ROOM)):
         command(m, "nothing")
         note(m, OTHER)

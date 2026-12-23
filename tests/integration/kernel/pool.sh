@@ -83,9 +83,11 @@ call memory_read '{"address":4096,"count":4}'
 finish
 tasks=$(jq -s 'map(select(.id == 2001))[0].result.structuredContent.values[3]' "$out")
 
-# Session 2: ids go in turn, so after kernel 1, SHELL 2 and the two compiles 3 and 4, the
-# background CC is task 5 and LD task 6. task_list, sampled while LD loads and links, sees both at
+# Session 2: ids go in turn, so after the two compiles come the background CC and LD. task_list, sampled while LD loads and links, sees both at
 # once in some sample: how long LD takes is measured elsewhere, not here.
+task_ids
+cc_task=$((next_task + 2))
+ld_task=$((next_task + 3))
 start both
 cmd 'cd /SRC/T'
 type_line 'run CC hello.c'
@@ -110,14 +112,14 @@ screen
 run_for 6
 cmd 'run ./HELLO'
 cc_exit_id=$((2001 + calls))
-call memory_read "{\"address\":$((tasks + 64 * 5)),\"count\":16}"
+call memory_read "{\"address\":$((tasks + 64 * cc_task)),\"count\":16}"
 ld_exit_id=$((2001 + calls))
-call memory_read "{\"address\":$((tasks + 64 * 6)),\"count\":16}"
+call memory_read "{\"address\":$((tasks + 64 * ld_task)),\"count\":16}"
 finish
 
 expect_lines 2 '/SRC/T> run CC hello.c' '/SRC/T>' "exit 0"
 expect_lines 3 '/SRC/T> run CC -I INC util_with_long_name.HC' '/SRC/T>' "exit 0"
-expect_lines 4 '/SRC/T> run CC -o again.o hello.c &' '/SRC/T>' "task 5 started"
+expect_lines 4 '/SRC/T> run CC -o again.o hello.c &' '/SRC/T>' "task $cc_task started"
 expect_lines 5 '/SRC/T> run LD -o HELLO hello.o util_with_long_name.o' '/SRC/T>' "exit 0"
 expect_lines 6 '/SRC/T> run ./HELLO' '/SRC/T>' "Hello from ./HELLO, linked on AEVUM" \
     "twice 6, argc 1" "exit 7"

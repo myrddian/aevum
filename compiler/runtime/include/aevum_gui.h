@@ -8,7 +8,6 @@
 #ifndef AEVUM_GUI_H
 #define AEVUM_GUI_H
 
-#include <aevum_class.h>
 #include <kernel.h>
 
 /* LIBGUI v1. One pixel window per task. Initialise to zero and close before reuse.
@@ -102,13 +101,6 @@ int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity);
 /* Copies the first min(size, capacity) bytes and returns that count; dst may be NULL only for 0. */
 int32_t gui_clip_read_head(uint32_t type, void *dst, uint32_t capacity);
 int32_t gui_clip_clear(void);
-
-/* The GUI's class registry, read from /SYS/CLASSES (spec/abi/libgui-v1.md). The number of classes,
- * in name order of their files. KERR_NO_SPACE when capacity is less, and the count alone for a null
- * out. */
-int32_t gui_class_list(GuiClassInfo *out, int32_t capacity);
-int32_t gui_class_find(const char *name, GuiClassInfo *out); /* 0, or KERR_NOT_FOUND */
-int32_t gui_class_rescan(void);                              /* the new count */
 
 #endif
 

@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 from desk_shell import boot_shell  # noqa: E402
 from lisp_demos import Machine  # noqa: E402
 from compact_bench import CLOCK, DOWN, IMAGE, UP, keys, motion, pixels, send, settle  # noqa: E402
-from menus import click, command, gui_log, park, text  # noqa: E402
+from menus import F9, click, command, gui_log, park, tap, text  # noqa: E402
 
 BUILD = Path("build")
 LIMIT = 12
@@ -54,8 +54,17 @@ def focused(m):
 
 
 def limit(m):
-    """The limit opens, the next is refused, and every button names and focuses a window of its own."""
+    """The limit opens, the next is refused, and every button names and focuses a window of its own. MAIN's
+    shell is closed first: with it the windows can take the kernel's last port, and the next one would then
+    be refused for that before the desktop counts it."""
     boot_shell(m.tool, lambda: settle(m, 1))
+    send(m, *tap(F9))
+    settle(m, 2)
+    command(m, "close")
+    settle(m, 1)
+    send(m, *tap(F9))
+    settle(m, 2)
+    assert terms(m) == 1, m.tool("task_list")["tasks"]
     for _ in range(LIMIT - 1):
         command(m, "shell")
         settle(m, 2)

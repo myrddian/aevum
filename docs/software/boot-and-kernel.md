@@ -116,8 +116,8 @@ Task 1 runs `kernel_run_session` (`kernel/session.c`). It reads the first 512 by
 
 | Disk image | `BOOT.CFG` | Session |
 | --- | --- | --- |
-| `build/shell.img` | `SESSION=/BIN/SHELL`, `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` | The command shell on the system console; `gui` starts the desktop with the other keys |
-| `build/desktop-v2.img`, `build/default.img` | `SESSION=/BIN/GUI`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON`, `TERM=ON` | The V2 object desktop |
+| `build/shell.img` | `SESSION=/BIN/SHELL`, `SERVICE=/BIN/OBJSERV`, `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` | The command shell on the system console; `gui` starts the desktop with the other keys |
+| `build/desktop-v2.img`, `build/default.img` | `SESSION=/BIN/GUI`, `SERVICE=/BIN/OBJSERV`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON`, `TERM=ON` | The V2 object desktop |
 
 The kernel task then **supervises** the session program (`kernel/shell.c`):
 
@@ -127,7 +127,7 @@ The kernel task then **supervises** the session program (`kernel/shell.c`):
 
 If `BOOT.CFG` is missing, names nothing, or the named session cannot start or keeps failing, one line says why and `/BIN/SHELL` runs instead. SHELL is the lowest point of access. If even SHELL cannot run, the kernel prints the reason and leaves the machine to the idle task. `SessionPath()` tells a program which session was booted. See [Sessions and SHELL](../decisions.md#sessions-and-shell).
 
-A `SERVICE=` line names a **service**, a program that runs beside the session. No shipped image has the line yet. Just before the session starts, the kernel task spawns a second system-priority task, `service`, which supervises that program by the same rules. The kernel task cannot watch both, because it blocks while it waits for the session.
+A `SERVICE=` line names a **service**, a program that runs beside the session. The shell and desktop images name `/BIN/OBJSERV`, the [object server](programs.md#the-object-server). Images that boot straight into a demo name none. Just before the session starts, the kernel task spawns a second system-priority task, `service`, which supervises that program by the same rules. The kernel task cannot watch both, because it blocks while it waits for the session.
 
 - The session does not wait for the service, and the service's lines can appear anywhere in the session's output.
 - The service never gets console input from the supervisor, so every key goes to the session.
@@ -232,7 +232,7 @@ There is one first-in, first-out ready queue per priority. The scheduler always 
 | `TaskYield()` | Go to the back of the caller's ready queue |
 | `TaskSleep(ms)` | Sleep for at least `ms`, rounded up to whole 10 ms ticks |
 
-A new task starts in its parent's current directory, writes to its parent's console, and is ready at once. If it outranks its creator it runs immediately. The idle task, the kernel task and the graphics save worker cannot be killed (-4). A kill aimed at a task inside a file call is deferred until the call completes, so a kill never leaves the disk half changed.
+A new task starts in its parent's current directory, writes to its parent's console, and is ready at once. If it outranks its creator it runs immediately. The idle task, the kernel task, the service's supervisor, the worker that runs programs for MCP and the graphics save worker cannot be killed (-4). A kill aimed at a task inside a file call is deferred until the call completes, so a kill never leaves the disk half changed.
 
 When a task ends, however it ends, the kernel releases everything it held, in steps with interrupt windows between them: it leaves the scheduler and every wait list, gives up sound, graphics, pipes, ports and shared memory, unmaps its views and frees its stacks and its pair page. When a program's leader ends, the kernel also ends the program's threads and frees the process's frames and page tables. It then frees the consoles the task made, gives back the console foreground, frees its table entry and wakes the tasks waiting for it.
 

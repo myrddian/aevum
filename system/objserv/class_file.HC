@@ -8,7 +8,7 @@
 // one KEY=value a line, in any order, with # comments. Lines are split at 0A and lose a 0D and
 // spaces at their end, as theme files do. An unknown key, a repeated key, a bad value or a missing
 // required key makes the whole file invalid. No value is empty, so a field that is already set
-// shows a repeated key. The caller reads at most GUI_CLASS_FILE_MAX bytes and refuses a NUL.
+// shows a repeated key. The caller reads at most OBJ_CLASS_FILE_MAX bytes and refuses a NUL.
 
 // value into out, a field of size bytes: the key's first use, with 1 to size - 1 printable bytes.
 static Bool ClassText(U8 *out, I32 size, U8 *value)
@@ -61,13 +61,13 @@ static Bool ClassServer(U32 *out, U8 *value)
         return false;
     }
     if (strcmp(value, "app") == 0) {
-        *out = GUI_SERVER_APP;
+        *out = OBJ_SERVER_APP;
     } else if (strcmp(value, "process") == 0) {
-        *out = GUI_SERVER_PROCESS;
+        *out = OBJ_SERVER_PROCESS;
     } else if (strcmp(value, "program") == 0) {
-        *out = GUI_SERVER_PROGRAM;
+        *out = OBJ_SERVER_PROGRAM;
     } else if (strcmp(value, "desktop") == 0) {
-        *out = GUI_SERVER_DESKTOP;
+        *out = OBJ_SERVER_DESKTOP;
     }
     return *out != 0;
 }
@@ -78,9 +78,9 @@ static Bool ClassRun(U32 *out, U8 *value)
         return false;
     }
     if (strcmp(value, "window") == 0) {
-        *out = GUI_RUN_WINDOW;
+        *out = OBJ_RUN_WINDOW;
     } else if (strcmp(value, "console") == 0) {
-        *out = GUI_RUN_CONSOLE;
+        *out = OBJ_RUN_CONSOLE;
     }
     return *out != 0;
 }
@@ -149,7 +149,7 @@ static Bool ClassFiles(U8 *out, U8 *value)
 }
 
 // One key=value into out: whether the key is known, new and its value valid.
-static Bool ClassKey(GuiClassInfo *out, U8 *key, U8 *value)
+static Bool ClassKey(ObjClassInfo *out, U8 *key, U8 *value)
 {
     if (strcmp(key, "CLASS") == 0) {
         return ClassName(out->name, value);
@@ -179,7 +179,7 @@ static Bool ClassKey(GuiClassInfo *out, U8 *key, U8 *value)
 }
 
 // One line, ended in place: blank and comment lines pass, others must be a valid key=value.
-static Bool ClassLine(GuiClassInfo *out, U8 *line)
+static Bool ClassLine(ObjClassInfo *out, U8 *line)
 {
     I32 length = strlen(line);
     U8 *equals;
@@ -215,25 +215,25 @@ static Bool ClassSystemPath(U8 *path)
 }
 
 // The rules that need the whole file. A program without RUN gets a window.
-static Bool ClassWhole(GuiClassInfo *out)
+static Bool ClassWhole(ObjClassInfo *out)
 {
     if (!out->name[0] || !out->version || !out->server) {
         return false;
     }
-    if (out->server != GUI_SERVER_APP && (!out->label[0] || !out->icon[0])) {
+    if (out->server != OBJ_SERVER_APP && (!out->label[0] || !out->icon[0])) {
         return false;
     }
-    if (out->server == GUI_SERVER_DESKTOP ? out->code[0] != 0 : out->code[0] == 0) {
+    if (out->server == OBJ_SERVER_DESKTOP ? out->code[0] != 0 : out->code[0] == 0) {
         return false;
     }
-    if (out->server == GUI_SERVER_APP && !ClassSystemPath(out->code)) {
+    if (out->server == OBJ_SERVER_APP && !ClassSystemPath(out->code)) {
         return false;
     }
-    if (out->server != GUI_SERVER_PROGRAM) {
-        return out->run == GUI_RUN_NONE;
+    if (out->server != OBJ_SERVER_PROGRAM) {
+        return out->run == OBJ_RUN_NONE;
     }
-    if (out->run == GUI_RUN_NONE) {
-        out->run = GUI_RUN_WINDOW;
+    if (out->run == OBJ_RUN_NONE) {
+        out->run = OBJ_RUN_WINDOW;
     }
     return true;
 }
@@ -241,7 +241,7 @@ static Bool ClassWhole(GuiClassInfo *out)
 // Parses the text of a class file into out, ending its lines in place: 0, the number of the first
 // bad line, or -1 when every line is valid but the file as a whole is not. out is all zero unless
 // the result is 0.
-I32 ClassParse(GuiClassInfo *out, U8 *text)
+I32 ClassParse(ObjClassInfo *out, U8 *text)
 {
     I32 number = 1;
     U8 *end;

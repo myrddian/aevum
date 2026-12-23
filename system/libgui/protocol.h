@@ -113,14 +113,7 @@ typedef struct GuiDraw {
     uint32_t flags;
 } GuiDraw;
 
-/* The class registry. Type 16 was its first request, a fixed list, and is retired. */
-#define GUI_CLASS_LIST 19u   /* KSharedRange of GUI_CLASSES_MAX records. The reply's type is the count */
-#define GUI_CLASS_FIND 20u   /* GuiClassFind. Fills one record. 0 or KERR_NOT_FOUND */
-#define GUI_CLASS_RESCAN 21u /* Empty. Reads the folder again. The reply's type is the count */
-typedef struct GuiClassFind {
-    KSharedRange out; /* exactly one GuiClassInfo */
-    char name[16];
-} GuiClassFind;
+/* Type 16, a list of class names, is retired. Types 19 to 21 are free: they were never released. */
 
 typedef struct GuiPatch {
     KSharedRange page;

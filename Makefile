@@ -1535,6 +1535,7 @@ include make/term.mk
 include make/about.mk
 include make/logo.mk
 include make/dsp.mk
+include make/objserv.mk
 
 # Old register, bus and snapshot fixtures take an executable path and no extra options.
 # Keep their reference machine explicit even when they spawn another copy of the host.
@@ -1547,7 +1548,8 @@ build/aevum-monitor-v1 build/aevum-mcp-v1 build/aevum-desktop-v1: build/%-v1: bu
 # system/shell/shell.HC, which includes the other system/shell files) and the MOD player.
 # /BIN/TST holds each test program as a program object named by its stem, /DEMO holds the demo
 # programs, /MUSIC holds the bundled MOD, /README.TXT describes the disk and /SYS/BOOT.CFG names
-# the session program that the kernel runs at boot. /BIN/GUI and its /SYS/THEMES are in make/gui.mk.
+# the session program that the kernel runs at boot. /BIN/GUI and its /SYS/THEMES are in make/gui.mk,
+# and the service beside it, /BIN/OBJSERV, and its /SYS/CLASSES in make/objserv.mk.
 # /BIN/CC, /BIN/LD and /BIN/MAKE are the compiler, ld and make, /SYS/LIB/LIBC.O is the C library that LD links into each program (build/libc.o),
 # /SYS/INCLUDE holds the headers that CC searches after its -I directories, and /SRC/T
 # the sources and MAKEFILE of the compile-link-run tests (tests/integration/kernel/cc_ld.sh and
@@ -1993,7 +1995,7 @@ test-railball: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
 
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
-                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) $(GUI_CLASS_FILES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
+                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
@@ -2033,6 +2035,7 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/aevum-disk $@.tmp put build/programs/LISP /BIN/LISP
 	build/aevum-disk $@.tmp put build/programs/EMACS /BIN/EMACS
 	build/aevum-disk $@.tmp put build/programs/GUI /BIN/GUI
+	build/aevum-disk $@.tmp put build/programs/OBJSERV /BIN/OBJSERV
 	build/aevum-disk $@.tmp put build/programs/MUSIC /BIN/MUSIC
 	build/aevum-disk $@.tmp put system/music/score.h /DEMO/SCORE.H
 	build/aevum-disk $@.tmp put examples/gui/loop.c /DEMO/LOOP.C
@@ -2048,12 +2051,13 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 		build/aevum-disk $@.tmp put "$$f" "/SYS/THEMES/$$(basename "$$f")" || exit 1; \
 	done
 	build/aevum-disk $@.tmp mkdir /SYS/CLASSES
-	for f in $(GUI_CLASS_FILES); do \
+	for f in $(CLASS_FILES); do \
 		build/aevum-disk $@.tmp put "$$f" "/SYS/CLASSES/$$(basename "$$f")" || exit 1; \
 	done
 	build/aevum-disk $@.tmp mkdir /SYS/LIB
 	build/aevum-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O
 	build/aevum-disk $@.tmp put build/libgui.o /SYS/LIB/LIBGUI.O
+	build/aevum-disk $@.tmp put build/libobj.o /SYS/LIB/LIBOBJ.O
 	build/aevum-disk $@.tmp put build/compat/libgfx.o /SYS/LIB/LIBGFX.O
 	build/aevum-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/aevum-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY

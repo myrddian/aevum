@@ -799,81 +799,10 @@ caller can retry. Allocation and transport errors propagate.
 
 ## Class registry
 
-The registry describes the desktop's object classes, one text file a class,
-`/SYS/CLASSES/NAME.CLS`, and nothing else. The system image ships a file for
-each of LIBKIT's and the desktop's classes.
-
-### Class files
-
-A file is at most 512 bytes and holds no NUL byte. It holds one `KEY=value` a
-line, in any order. Lines are split at LF and lose a CR and spaces at their
-end. A blank line, or one that starts with `#`, is skipped. No value is empty.
-
-| Key | Value |
-| --- | --- |
-| `CLASS` | Required. 1 to 15 printable ASCII bytes without spaces, commas or `/`. Case sensitive |
-| `VERSION` | Required. A decimal number from 1 to 65535 |
-| `SERVER` | Required. Where the code runs: `app`, `process`, `program` or `desktop` |
-| `NAME`, `ICON` | Up to 31 and 15 bytes: what a person sees, and a theme icon name. Required unless `SERVER=app` |
-| `CODE` | Up to 95 bytes: the absolute path of the module or program. Absent for `SERVER=desktop`, required otherwise. For `app` it lies under `/SYS/` with no `..` component |
-| `RUN` | For `SERVER=program` only: `window`, the default, or `console` |
-| `INTERFACES` | Up to 63 bytes: names of 1 to 15 bytes from `a` to `z` and `0` to `9`, with commas between |
-| `FILES` | Up to 31 bytes: suffixes, each a dot and 1 to 7 letters or digits, with commas between. Kept in upper case |
-
-An unknown key, a repeated key, a bad value or a missing required key makes the
-whole file invalid. The desktop does not check that `CODE` exists.
-
-### Scanning
-
-The desktop reads the folder into memory when it starts, each time `desktop`
-(without `mkdir`) runs in the Run box, and on request 21. No other request reads
-the disk. A scan takes the files whose names end in `.CLS` in either case,
-sorts them by name without regard to case and reads the first 64 of them, valid
-or not. Folders and other files are skipped. A list of the folder that does not
-fit the desktop's 16 KiB buffer counts as over 64, and no file of it is read.
-
-- A file that gives no class logs `GUI class error NAME.CLS:LINE` on console 1.
-  LINE is the first bad line, 0 for a file that could not be read or is over 512
-  bytes, and -1 for a fault of the file as a whole, a NUL byte among them.
-- When two files claim one `CLASS`, both are left out, and so is every further
-  one. Each logs `GUI class error NAME.CLS: duplicate`.
-- When two classes claim one suffix, the first in file name order gets it. The
-  later one loses only that suffix and logs the same `duplicate` line.
-- A problem of the folder logs one more line, `GUI class error: ` and one of
-  `Over 64 classes`, `No classes in /SYS/CLASSES`, `/SYS/CLASSES CODE` when the
-  folder cannot be listed, with the kernel's error code, or
-  `No memory to read /SYS/CLASSES`. A missing folder counts as an empty one.
-
-After a scan the bar shows at most one message, for the first problem:
-`Bad class file NAME.CLS`, `Suffix taken: NAME.CLS`, `Over 64 classes`,
-`No classes in /SYS/CLASSES`, `Cannot read /SYS/CLASSES` or
-`No memory to read /SYS/CLASSES`. A folder that is missing, empty or not read
-leaves no classes. The desktop starts and runs whatever the folder holds.
-
-### Registry requests
-
-`GuiClassInfo`, in
-[aevum_class.h](../../compiler/runtime/include/aevum_class.h), is 268 bytes: the
-16-byte name, the 32-bit version, server and run, then the 32-byte label,
-16-byte icon, 96-byte code path, 64-byte interfaces and 32-byte suffixes. Every
-string ends in a NUL, and an absent key leaves it empty. `server` is 1 `app`,
-2 `process`, 3 `program` or 4 `desktop`. `run` is 1 `window` or 2 `console` for
-a program and 0 otherwise.
-
-- **Class list** (type 19). The range must be exactly 64 records
-  (`GUI_CLASSES_MAX`). The GUI writes the classes in file name order, zeroes
-  the rest and replies with their number.
-- **Class find** (type 20, `GuiClassFind`). A `KSharedRange` of exactly one
-  record, then a 16-byte zero-terminated name. The GUI fills the record and
-  replies 0, or `KERR_NOT_FOUND` and leaves it.
-- **Class rescan** (type 21). Empty. The GUI scans and replies with the number
-  of classes.
-
-A wrong size, a name without a NUL, or a range whose handle is a window, launch
-record or clipboard item is `KERR_INVALID`. The GUI releases its mapping before
-it replies. LIBGUI's `gui_class_list`, `gui_class_find` and `gui_class_rescan`
-make the range for each call. Type 16, an earlier request for a fixed list of
-class names, is retired: it replies `KERR_INVALID`.
+The desktop has no class registry. The object server holds it, for programs with or without a desktop
+([objects-v1](objects-v1.md)). Types 19 to 21 of this protocol were its requests while the desktop held it.
+They were never released, so the numbers are free. Type 16, an earlier request for a fixed list of class
+names, is retired. All four reply `KERR_INVALID`.
 
 ## Protocol
 
@@ -881,7 +810,7 @@ The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list, theme get and status get also return data. The class requests return records in a shared range. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get and status get also return data. One-way requests have no effect. Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -904,9 +833,6 @@ other direction as a one-way post with the event word in `type`.
 | 16, retired | None: the reply is `KERR_INVALID` |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
 | 18, status get | Empty |
-| 19, class list | `KSharedRange` of exactly 64 `GuiClassInfo` records, which the GUI fills ([class registry](#class-registry)) |
-| 20, class find | `KSharedRange` of one `GuiClassInfo` record, then a 16-byte class name |
-| 21, class rescan | Empty |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -1099,7 +1025,7 @@ Tab, recalls the history with Up and Down, runs a command and a program and clos
 the bar, and MAIN's pane must reach the screen's last row. On DESKTOP the taskbar must show its switch
 and the probe's button on that row in FRIENDLY and in WORK, the button's light must turn from mint to
 amber as the probe minimises, a click on it must restore the probe, and a zoomed probe must stop above
-the taskbar. It also checks the class registry's list,
+the taskbar. It also makes each class that the [object server](objects-v1.md) lists as an application's own,
 the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
@@ -1114,14 +1040,11 @@ box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give
 object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
 figure, and the window must open with no toolbar atlas.
 
-Run `make test-class-file` for the class file rules on the host, and `make test-gui-v2-classes`, part of
-`make test-gui`, for the [class registry test](../../tests/integration/gui/classes.py). Its
-[probe](../../tests/integration/gui/class_probe.c) lists and finds classes and sends malformed requests,
-while the test breaks and doubles class files, adds files that count only after a rescan or `desktop`,
-claims a taken suffix, fills the folder past 64, removes it and puts a file in its place.
+`make test-gui-v2-classes`, part of `make test-gui`, [checks](../../tests/integration/gui/classes.py) that types
+16 and 19 to 21 are refused.
 
 Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
-[window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
+[window limit test](../../tests/integration/gui/window_limit.py). With MAIN's shell closed it opens twelve windows, reads and clicks each
 one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
 them show, with no picture taken for it, open it once one is minimised, and see the minimised one drawn again as it
 was when restored. A window that shows and loses its picture must have a plain body, with the pointer and the front

@@ -17,8 +17,9 @@ PROFILE_DEFAULT_PERIOD :: 1000
 PROFILE_MAX_PERIOD :: 1_000_000
 // The C loop's sample buffer, drained into the table after each call.
 PROFILE_SAMPLE_BUFFER :: 1024
-// Distinct sampled addresses. A sample of an address past a full table counts as unplaced.
-PROFILE_SAMPLE_SLOTS :: 4096
+// Distinct sampled addresses. A sample of an address past a full table counts as unplaced. A boot of
+// the system disk samples more than 4096 with its session and service programs.
+PROFILE_SAMPLE_SLOTS :: 8192
 #assert(PROFILE_SAMPLE_SLOTS & (PROFILE_SAMPLE_SLOTS - 1) == 0)
 
 Profile_Mode :: enum {
@@ -127,7 +128,7 @@ record_samples :: proc(sampler: ^Sample_Profile, addresses: []u32) {
 @(private = "file")
 record_sample :: proc(sampler: ^Sample_Profile, address: u32) {
 	sampler.samples += 1
-	index := ((address >> 1) * 0x9e3779b1) >> 20
+	index := ((address >> 1) * 0x9e3779b1) >> 19
 	for _ in 0..<PROFILE_SAMPLE_SLOTS {
 		slot := &sampler.slots[index & (PROFILE_SAMPLE_SLOTS - 1)]
 		if slot.samples == 0 {

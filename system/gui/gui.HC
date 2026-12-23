@@ -88,9 +88,6 @@ static U0 ResetCapture(class GuiState *g);
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
-#include "class_file.HC"
-#include "class_scan.HC"
-#include "registry.HC"
 #include "draw_service.HC"
 #include "launcher.HC"
 #include "session.HC"
@@ -165,13 +162,6 @@ static U0 GuiStart(class GuiState *g)
     if (!g->bench && ConfigValue(gui_config, "DESKTOP=", mode, 3) && !strcmp(mode, "ON")) {
         FrameSwitch(g, DESK_NAME);
     }
-#endif
-#ifdef GUI_SCAN_BENCH // the build that make bench-classes times (tests/gui/scan_bench.HC)
-    U32 began = TimeEdges();
-#endif
-    ClassesLoad(g); // last, so that its bar message is the one left
-#ifdef GUI_SCAN_BENCH
-    "GUI class scan %u\n", TimeEdges() - began;
 #endif
 }
 

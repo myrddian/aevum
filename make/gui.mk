@@ -15,16 +15,12 @@ build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x1
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
                gui_poll gui_close gui_ask \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
-               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear \
-               gui_class_list gui_class_find gui_class_rescan
+               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --isa=7 -I kernel/include -o $@ $<
-
-build/libgui-classes.o: system/libgui/classes.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
 build/libgui-exchange.o: system/libgui/exchange.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
@@ -36,12 +32,9 @@ build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEAD
 build/libgui-ask.o: system/libgui/ask.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-ask.o build/libgui-client.o build/libgui-clipboard.o build/libgui-classes.o \
-               build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
+build/libgui.o: build/libgui-ask.o build/libgui-client.o build/libgui-clipboard.o build/libgui-exchange.o \
+               build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
-
-# The class registry's files, which the system image puts in /SYS/CLASSES (Makefile).
-GUI_CLASS_FILES = $(sort $(wildcard system/classes/*.CLS))
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
@@ -85,11 +78,6 @@ build/wake-probe: tests/integration/gui/wake.c build/libgui.o build/libc.o build
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
-build/class-probe: tests/integration/gui/class_probe.c system/libgui/protocol.h build/libgui.o build/libc.o \
-                   build/aevumcc build/aevum-ld
-	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
-	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
-
 build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
@@ -121,15 +109,6 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
-# ClassParse, the GUI's class file parser, runs on the host, over the system's class files too.
-.PHONY: test-class-file
-test: test-class-file
-test-class-file: tests/integration/gui/class_file_test.c system/gui/class_file.HC \
-                 compiler/runtime/include/aevum_class.h $(GUI_CLASS_FILES)
-	mkdir -p build
-	$(CC) $(C17_FLAGS) -idirafter compiler/runtime/include -o build/class-file-test $<
-	build/class-file-test $(GUI_CLASS_FILES)
-
 # The drawlist library: a command format for drawing and its software executor. The test runs on the host.
 DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_run dl_draw dl_check
 DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -157,18 +136,6 @@ test-expose-backlog: build/kit-probe build/aevum-mcp build/kernel.c32n build/aev
 .PHONY: bench-create
 bench-create: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
-
-# The class registry's scan and lookup (tests/gui/class_bench.py): a measurement, in no test target.
-# It boots build/gui-scan-bench, the V2 GUI built to time its scan at start, in place of /BIN/GUI.
-build/gui-scan-bench: tests/gui/scan_bench.HC $(GUI_SOURCES) build/desk_art.h $(SOFTWARE_FONT) build/font8x16_smooth.h \
-                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) $(GUI_V2_LIBS) build/libc.o build/aevumcc build/aevum-ld
-	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
-	build/aevum-ld --libc build/libc.o -o $@ $@.o $(GUI_V2_LIBS)
-
-.PHONY: bench-classes
-bench-classes: build/class-probe build/gui-scan-bench build/aevum-mcp build/kernel.c32n build/aevum-disk \
-               build/default.img build/font8x16.bin
-	PYTHONPATH=tests/integration python3 -B tests/gui/class_bench.py
 
 # TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.
 .PHONY: bench-term
@@ -235,7 +202,7 @@ build/TOOLBAR.ICN: system/libkit/icons.py
 
 build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/aevum-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nSERVICE=/BIN/OBJSERV\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
 	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/aevum-disk $@.tmp mkdir /SYS/ICONS
@@ -244,7 +211,7 @@ build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLB
 
 build/desktop-v2.img: build/gui-v2.img build/aevum-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nSERVICE=/BIN/OBJSERV\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
 	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
@@ -291,13 +258,6 @@ test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2
 test-gui-v2-menus: build/menu-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
-
-# The class registry on the compact desktop: /SYS/CLASSES read, asked and read again, through the
-# class probe.
-.PHONY: test-gui-v2-classes
-test-gui-v2-classes: build/class-probe build/menu-probe build/aevum-mcp build/kernel.c32n build/aevum-disk \
-                     build/default.img build/font8x16.bin
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/classes.py
 
 # The tallest resizable windows on the compact desktop, above its taskbar, with the LIBGUI probe.
 .PHONY: test-gui-v2-kit-tall

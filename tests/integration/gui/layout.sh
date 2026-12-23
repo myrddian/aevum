@@ -209,16 +209,18 @@ result "$log" | jq -e '.lines | map(select(. == "GUI split refused")) | length =
     fail "no single GUI split refused: $(result "$log" | jq -c .lines)"
 console_size "$sizes" 10 8 5
 # R2a: pane 1's SHELL starts SPIN in the background and then ends, killed from inside by its own
-# id. Ids are handed out in turn: GUI 2, the rescue SHELL 3, MAIN's SHELL 4, HOLD 5, so pane 1's
-# SHELL is 6 and SPIN 7, which the first task_list confirms. Over a second later PaneCheck has
+# id. Ids are handed out in turn, so pane 1's SHELL is the next task and SPIN the one after, which the
+# first task_list confirms. Over a second later PaneCheck has
 # seen SHELL end, and close must still end SPIN.
+task_ids "$gui_img"
+spin_task=$((next_task + 1))
 start orphan
 cmdline split
 call console_send '{"id":4,"text":"run /BIN/TST/SPIN &\n"}'
 clocks "$STEP_CLOCKS"
 call task_list
 before=$calls
-call console_send '{"id":4,"text":"kill 6\n"}'
+call console_send "{\"id\":4,\"text\":\"kill $next_task\\n\"}"
 clocks 20000000
 call glyph_read '{"x":64,"y":1,"w":64,"h":1}'
 title=$calls
@@ -229,9 +231,10 @@ cells 1
 log=$n
 finish "$gui_img"
 
-result "$before" | jq -e '(.tasks | map(select(.id == 6))[0].name | test("SHELL")) and
-    (.tasks | map(select(.id == 7))[0].name | test("SPIN"))' >/dev/null ||
-    fail "pane 1's SHELL is not task 6 with SPIN as 7: $(result "$before" | jq -c .tasks)"
+result "$before" | jq -e --argjson shell "$next_task" --argjson spin "$spin_task" '
+    (.tasks | map(select(.id == $shell))[0].name | test("SHELL")) and
+    (.tasks | map(select(.id == $spin))[0].name | test("SPIN"))' >/dev/null ||
+    fail "pane 1's SHELL is not task $next_task with SPIN as $spin_task: $(result "$before" | jq -c .tasks)"
 result "$title" | jq -e '.lines[0] | test("done"; "i")' >/dev/null ||
     fail "pane 1's title does not show its SHELL ended: $(result "$title" | jq -c .lines)"
 has_line "$log" 'GUI close 1'

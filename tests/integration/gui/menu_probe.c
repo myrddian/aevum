@@ -5,6 +5,7 @@
  */
 
 #include <aevum.h>
+#include <aevum_object.h>
 #include <string.h>
 
 #include "kit.h"
@@ -179,11 +180,11 @@ static void check_invalid(KitWindow *kw)
 /* Lists the class registry, and makes each class that runs in this program. */
 static void ask_classes(void)
 {
-    static GuiClassInfo list[GUI_CLASSES_MAX];
-    int32_t count = gui_class_list(list, GUI_CLASSES_MAX);
+    static ObjClassInfo list[OBJ_CLASSES_MAX];
+    int32_t count = obj_class_list(list, OBJ_CLASSES_MAX);
 
     for (int32_t i = 0; i < count; i++) {
-        if (list[i].server != GUI_SERVER_APP) {
+        if (list[i].server != OBJ_SERVER_APP) {
             continue;
         }
         KitObject *made = kit_create(list[i].name, 0, 0, 0);

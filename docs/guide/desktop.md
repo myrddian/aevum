@@ -101,7 +101,7 @@ Run `make test-gui-v2` for both profiles. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](../../archive/research/gui-drag.md).
-`make bench-classes` times the class registry's scan at start, a rescan and one lookup, with 21 and
+`make bench-classes` times the object server's first scan of the class files, a rescan and one lookup, with 21 and
 64 classes.
 The obsolete `emulator_1` desktop remains available with `make run-gui-v1`.
 

@@ -74,6 +74,8 @@ steps() {
     finish
 }
 
+task_ids
+badptr=$((next_task + 2)) # after LS and HELLO
 top=$print_shim
 pc=$print_shim
 # Keep the placeholder below the 32 MiB profile's kernel and stack reserve.
@@ -93,17 +95,17 @@ steps debug
 expect_lines 1 '/> ls -1 /BIN' '/>' $(sys_ls_names /BIN)
 expect_lines 2 '/> run /BIN/TST/HELLO' '/>' "HELLO from HolyC32" "exit 0"
 trap_pc=$(printf '%08x' "$pc")
-expect_lines 3 '/> run /BIN/TST/BADPTR' '/>' "TRAP task 5 BADPTR: reason 12 at $trap_pc" "exit -1"
+expect_lines 3 '/> run /BIN/TST/BADPTR' '/>' "TRAP task $badptr BADPTR: reason 12 at $trap_pc" "exit -1"
 
-# The crash: reason 12, a bus error at 02000000, in task 5, with the CPU running on. The top of
+# The crash: reason 12, a bus error at 02000000, in BADPTR's task, with the CPU running on. The top of
 # the backtrace, BADPTR's __cc_entry calling main, and the PC resolve into BADPTR's code.
 result 1 '.kernel == true and .stopped == false and .delivery_in_progress == false and .trap == null and
     .cpu.fault == "None" and
-    (.crash | .sequence == 1 and .task == 5 and .name == "BADPTR" and .reason == 12 and
+    (.crash | .sequence == 1 and .task == '"$badptr"' and .name == "BADPTR" and .reason == 12 and
         .fault_address == 33554432 and (.backtrace | length) >= 1 and
         (.backtrace[0].symbol | startswith("BADPTR+")) and (.pc_symbol | startswith("BADPTR+")))'
 symbol=$(value 1 '.crash.backtrace[0].symbol')
-result 2 ".name == \"BADPTR\" and .kind == \"Program\" and .task == 5 and .symbol == \"$symbol\" and
+result 2 ".name == \"BADPTR\" and .kind == \"Program\" and .task == $badptr and .symbol == \"$symbol\" and
     .address == $top and .shim == 0 and .target + .offset == $top"
 result 3 ".name == \"BADPTR\" and .symbol == \"$(value 1 '.crash.pc_symbol')\""
 result 4 ".name == \"Print\" and .shim == $print_shim and .target >= $pool_end and .target < $stack_base and
@@ -123,7 +125,7 @@ jq -e -s '
         capture("^ *(?<id>[0-9]+) (?<state>[a-z]+) +(?<priority>[a-z]+) +(?<name>[^ ]+) +(?<pages>[0-9]+)$") |
         .id |= tonumber | .pages |= tonumber] as $ps |
     (map(select(.id == 2006))[0].result.structuredContent.tasks) as $tasks |
-    ($ps | length) == 3 and
+    ($ps | map(.name) | sort) == ["OBJSERV", "SHELL", "idle", "kernel", "service"] and
     ($ps | map({id, priority, name, pages})) == ($tasks | map({id, priority, name, pages})) and
     ([$ps[] | select(.name != "SHELL" and .name != "idle") | .state] ==
         [$tasks[] | select(.name != "SHELL" and .name != "idle") | .state]) and

@@ -4,12 +4,12 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The GUI's class file parser, ClassParse, on the host: the rules of each key and of the file as a
-// whole, then every class file named on the command line.
+// The object server's class file parser, ClassParse, on the host: the rules of each key and of the
+// file as a whole, then every class file named on the command line.
 #include <stdio.h>
 #include <string.h>
 
-#include <aevum_class.h>
+#include <aevum_object.h>
 
 typedef char U8;
 typedef int I32;
@@ -18,7 +18,7 @@ typedef int Bool;
 #define true 1
 #define false 0
 
-#include "../../../system/gui/class_file.HC"
+#include "../../../system/objserv/class_file.HC"
 
 #define HEAD "VERSION=1\nSERVER=desktop\nNAME=X\nICON=files\n"
 #define APP "CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/X\n"
@@ -33,7 +33,7 @@ static const char sprite[] = "CLASS=sprite\nVERSION=1\nNAME=Sprite\nICON=paint\n
 static int failures;
 
 // ClassParse writes into its text, so each call gets a copy.
-static I32 parse(GuiClassInfo *out, const char *text)
+static I32 parse(ObjClassInfo *out, const char *text)
 {
     char copy[1024];
 
@@ -44,8 +44,8 @@ static I32 parse(GuiClassInfo *out, const char *text)
 
 static void expect(const char *text, I32 want)
 {
-    static const GuiClassInfo zero;
-    GuiClassInfo got;
+    static const ObjClassInfo zero;
+    ObjClassInfo got;
     I32 result = parse(&got, text);
 
     if (result != want) {
@@ -67,15 +67,15 @@ static void require(int ok, const char *what)
 
 static void check_sprite(void)
 {
-    GuiClassInfo got;
-    GuiClassInfo other;
+    ObjClassInfo got;
+    ObjClassInfo other;
     char text[1024];
     int n = 0;
 
     require(parse(&got, sprite) == 0, "sprite parses");
     require(strcmp(got.name, "sprite") == 0 && got.version == 1, "sprite name and version");
     require(strcmp(got.label, "Sprite") == 0 && strcmp(got.icon, "paint") == 0, "sprite label and icon");
-    require(got.server == GUI_SERVER_PROCESS && got.run == GUI_RUN_NONE, "sprite server and run");
+    require(got.server == OBJ_SERVER_PROCESS && got.run == OBJ_RUN_NONE, "sprite server and run");
     require(strcmp(got.code, "/BIN/PIXEL") == 0, "sprite code");
     require(strcmp(got.interfaces, "persist,actions,data,view") == 0, "sprite interfaces");
     require(strcmp(got.files, ".SPR,.PX") == 0, "sprite files");
@@ -98,18 +98,18 @@ static void check_sprite(void)
 
 static void check_values(void)
 {
-    GuiClassInfo got;
+    ObjClassInfo got;
 
     require(parse(&got, "CLASS=x\n" HEAD "FILES=.spr,.a1b2c3d\n") == 0 && strcmp(got.files, ".SPR,.A1B2C3D") == 0,
             "files in upper case");
-    require(parse(&got, PROGRAM) == 0 && got.run == GUI_RUN_WINDOW && got.server == GUI_SERVER_PROGRAM,
+    require(parse(&got, PROGRAM) == 0 && got.run == OBJ_RUN_WINDOW && got.server == OBJ_SERVER_PROGRAM,
             "program without RUN");
-    require(parse(&got, PROGRAM "RUN=console\n") == 0 && got.run == GUI_RUN_CONSOLE, "RUN=console");
-    require(parse(&got, PROGRAM "RUN=window\n") == 0 && got.run == GUI_RUN_WINDOW, "RUN=window");
-    require(parse(&got, APP) == 0 && got.server == GUI_SERVER_APP && got.run == GUI_RUN_NONE &&
+    require(parse(&got, PROGRAM "RUN=console\n") == 0 && got.run == OBJ_RUN_CONSOLE, "RUN=console");
+    require(parse(&got, PROGRAM "RUN=window\n") == 0 && got.run == OBJ_RUN_WINDOW, "RUN=window");
+    require(parse(&got, APP) == 0 && got.server == OBJ_SERVER_APP && got.run == OBJ_RUN_NONE &&
                 !got.label[0] && !got.icon[0] && !got.interfaces[0] && !got.files[0],
             "app with its required keys only");
-    require(parse(&got, "CLASS=x\n" HEAD) == 0 && got.server == GUI_SERVER_DESKTOP && !got.code[0],
+    require(parse(&got, "CLASS=x\n" HEAD) == 0 && got.server == OBJ_SERVER_DESKTOP && !got.code[0],
             "desktop");
     require(parse(&got, "CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/LIB/A..B\n") == 0 &&
                 strcmp(got.code, "/SYS/LIB/A..B") == 0,
@@ -200,19 +200,19 @@ static void check_bad_files(void)
     expect("CLASS=x\nVERSION=1\nSERVER=app\nCODE=/SYS/LIB/..\n", -1);
 }
 
-// A shipped file, within the size the GUI reads.
+// A shipped file, within the size the server reads.
 static void check_file(const char *path)
 {
-    char text[GUI_CLASS_FILE_MAX + 2];
-    GuiClassInfo got;
+    char text[OBJ_CLASS_FILE_MAX + 2];
+    ObjClassInfo got;
     FILE *file = fopen(path, "rb");
-    size_t size = file ? fread(text, 1, GUI_CLASS_FILE_MAX + 1, file) : 0;
+    size_t size = file ? fread(text, 1, OBJ_CLASS_FILE_MAX + 1, file) : 0;
     I32 result;
 
     if (file) {
         fclose(file);
     }
-    if (size == 0 || size > GUI_CLASS_FILE_MAX || memchr(text, 0, size)) {
+    if (size == 0 || size > OBJ_CLASS_FILE_MAX || memchr(text, 0, size)) {
         printf("FAIL %s: unreadable, empty, too long or holds a NUL\n", path);
         failures++;
         return;
