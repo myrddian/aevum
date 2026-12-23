@@ -151,6 +151,33 @@ def interaction(build):
         latency(m, "restore", [motion(139, 760), DOWN, UP], moved)
 
 
+def crowd(build, windows):
+    """The front one of windows overlapping shells, dragged by its title across the others."""
+    with guest(build) as m:
+        settle(m, 8)
+        for _ in range(windows - 1):
+            send(m, 0x01010043, 0x01000043, *keys("shell\n"))
+            settle(m, 3)
+        # Where the cascade puts the last (DeskOpen), 560 pixels wide.
+        x = min(144 + 112 * ((windows - 1) % 4), 464)
+        y = 96 + 48 * ((windows - 1) % 5)
+        send(m, motion(x + 96, y + 8), DOWN)
+        settle(m)
+        previous = None
+        changed = 0
+        clock = frames(m, SECONDS * HZ)
+        for i in range(SECONDS * HZ):
+            send(m, motion(x + 96 - (i % 24) * 8, y + 8))
+            next(clock)
+            here = b"".join(pixels(m, left, y + 24, 64, 1) for left in range(128, 1024, 64))
+            changed += previous is not None and here != previous
+            previous = here
+        assert changed
+        print(f"drag over {windows - 1}  {changed}/{SECONDS * HZ}  {changed / SECONDS:.1f} changes/s", flush=True)
+        send(m, UP)
+        settle(m)
+
+
 def run(build):
     with guest(build) as m:
         settle(m, 8)
@@ -178,7 +205,12 @@ def run(build):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", type=Path, default=Path("build"))
-    run(parser.parse_args().build)
+    parser.add_argument("--windows", type=int, nargs="+", help="only drag the front one of this many shells")
+    args = parser.parse_args()
+    for count in args.windows or []:
+        crowd(args.build, count)
+    if not args.windows:
+        run(args.build)
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

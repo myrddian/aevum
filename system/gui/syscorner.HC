@@ -19,7 +19,7 @@
 #define SYS_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
 #define SYS_ATLAS_GEAR 17 // LIBKIT's KIT_ICON_GEAR
 #define SYS_THEMES "/SYS/THEMES"
-#define SYS_THEMES_MAX 32
+#define SYS_THEMES_MAX 28 // with DESK_LIMIT windows, two separators and About, all of a card's MENU_ROWS
 #define SYS_THEME 1 // the commands of a theme item and of About
 #define SYS_ABOUT 2
 #define SYS_WINDOW 16 // the window in pane slot command - SYS_WINDOW
@@ -71,9 +71,6 @@ static U0 SysGearDraw(class GuiState *g, Bool open, U32 ink)
     CoreRect src = {0, 0, SYS_ICON, SYS_ICON};
 
     ArtButton(SYS_GEAR_X, 0, SYS_GEAR_W, open);
-    if (!gear_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, SYS_ICON_BYTES, 0, &gear_pixels);
-    }
     if (!failure && (!gear_view || core_view_info(display, gear_view, &info))) {
         failure = core_view(display, gear_pixels, &s, &gear_view);
         SysGearPicture(g, ink);
@@ -101,9 +98,6 @@ static U0 SysGearPlainView(class GuiState *g, I32 k, U32 ink, U32 paper)
     CoreSurface info;
     CoreSurface s = {k * SYS_ICON_BYTES, SYS_ICON, SYS_ICON, SYS_ICON, 8, CORE_VRAM, 0, 0};
 
-    if (!plain_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, 2 * SYS_ICON_BYTES, 0, &plain_pixels);
-    }
     if (!failure && (!plain_views[k] || core_view_info(display, plain_views[k], &info))) {
         failure = core_view(display, plain_pixels, &s, &plain_views[k]);
         plain_inks[k] = ~0u;

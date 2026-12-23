@@ -51,6 +51,12 @@ for the complete working set. Never mix direct writes into a CORE session.
   and byte count must be multiples of four. An optional progress pointer
   receives the number of bytes sent, including partial progress on a
   driver interruption. An invalid range sends no bytes.
+- `core_fits` tells whether `core_alloc` would find `bytes` of VRAM, with zero
+  flags, once the `count` VRAM allocations in `freed` were released: OK or
+  NO_SPACE. It counts entries as well as bytes, and searches the heap as an
+  allocation does, so a caller can choose what to release before releasing any.
+  It changes nothing, and does not say whether an allocation is still in use. A
+  handle that is dead, repeated or not in VRAM is INVALID.
 - `core_view` borrows storage. Supply an offset and stride in bytes, pixel
   dimensions from 1 to 4,096, bpp of 1, 4 or 8, matching space and role zero.
   With CORE_MANAGED (4), use a VRAM allocation and set the view space to
@@ -253,7 +259,7 @@ invalidates the installed image and preserves the edits for a retry.
 
 The current context has 64 allocation entries, 128 views including borrowed
 masks, 32 programs, 32 editable bindings and 16 captured scene overrides.
-VRAM assets also consume G2's 32 asset entries. Each font needs two.
+VRAM assets also consume G2's 64 asset entries. Each font needs two.
 A draft has 256 completion registrations and 256 deferred upload ranges.
 The driver reserves slot 255. The other limits follow the
 [command-list ISA](../graphics/command-list-v1.md), including 31 surface

@@ -143,9 +143,6 @@ static U0 TextUpload(I32 slot)
     CoreSurface s = {0, 2 * TEXT_MAP_W, TEXT_MAP_ROWS, 2 * TEXT_MAP_W, 8, CORE_MAP, CORE_MANAGED, 0};
     CoreSurface info;
 
-    if (!failure && !text_maps[slot]) {
-        failure = core_alloc(display, CORE_VRAM, sizeof(text_map), 0, &text_maps[slot]);
-    }
     if (!failure && (!text_map_views[slot] || core_view_info(display, text_map_views[slot], &info))) {
         failure = core_view(display, text_maps[slot], &s, &text_map_views[slot]);
     }

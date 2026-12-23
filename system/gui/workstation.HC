@@ -23,9 +23,6 @@ static U0 ArtOpen(class Theme *t)
 {
     CoreSurface s = {0, GUI_WIDTH, 80, GUI_WIDTH, 8, CORE_VRAM, 0, 0};
     CoreSurface info;
-    if (!art_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, sizeof(art_data), 0, &art_pixels);
-    }
     if (!failure && (!art || core_view_info(display, art, &info))) {
         U8 *dst = art_data;
         for (I32 i = 0; i < sizeof(art_runs) / 4; i++) {
@@ -92,17 +89,17 @@ static U0 ArtEmblem()
     }
 }
 
-// A taskbar button, 136 pixels of the 144 the art holds: its left part and its last column.
-static U0 ArtTask(I32 x, Bool active, Bool hidden)
+// A taskbar button width pixels wide, at most the 144 the art holds: its left part and its last column.
+static U0 ArtTask(I32 x, I32 width, Bool active, Bool hidden)
 {
     I32 sy = hidden ? 64 : (active ? 48 : 32);
-    CoreRect src = {712, sy, 135, 16};
+    CoreRect src = {712, sy, width - 1, 16};
     CoreRect right = {855, sy, 1, 16};
     if (ScreenDraft()) {
         failure = draw_copy(&draft, back, x, TaskRow() * 16, art, src, 0);
     }
     if (ScreenDraft()) {
-        failure = draw_copy(&draft, back, x + 135, TaskRow() * 16, art, right, 0);
+        failure = draw_copy(&draft, back, x + width - 1, TaskRow() * 16, art, right, 0);
     }
 }
 

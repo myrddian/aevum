@@ -165,7 +165,8 @@ def desktop(c):
     until(c, lambda: any("Break in" in line for line in shell_lines(c, shell)), "Break in")
     send("cont")
     until(c, lambda: pixel(c, 318, 368) == "29adff", "the flight resumed")
-    assert c.tool("sound_measure", clocks=500_000)["nonsilent_frames"] > 0
+    # Its sound starts up to about 1.2 million clocks after its sprite shows.
+    assert c.tool("sound_measure", clocks=4_000_000)["nonsilent_frames"] > 0
     push(c, 0x01010028, 0x01000028)
     step(c, 32_000_000)
     until(c, lambda: "Landed at 304,360" in shell_lines(c, shell), "the landing")

@@ -82,9 +82,6 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
     }
     CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
     CoreSurface old;
-    if (!patch_buffer && core_alloc(display, CORE_VRAM, sizeof(packed_patch), 0, &patch_buffer)) {
-        return false;
-    }
     if (patch_view && !core_view_info(display, patch_view, &old) &&
         (old.width != w || old.height != h)) {
         failure = core_drop_view(display, patch_view);

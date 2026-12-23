@@ -19,7 +19,9 @@ Click a window to raise it. Drag its title to move its last complete image.
 The four buttons on the right resize, minimise, maximise or restore, and
 close the window. Drag the resize grip to preview an outline. Release to
 apply the change or press **Escape** to cancel. The taskbar on
-the bottom row has a button for each window and brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+the bottom row has a button for each window and brings hidden windows back.
+Up to twelve windows can be open. When large ones fill the video memory, the
+top line asks you to close or minimise one. Add `DRAG=LIVE` or `RESIZE=LIVE`
 to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
 discard text when the console shrinks.
 
@@ -81,7 +83,8 @@ the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
 to disable them. Run `make test-compact-gui` for raster, input
 and scrollback checks. Use `make bench-compact-gui` for [visible update
 rates and latency](../../archive/research/gui-compact-pp.md). FPS counts GUI
-updates per guest second and settles at zero when idle.
+updates per guest second and settles at zero when idle. `make bench-compact-music`
+prints how soon MUSIC sounds and moves after Play, against targets.
 
 Consoles keep [128 lines of scrollback](../../spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home

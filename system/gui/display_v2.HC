@@ -26,6 +26,7 @@ static U0 DrawExpose(class Pane *p);
 // (smooth_text.HC). Every load makes the live shades again, so a theme change rewrites them.
 static U32 screen_rgb[256];
 static U0 SmoothRefresh();
+static I32 ScreenReserve(); // pictures.HC
 
 static U0 ScreenColours(U32 first, U32 *rgb, U32 count)
 {

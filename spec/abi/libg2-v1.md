@@ -427,7 +427,8 @@ with its rulings (L17) and these changes.
 
 | Call | Result |
 | --- | --- |
-| `g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)` | First fit, 32 handles with a generation; OK, INVALID, NO_SPACE. `AEVUM_G2_ASSET_PAGE` (1) starts and ends the extent on 64 KiB upload pages |
+| `g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset)` | First fit, 64 handles with a generation; OK, INVALID, NO_SPACE. `AEVUM_G2_ASSET_PAGE` (1) starts and ends the extent on 64 KiB upload pages |
+| `g2_asset_fits(uint32_t bytes, const uint32_t *freed, uint32_t count)` | Whether `g2_asset_alloc` with flags 0 would find `bytes` once the `count` assets in `freed` were freed; OK, INVALID, NO_SPACE. Changes nothing |
 | `g2_asset_free(uint32_t asset)` | BUSY while a committed, unpublished frame or a free-running raw list names it |
 | `g2_asset_info(uint32_t asset, AevumG2Asset *out)` | Its VRAM address, bytes, surface description and whether it is lost |
 | `g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_t *bytes, uint32_t length, uint32_t *done)` | Uploads under [LIBGFX v3's upload rules](libgfx-v3.md#uploads-refusal-and-retry); `offset` and `length` are multiples of 4 |
@@ -446,13 +447,13 @@ with its rulings (L17) and these changes.
   not refused: it draws whatever VRAM holds. `g2_asset_info` also reports an asset lost while
   the kernel's epoch differs from the one the session recorded, before `g2_restore` marks it.
 - **Arguments and checks.** `g2_asset_upload` and `g2_asset_free` test the session and the
-  epoch first; `g2_asset_alloc`, `g2_asset_info` and `g2_asset_surface` test only that the
+  epoch first; `g2_asset_alloc`, `g2_asset_fits`, `g2_asset_info` and `g2_asset_surface` test only that the
   caller has the session. Then the arguments, and a call that returns INVALID has changed
   nothing.
   - `g2_asset_alloc` takes 1 or more bytes, rounded up to a word, and flags 0 or
     `AEVUM_G2_ASSET_PAGE`; a page asset takes whole 64 KiB pages from a page boundary. A size
-    the heap cannot hold, or a 33rd live asset, is NO_SPACE. A handle is a generation above the
-    slot in its five low bits, so a freed handle is INVALID from then on.
+    the heap cannot hold, or a 65th live asset, is NO_SPACE. A handle is a generation above the
+    slot in its six low bits, so a freed handle is INVALID from then on.
   - `g2_asset_free` is BUSY while a committed frame that is not yet published names a surface
     at the asset's VRAM address. It does not wait.
   - `g2_asset_upload` takes an `offset` and `length` that are multiples of 4 with

@@ -14,7 +14,7 @@ G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_
                   g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
                   g2_copper_commit g2_copper_disable \
                   g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \
-                  g2_frame_wait g2_frame_status g2_asset_alloc g2_asset_info g2_asset_free \
+                  g2_frame_wait g2_frame_status g2_asset_alloc g2_asset_fits g2_asset_info g2_asset_free \
                   g2_asset_upload g2_driver_upload_rows g2_raw_begin g2_raw_stop g2_raw_result g2_raw_end
 
 # The legacy list submitter and atlas uploader aren't called
@@ -53,7 +53,7 @@ libtext_exports = text_open text_reload text_reserve text_set text_measure text_
 libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move core_glyph_load \
                      core_copper_commit core_copper_disable \
                      core_open core_close core_restore core_caps core_status core_palette core_alloc \
-                     core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
+                     core_fits core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
                      core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \
                      core_job_start core_job_poll core_job_finish core_job_dma \
                      core_measure core_discard core_submit core_wait core_load core_store \

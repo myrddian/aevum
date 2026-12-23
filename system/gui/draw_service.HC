@@ -40,7 +40,7 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
             return KERR_BUSY;
         }
     }
-    p->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
+    p->draw_base = ShareMap(handle, GUI_DRAW_BYTES);
     if (p->draw_base == NULL) {
         return KERR_BUSY;
     }
@@ -72,29 +72,48 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 
 // The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
 // (DrawExpose), on the GPU path now that their frame shows. A window that has bound no list is not
-// one of them, whatever its slot last held. FrameSwitch calls it.
+// one of them, whatever its slot last held, and a starved one waits for its picture (PicturesReturn).
+// FrameSwitch calls it.
 static U0 DrawShown(class GuiState *g)
 {
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         class Pane *p = &g->panes[i];
-        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame) {
+        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame &&
+            !p->starved) {
             draw_hidden[i] = false;
             DrawExpose(p);
         }
     }
 }
 
+// Whether the pane, of the shown frame, has a stale copy and no live view of its picture, as after a loan:
+// the frame that makes the view, once the window shows, fills the picture and has the client draw it all
+// again (PictureFill), so its lists until then are not worth running. A tile without a texture is drawn
+// in software for good.
+static Bool ViewLost(class GuiState *g, class Pane *p)
+{
+    CoreSurface info;
+
+    return p->copy_stale && (ON_DESK(g) || p->texture) && (!p->image || core_view_info(display, p->image, &info));
+}
+
 // A window in a hidden frame, or any while the screen is lent, skips its lists, which the GUI's copy
 // would otherwise draw in software, smooth text a pixel at a time, often whole windows after a loan
 // or at boot, and while a full-screen program wants the CPU: its frame's return (DrawShown), or the
-// screen's (DrawLost), has it draw again. Returns 0, or KERR_INVALID for a list that fails its check.
+// screen's (DrawLost), has it draw again. A starved window skips them until its picture is back
+// (pictures.HC), as does one whose picture a loan lost, until it shows (ViewLost). A step left open ends
+// here, and holds no frame. Returns 0, or KERR_INVALID for a list that fails its check.
 static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
 {
     if (dl_check(t, draw_words, req->list.size / 4) != 0) {
         return KERR_INVALID;
     }
-    draw_hidden[p - g->panes] = p->frame != g->frame;
+    draw_hidden[p - g->panes] = p->frame != g->frame || p->starved;
     p->draw_gpu = false;
+    p->draw_open = false;
+    p->draw_late = false;
+    memset(p->draw_held, 0, sizeof(p->draw_held));
+    p->copy_stale = true;
     p->drawn = true;
     p->close_asked = false;
     return 0;
@@ -106,6 +125,7 @@ static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
 {
     I32 bounds[4];
 
+    p->copy_stale = true;
     GpuList(p, page, draw_words, req->list.size / 4, bounds);
     if (failure) {
         DrawExpose(p);
@@ -133,7 +153,7 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.font = software_font();
     t.smooth = aevum_smooth_font;
 #ifdef GUI_V2
-    if (p->frame != g->frame || g->lent || g->reopen) {
+    if (p->frame != g->frame || g->lent || g->reopen || p->starved || ViewLost(g, p)) {
         return DrawSkip(g, p, &t, req);
     }
     if (GpuReady(g, p)) {

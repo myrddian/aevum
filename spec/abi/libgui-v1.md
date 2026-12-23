@@ -48,9 +48,53 @@ The named frame `DESKTOP` uses overlapping windows. Other frames use the
 existing split tree. The `desktop` command shows DESKTOP and F9 toggles
 between it and a tiled frame. The GUI starts on MAIN unless booted with
 `DESKTOP=ON` and benchmarking off. The desktop shares the session's
-16 pane slots and allows up to six floating windows, including minimised
-windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
-use and the depth of glyph clipping.
+16 pane slots and allows up to twelve floating windows, including minimised
+windows. A thirteenth open returns `KERR_NO_SPACE`, and the bar shows
+`Close a window first`. The limit leaves tiled frames four slots, a readable
+taskbar button for each window and, with MAIN as it starts, a kernel port to
+spare. Each window takes one of the kernel's 16 ports, and so does each TERM in
+a tiled frame, while MUSIC takes two, so consoles in tiled frames can use the
+ports up before twelve windows are open.
+
+A program the desktop started, from an object, the menus or the Run box, that
+ends without a window is reported in the bar, whatever the bar shows. When no
+port or shared block is left for a window, which its client finds before it can
+ask the GUI, that is `No room for another window. Close one first`, and
+otherwise `ended without a window:` and the program's path, however long it ran.
+A program that cannot be started at all gives `could not start:` and its path. When the GUI refused the
+window itself, it has said why and says no more. An object's program that ends
+with exit code 0 is taken to have wanted no window, and so is one whose task
+number another program has taken before the GUI looks.
+
+On V2 each window other than a text pane has a picture in VRAM, one byte a
+pixel of its image. Large windows can need more than there is, which is
+about 3.7 MiB for all of them. A window that needs room then takes the
+pictures of others, first those that are minimised or in a frame not shown,
+then those covered whole. It takes only those it needs, and none when all of
+them together would not make room:
+
+- An open that finds no room for its picture that way returns
+  `KERR_NO_SPACE`, and the bar shows `Close or minimise a window first`.
+- A window already open, such as one restored, next takes the pictures of
+  windows that show below it, the lowest first. A window that shows without a
+  picture has a plain body, and the bar says once
+  `No video memory for every window. Close or minimise one`. Its lists are
+  accepted and not run.
+
+A window whose picture went gets one again by itself, when it shows and a
+window has closed, moved, changed its size or been minimised, and not at other
+times. With `DRAG=LIVE` each step of a drag is such a move. One that draws with lists is then sent `GUI_EVENT_EXPOSE`, and keeps the
+plain body until it draws. A window uncovered by one being dragged gets a
+picture during the drag when there is room, but takes none from windows that
+show until that one is let go. When there was none, it is tried again in that
+drag only after a picture has gone. The desktop, its input and the other
+windows go on throughout: no window's lists take the software path for want of
+video memory.
+
+A full-screen program's loan of the display loses every picture's contents. A
+window that shows is drawn again at once. The lists of one that is minimised or
+covered are accepted and not run until it shows. It then has a plain body, gets
+`GUI_EVENT_EXPOSE`, and is complete once its client has drawn it.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
 taskbar, which is on the screen's last row on V2, or the command line on
@@ -331,6 +375,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
 | `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
+| `gui_ask(service, &msg)` | `MsgSend` of a request made once, tried again for about a second while the GUI's queue is full. A program that asks again and again, as LIBKIT does for the theme's stamp, sends once and leaves a full queue to the next time |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
@@ -466,7 +511,10 @@ panes take that row. It starts with the frame switch: `MAIN` (pixels 0 to
 47), which shows MAIN, and `DESKTOP` (48 to 119), drawn pressed because
 DESKTOP is shown, so a click on it changes nothing. A button for each
 window follows from cell 16, every 18 cells, 136 pixels wide, in pane slot
-order, so buttons stay put when the stacking order changes. A click on a
+order, so buttons stay put when the stacking order changes. With more than
+six windows the 112 cells are shared out evenly, whole cells to a button and
+no gap between them: twelve windows have 9 cells each and six letters of
+their names. A click on a
 window's button focuses and raises it, restoring it when minimised, and
 minimises it when it is already focused. The Desktop menu lists every
 other frame, so each is a click away from DESKTOP, the System Settings
@@ -565,10 +613,11 @@ desktop object whose target is `/BIN/ABOUT`. A shell runs the program itself,
 as any other: its window is a separate one, which the corner does not raise. A tiled
 frame has no System corner, and the window opens on DESKTOP as every
 resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
-With six windows open the message is `Close a window first`. When the
+With twelve windows open the message is `Close a window first`. When the
 program is missing, the corner's message is `could not start: /BIN/ABOUT` and
 the Run box's `not found: about`, as for any command. When it ends without a
-window, both show `could not start: /BIN/ABOUT`.
+window, both show `ended without a window: /BIN/ABOUT`, or that there is no room for
+another window ([V2 floating desktop](#v2-floating-desktop)).
 
 While a full-screen program has the screen the GUI sees no input. Each turn
 of a loan it forgets both Alt keys and every key whose press the menu took,
@@ -731,7 +780,9 @@ caller can retry. Allocation and transport errors propagate.
   `KERR_EXISTS` includes a second open by this task. `KERR_NO_SPACE` includes
   exhausted ports, shared RAM or layout slots.
 - `KERR_BUSY` means the call could not be queued or could not sleep.
-  Retry later. For a busy present the same back image stays writable.
+  Retry later. An open first retries by itself for about a second while the
+  GUI's queue is full (`gui_ask`), as LIBKIT does for a menu and for the theme
+  as a window opens. For a busy present the same back image stays writable.
   A busy close leaves local resources intact.
 - `KERR_NOT_FOUND` covers a missing GUI, a stale window and an observed
   close. After any successful open, call gui_close even if the service
@@ -874,12 +925,16 @@ memory image as part of its next frame and stops keeping its own copy current
 (ADR 0069). A window in a tiled frame gets that image at the first frame after
 its first list, and again after each resize, so the list before it takes the
 software path, which runs the list in software into the GUI's copy of the
-window and uploads the changed area as a present rectangle does. A list for a
+window and uploads the changed area as a present rectangle does. A list that
+comes while such an area is still owed has the copy put into a second image
+first, or into the window's own when there is no video memory for a second. A list for a
 window whose frame is not shown, or any list while the display is lent, is
 checked and then dropped: it changes nothing on the screen and nothing in the
 GUI's copy. So is a list that comes while the GUI is opening the display again
 after a loan. Such a window gets `GUI_EVENT_EXPOSE` when its frame is shown
-again, or when the display comes back after the loan. When the GUI loses or
+again, or when the display comes back after the loan. A list for a window whose
+image the loan lost is skipped too, until the frame that makes the image again,
+which posts the event. When the GUI loses or
 replaces the image of a window that has sent a draw list, after a full-screen
 program borrowed the display, a frame that failed with lists in it, a new image
 after a resize, or a list or present that the GUI had to run in its stale copy,
@@ -929,7 +984,8 @@ port is full misses it. A client that redraws on this event reloads the roles
 with theme get, and can compare stamps to notice a switch it missed. LIBKIT's
 `kit_theme_load` sends the request and decodes the reply into `struct KitTheme`,
 and LIBKIT's window host compares the stamp at each 250 ms timer tick, so a
-missed event still reloads the theme.
+missed event still reloads the theme. The host sends each of those requests
+once: with the GUI's queue full it goes on and asks at the next tick.
 
 A theme file gives the roles as `role.NAME=INDEX` lines, NAME being a role in
 lower case as listed above. A role the file omits follows the frame roles:
@@ -989,6 +1045,24 @@ raise the one window, also when it is minimised and from MAIN's Run box, and OK,
 box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give their message, a desktop
 object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
 figure, and the window must open with no toolbar atlas.
+
+Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
+[window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
+one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
+them show, with no picture taken for it, open it once one is minimised, and see the minimised one drawn again as it
+was when restored. A window that shows and loses its picture must have a plain body, with the pointer and the front
+window still live, and come back as it was once another closes. The
+[window room test](../../tests/integration/gui/window_room.py), `make test-gui-v2-window-room` in `make test-slow`,
+goes on while short: a small window under the one that
+goes without must keep its picture, the windows must be as they were after MAIN, after a full-screen program and
+after one grew and shrank, and
+one uncovered in a drag must be drawn before the release. With the kernel's ports used up by consoles, MUSIC, Pixel
+and About must each be reported in place of the message the bar shows.
+
+Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
+[window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one
+window is covered whole and another minimised, and both must have what they had when they show again. So must a tile
+of MAIN, with the program run from the tile beside it and from DESKTOP.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

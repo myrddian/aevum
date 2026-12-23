@@ -117,6 +117,7 @@ AevumDeviceStatus core_glyph_load(CoreContext ctx, uint32_t first, const uint8_t
 
 AevumDeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
                               CoreResource *out);
+AevumDeviceStatus core_fits(CoreContext ctx, uint32_t bytes, const CoreResource *freed, uint32_t count);
 AevumDeviceStatus core_release(CoreContext ctx, CoreResource res);
 AevumDeviceStatus core_view(CoreContext ctx, CoreResource res, const CoreSurface *surface,
                              CoreView *out);

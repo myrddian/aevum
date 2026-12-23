@@ -255,6 +255,9 @@ LIBKIT records each drawing step as a list of commands (fill, copy, pixels, keye
 ### One button list for each Logo screen
 Logo runs full screen without the GUI and in a desktop window, so it draws its own buttons and never needs LIBKIT, the desktop or a mouse (owner). One function, `list_controls`, gives the usable buttons of the current screen, and drawing, mouse clicks and Tab all read it. A new button goes into that list and nowhere else. Before, some buttons could only be used with a mouse. See [logo-v1](../spec/tools/logo-v1.md#buttons-and-keys).
 
+### Window pictures give way when video memory is short
+DESKTOP holds twelve windows since 23 December 2026, up from six. Their textures can want more VRAM than there is, and an allocation refused in a frame used to stop the whole desktop. Now minimised windows, windows of hidden frames and covered ones give their textures up first, an open that still finds no room is refused, and a window restored takes the texture of the lowest visible one, which shows a plain body until there is room. What must go is worked out first, by asking the library whether the heap would then hold the new texture (`core_fits`), so none is given up in vain. A window's first draw list runs into the texture it has, so a second one is needed only for a moment and only when there is room for it. Everything else the desktop allocates in VRAM is allocated when it starts, so only window textures can run short. LIBG2 holds 64 asset handles in place of 32. Sharing one allocation among the small fixed images was the alternative, but the device refuses an upload into an allocation that an open frame reads, so they would have blocked one another. See [libgui-v1](../spec/abi/libgui-v1.md#v2-floating-desktop).
+
 ## Compiler
 
 ### One compiler for C and HolyC32

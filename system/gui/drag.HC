@@ -9,7 +9,17 @@
 static CoreRect original, target, shown;
 static Bool live_move, live_size, visible;
 static I32 live_console = -1;
-static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_ROWS], east[GUI_ROWS];
+static U32 west[GUI_ROWS], east[GUI_ROWS];
+// The rows under the outline's top and bottom edges. The kernel reads a run of the map at once only
+// into a single page (capture, kernel/protected/vxd_block.c); one that crosses pages goes a cell at a time
+// and can take most of a frame. So both are kept in one aligned block, wherever the linker puts this.
+#define EDGE_BYTES (2 * GUI_COLUMNS * 4)
+static U8 edge_room[2 * EDGE_BYTES];
+
+static U32 *EdgeRow(I32 row)
+{
+    return (U32 *)(((U32)edge_room + EDGE_BYTES - 1) & ~(EDGE_BYTES - 1)) + row * GUI_COLUMNS;
+}
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {
@@ -33,9 +43,9 @@ static U0 DragRestore(Bool reset)
         I32 y = shown.y;
         I32 w = shown.w;
         I32 h = shown.h;
-        ScreenCells(x, y, upper, w);
+        ScreenCells(x, y, EdgeRow(0), w);
         if (h > 1) {
-            ScreenCells(x, y + h - 1, lower, w);
+            ScreenCells(x, y + h - 1, EdgeRow(1), w);
             ScreenRows(x, y + 1, west, 1, 1, h - 2);
             ScreenRows(x + w - 1, y + 1, east, 1, 1, h - 2);
         }
@@ -57,8 +67,8 @@ static U0 DragPaint(class Theme *t)
     shown.w = w;
     shown.h = h;
     volatile U32 *map = ScreenMap() + y * GUI_COLUMNS + x;
-    __builtin_movew(upper, map, w);
-    __builtin_movew(lower, map + (h - 1) * GUI_COLUMNS, w);
+    __builtin_movew(EdgeRow(0), map, w);
+    __builtin_movew(EdgeRow(1), map + (h - 1) * GUI_COLUMNS, w);
     if (h > 2) {
         U32 pos = x | ((y + 1) << 8) | ((h - 2) << 16);
         U32 epoch = GraphicsEpoch();
