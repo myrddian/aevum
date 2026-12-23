@@ -19,8 +19,7 @@
 
 static int32_t counts[TASKS];
 
-/* Sends type with size bytes of data to port: the reply's type, or the send error. */
-static int32_t send(const char *port, uint32_t type, const void *data, uint32_t size)
+int32_t send(const char *port, uint32_t type, const void *data, uint32_t size)
 {
     int32_t service = PortFind(port);
     KMessage msg = {0};
@@ -33,7 +32,7 @@ static int32_t send(const char *port, uint32_t type, const void *data, uint32_t 
     return result ? result : (int32_t)msg.type;
 }
 
-static int32_t post(int32_t port, uint32_t type, const void *data, uint32_t size)
+int32_t post(int32_t port, uint32_t type, const void *data, uint32_t size)
 {
     KMessage msg = {0};
 
@@ -43,7 +42,7 @@ static int32_t post(int32_t port, uint32_t type, const void *data, uint32_t size
     return MsgSend(port, &msg, 0);
 }
 
-static void expect(const char *name, bool passed)
+void expect(const char *name, bool passed)
 {
     Print("%s %s\n", passed ? "PASS" : "FAIL", name);
 }
@@ -69,27 +68,6 @@ static void refuse(void)
     expect("rescan_payload", send(OBJ_SERVICE, OBJ_CLASS_RESCAN, &range, sizeof range) == KERR_INVALID);
     expect("watch_call", send(OBJ_SERVICE, OBJ_CLASS_WATCH, &watch, sizeof watch) == KERR_INVALID);
     expect("unknown_99", send(OBJ_SERVICE, 99, &range, 0) == KERR_INVALID);
-    ShmClose(range.handle);
-}
-
-/* The desktop's retired class requests, 16 and 19 to 21, as they were once well formed. */
-static void refuse_gui(void)
-{
-    static const char gui[] = "gui.v1";
-    KSharedRange range = {0, 0, 32 * 24};
-    ObjClassFind wanted = {{0, 0, sizeof(ObjClassInfo)}, "sprite"};
-
-    range.handle = ShmCreate(OBJ_CLASSES_MAX * sizeof(ObjClassInfo));
-    if (range.handle <= 0) {
-        Print("FAIL create\n");
-        return;
-    }
-    expect("retired_16", send(gui, 16, &range, sizeof range) == KERR_INVALID);
-    range.size = OBJ_CLASSES_MAX * sizeof(ObjClassInfo);
-    expect("retired_19", send(gui, 19, &range, sizeof range) == KERR_INVALID);
-    wanted.out.handle = range.handle;
-    expect("retired_20", send(gui, 20, &wanted, sizeof wanted) == KERR_INVALID);
-    expect("retired_21", send(gui, 21, &range, 0) == KERR_INVALID);
     ShmClose(range.handle);
 }
 
@@ -330,10 +308,8 @@ void serve(const char *verb, bool rescanning)
         watch();
     } else if (!strcmp(verb, "refuse")) {
         refuse();
-    } else if (!strcmp(verb, "gui")) {
-        refuse_gui();
     } else {
-        Print("FAIL verb %s\n", verb);
+        serve_gui(verb);
     }
 }
 

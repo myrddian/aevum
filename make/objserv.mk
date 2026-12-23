@@ -30,7 +30,8 @@ build/class-probe: $(wildcard tests/integration/objserv/*.c tests/integration/ob
                    build/libobj.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@.o tests/integration/objserv/class_probe.c
 	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@-server.o tests/integration/objserv/server_verbs.c
-	build/aevum-ld --libc build/libc.o -o $@ $@.o $@-server.o build/libobj.o
+	build/aevumcc --isa=7 -I kernel/include -I system/libobj -o $@-gui.o tests/integration/objserv/gui_verbs.c
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $@-server.o $@-gui.o build/libobj.o
 
 # ClassParse, the object server's class file parser, runs on the host, over the system's files too.
 .PHONY: test-class-file
@@ -50,7 +51,7 @@ test-objserv: build/class-probe build/class-file-test build/aevum-mcp build/kern
               build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/objserv.py
 
-# The desktop no longer answers the registry's requests.
+# The desktop as a client of the object server.
 .PHONY: test-gui-v2-classes
 test-gui-v2-classes: build/class-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                      build/font8x16.bin

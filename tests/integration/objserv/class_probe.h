@@ -8,12 +8,23 @@
 #define CLASS_PROBE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /* Writes a valid program class to /SYS/CLASSES/file. Returns whether it could, after saying so. */
 bool add(const char *name, const char *file, const char *suffixes);
 
 /* server_verbs.c. rescanning says whether the word rescan follows the verb. */
 void serve(const char *verb, bool rescanning);
+
+/* Sends type with size bytes of data to port: the reply's type, or the send error. */
+int32_t send(const char *port, uint32_t type, const void *data, uint32_t size);
+
+int32_t post(int32_t port, uint32_t type, const void *data, uint32_t size);
+
+void expect(const char *name, bool passed);
+
+/* gui_verbs.c */
+void serve_gui(const char *verb);
 
 #endif
 

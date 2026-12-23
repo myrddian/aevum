@@ -315,7 +315,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 }
 
 // Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
-// buffer handoff.
+// buffer handoff: the only ones with a meaning are the object server's (registry.HC).
 // Serves the requests waiting at the service port. Returns how many.
 static I32 ServiceDrain(class GuiState *g)
 {
@@ -358,6 +358,8 @@ static I32 ServiceDrain(class GuiState *g)
             }
             msg.type = result;
             MsgReply(msg.token, &msg);
+        } else {
+            RegistryEvent(g, &msg);
         }
     }
     SurfaceFlush(g);

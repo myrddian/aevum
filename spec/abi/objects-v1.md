@@ -132,6 +132,9 @@ watcher's port, now and until that port closes:
   changed event to every watcher, which frees the places of those that have gone, so a changed event can
   come without a rescan. If all four are alive, the new request is dropped, as a malformed one is.
 
+The desktop is such a program: it [keeps a copy of the list](libgui-v1.md#class-registry) and shows its problem
+in the bar.
+
 One server runs at a time. A second one prints `OBJSERV: objects.v1 is taken` and ends.
 
 ## Tests

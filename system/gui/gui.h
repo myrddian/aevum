@@ -331,6 +331,10 @@ static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
 
+// registry.HC
+static U0 RegistryEvent(class GuiState *g, KMessage *msg);
+static U0 RegistryRefresh();
+
 // chrome.HC and doc.HC
 static I32 AreaRows();
 static I32 TaskRow();

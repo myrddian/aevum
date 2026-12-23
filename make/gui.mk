@@ -168,7 +168,8 @@ test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-pr
 	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/draw.py
 
-GUI_SOURCES = system/include/aevum_block.h system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+GUI_SOURCES = system/include/aevum_block.h system/libgui/protocol.h system/libobj/protocol.h system/drawlist/drawlist.h \
+              $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc

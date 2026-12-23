@@ -12,7 +12,7 @@
 
 /* The class registry probe (tests/integration/objserv.py, tests/gui/class_bench.py): a console
  * program that takes one verb and prints what came of it, then END. Most verbs use LIBOBJ.
- * server_verbs.c has those from during to gui.
+ * server_verbs.c has those from during to refuse, and gui_verbs.c those from gui to ranges.
  *   list           CLASS name server run files for each class, then COUNT and the number
  *   find NAME      FOUND name code, or FIND and the error
  *   rescan         RESCAN and the new number
@@ -30,6 +30,9 @@
  *   watch          PASS and a name for each check of the events posted to a watcher
  *   refuse         PASS and a name for each malformed request the server answers KERR_INVALID
  *   gui            the same for the requests that gui.v1 no longer has
+ *   pose           serves objects.v1 falsely where there is no server: PASS and a name for each check of
+ *                  how the desktop takes an unasked, a bad and an unended list
+ *   ranges         RANGES and the number of shared ranges that nobody holds
  *   add NAME FILE  writes a valid program class called NAME to /SYS/CLASSES/FILE: ADDED. A third
  *                  word is its FILES
  *   fill N         writes N classes z00, z01 and so on: FILLED

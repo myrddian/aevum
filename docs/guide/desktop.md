@@ -50,6 +50,12 @@ Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
 at **F10** to refresh. Click the file to edit it in EMACS.
 
+**Object classes.** `desktop` at **F10** also has the class files in `/SYS/CLASSES`
+read again. If one has a mistake the bar names it, as in `Bad class file NAME.CLS`,
+and the other classes still work. `Object server not running` means that the
+program named by `SERVICE=` in `/SYS/BOOT.CFG` has not answered for 5 seconds. The
+desktop works without it, so you can open that file and repair it.
+
 Choose **New folder**, type `Projects` and press Return. Drag the Pixel
 icon onto Projects. Right-click Pixel inside that folder and choose
 **Pin to desktop**. The new shadow follows Pixel across folders. Click

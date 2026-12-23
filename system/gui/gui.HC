@@ -63,6 +63,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "status.HC"
 #include "console_service.HC"
 #include "service.HC"
+#include "registry.HC"
 #include "menu_tree.HC"
 #ifdef GUI_V2
 #include "damage.HC"
@@ -244,8 +245,8 @@ static Bool Draw(class GuiState *g)
     return drew;
 }
 
-// Once a second: notes ended pane programs, which the who line follows, and drops ended held
-// programs.
+// Once a second: notes ended pane programs, which the who line follows, drops ended held programs
+// and keeps the class list up to date.
 static U0 SecondChecks(class GuiState *g)
 {
     I32 i;
@@ -269,6 +270,7 @@ static U0 SecondChecks(class GuiState *g)
     RunLapse(g);
     CompactCatchUp();
 #endif
+    RegistryTurn(g); // after RunLapse, which can make room for its message
 }
 
 // A compact frame counts only after its fence publishes. On glyph

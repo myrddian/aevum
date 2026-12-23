@@ -800,10 +800,26 @@ caller can retry. Allocation and transport errors propagate.
 
 ## Class registry
 
-The desktop has no class registry. The object server holds it, for programs with or without a desktop
-([objects-v1](objects-v1.md)). Types 19 to 21 of this protocol were its requests while the desktop held it.
+The object server holds the class registry, for programs with or without a desktop
+([objects-v1](objects-v1.md)). The desktop keeps a copy of its list as a [watcher](objects-v1.md#protocol) whose
+events come to `gui.v1`. It only posts to the server and never waits for it.
+
+- It asks for the list at start, when a new server appears and when the list has changed. It looks once a
+  second, also while a full-screen program has the screen. `desktop` in the Run box, unless it is
+  `desktop mkdir`, posts a rescan.
+- One request is open at a time. The desktop closes its range when the list comes, when the server's port has
+  gone or after 5 seconds without an answer, and asks again after the last two.
+- It takes a list only for its open request and with a generation above 0 and at most 64 classes. It ends
+  every string itself. Each new list logs `GUI classes COUNT generation N` on console 1.
+- The bar shows the list's problem. After 5 seconds without a server, or without a list from the server
+  there is, it shows `Object server not running`, once until the next list, and only if `/SYS/BOOT.CFG` has a
+  `SERVICE=` line. Either waits while another message shows, the Run box is open or a full-screen program has
+  the screen.
+- The desktop starts and works without the server, and keeps its last list when the server ends.
+
+Types 19 to 21 of this protocol were its requests while the desktop held it.
 They were never released, so the numbers are free. Type 16, an earlier request for a fixed list of class
-names, is retired. All four reply `KERR_INVALID`.
+names, is retired. All four reply `KERR_INVALID`. The desktop's own object classes do not come from the list yet.
 
 ## Protocol
 
@@ -811,7 +827,8 @@ The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list, theme get and status get also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get and status get also return data. One-way requests have no effect, except the object server's
+[events](objects-v1.md#protocol). Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -1041,8 +1058,10 @@ box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give
 object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
 figure, and the window must open with no toolbar atlas.
 
-`make test-gui-v2-classes`, part of `make test-gui`, [checks](../../tests/integration/gui/classes.py) that types
-16 and 19 to 21 are refused.
+Run `make test-gui-v2-classes`, part of `make test-gui`, for the desktop's [copy of the class
+list](../../tests/integration/gui/classes.py): the lists it logs and the bar's messages at start, after a
+rescan and after the server ends, an image whose service is missing, one that names none, and a probe that
+serves false lists. It also checks that types 16 and 19 to 21 are refused.
 
 Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
 [window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
