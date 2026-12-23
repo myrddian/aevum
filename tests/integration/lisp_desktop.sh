@@ -253,11 +253,13 @@ measure_pool 'shell after Lisp exit'
 command '/>' 'run /BIN/TST/BADPTR' '/>' 'exit -1'
 # An unmapped user load exits through the MMU. The physical bus crash
 # and symbolized backtrace are checked on the supervisor in kernel/debug.sh.
+# The kernel's message has the address. The CPU's own fault address is not read: every interrupt
+# taken in user mode replaces it, and the shell is running again by now.
 grep -Eq '^TRAP task [0-9]+ BADPTR: user status 82 reason 12 at [0-9a-f]{8} address 01000000$' "$scratch/console" ||
     fail 'BADPTR did not report its protected read fault'
 tool crash_report
 expect '.result.structuredContent | .kernel and (.stopped | not) and (.delivery_in_progress | not) and
-    .cpu.fault == "None" and .cpu.fault_address == 16777216 and .crash == null'
+    .cpu.fault == "None" and .crash == null'
 measure_pool 'shell after BADPTR exit'
 [ "$pool_used" -eq "$shell_pages" ] || fail 'BADPTR retained pool pages after exit'
 stop_desktop "$scratch/saved.img"
