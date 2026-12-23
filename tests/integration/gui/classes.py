@@ -8,7 +8,8 @@ each class list it takes: at start, after a rescan from the Run box or another p
 that follows one that ended. The bar shows the scan's first problem, but not over a newer message. Where
 the server cannot start the bar says so and the desktop still works, and where BOOT.CFG names none nothing
 is said. Nor does it say that before five seconds have passed, or twice in one outage, and a server that
-runs but gives no list is not called missing. What is posted to a full port or no server is posted again.
+runs but gives no list is not called missing. One that ends with a request of the desktop's and another
+program's open costs neither its next list. What is posted to a full port or no server is posted again.
 A false server's lists do no harm. gui.v1 refuses the requests of its own old registry. Each guest
 runs on its own copy of the image, all at once."""
 
@@ -105,6 +106,29 @@ def restarted(m, probe):
     assert not shows(m, NOT_RUNNING)
 
 
+def ended_while_asked(m, probe):
+    """The server ends as a program waits for a rescan, just after `desktop` has asked for one too and while
+    the desktop's own request is open. That is so for sure once other watchers hold all the places. The
+    program gets the next server's answer, or is told there is none. The desktop takes lists again and
+    nobody keeps a range."""
+    free = int(probe("ranges")[0].split()[1])
+    path = probe.start("hold", True)
+    until(m, "the desktop's open request", lambda: probe("ranges") == ["RANGES %d" % (free - 5)])
+    before = lists(m)
+    command(m, "desktop")
+    assert probe("kill rescan") == ["KILLED"]
+    answers = [line[line.index("RESCAN"):] for lines in consoles(m).values() for line in lines
+               if "RESCAN" in line and "kill" not in line]
+    assert answers in (["RESCAN %d" % (SHIPPED + 2)], ["RESCAN -100"]), answers
+    until(m, "the next server's list", lambda: lists(m) != before)  # its first, or the one after the rescan
+    assert lists(m)[-1] in ["GUI classes %d generation %d" % (SHIPPED + 2, n) for n in (1, 2)], gui_log(m)
+    assert probe.finish(path)[-1] == "PASS places_held"
+    assert probe("add next NEXT.CLS") == ["ADDED"]
+    assert probe("rescan") == ["RESCAN %d" % (SHIPPED + 3)]
+    until(m, "a later list", lambda: lists(m)[-1].startswith("GUI classes %d " % (SHIPPED + 3)))
+    assert probe("ranges") == ["RANGES %d" % free]
+
+
 def places_held(m, probe):
     """A server that runs but has no place for the desktop is not called missing. It gives the list later."""
     path = probe.start("hold", True)
@@ -115,8 +139,9 @@ def places_held(m, probe):
             break
     else:
         raise AssertionError((text(m, 60, 0, 63), m.console()))
-    assert probe.finish(path) == ["KILLED", "PASS places_held"]
-    until(m, "the next list", lambda: lists(m) == ["GUI classes %d generation 1" % SHIPPED] * 2)
+    before = lists(m)
+    assert probe.finish(path)[-1] == "PASS places_held"
+    until(m, "the next list", lambda: lists(m) == before + ["GUI classes %d generation 1" % SHIPPED])
     until(m, "the message's end", lambda: not shows(m, NOT_ANSWERING))
 
 
@@ -235,7 +260,7 @@ def no_program(disk):
 # For each guest, the class files added to its image, the image's other changes, the checks from its boot
 # on and those that need the probe.
 GUESTS = {
-    "broken": ({"BAD.CLS": "CLASS=bad\n"}, None, (first_list,), (refreshed, refused, restarted)),
+    "broken": ({"BAD.CLS": "CLASS=bad\n"}, None, (first_list,), (refreshed, refused, restarted, ended_while_asked)),
     "shipped": ({}, None, (quiet_start,), (suffix, limit, missing, after_a_newer_message)),
     "outage": ({}, None, (quiet_start,), (places_held, outage, refreshed_unserved)),
     "stopped": ({}, no_program, (not_running,), ()),

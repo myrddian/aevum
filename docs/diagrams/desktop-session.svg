@@ -5,11 +5,12 @@ Licensed under the GNU General Public License, version 3 or any later version.
 Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1210" viewBox="0 0 1600 1210" role="img" aria-labelledby="title desc">
   <title id="title">What runs in an ÆVUM GUI session</title>
   <desc id="desc">The kernel at the bottom runs every program as a protected process, keeps a virtual console for each pane, carries messages and shared RAM between tasks, tracks graphics ownership and routes input to the console being shown.
     The GUI session program /BIN/GUI owns console 1, the keyboard and pointer, the screen layout and the Graphics V2 raster, runs the LIBKIT windows' draw lists on the GPU, and composites every window into one 1024 x 768 frame. It keeps a Run box, bar messages, a window list in its System corner and a taskbar on the bottom row.
     LIBKIT applications such as CREATE and TERM send draw lists and menus to the GUI; PIXEL, MUSIC and LOGO open LIBGUI pixel windows and send images; the GUI posts their input events back. TERM runs a shell on its own virtual console, pushes keys to it and draws its changed rows.
+    The kernel restarts the GUI from its own task and the object server /BIN/OBJSERV from a task named service. OBJSERV holds the class registry read from /SYS/CLASSES and posts the class list to the GUI.
     A full-screen program can borrow the raster once the GUI offers it, and gives it back when it ends.</desc>
   <defs>
     <style>
@@ -70,6 +71,16 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="60" y="680" class="sub">/BIN/SHELL on its own virtual console</text>
   <text x="60" y="706" class="sub">and draws its rows as draw lists</text>
 
+  <!-- The object server -->
+  <rect x="40" y="780" width="350" height="104" rx="12" class="cpu"/>
+  <text x="60" y="814" class="head">OBJSERV, the object server</text>
+  <text x="60" y="844" class="sub">class registry from /SYS/CLASSES,</text>
+  <text x="60" y="870" class="sub">for every program; no window</text>
+  <path d="M390 800H660V764" class="ctl"/>
+  <text x="560" y="790" class="sub mid">class list</text>
+  <path d="M200 1030V888" class="ctl"/>
+  <text x="208" y="950" class="sub">restarts</text>
+
   <!-- GUI task -->
   <rect x="640" y="140" width="400" height="620" rx="14" class="cpu"/>
   <text x="660" y="174" class="head">GUI desktop task</text>
@@ -108,7 +119,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <path d="M1200 488H1260" class="link"/><text x="1276" y="494" class="sub">LIBGUI request</text>
   <path d="M1200 516H1260" class="data"/><text x="1276" y="522" class="sub">draw lists, pixels, text</text>
   <path d="M1200 544H1260" class="signal"/><text x="1276" y="550" class="sub">input events</text>
-  <path d="M1200 568H1260" class="ctl"/><text x="1276" y="574" class="sub">ports, raster loan</text>
+  <path d="M1200 568H1260" class="ctl"/><text x="1276" y="574" class="sub">ports, raster loan, restarts</text>
 
   <rect x="1180" y="600" width="380" height="140" rx="12" class="io"/>
   <text x="1200" y="634" class="head">Keyboard and mouse</text>
@@ -116,31 +127,31 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1200" y="690" class="sub">IRQ 2 while it holds events</text>
 
   <!-- Kernel -->
-  <rect x="40" y="880" width="1520" height="200" rx="14" class="mem"/>
-  <text x="60" y="914" class="head">Kernel</text>
-  <rect x="60" y="930" width="270" height="130" rx="10" class="out"/>
-  <text x="76" y="962" class="med">Tasks</text>
-  <text x="76" y="990" class="sub">up to 64; each program</text>
-  <text x="76" y="1016" class="sub">a protected process; it</text>
-  <text x="76" y="1042" class="sub">restarts the session</text>
-  <rect x="350" y="930" width="300" height="130" rx="10" class="out"/>
-  <text x="366" y="962" class="med">Virtual consoles</text>
-  <text x="366" y="990" class="sub">1 GUI log, 2 rescue SHELL</text>
-  <text x="366" y="1016" class="sub">more: cell grid, input queue</text>
-  <rect x="670" y="930" width="300" height="130" rx="10" class="out"/>
-  <text x="686" y="962" class="med">Ports and shared RAM</text>
-  <text x="686" y="990" class="sub">gui.v1, gui.input.NN</text>
-  <text x="686" y="1016" class="sub">desktop.v1, clipboard item</text>
-  <text x="686" y="1042" class="sub">16 KiB draw-list buffers</text>
-  <rect x="990" y="930" width="260" height="130" rx="10" class="out"/>
-  <text x="1006" y="962" class="med">Graphics ownership</text>
-  <text x="1006" y="990" class="sub">one owner, an epoch</text>
-  <text x="1006" y="1016" class="sub">one-shot raster handoff</text>
-  <text x="1006" y="1042" class="sub">VxD drivers, requests</text>
-  <rect x="1270" y="930" width="270" height="130" rx="10" class="out"/>
-  <text x="1286" y="962" class="med">Input routing</text>
-  <text x="1286" y="990" class="sub">to the shown console</text>
-  <text x="1286" y="1016" class="sub">Ctrl+Alt+F1–F12 keys</text>
+  <rect x="40" y="980" width="1520" height="200" rx="14" class="mem"/>
+  <text x="60" y="1014" class="head">Kernel</text>
+  <rect x="60" y="1030" width="270" height="130" rx="10" class="out"/>
+  <text x="76" y="1062" class="med">Tasks</text>
+  <text x="76" y="1090" class="sub">64; each program protected</text>
+  <text x="76" y="1116" class="sub">task kernel restarts GUI,</text>
+  <text x="76" y="1142" class="sub">task service OBJSERV</text>
+  <rect x="350" y="1030" width="300" height="130" rx="10" class="out"/>
+  <text x="366" y="1062" class="med">Virtual consoles</text>
+  <text x="366" y="1090" class="sub">1 GUI log, 2 rescue SHELL</text>
+  <text x="366" y="1116" class="sub">more: cell grid, input queue</text>
+  <rect x="670" y="1030" width="300" height="130" rx="10" class="out"/>
+  <text x="686" y="1062" class="med">Ports and shared RAM</text>
+  <text x="686" y="1090" class="sub">gui.v1, gui.input.NN, objects.v1</text>
+  <text x="686" y="1116" class="sub">desktop.v1, clipboard item</text>
+  <text x="686" y="1142" class="sub">16 KiB draw-list buffers</text>
+  <rect x="990" y="1030" width="260" height="130" rx="10" class="out"/>
+  <text x="1006" y="1062" class="med">Graphics ownership</text>
+  <text x="1006" y="1090" class="sub">one owner, an epoch</text>
+  <text x="1006" y="1116" class="sub">one-shot raster handoff</text>
+  <text x="1006" y="1142" class="sub">VxD drivers, requests</text>
+  <rect x="1270" y="1030" width="270" height="130" rx="10" class="out"/>
+  <text x="1286" y="1062" class="med">Input routing</text>
+  <text x="1286" y="1090" class="sub">to the shown console</text>
+  <text x="1286" y="1116" class="sub">Ctrl+Alt+F1–F12 keys</text>
 
   <!-- Applications and GUI -->
   <path d="M480 190H636" class="link"/>
@@ -163,20 +174,20 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="560" y="630" class="sub mid">draw lists</text>
   <path d="M636 700H484" class="signal"/>
   <text x="560" y="690" class="sub mid">events</text>
-  <path d="M420 930V744" class="data"/>
-  <text x="412" y="850" class="sub edge">changed rows</text>
-  <path d="M460 740V926" class="signal"/>
-  <text x="468" y="850" class="sub">keys, ConPush</text>
-  <path d="M620 930V820H700V764" class="data"/>
-  <text x="628" y="874" class="sub">rows of text panes</text>
+  <path d="M420 1030V744" class="data"/>
+  <text x="412" y="950" class="sub edge">changed rows</text>
+  <path d="M460 740V1026" class="signal"/>
+  <text x="468" y="950" class="sub">keys, ConPush</text>
+  <path d="M620 1030V820H700V764" class="data"/>
+  <text x="628" y="900" class="sub">rows of text panes</text>
 
   <!-- Ports -->
-  <path d="M820 930V764" class="ctl"/>
+  <path d="M820 1030V764" class="ctl"/>
   <text x="828" y="850" class="sub">messages</text>
 
   <!-- Input -->
-  <path d="M1370 740V926" class="signal"/>
+  <path d="M1370 740V1026" class="signal"/>
   <text x="1380" y="850" class="sub">event words</text>
-  <path d="M1290 930V800H1000V764" class="signal"/>
+  <path d="M1290 1030V800H1000V764" class="signal"/>
   <text x="1060" y="790" class="sub">console 1 events</text>
 </svg>

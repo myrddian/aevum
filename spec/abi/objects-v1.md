@@ -131,6 +131,9 @@ watcher's port, now and until that port closes:
 - There are 4 places. One is freed when an event finds its port closed. When none is free the server posts a
   changed event to every watcher, which frees the places of those that have gone, so a changed event can
   come without a rescan. If all four are alive, the new request is dropped, as a malformed one is.
+- Watches end with the server, which posts nothing about it, and the next server does not know them. A
+  watcher looks for the port with `PortFind` from time to time. When it finds a new one, it frees the range
+  of a request that is still open, as no event will come for it, and posts a new watch request there.
 
 The desktop is such a program: it [keeps a copy of the list](libgui-v1.md#class-registry) and shows its problem
 in the bar.

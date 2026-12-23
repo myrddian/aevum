@@ -26,17 +26,22 @@ static U0 Answer(U32 token, I32 result)
     MsgReply(token, &msg); // an error means that the caller has gone
 }
 
-// Copies bytes into a request's range, which must be of exactly that size. Returns whether it was.
+// Copies bytes into a request's range, which must be of exactly that size. Returns whether it did. A map
+// that fails for want of memory can keep the hold it took, so the range is closed then too. The server
+// holds no other range, so that closes nothing else.
 static Bool RangeFill(KSharedRange *range, U0 *from, U32 bytes)
 {
-    U8 *out = range->size == bytes ? ShmMap(range->handle, range->offset, bytes) : NULL;
+    U8 *out;
 
-    if (out == NULL) {
+    if (range->size != bytes) {
         return false;
     }
-    memcpy(out, from, bytes);
+    out = ShmMap(range->handle, range->offset, bytes);
+    if (out) {
+        memcpy(out, from, bytes);
+    }
     ShmClose(range->handle);
-    return true;
+    return out != NULL;
 }
 
 #include "class_file.HC"

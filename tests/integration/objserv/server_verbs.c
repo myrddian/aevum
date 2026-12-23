@@ -17,6 +17,7 @@
 #define CROWD 12 /* more than the server has places for: one scan's caller and eight for the next */
 #define WATCH_PLACES 4
 #define GONE_WATCHERS (WATCH_PLACES + 1)
+#define HOLD_TRIES 4
 
 static int32_t counts[TASKS];
 
@@ -286,9 +287,10 @@ static void watch(void)
     expect("places_come_back", gone == GONE_WATCHERS);
 }
 
-/* Ends the server and takes every place of the next one before the desktop asks it. Keeps them for 8
- * seconds and does not read its ports meanwhile. */
-static void hold(void)
+/* Ends the server and asks the next one for all its places. Returns whether it got them: the desktop
+ * looks for a new server once a second, and can come first. It then waits long enough to show the
+ * places lost, gives up what it got and has moved on from the desktop's second. */
+static bool took_places(void)
 {
     const ObjClassTable *t;
     int32_t ports[WATCH_PLACES];
@@ -303,11 +305,32 @@ static void hold(void)
         ports[i] = PortCreate(0);
         handles[i] = watch_post(ports[i], &t);
     }
-    TaskSleep(8000);
     for (int32_t i = 0; i < WATCH_PLACES; i++) {
         held += event(ports[i], handles[i]) == OBJ_EVENT_TABLE;
     }
-    expect("places_held", held == WATCH_PLACES);
+    if (held == WATCH_PLACES) {
+        return true;
+    }
+    for (int32_t i = 0; i < WATCH_PLACES; i++) {
+        ShmClose(handles[i]);
+        PortClose(ports[i]);
+    }
+    TaskSleep(370);
+    return false;
+}
+
+/* Holds all the places of a new server for 8 seconds and does not read its ports meanwhile. */
+static void hold(void)
+{
+    bool held = false;
+
+    for (int32_t i = 0; i < HOLD_TRIES && !held; i++) {
+        held = took_places();
+    }
+    if (held) {
+        TaskSleep(8000);
+    }
+    expect("places_held", held);
 }
 
 /* The verbs that ask the server for more than a client does. */

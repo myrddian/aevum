@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="870" viewBox="0 0 1700 870" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 boot sequence from power-on to the shell prompt</title>
-  <desc id="desc">The host or the MiSTer core loads the MMU microcode and a native image: kernel.c32n with the kernel inside, or the disk loader. Reset microcode reads the RAM size, sets the default stacks and jumps to address 0. The boot stage takes the embedded kernel object, or reads /KERNEL, then /KERNEL.OLD, from disk target 0; it validates the object, places and relocates it below the stack slots and calls it. The kernel sets up memory, consoles, tasks and traps, probes the I/O adapter's targets and mounts the volumes, starts the scheduler and becomes the idle task. Task 1 turns on protected launch, reads /SYS/BOOT.CFG and supervises the session program, which runs as a protected process in user mode. Dashed arrows show what happens when the boot stage, the disk mount or the session fails.</desc>
+  <desc id="desc">The host or the MiSTer core loads the MMU microcode and a native image: kernel.c32n with the kernel inside, or the disk loader. Reset microcode reads the RAM size, sets the default stacks and jumps to address 0. The boot stage takes the embedded kernel object, or reads /KERNEL, then /KERNEL.OLD, from disk target 0; it validates the object, places and relocates it below the stack slots and calls it. The kernel sets up memory, consoles, tasks and traps, probes the I/O adapter's targets and mounts the volumes, starts the scheduler and becomes the idle task. Task 1 turns on protected launch, reads /SYS/BOOT.CFG, spawns the task service, which supervises the object server /BIN/OBJSERV, and supervises the session program itself. Both programs run as protected processes in user mode. Dashed arrows show what happens when the boot stage, the disk mount or the session fails.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -99,17 +99,19 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <path d="M1332 375H1358" class="link"/>
   <rect x="1360" y="140" width="300" height="470" rx="14" class="gfx"/>
   <text x="1380" y="174" class="tag">STAGE 4</text>
-  <text x="1380" y="206" class="head">Session</text>
+  <text x="1380" y="206" class="head">Service and session</text>
   <text x="1380" y="234" class="pin">kernel/main.c</text>
   <text x="1380" y="274" class="sub">Protected launch on:</text>
   <text x="1380" y="304" class="sub">slots, stubs, MMU</text>
   <text x="1380" y="334" class="sub">Read /SYS/BOOT.CFG</text>
-  <text x="1380" y="364" class="sub">SESSION=/BIN/GUI or</text>
-  <text x="1380" y="394" class="sub">SESSION=/BIN/SHELL</text>
-  <text x="1380" y="424" class="sub">TaskRun: a protected</text>
-  <text x="1380" y="454" class="sub">process in user mode</text>
-  <text x="1380" y="484" class="sub">Home task of input</text>
-  <text x="1380" y="514" class="sub">Restart when it ends</text>
+  <text x="1380" y="364" class="sub">SERVICE=/BIN/OBJSERV: a</text>
+  <text x="1380" y="394" class="sub">task named service runs it</text>
+  <text x="1380" y="424" class="sub">and restarts it</text>
+  <text x="1380" y="454" class="sub">SESSION=/BIN/GUI or</text>
+  <text x="1380" y="484" class="sub">SESSION=/BIN/SHELL: a</text>
+  <text x="1380" y="514" class="sub">protected process, user</text>
+  <text x="1380" y="544" class="sub">mode, home task of input</text>
+  <text x="1380" y="574" class="sub">Restart when it ends</text>
   <path d="M850 612V668" class="ctl"/>
   <rect x="700" y="670" width="300" height="112" rx="12" class="out"/>
   <text x="720" y="702" class="tag">ON FAILURE</text>
@@ -121,10 +123,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1050" y="732" class="sub">Report the error, boot on</text>
   <text x="1050" y="758" class="sub">File calls return the error</text>
   <path d="M1510 612V668" class="ctl"/>
-  <rect x="1360" y="670" width="300" height="112" rx="12" class="out"/>
+  <rect x="1360" y="670" width="300" height="138" rx="12" class="out"/>
   <text x="1380" y="702" class="tag">SESSION FAILS</text>
   <text x="1380" y="732" class="sub">Run /BIN/SHELL instead;</text>
   <text x="1380" y="758" class="sub">if it fails, stay idle</text>
+  <text x="1380" y="784" class="sub">A failed service: one line</text>
   <path d="M40 829H100" class="link"/>
   <text x="112" y="835" class="sub">control passes to the next stage</text>
   <path d="M420 829H480" class="ctl"/>

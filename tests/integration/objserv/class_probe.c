@@ -28,8 +28,8 @@
  *   orphan         starts a copy that rescans and ends it as it waits: ORPHANED
  *   table          TABLE and the generation, count and problem that a watch request returns
  *   watch          PASS and a name for each check of the events posted to a watcher
- *   hold           ends the server and holds all the watch places of the next for 8 seconds: KILLED, then
- *                  PASS
+ *   hold           ends the server and holds all the watch places of the next for 8 seconds: KILLED, once
+ *                  more each time that the desktop came first, then PASS
  *   refuse         PASS and a name for each malformed request the server answers KERR_INVALID
  *   gui            the same for the requests that gui.v1 no longer has
  *   pose           serves objects.v1 falsely where there is no server: PASS and a name for each check of

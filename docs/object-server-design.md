@@ -367,6 +367,8 @@ Each project gets its own plan, lands alone and leaves the desktop working.
 
 Project 1b lands together with project 1, so that `main` never has the class requests on the GUI's port. Project 3 needs only 1b, so it can come before project 2. Project 6 needs none of the others and can come at any time after 1b. *(call)*
 
+**For project 3 to settle: the personal Logo desktop.** `make run-logo-gui` starts a child's own disk through [logo-session.sh](../tools/logo-session.sh), which rewrites `/SYS/BOOT.CFG` on each start without a `SERVICE=` line. That desktop so has no object server and no class list. The line is left out on purpose: the script also opens personal disks made before `/BIN/OBJSERV` existed, where the kernel would try to start a missing program. Until project 3 only the `classes` command misses the server there. Once objects and suffixes go through the registry, the desktop needs it too, so project 3 must decide how an existing personal disk gets the program and its class files, and only then add the line.
+
 ## Testing and measurement
 
 - Behaviour is tested in the guest beside the existing GUI and LIBKIT suites. Faults to cover: bad and duplicate class files, a missing module, an unresolved name, an old module, a dead or hung object process, an object server that is missing, killed or late, and a Listener whose TERM or GUI is killed while it is hidden.
