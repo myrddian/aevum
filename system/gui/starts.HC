@@ -8,7 +8,7 @@
 // Logo and the desktop's program and sprite objects. A window is known by its task or one that started
 // that, as MUSIC's is. The bar says why when a program ends without one, whatever it shows by then:
 // that no kernel port or shared block is left for a window, which the client finds before it asks the
-// desktop, or that the program did not start. When the desktop refused the window it has said so.
+// desktop, or only that it ended. When the desktop refused the window it has said so.
 
 #define STARTS_MAX GUI_PANES_MAX
 #define GUI_MUSIC "/BIN/MUSIC"
@@ -94,7 +94,8 @@ static Bool StartLacks(I32 ports)
     return got < ports || block == KERR_NO_SPACE;
 }
 
-// Whether s has ended, and well says whether with exit code 0. The lock keeps its id from being used
+// Whether s has ended, and well says whether with exit code 0, or that its code is gone, another
+// program having taken its id. The lock keeps its id from being used
 // again between the two calls: TaskWait returns at once for a task that has ended.
 static Bool StartEnded(class Start *s, Bool *well)
 {
@@ -102,7 +103,7 @@ static Bool StartEnded(class Start *s, Bool *well)
 
     ProgramLock();
     I32 status = TaskInfo(s->task, &info);
-    *well = status == KERR_NOT_FOUND && TaskWait(s->task) == 0;
+    *well = status != KERR_NOT_FOUND || TaskWait(s->task) == 0;
     ProgramUnlock();
     return status != 0 || info.parent != TaskId();
 }
@@ -125,7 +126,7 @@ static U0 StartCheck(class GuiState *g)
         if (StartLacks(CompleteSame(s->path, GUI_MUSIC, sizeof(GUI_MUSIC)) ? 2 : 1)) {
             CmdlineMessage(g, "No room for another window. Close one first", "");
         } else {
-            CmdlineMessage(g, "could not start: ", s->path);
+            CmdlineMessage(g, "ended without a window: ", s->path);
         }
     }
 }

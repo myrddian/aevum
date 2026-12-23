@@ -138,7 +138,7 @@ AevumDeviceStatus core_fits(CoreContext ctx, uint32_t bytes, const CoreResource 
     for (uint32_t i = 0; i < GC_RESOURCES; i++) {
         live += allocations[i].id != 0;
     }
-    if (live - count >= GC_RESOURCES) {
+    if (live - count >= GC_RESOURCES || generation == 0x3fffffu) {
         return AEVUM_DEVICE_NO_SPACE;
     }
     return g2_asset_fits(bytes, assets, count);

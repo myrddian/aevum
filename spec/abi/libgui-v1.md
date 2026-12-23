@@ -60,9 +60,11 @@ A program the desktop started, from an object, the menus or the Run box, that
 ends without a window is reported in the bar, whatever the bar shows. When no
 port or shared block is left for a window, which its client finds before it can
 ask the GUI, that is `No room for another window. Close one first`, and
-otherwise `could not start:` and the program's path. When the GUI refused the
+otherwise `ended without a window:` and the program's path, however long it ran.
+A program that cannot be started at all gives `could not start:` and its path. When the GUI refused the
 window itself, it has said why and says no more. An object's program that ends
-with exit code 0 is taken to have wanted no window.
+with exit code 0 is taken to have wanted no window, and so is one whose task
+number another program has taken before the GUI looks.
 
 On V2 each window other than a text pane has a picture in VRAM, one byte a
 pixel of its image. Large windows can need more than there is, which is
@@ -81,12 +83,18 @@ them together would not make room:
 
 A window whose picture went gets one again by itself, when it shows and a
 window has closed, moved, changed its size or been minimised, and not at other
-times. One that draws with lists is then sent `GUI_EVENT_EXPOSE`, and keeps the
+times. With `DRAG=LIVE` each step of a drag is such a move. One that draws with lists is then sent `GUI_EVENT_EXPOSE`, and keeps the
 plain body until it draws. A window uncovered by one being dragged gets a
 picture during the drag when there is room, but takes none from windows that
-show until that one is let go. The desktop, its input and the other windows go
-on throughout: no window's lists take the software path for want of video
-memory while it has a picture.
+show until that one is let go. When there was none, it is tried again in that
+drag only after a picture has gone. The desktop, its input and the other
+windows go on throughout: no window's lists take the software path for want of
+video memory.
+
+A full-screen program's loan of the display loses every picture's contents. A
+window that shows is drawn again at once. The lists of one that is minimised or
+covered are accepted and not run until it shows. It then has a plain body, gets
+`GUI_EVENT_EXPOSE`, and is complete once its client has drawn it.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
 taskbar, which is on the screen's last row on V2, or the command line on
@@ -608,7 +616,7 @@ resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
 With twelve windows open the message is `Close a window first`. When the
 program is missing, the corner's message is `could not start: /BIN/ABOUT` and
 the Run box's `not found: about`, as for any command. When it ends without a
-window, both show `could not start: /BIN/ABOUT`, or that there is no room for
+window, both show `ended without a window: /BIN/ABOUT`, or that there is no room for
 another window ([V2 floating desktop](#v2-floating-desktop)).
 
 While a full-screen program has the screen the GUI sees no input. Each turn
@@ -924,7 +932,9 @@ window whose frame is not shown, or any list while the display is lent, is
 checked and then dropped: it changes nothing on the screen and nothing in the
 GUI's copy. So is a list that comes while the GUI is opening the display again
 after a loan. Such a window gets `GUI_EVENT_EXPOSE` when its frame is shown
-again, or when the display comes back after the loan. When the GUI loses or
+again, or when the display comes back after the loan. A list for a window whose
+image the loan lost is skipped too, until the frame that makes the image again,
+which posts the event. When the GUI loses or
 replaces the image of a window that has sent a draw list, after a full-screen
 program borrowed the display, a frame that failed with lists in it, a new image
 after a resize, or a list or present that the GUI had to run in its stale copy,
@@ -1048,6 +1058,11 @@ goes without must keep its picture, the windows must be as they were after MAIN,
 after one grew and shrank, and
 one uncovered in a drag must be drawn before the release. With the kernel's ports used up by consoles, MUSIC, Pixel
 and About must each be reported in place of the message the bar shows.
+
+Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
+[window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one
+window is covered whole and another minimised, and both must have what they had when they show again. So must a tile
+of MAIN, with the program run from the tile beside it and from DESKTOP.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

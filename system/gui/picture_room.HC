@@ -16,6 +16,7 @@
 static Bool pictures_starved; // some window is, shown or not
 static Bool pictures_told;    // the bar has said so, since none that shows was last starved
 static Bool pictures_room;    // a texture has gone back since PicturesReturn last looked
+static U32 pictures_tried;    // a bit for each slot PicturesReturn found no room for in this drag
 
 // The windows that can give their pictures up, the first to go first.
 class PictureOrder {

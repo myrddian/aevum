@@ -302,14 +302,18 @@ def full_disk(m):
     assert figures(m)["Disk"] == "0.0 MiB free", figures(m)
 
 
-def not_started(m):
+def not_started(m, why="could not start: "):
     """No window comes, and the bar says so. settle would stop at the GUI's own error line."""
-    note = "could not start: /BIN/ABOUT"
+    note = why + "/BIN/ABOUT"
     send(m, motion(*item(m)), DOWN, UP)
     for _ in range(3):
         m.step(CLOCK)
     assert text(m, NOTE_END - len(note), 0, len(note)) == note, text(m, 80, 0, 43)
     assert not shown(m) and running(m) == 0
+
+
+def no_window(m):
+    not_started(m, "ended without a window: ")
 
 
 def no_atlas(m):
@@ -350,7 +354,7 @@ def main():
         for name, spoil, check in (
                 ("desktop", [], desktop),
                 ("missing", [("rm", "/BIN/ABOUT")], not_started),
-                ("no_window", [("write", BUILD / "tst" / "args", "/BIN/ABOUT")], not_started),
+                ("no_window", [("write", BUILD / "tst" / "args", "/BIN/ABOUT")], no_window),
                 ("no_atlas", [("rm", "/SYS/ICONS/TOOLBAR.ICN")], no_atlas),
                 ("full_desktop", [], full_desktop),
                 ("from_shell", [], from_shell),

@@ -75,7 +75,9 @@ static I32 PaneTexture(class Pane *p, Bool *made, I32 below)
 }
 
 // Draws a new picture whole: the GUI's copy or, when lists have run that the copy does not have, the
-// theme's plain body, which shows until the client has drawn the window again.
+// theme's plain body, which shows until the client has drawn the window again. The client is asked to
+// here, so that no window is left plain. Lists it has sent since a loan may have been skipped (ViewLost)
+// or run into the copy, which only a present makes known to be whole again.
 static U0 PictureFill(class Pane *p)
 {
     CoreRect whole = {0, 0, p->surface_w, p->surface_h};
@@ -85,6 +87,7 @@ static U0 PictureFill(class Pane *p)
         ScreenUpload(p, 0, 0, whole.w, whole.h);
     } else if (ScreenDraft()) {
         failure = draw_fill(&draft, p->image, whole, gui.theme.body, 0);
+        DrawExpose(p);
     }
     // Nothing is owed: an upload to a texture the draft has just filled would be refused.
     p->shared_dirty = failure != 0;
@@ -107,7 +110,8 @@ static U0 PictureStarve(class GuiState *g, class Pane *p)
 }
 
 // Before a frame draws: the starved windows that show get their pictures again, from the front, once
-// something has changed that can have made room.
+// something has changed that can have made room. While a window's snapshot is dragged each is tried once,
+// and again only when a texture has gone back: the steps of the drag make no room.
 static U0 PicturesReturn(class GuiState *g)
 {
     Bool shown = false;
@@ -116,6 +120,9 @@ static U0 PicturesReturn(class GuiState *g)
     if (!pictures_starved || failure ||
         !(pictures_room || glyph_damage.count || (g->dirty & GUI_DIRTY_DESKTOP))) {
         return;
+    }
+    if (pictures_room || !captured) {
+        pictures_tried = 0;
     }
     pictures_room = false;
     pictures_starved = false;
@@ -126,9 +133,15 @@ static U0 PicturesReturn(class GuiState *g)
             pictures_starved = pictures_starved || p->starved;
             continue;
         }
+        if (pictures_tried & (1u << slot)) {
+            shown = true;
+            pictures_starved = true;
+            continue;
+        }
         I32 status = PaneTexture(p, &made, z);
         if (status == AEVUM_DEVICE_NO_SPACE) {
             shown = true;
+            pictures_tried |= 1u << slot;
             PictureStarve(g, p);
             continue;
         }
@@ -141,9 +154,6 @@ static U0 PicturesReturn(class GuiState *g)
             // DeskUpload draws it whole in this frame.
             p->shared_dirty = true;
             WindowDamage(g, p);
-            if (p->copy_stale) {
-                DrawExpose(p);
-            }
         }
     }
     pictures_told = pictures_told && (shown || failure);

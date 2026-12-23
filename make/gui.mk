@@ -246,7 +246,7 @@ GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline p
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
              test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall \
-             test-gui-v2-window-limit
+             test-gui-v2-window-limit test-gui-v2-window-loan
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
@@ -264,6 +264,11 @@ test-gui-v2-kit-tall: build/gui-probe build/aevum-mcp build/kernel.c32n build/ae
 .PHONY: test-gui-v2-window-limit test-gui-v2-window-room
 test-gui-v2-window-limit: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_limit.py
+
+# Windows that do not show while a full-screen program has the display.
+.PHONY: test-gui-v2-window-loan
+test-gui-v2-window-loan: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_loan.py
 
 test-gui-v2-window-room: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py

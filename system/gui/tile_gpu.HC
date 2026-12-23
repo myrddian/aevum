@@ -11,8 +11,8 @@
 // and shared panes that send no lists, keep the staging path. A pane keeps its texture while another
 // frame is shown; closing it or a new size retires the texture, as for a desktop window.
 
-// Gives the pane its texture, drawn whole the first time (PictureFill). A
-// texture the device has no room for leaves the pane on the software path, which needs none.
+// Gives the pane its texture, drawn whole the first time and after a loan (PictureFill). A texture the
+// device has no room for leaves the pane on the software path, which needs none.
 static U0 TileTexture(class Pane *p)
 {
     Bool made;
@@ -25,10 +25,6 @@ static U0 TileTexture(class Pane *p)
         return;
     }
     if (made) {
-        // The texture's pixels were lost: a client drawing on the GPU draws its window again.
-        if (p->draw_gpu) {
-            DrawExpose(p);
-        }
         PictureFill(p);
         p->pages = GUI_RASTER_PAGES;
     }

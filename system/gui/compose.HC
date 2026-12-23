@@ -198,10 +198,6 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         return;
     }
     update = update || made;
-    // The GUI's copy of a window drawn on the GPU is stale: a lost image is drawn again by its client.
-    if (update && p->draw_gpu) {
-        DrawExpose(p);
-    }
     if (!failure && update) {
         dirty[0] = 0;
         dirty[1] = 0;
