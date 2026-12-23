@@ -83,6 +83,17 @@ def handoffs(m):
     print(f"V2 raster returned to Shell and Pixel after {len(games)} full-screen claims")
 
 
+def term_turn(m):
+    """Steps until TERM has just asked the desktop for its theme, as it does about twice a second. One of
+    those turns that falls in MUSIC's change of bar makes the desktop show two steps at once, so where they
+    fall must not depend on how long the programs took to load."""
+    for _ in range(CLOCK // 50_000):
+        m.step(50_000)
+        if any(t["name"] == "TERM" and t["state"] != "blocked" for t in m.tool("task_list")["tasks"]):
+            return
+    raise AssertionError("TERM did not run")
+
+
 def music(m):
     settle(m, 8)
     send(m, motion(55, 307), DOWN, UP)
@@ -92,6 +103,7 @@ def music(m):
         return pixels(m, 272, 123, 16, 16)
 
     play = button()
+    term_turn(m)
     send(m, motion(297, 126), DOWN, UP)
     heard, live, seen, last = None, None, [], None
     for frame in range(1, 601):  # only ends a check that would otherwise wait for ever
