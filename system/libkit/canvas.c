@@ -41,7 +41,7 @@ static uint8_t role_color(const KitCanvas *canvas, uint8_t role)
     return canvas->theme->role[role % KIT_ROLES];
 }
 
-static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
+void kit_fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
 {
     KitRect r = kit_visible(canvas, area);
     if (canvas->list) {
@@ -57,7 +57,7 @@ static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
 
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role)
 {
-    fill_color(canvas, area, role_color(canvas, role));
+    kit_fill_color(canvas, area, role_color(canvas, role));
 }
 
 /* A one pixel edge: light on the top and left of a raised box, dark on the bottom and right, and
@@ -69,11 +69,11 @@ void kit_bevel(KitCanvas *canvas, KitRect area, bool raised)
     }
     uint8_t top = role_color(canvas, raised ? KIT_ROLE_LIGHT : KIT_ROLE_DARK);
     uint8_t bottom = role_color(canvas, raised ? KIT_ROLE_DARK : KIT_ROLE_LIGHT);
-    fill_color(canvas, area, role_color(canvas, KIT_ROLE_FACE));
-    fill_color(canvas, (KitRect){area.x, area.y, area.w, 1}, top);
-    fill_color(canvas, (KitRect){area.x, area.y, 1, area.h}, top);
-    fill_color(canvas, (KitRect){area.x, area.y + area.h - 1, area.w, 1}, bottom);
-    fill_color(canvas, (KitRect){area.x + area.w - 1, area.y, 1, area.h}, bottom);
+    kit_fill_color(canvas, area, role_color(canvas, KIT_ROLE_FACE));
+    kit_fill_color(canvas, (KitRect){area.x, area.y, area.w, 1}, top);
+    kit_fill_color(canvas, (KitRect){area.x, area.y, 1, area.h}, top);
+    kit_fill_color(canvas, (KitRect){area.x, area.y + area.h - 1, area.w, 1}, bottom);
+    kit_fill_color(canvas, (KitRect){area.x + area.w - 1, area.y, 1, area.h}, bottom);
 }
 
 static void glyph(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uint8_t fg, uint8_t bg)
@@ -174,7 +174,7 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
         return;
     }
     const uint8_t *icons = theme->icon_surface ? kit_atlas() : theme->icons;
-    if (!icons) {
+    if (!icons || !canvas->pixels) {
         return;
     }
     KitRect whole = {x, y, KIT_ICON_SIZE, KIT_ICON_SIZE};
@@ -210,7 +210,7 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
 
 void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed)
 {
-    KitRect seen = canvas->list ? kit_visible(canvas, r) : (KitRect){0, 0, 0, 0};
+    KitRect seen = canvas->list && canvas->pixels ? kit_visible(canvas, r) : (KitRect){0, 0, 0, 0};
     if (seen.w && seen.h) {
         kit_record_pixels(canvas, seen, keyed ? (int32_t)KIT_CANVAS_KEY : -1);
     }

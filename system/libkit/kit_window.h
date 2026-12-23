@@ -74,7 +74,9 @@
  * take leaves the step's damage and scrolls for the next step. Only in pixels does the writable
  * page hold the whole image. The desktop's expose event, posted when it lost the image, damages the
  * whole window and does not reach the root. kit_window_draw_mode puts the window in KIT_DRAW_LISTS
- * or KIT_DRAW_PIXELS and redraws it whole: a seam for tests and for comparing the two.
+ * or KIT_DRAW_PIXELS and redraws it whole: a seam for tests and for comparing the two. A window opens
+ * without images (gui_open_drawable), so gui_pixels is NULL until its first step in pixels, which asks
+ * the desktop for them.
  *
  * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
  * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.

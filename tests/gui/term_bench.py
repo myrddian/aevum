@@ -215,10 +215,11 @@ def resize_events(b, rows):
 
 
 def redraw_resize(b):
-    """The window one row shorter and back: each a whole redraw."""
-    lat = b.settle_time(b.text(), resize_events(b, -1), 500)
+    """The window one row shorter and back: each a whole redraw, which ends about a
+    second after the drag, well after the window has gone blank."""
+    lat = b.settle_time(b.text(), resize_events(b, -1), 1200)
     b.act(*resize_events(b, 1), ticks=1)
-    return lat, work(b, ((resize_events(b, -1), resize_events(b, 1)) for _ in range(RUNS // 2)), 500)
+    return lat, work(b, ((resize_events(b, -1), resize_events(b, 1)) for _ in range(RUNS // 2)), 1200)
 
 
 def flood(b):

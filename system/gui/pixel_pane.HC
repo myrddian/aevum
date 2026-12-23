@@ -96,6 +96,16 @@ static U0 PixelsMargin(class Pane *p, class Theme *t)
     p->presented = true;
 }
 
+// Whether the pane has an image to show: in RAM or, for a drawable, in its texture.
+static Bool PixelsHeld(class Pane *p)
+{
+#ifdef GUI_V2
+    return p->surface || (p->drawable && p->texture);
+#else
+    return p->surface != NULL;
+#endif
+}
+
 // Draws the pane's title when it changed, then the surface's damage since the last draw and what
 // the other draw page still lacks, or all of it, and the margin, while a full redraw has pages to
 // draw. The damage stays in the kernel's box while the pane's frame is not shown.
@@ -109,10 +119,12 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
     if (p->title_dirty) {
         PaneTitle(p, t);
     }
-    // A reserved tile (PaneReserve) shows its body until its window comes.
-    if (p->surface == NULL) {
+    // A reserved tile (PaneReserve) shows its body until its window comes, and a drawable that video
+    // memory has no room for until there is some.
+    if (!PixelsHeld(p)) {
         if (p->pages > 0) {
-            PixelsMargin(p, t);
+            ScreenFill(p->x, p->y + GUI_CELL_H, p->w, p->h - GUI_CELL_H, t->body);
+            p->presented = true;
             p->pages--;
         }
         return;

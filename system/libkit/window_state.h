@@ -14,8 +14,8 @@
 /* In pixels the host draws into the writable page and presents with gui_present_rect alone, which
  * copies to the front without swapping pages, so the writable page always holds the whole current
  * image and a step need only draw what was damaged, and present what was damaged or scrolled. With
- * lists the desktop holds the image: a step sends the queued scrolls as COPYs and what was damaged
- * as commands, and the writable page holds only what PIXELS and KEYED commands read. */
+ * lists the desktop alone holds the image: a step sends the queued scrolls as COPYs and what was damaged
+ * as commands, and there is no writable page (kit_window_open). */
 #define KIT_SCROLLS 4
 
 typedef struct {

@@ -144,11 +144,11 @@ static Bool UploadClip(class Pane *p, I32 *r)
 }
 
 // Only new damage crosses the upload port. Packed rows use one upload for
-// the entire vertical span.
+// the entire vertical span. A drawable has nothing in RAM to upload.
 static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
 {
     I32 r[4] = {x, y, w, h};
-    if (failure || !UploadClip(p, r)) {
+    if (failure || !p->surface || !UploadClip(p, r)) {
         return;
     }
     x = r[0];
