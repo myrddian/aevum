@@ -14,9 +14,11 @@
  *   list           CLASS name server run files for each class, then COUNT and the number
  *   find NAME      FOUND name code, or FIND and the error
  *   rescan         RESCAN and the new number
- *   add NAME FILE  writes a valid program class called NAME to /SYS/CLASSES/FILE: ADDED
+ *   add NAME FILE  writes a valid program class called NAME to /SYS/CLASSES/FILE: ADDED. A third
+ *                  word is its FILES
  *   fill N         writes N classes z00, z01 and so on: FILLED
  *   clear          deletes every file in the folder, then the folder: CLEARED
+ *   block          writes a file in the missing folder's place: BLOCKED
  *   time NAME      EDGES n for one rescan, then EDGES n for one find of NAME
  *   refuse         PASS and a name for each malformed request the desktop answers KERR_INVALID */
 
@@ -52,7 +54,7 @@ static void find(const char *name)
     }
 }
 
-static bool add(const char *name, const char *file)
+static bool add(const char *name, const char *file, const char *suffixes)
 {
     char path[64];
     char text[GUI_CLASS_FILE_MAX];
@@ -61,6 +63,11 @@ static bool add(const char *name, const char *file)
     strcpy(text, "CLASS=");
     strcat(text, name);
     strcat(text, "\nVERSION=1\nNAME=Document\nICON=file\nSERVER=program\nRUN=console\nCODE=/BIN/EMACS\n");
+    if (suffixes) {
+        strcat(text, "FILES=");
+        strcat(text, suffixes);
+        strcat(text, "\n");
+    }
     strcpy(path, CLASS_DIR "/");
     strcat(path, file);
     result = FileWrite(path, (uint8_t *)text, strlen(text));
@@ -78,7 +85,7 @@ static void fill(int32_t count)
 
         strcpy(file, name);
         strcat(file, ".CLS");
-        if (!add(name, file)) {
+        if (!add(name, file, 0)) {
             return;
         }
     }
@@ -193,13 +200,15 @@ int main(int argc, char **argv)
     } else if (!strcmp(verb, "rescan")) {
         Print("RESCAN %d\n", gui_class_rescan());
     } else if (!strcmp(verb, "add") && argc > 3) {
-        if (add(argv[2], argv[3])) {
+        if (add(argv[2], argv[3], argc > 4 ? argv[4] : 0)) {
             Print("ADDED\n");
         }
     } else if (!strcmp(verb, "fill") && argc > 2) {
         fill(number(argv[2]));
     } else if (!strcmp(verb, "clear")) {
         clear();
+    } else if (!strcmp(verb, "block")) {
+        Print("%s\n", FileWrite(CLASS_DIR, (uint8_t *)"x", 1) < 0 ? "FAIL block" : "BLOCKED");
     } else if (!strcmp(verb, "time") && argc > 2) {
         timed(argv[2]);
     } else if (!strcmp(verb, "refuse")) {

@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # The GUI as an object server
 
-**Status: approved by the owner on 23 December 2026, not built.** This is a design to plan from. Project 1 has a [plan](object-server-plan-1.md). The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
+**Status: approved by the owner on 23 December 2026. Project 1 is built; projects 2 to 5 are not.** This is a design to plan from. Project 1 followed its [plan](object-server-plan-1.md). The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
 
 Items marked *(call)* were filled in by the author of this document. The owner approved the design with them in it, without ruling on each.
 
@@ -15,7 +15,7 @@ Items marked *(call)* were filled in by the author of this document. The owner a
 
 The GUI process is meant to be a compositor **and** a COM-like object server. LIBKIT was meant to be the first set of objects it serves to applications. Embedding and rich copy and paste then follow from every program sharing one object model.
 
-Only the compositor half exists. LIBKIT objects have the right shape, a pointer to a table of functions, but each application links its own copy at build time. The GUI only answers `GUI_CLASSES` with 14 fixed names. The desktop's own objects (`.OBJ` files) are a separate system whose classes have no code.
+Only the compositor half exists. LIBKIT objects have the right shape, a pointer to a table of functions, but each application links its own copy at build time. When this was written the GUI only answered `GUI_CLASSES` with 14 fixed names. Since project 1 it reads its classes from files and can list and find them, but it still serves no code. The desktop's own objects (`.OBJ` files) are a separate system whose classes have no code.
 
 ## Goals
 

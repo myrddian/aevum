@@ -25,10 +25,18 @@ static U0 ClassProblem(U8 *what, U8 *name)
     }
 }
 
-static U0 ClassDuplicate(U8 *file)
+// Logs file, and offers the bar its name after what.
+static U0 ClassDuplicate(U8 *what, U8 *file)
 {
     "GUI class error %s: duplicate\n", file;
-    ClassProblem("Bad class file ", file);
+    ClassProblem(what, file);
+}
+
+// A problem of the folder as a whole, for the log and the bar.
+static U0 ClassFolder(U8 *what, U8 *name)
+{
+    "GUI class error: %s%s\n", what, name;
+    ClassProblem(what, name);
 }
 
 // The order of two file names, compared without case.
@@ -116,10 +124,10 @@ static U0 ClassTwin(U8 **names, I32 i)
         if (strcmp(class_table[j].name, class_table[i].name) == 0) {
             if (!class_twice[j]) {
                 class_twice[j] = true;
-                ClassDuplicate(names[j]);
+                ClassDuplicate("Bad class file ", names[j]);
             }
             class_twice[i] = true;
-            ClassDuplicate(names[i]);
+            ClassDuplicate("Bad class file ", names[i]);
             return;
         }
     }
@@ -174,7 +182,7 @@ static U0 ClassSuffixes(I32 i, U8 *file)
     }
     if (lost) {
         memcpy(class_table[i].files, kept, sizeof(kept));
-        ClassDuplicate(file);
+        ClassDuplicate("Suffix taken: ", file);
     }
 }
 
@@ -194,8 +202,10 @@ static U0 ClassesRead(U8 **files, I32 count)
     }
     for (i = 0; i < class_count; i++) {
         if (!class_twice[i]) {
-            memcpy(&class_table[kept], &class_table[i], sizeof(GuiClassInfo));
-            names[kept] = names[i];
+            if (kept != i) {
+                memcpy(&class_table[kept], &class_table[i], sizeof(GuiClassInfo));
+                names[kept] = names[i];
+            }
             kept++;
         }
     }
@@ -205,13 +215,28 @@ static U0 ClassesRead(U8 **files, I32 count)
     }
 }
 
+// Reports what is wrong with the folder as a whole: listed is DirList's result and found the number
+// of .CLS files. A missing folder is an empty one.
+static U0 ClassesCheck(I32 listed, I32 found)
+{
+    // A folder whose list does not fit is over the limit too, and none of it is read.
+    if (found > GUI_CLASSES_MAX || listed == KERR_NO_SPACE) {
+        ClassFolder("Over 64 classes", "");
+    } else if (listed < 0 && listed != KERR_NOT_FOUND) {
+        "GUI class error: %s %d\n", CLASS_DIR, listed;
+        ClassProblem("Cannot read ", CLASS_DIR);
+    } else if (class_count == 0) {
+        ClassFolder("No classes in ", CLASS_DIR);
+    }
+}
+
 // Reads the folder again, and shows the first problem, if there is one, in the bar.
 static U0 ClassesLoad(class GuiState *g)
 {
     U8 *files[GUI_CLASSES_MAX];
     U8 *list = malloc(CLASS_LIST_BYTES);
     I32 found = 0;
-    I32 listed = -1;
+    I32 listed;
 
     memset(class_table, 0, sizeof(class_table));
     class_count = 0;
@@ -223,13 +248,9 @@ static U0 ClassesLoad(class GuiState *g)
             ClassesRead(files, found < GUI_CLASSES_MAX ? found : GUI_CLASSES_MAX);
         }
         free(list);
-    }
-    // A folder whose list does not fit is over the limit too, and none of it is read.
-    if (found > GUI_CLASSES_MAX || listed == KERR_NO_SPACE) {
-        ClassProblem("Over 64 classes", "");
-    }
-    if (class_count == 0) {
-        ClassProblem("No classes in ", CLASS_DIR);
+        ClassesCheck(listed, found);
+    } else {
+        ClassFolder("No memory to read ", CLASS_DIR);
     }
     if (class_problem[0]) {
         CmdlineMessage(g, class_problem, "");

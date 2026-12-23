@@ -788,11 +788,16 @@ fit the desktop's 16 KiB buffer counts as over 64, and no file of it is read.
   one. Each logs `GUI class error NAME.CLS: duplicate`.
 - When two classes claim one suffix, the first in file name order gets it. The
   later one loses only that suffix and logs the same `duplicate` line.
+- A problem of the folder logs one more line, `GUI class error: ` and one of
+  `Over 64 classes`, `No classes in /SYS/CLASSES`, `/SYS/CLASSES CODE` when the
+  folder cannot be listed, with the kernel's error code, or
+  `No memory to read /SYS/CLASSES`. A missing folder counts as an empty one.
 
 After a scan the bar shows at most one message, for the first problem:
-`Bad class file NAME.CLS`, `Over 64 classes` or `No classes in /SYS/CLASSES`. A
-missing or empty folder leaves no classes. The desktop starts and runs whatever
-the folder holds.
+`Bad class file NAME.CLS`, `Suffix taken: NAME.CLS`, `Over 64 classes`,
+`No classes in /SYS/CLASSES`, `Cannot read /SYS/CLASSES` or
+`No memory to read /SYS/CLASSES`. A folder that is missing, empty or not read
+leaves no classes. The desktop starts and runs whatever the folder holds.
 
 ### Registry requests
 
@@ -1057,7 +1062,7 @@ Run `make test-class-file` for the class file rules on the host, and `make test-
 `make test-gui`, for the [class registry test](../../tests/integration/gui/classes.py). Its
 [probe](../../tests/integration/gui/class_probe.c) lists and finds classes and sends malformed requests,
 while the test breaks and doubles class files, adds files that count only after a rescan or `desktop`,
-fills the folder past 64 and removes it.
+claims a taken suffix, fills the folder past 64, removes it and puts a file in its place.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

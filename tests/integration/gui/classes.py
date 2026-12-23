@@ -6,8 +6,8 @@
 """The class registry on the compact V2 desktop, through the class probe (class_probe.c): the classes
 of /SYS/CLASSES are listed and found from memory, a broken or doubled file costs only its own class,
 the folder is read again on a rescan and on `desktop` in the Run box, at most 64 files are read, and
-the desktop goes on without the folder. The limit and the empty folder run in a second guest, on a
-copy of the image without the broken files."""
+the desktop goes on without the folder. The bar's messages for a taken suffix, the limit and a missing
+or unreadable folder run in a second guest, on a copy of the image without the broken files."""
 
 import base64
 import shutil
@@ -101,13 +101,17 @@ def command(m, line):
     step(m, 2)
 
 
+def errors(m):
+    return [line for line in gui_log(m) if line.startswith("GUI class error")]
+
+
 def listed(m, probe):
     found = rows(probe)
     assert len(found) == SHIPPED + 2 and not {"bad", "twin", "long", "nul"} & set(found), found
     assert found["sprite"][2] == ".SPR,.PX" and found["rival"][2] == ".RIV", found
     assert "lower" in found, found
     log = gui_log(m)
-    assert {line for line in log if line.startswith("GUI class error")} == ERRORS, log
+    assert set(errors(m)) == ERRORS, log
     assert not any("README" in line for line in log), log
 
 
@@ -134,10 +138,21 @@ def from_memory(m, probe):
     assert probe("find again") == ["FOUND again /BIN/EMACS"]
 
 
+def suffix(m, probe):
+    """A class whose suffix is taken is valid and loaded without it, and the bar says so."""
+    assert probe("add rival ZRIVAL.CLS .SPR,.RIV") == ["ADDED"]
+    assert probe("rescan") == ["RESCAN %d" % (SHIPPED + 1)]
+    note_shows(m, "Suffix taken: ZRIVAL.CLS")
+    assert rows(probe)["rival"][2] == ".RIV"
+    assert errors(m) == ["GUI class error ZRIVAL.CLS: duplicate"], gui_log(m)
+
+
 def limit(m, probe):
+    """The 64 files read come before ZRIVAL.CLS in name order."""
     assert probe("fill 64") == ["FILLED"]
     assert probe("rescan") == ["RESCAN 64"]
     note_shows(m, "Over 64 classes")
+    assert errors(m)[1:] == ["GUI class error: Over 64 classes"], gui_log(m)
     found = set(rows(probe))
     assert {"z%02d" % i for i in range(64 - SHIPPED)} <= found and "z%02d" % (64 - SHIPPED) not in found, found
 
@@ -146,6 +161,7 @@ def empty(m, probe):
     assert probe("clear") == ["CLEARED"]
     assert probe("rescan") == ["RESCAN 0"]
     note_shows(m, "No classes in /SYS/CLASSES")
+    assert errors(m)[2:] == ["GUI class error: No classes in /SYS/CLASSES"], gui_log(m)
     assert probe("list") == ["COUNT 0"]
     before = {c["id"] for c in m.tool("console_list")["consoles"]}
     command(m, "split")
@@ -155,6 +171,14 @@ def empty(m, probe):
         if new and any("AEVUM shell" in line for line in m.tool("console_cells", id=max(new))["lines"]):
             return
     raise AssertionError(("no shell", m.console()[-6:]))
+
+
+def unreadable(m, probe):
+    """A folder that cannot be listed, here because it is a file, is no empty one."""
+    assert probe("block") == ["BLOCKED"]
+    assert probe("rescan") == ["RESCAN 0"]
+    note_shows(m, "Cannot read /SYS/CLASSES")
+    assert errors(m)[3:] == ["GUI class error: /SYS/CLASSES -4"], gui_log(m)
 
 
 def image(tmp, name, fixtures):
@@ -173,7 +197,7 @@ def image(tmp, name, fixtures):
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        for fixtures, checks in ((FIXTURES, (listed, looked_up, from_memory)), ({}, (limit, empty))):
+        for fixtures, checks in ((FIXTURES, (listed, looked_up, from_memory)), ({}, (suffix, limit, empty, unreadable))):
             with guest(BUILD, image(tmp, "classes%d.img" % len(fixtures), fixtures)) as m:
                 step(m, 8)  # the kernel is up, and TERM has been asked for
                 probe = Probe(m)
