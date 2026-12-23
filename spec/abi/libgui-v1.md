@@ -380,6 +380,10 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
 | `gui_draw(&w, words, count, continues)` | 0 once the GUI has run count words of drawing commands into the window's image |
+| `gui_surface_load(&w, pixels, stride, width, height)` | The handle, above 0, of a [surface](#surfaces) holding a copy of the pixels |
+| `gui_surface_file(&w, path, offset, width, height)` | As `gui_surface_load`, from a file's bytes at offset, in rows of width, a multiple of 4 |
+| `gui_surface_free(&w, surface)` | 0 once the GUI has forgotten the surface |
+| `gui_surface_stock(&w, which, &info)` | 0 with the handle, size, key and count of a surface every window shares |
 
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
@@ -803,7 +807,7 @@ The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list, theme get and status get also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get, status get and surface stock also return data. One-way requests have no effect. Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -826,6 +830,11 @@ other direction as a one-way post with the event word in `type`.
 | 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
 | 18, status get | Empty |
+| 22, surface load | Current handle, kind, `KSharedRange` of the pixels, width, height |
+| 23, surface free | Current handle, surface |
+| 24, surface stock | Which stock surface |
+
+Types 19 to 21 are kept for the class registry.
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -853,7 +862,7 @@ As elsewhere on this machine, these checks rely on cooperative tasks.
 Open resizable (type 13, `GuiOpenKit`) packs its four sizes into 16-bit
 fields so that the request keeps the 32-byte title within a message's 48
 bytes. Its reply and checks match type 1's, plus the size limits above.
-Replace images (type 14, `GuiSurface`) names the window by its current
+Replace images (type 14, `GuiImages`) names the window by its current
 handle, which must belong to a resizable window of the sender's live
 mailbox, or the reply is `KERR_NOT_FOUND` for no such window and
 `KERR_INVALID` for another task's window or a fixed one. The new handle
@@ -957,10 +966,84 @@ request. A request with a payload gets `KERR_INVALID`, and so does any
 request from a GUI without type 18. A later GUI may add words to the reply,
 so a client takes a longer one and reads the words it knows.
 
+Surface load (type 22, `GuiSurfaceLoad`), surface free (type 23, `GuiSurfaceFree`) and surface stock
+(type 24) are described under [Surfaces](#surfaces). The commands of a draw list are under
+[Draw commands](#draw-commands).
+
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its
 existing raster path, updating both buffered display pages. There is no
 per-window pixel console, device lease or graphics call in the client.
+
+### Draw commands
+
+A list is a row of commands, each a header word, the command in its low 16 bits and its length in words,
+header included, in the high 16, then its operands, one word each. A CLIP of the whole window holds until
+the list's first `CLIP`. Every command draws inside the clip and the window only.
+
+| Command | Operands | Draws |
+| --- | --- | --- |
+| 1, `CLIP` | x y w h | Nothing: limits the commands after it |
+| 2, `FILL` | x y w h index | A solid rectangle |
+| 3, `STYLE` | k fg bg | Nothing: sets text style k |
+| 4, `TEXT` | x y count, then characters and styles | 8 x 16 glyphs in one row |
+| 5, `COPY` | sx sy w h dx dy | A rectangle of the window itself, elsewhere |
+| 6, `PIXELS` | x y w h | A rectangle of the client's writable image |
+| 7, `KEYED` | x y w h key | The same, except pixels equal to key |
+| 8, `LINE` | x0 y0 x1 y1 index | A line one pixel wide, with both its ends |
+| 9, `FRAME` | x y w h index | A rectangle's outline, one pixel wide |
+| 10, `ELLIPSE` | x y w h index | The outline of the ellipse that fills the rectangle |
+| 11, `DISC` | x y w h index | That ellipse, filled |
+| 12, `TRIANGLE` | x0 y0 x1 y1 x2 y2 index | A filled triangle, its edges included |
+| 13, `SURFACE` | id sx sy w h dx dy key | A rectangle of surface id, except pixels equal to key, or all of them when key is `0xFFFFFFFF` |
+
+The points of `LINE` and `TRIANGLE` and the corner of `FRAME`, `ELLIPSE` and `DISC` lie within -32768 to
+32767, and those three have sides of 0 to 2047. A list that breaks this is malformed. A shape with a side of 0 draws nothing.
+
+The shapes are exact, so that a list gives the same pixels on the GPU and in software. A line takes the
+steps of the [V2 line command](libdraw-v1.md): with `major` the longer of its two distances, step i of 0
+to `major` lies `(i * distance + (major - n) / 2) / major` along each axis, rounded down, where n is 1 on
+an axis the line runs backwards along and otherwise 0. A clip cuts pixels off it and never shifts it. A
+triangle's row runs from the leftmost to the rightmost pixel of its three edges, each drawn as a `LINE`.
+An ellipse's row r, counted from the nearer end, has `v = 2r + 1 - h` and starts at column
+`(w - w * isqrt((h * h - v * v) * 1024) / (32 * h)) / 2`, at most `(w - 1) / 2`, and its middle rows are
+w wide. Its outline is the pixels of each row that the next row outwards does not cover, and at least one
+at each side.
+
+### Surfaces
+
+A surface is an image the GUI holds and can draw from. A program loads it once and then names it by its
+handle: `SURFACE` copies any part of it into the window. The program keeps no pixels of its own, and
+nothing crosses from it to the GUI when it draws. The one kind so far is the pixmap
+(`GUI_KIND_PIXMAP`, 1): palette indices that do not change once loaded. To change one, free it and load
+another.
+
+Surface load names the window by its current handle and gives a shared range of exactly `height` rows,
+each `width` bytes filled up to a multiple of 4, from offset 0. Sides are 1 to 1024. The GUI copies the
+pixels before it replies and lets go of the range, so the client then frees both, and a loaded surface
+holds none of the kernel's shared blocks. The reply is the handle, above 0. Another kind, a bad size, a
+range of another length or the handle of a window, launch record or clipboard item is `KERR_INVALID`. A
+window may hold 8 surfaces with at most 1 MiB of rows between them, and the GUI 31 in all: past either,
+or without memory, the reply is `KERR_NO_SPACE`. An unknown window is `KERR_NOT_FOUND`, and another
+task's is `KERR_INVALID`.
+
+A surface belongs to the window that loaded it. Only that window's lists can draw it, and a `SURFACE`
+that names anything else draws nothing, without an error. It lasts until surface free, or until the
+window closes, however that comes about: by the client, by the user or because the program ended or
+trapped. No handle is used again soon after it is freed. A freed surface that a list has already drawn stays drawn.
+
+The GUI keeps each surface in main RAM. On V2 it also puts one into video memory when a list first draws
+it, and again after a full-screen program has had the display. When a window's picture finds no room there,
+the programs' surfaces leave video memory before any picture does, and the log says `GUI surfaces dropped N`.
+A surface that has no room is drawn from RAM. That is slower and looks the same.
+
+Surface stock (type 24) gives a surface that every window may draw and none can free. Its reply is five
+words: the handle, width, height, the index to leave out (key) and a count. The one stock surface is
+`GUI_STOCK_ICONS` (0), the [toolbar icons](#theme-roles-and-toolbar-icons): 32 pixels wide and 16 high for
+each icon, with icon i at (0, 16 i) and, at (16, 16 i), the same icon disabled: every second pixel, in
+the theme's dark role. A theme change redraws the disabled ones, and the handle stays. The GUI reads the
+atlas at the first request. Without one the reply is `KERR_NOT_FOUND`, and any other number is
+`KERR_INVALID`. A GUI without types 22 to 24 answers them with `KERR_INVALID`.
 
 ### Theme roles and toolbar icons
 
@@ -1004,9 +1087,17 @@ then 256 bytes per icon: 16 rows of 16 palette indices, top row first. Index
 `KIT_ICON_*`: new 0, open 1, save 2, cut 3, copy 4, paste 5, undo 6, find 7,
 build 8, run 9, split 10, folder 11, file 12, arrows up 13, down 14, left 15
 and right 16, gear 17, close 18, tree open 19 and tree shut 20.
-`kit_theme_load` reads the atlas on its first successful call and keeps it.
+`kit_theme_load` asks for the stock [surface](#surfaces) of them on its first call with a window, and LIBKIT
+then records an icon as one `SURFACE`. Only a program that draws an icon into pixels, or whose desktop has
+no stock surface, reads the atlas itself.
 
 ## Verification
+
+Run `make test-gui-v2-surface`, part of `make test-gui`, for the [surface test](../../tests/integration/gui/surface.py).
+Lines, shapes and a pixmap drawn by the GPU must equal the picture the probe's own list executor makes, also
+after the pixmap is freed and loaded again within a step, after a full-screen program and after a theme change.
+Bad loads must be refused, programs that end or trap must leave no surface behind, and one that gives up its
+video memory to large windows must still be drawn. `make test-drawlist` checks the shapes' geometry on the host.
 
 Run `make test-gui-drag` for the [motion benchmarks](../../tests/gui/drag.py)
 and [pixel comparisons](../../tests/gui/damage.py). The latter compare

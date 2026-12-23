@@ -39,6 +39,33 @@ static void atlas_load(void)
     atlas_count = count;
 }
 
+const uint8_t *kit_atlas(void)
+{
+    if (!atlas_tried) {
+        atlas_load();
+    }
+    return atlas_count ? atlas + 4 : 0;
+}
+
+/* The stock surface is the same for every window, so it is asked for until the desktop has answered. */
+static GuiSurfaceInfo stock;
+static bool stock_tried;
+
+static void icons_find(GuiWindow *w, struct KitTheme *out)
+{
+    if (!stock_tried && w && w->base) {
+        int32_t result = gui_surface_stock(w, GUI_STOCK_ICONS, &stock);
+        stock_tried = result != KERR_BUSY;
+        if (result != 0) {
+            memset(&stock, 0, sizeof stock);
+        }
+    }
+    out->icon_surface = stock.surface;
+    out->icon_key = (int32_t)stock.key;
+    out->icons = stock.surface ? 0 : kit_atlas();
+    out->icon_count = stock.surface ? stock.count : atlas_count;
+}
+
 int32_t kit_theme_parse(const uint8_t *data, int32_t size, struct KitTheme *out)
 {
     if (size < (int32_t)GUI_THEME_REPLY_BYTES) {
@@ -77,11 +104,7 @@ int32_t kit_theme_ask(GuiWindow *w, struct KitTheme *out, bool wait)
     if (result != 0) {
         return result;
     }
-    if (!atlas_tried) {
-        atlas_load();
-    }
-    out->icons = atlas_count ? atlas + 4 : 0;
-    out->icon_count = atlas_count;
+    icons_find(w, out);
     return 0;
 }
 

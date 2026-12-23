@@ -39,8 +39,8 @@
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
 #define GUI_OPEN_KIT 13u
-/* A GuiSurface request: the resizable window's image moves to a new shared range. */
-#define GUI_SURFACE 14u
+/* A GuiImages request: the resizable window's image moves to a new shared range. */
+#define GUI_IMAGES 14u
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
 /* The largest body a resizable window has: a tile the height of a V2 tiled frame, which reaches the
@@ -127,6 +127,38 @@ typedef struct GuiDraw {
     uint32_t flags;
 } GuiDraw;
 
+/* Surfaces: images the desktop holds for a window, which its draw lists name (DL_SURFACE) and which
+ * go with the window. Types 19 to 21 are kept for the class registry's next version.
+ *
+ * GUI_SURFACE_LOAD carries a GuiSurfaceLoad. The desktop copies the pixels before it replies, so the
+ * client may then free them. The reply's type is the surface's handle, above 0, or a negative KERR. */
+#define GUI_SURFACE_LOAD 22u
+/* A GuiSurfaceFree: the handle then draws nothing. */
+#define GUI_SURFACE_FREE 23u
+/* A uint32_t, one of GUI_STOCK_*: the reply carries a GuiSurfaceInfo of a surface the desktop shares
+ * with every window. It is never freed. */
+#define GUI_SURFACE_STOCK 24u
+
+/* The kinds of surface. A pixmap is an image of palette indices, loaded once. */
+#define GUI_KIND_PIXMAP 1u
+#define GUI_SURFACE_SIDE 1024          /* the widest and highest */
+#define GUI_SURFACES 8                 /* the most a window has at a time */
+#define GUI_SURFACE_BYTES (1024u * 1024u) /* and the most their rows take, each in whole words */
+
+/* The window's current handle, and a range of exactly height rows of width bytes, each row filled up
+ * to a multiple of 4. */
+typedef struct GuiSurfaceLoad {
+    int32_t window;
+    uint32_t kind;
+    KSharedRange pixels;
+    int32_t width, height;
+} GuiSurfaceLoad;
+
+typedef struct GuiSurfaceFree {
+    int32_t window;
+    int32_t surface;
+} GuiSurfaceFree;
+
 typedef struct GuiPatch {
     KSharedRange page;
     int32_t x, y, width, height;
@@ -172,12 +204,12 @@ typedef struct GuiOpenKit {
 } GuiOpenKit;
 
 /* The window's current handle, the fresh one holding two images of the new size, and the size. */
-typedef struct GuiSurface {
+typedef struct GuiImages {
     int32_t old_handle;
     int32_t new_handle;
     int32_t width;
     int32_t height;
-} GuiSurface;
+} GuiImages;
 
 /* ask.c: MsgSend, trying again for about a second while the desktop's queue is full. */
 #define GUI_ASK_TRIES 100

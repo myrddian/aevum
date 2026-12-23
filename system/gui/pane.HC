@@ -226,6 +226,7 @@ static U0 PaneEnd(class Pane *p, I32 number)
         if (p->draw_handle > 0) {
             ShmClose(p->draw_handle);
         }
+        PixmapsEnd(p->events);
         TermTreeEnd(p, true);
 #ifdef GUI_V2
         draw_hidden[number] = false;

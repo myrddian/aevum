@@ -179,7 +179,7 @@ class Pane {
     Bool draw_gpu;     // its lists run into its texture, not surface (draw_gpu.HC)
     Bool copy_stale;   // a list has run or been skipped that surface does not have
     Bool expose_pending; // GUI_EVENT_EXPOSE is still to post, as a full queue held it back
-    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_SURFACE
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_IMAGES
                        // replaces (surface.HC)
     I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
     U32 reserved_at;   // TimeMs when it was kept
@@ -331,6 +331,11 @@ static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
 static I32 ClassesQuery(class GuiState *g, KMessage *msg);
+
+// pixmap.HC
+static I32 PixmapRequest(class GuiState *g, KMessage *msg);
+static U0 PixmapsEnd(I32 owner);
+static U0 PixmapsTheme(class GuiState *g);
 
 // chrome.HC and doc.HC
 static I32 AreaRows();

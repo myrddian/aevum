@@ -160,7 +160,7 @@ int32_t gui_open_kit(GuiWindow *w, const char *title, int32_t width, int32_t hei
 
 int32_t gui_resize(GuiWindow *w, int32_t width, int32_t height)
 {
-    GuiSurface request;
+    GuiImages request;
     uint8_t *base;
     if (!w || !w->base || !size_ok(width, height, GUI_KIT_H_MAX)) {
         return KERR_INVALID;
@@ -176,7 +176,7 @@ int32_t gui_resize(GuiWindow *w, int32_t width, int32_t height)
     request.new_handle = handle;
     request.width = width;
     request.height = height;
-    int32_t status = call(w, GUI_SURFACE, &request, sizeof request);
+    int32_t status = call(w, GUI_IMAGES, &request, sizeof request);
     if (status != 0) {
         ShmClose(handle);
         return status;

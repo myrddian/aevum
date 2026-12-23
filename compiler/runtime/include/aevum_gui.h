@@ -61,6 +61,30 @@ int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
  * the last: the GUI shows the step after the last. Returns 0, or KERR_INVALID for a malformed list. */
 int32_t gui_draw(GuiWindow *window, const uint32_t *words, int32_t count, bool continues);
 
+/* Surfaces: images the GUI holds in video memory for the window. A draw list copies from one by its
+ * handle (DL_SURFACE). gui_surface_load gives the GUI width x height palette indices, stride bytes from
+ * one row to the next, and returns the handle, above 0, or a negative KERR: KERR_NO_SPACE when the
+ * window has 8 or they hold 1 MiB. The program may then free its own copy. gui_surface_file loads them
+ * from path at a byte offset, rows of width bytes, a multiple of 4. A surface lasts until it is freed
+ * or its window closes. Sides are 1 to 1024. */
+int32_t gui_surface_load(GuiWindow *window, const uint8_t *pixels, int32_t stride, int32_t width, int32_t height);
+int32_t gui_surface_file(GuiWindow *window, const char *path, uint32_t offset, int32_t width, int32_t height);
+int32_t gui_surface_free(GuiWindow *window, int32_t surface);
+
+/* The surfaces the GUI shares with every window, which need no loading. GUI_STOCK_ICONS holds count
+ * toolbar icons in rows of 16 x 16 (spec/abi/libgui-v1.md): icon i at (0, 16 i), and at (16, 16 i) as
+ * it looks disabled in the current theme. key is the index to leave out. */
+#define GUI_STOCK_ICONS 0u
+
+typedef struct GuiSurfaceInfo {
+    int32_t surface;
+    int32_t width, height;
+    uint32_t key;
+    uint32_t count;
+} GuiSurfaceInfo;
+
+int32_t gui_surface_stock(GuiWindow *window, uint32_t which, GuiSurfaceInfo *info);
+
 /* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
  * leaves all control with the desktop. The pane survives the launcher's exit.
  * The console and task IDs are snapshots. Initialise to zero before opening.

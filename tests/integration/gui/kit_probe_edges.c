@@ -226,6 +226,8 @@ void check_dialog_edges(void)
 #define THEME_WAITS 3000
 #define SETTLE_STEPS 20
 
+static uint8_t icon_pixels[KIT_ICONS * KIT_ICON_SIZE * KIT_ICON_SIZE];
+
 static bool allowed_pixel(const struct KitTheme *t, uint8_t pixel)
 {
     for (int i = 0; i < KIT_ROLES; i++) {
@@ -233,8 +235,8 @@ static bool allowed_pixel(const struct KitTheme *t, uint8_t pixel)
             return true;
         }
     }
-    for (uint32_t i = 0; i < t->icon_count * KIT_ICON_SIZE * KIT_ICON_SIZE; i++) {
-        if (t->icons[i] == pixel) {
+    for (uint32_t i = 0; i < sizeof icon_pixels; i++) {
+        if (icon_pixels[i] == pixel) {
             return true;
         }
     }
@@ -272,6 +274,7 @@ int check_dialog_live(void)
     uint32_t before = t->stamp;
     uint8_t old_role[KIT_ROLES];
     memcpy(old_role, t->role, sizeof old_role);
+    FileReadAt(KIT_ICON_ATLAS, icon_pixels, sizeof icon_pixels, 4);
     Print("DLGTHEME READY\n");
     for (int i = 0; i < THEME_WAITS && t->stamp == before; i++) {
         kit_window_step(kw);

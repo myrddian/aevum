@@ -86,6 +86,12 @@ void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color);
 void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
                      bool smooth);
 void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key);
+void kit_record_surface(KitCanvas *canvas, int32_t surface, KitRect source, int32_t x, int32_t y, int32_t key);
+void kit_record_command(KitCanvas *canvas, const uint32_t *words, int32_t count);
+/* The part of area inside the clip and the canvas, with w or h 0 when there is none (canvas.c). */
+KitRect kit_visible(const KitCanvas *canvas, KitRect area);
+/* The icon atlas's bitmaps, read at the first call, or null (theme.c). */
+const uint8_t *kit_atlas(void);
 /* Forgets the list being recorded, so that the next command emits its clip and styles afresh: for a
  * list that starts over, which its count alone may not show. */
 void kit_record_forget(void);

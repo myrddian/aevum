@@ -5547,3 +5547,39 @@ kept in one aligned block.
 VRAM for twelve TERM shells and MAIN's tiled one, with nothing given up: 36 handles of 64 and 7,554,560 of 8,388,608
 bytes. The desktop itself keeps 4,542,976 bytes, which leaves about 3.7 MiB for windows. No ISA, image or
 file format changed.
+
+## Surfaces and shared toolbar icons
+
+2026-12-23. Toolbar icons became one surface the GUI holds in video memory and every program draws by
+handle, where LIBKIT had drawn each into its page in RAM and sent it as a KEYED command. Draw lists also
+gained lines and shapes. `make bench-create`, main (b7a177b4) against the branch, one run each on the
+deterministic guest clock, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| toolbar hover | 1,083,333 | 1,083,333 | 1,600,000 | 1,400,000 |
+| toolbar hover to the next button | 750,000 | 750,000 | 3,100,000 | 2,600,000 |
+| code wheel notch | 3,083,333 | 2,916,666 | 1,200,000 | 1,000,000 |
+| tree selection | 1,916,666 | 1,666,666 | 1,300,000 | 600,000 |
+| map press | 3,333,333 | 3,333,333 | 2,300,000 | 1,400,000 |
+
+`tests/gui/term_bench.py` for TERM, which draws few icons, in cycles of latency:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| echo busy, mean | 1,328,125 | 1,362,500 |
+| echo after idle, mean | 1,400,000 | 1,365,625 |
+| scrolled line, history filling | 1,925,000 | 1,725,000 |
+| Page Up | 7,300,000 | 6,550,000 |
+| resize by a row | 3,550,000 | 3,600,000 |
+| flood of 2000 lines | 877,000,000 | 884,000,000 |
+
+The idle desktop of that bench was 67.4 % busy before and 70.5 % after. The runs before took every case in one
+session and those after ran idle and echo, redraw and flood in three, so small differences mean little. On
+main its last case, a scrolled line with the history full, stopped with "the region was still changing at the
+end", and its split of the work by task reads 0.00M for GUI2, TERM and SHELL in both. Neither was
+investigated here.
+
+From power on, the two shells of `build/compat/default.img` had their prompts after 7.7 and 7.8 s before,
+and 7.6 and 8.2 s after. Tests that typed into the second at 8 s now wait for its prompt. The stock icons keep
+16,384 more bytes of VRAM. No ISA, image or file format changed.
