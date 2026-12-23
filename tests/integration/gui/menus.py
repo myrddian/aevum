@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
-from compact_bench import CLOCK, DOWN, IMAGE, UP, guest, motion, pixels, send, settle  # noqa: E402
+from compact_bench import CLOCK, DOWN, IMAGE, UP, guest, motion, pixels, send, settle, shell_ready  # noqa: E402
 
 BUILD = Path("build")
 FONT = (BUILD / "font8x16.bin").read_bytes()
@@ -687,7 +687,7 @@ def main():
         subprocess.run([BUILD / "aevum-disk", disk, "put", BUILD / "menu-probe", "/BIN/TST/MENUPROBE"], check=True)
         with guest(BUILD, disk) as m:
             settle(m, 8)
-            wait_for(m, "/>")  # MAIN's boot shell reads nothing typed before its prompt
+            shell_ready(m, SHELL)
             m.tool("console_send", id=SHELL, text="/BIN/TST/MENUPROBE\n")
             wait_for(m, "READY")
             wait_for(m, "TREE 1 0")

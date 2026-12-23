@@ -152,6 +152,9 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.page = p->shared_base + req->page;
     t.font = software_font();
     t.smooth = aevum_smooth_font;
+    t.surfaces = pixmaps;
+    t.surface_count = PIXMAPS;
+    t.owner = p->events;
 #ifdef GUI_V2
     if (p->frame != g->frame || g->lent || g->reopen || p->starved || ViewLost(g, p)) {
         return DrawSkip(g, p, &t, req);

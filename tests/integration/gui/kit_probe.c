@@ -241,7 +241,7 @@ static int check_theme_event(void)
         return 1;
     }
     bool ok = kit_theme_load(&w, &before) == 0 && before.role[KIT_ROLE_FACE] == 75 &&
-              before.role[KIT_ROLE_INK] == 64 && before.icons && before.icon_count == 21 &&
+              before.role[KIT_ROLE_INK] == 64 && before.icon_surface > 0 && before.icon_count == 21 &&
               before.has_text;
     report("theme_load", ok, "Friendly roles or toolbar icons");
     Print("READY\n");

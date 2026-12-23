@@ -13,7 +13,7 @@ build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
-               gui_poll gui_close gui_ask \
+               gui_poll gui_close gui_ask gui_surface_load gui_surface_file gui_surface_free gui_surface_stock \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
@@ -32,8 +32,11 @@ build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEAD
 build/libgui-ask.o: system/libgui/ask.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-ask.o build/libgui-client.o build/libgui-clipboard.o build/libgui-exchange.o \
-               build/libgui-wake.o build/aevum-ld
+build/libgui-surface.o: system/libgui/surface.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
+build/libgui.o: build/libgui-ask.o build/libgui-surface.o build/libgui-client.o build/libgui-clipboard.o \
+               build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -110,20 +113,24 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	build/diag-test
 
 # The drawlist library: a command format for drawing and its software executor. The test runs on the host.
-DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_run dl_draw dl_check
-DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_line dl_shape \
+                 dl_triangle dl_surface dl_run dl_draw dl_check dl_shape_begin dl_shape_next dl_surface_find dl_surface_part
+DRAWLIST_FILES = system/drawlist/drawlist.h system/drawlist/drawlist_internal.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
 build/drawlist-%.o: system/drawlist/%.c $(DRAWLIST_FILES) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/aevum-ld
+build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/drawlist-check.o build/drawlist-shape.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(DRAWLIST_NAMES)) -o $@ $(filter %.o,$^)
 
 .PHONY: test-drawlist
 test: test-drawlist
-test-drawlist: tests/integration/gui/drawlist_test.c system/drawlist/drawlist.h system/drawlist/encode.c system/drawlist/run.c
-	$(CC) $(C17_FLAGS) -o build/drawlist-test $< system/drawlist/encode.c system/drawlist/run.c
+DRAWLIST_SOURCES = $(wildcard system/drawlist/*.c)
+test-drawlist: tests/integration/gui/drawlist_test.c tests/integration/gui/drawlist_shapes_test.c $(wildcard system/drawlist/*.h) $(DRAWLIST_SOURCES)
+	$(CC) $(C17_FLAGS) -o build/drawlist-test $< $(DRAWLIST_SOURCES)
 	build/drawlist-test
+	$(CC) $(C17_FLAGS) -o build/drawlist-shapes-test tests/integration/gui/drawlist_shapes_test.c $(DRAWLIST_SOURCES)
+	build/drawlist-shapes-test
 
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
 # A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
@@ -157,6 +164,17 @@ build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h
                   build/drawlist.o build/libgui.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
+
+build/surface-probe: tests/integration/gui/surface_client.c system/drawlist/drawlist.h system/libgui/protocol.h \
+                     $(SOFTWARE_FONT) build/drawlist.o build/libgui.o build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
+
+# Surfaces, lines and shapes on DESKTOP (types 22 to 24).
+.PHONY: test-gui-v2-surface
+test-gui-v2-surface: build/surface-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                     build/font8x16.bin build/TOOLBAR.ICN
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/surface.py
 
 # LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
 .PHONY: test-libgui
@@ -251,8 +269,7 @@ GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline p
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
              test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
-             test-gui-v2-kit-tall \
-             test-gui-v2-window-limit test-gui-v2-window-loan
+             test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus

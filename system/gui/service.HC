@@ -340,7 +340,7 @@ static I32 ServiceDrain(class GuiState *g)
                 result = ThemeGet(g, &msg);
             } else if (msg.type == GUI_STATUS_GET) {
                 result = StatusGet(&msg);
-            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_SURFACE) {
+            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_IMAGES) {
                 result = SurfaceRequest(g, &msg);
                 msg.size = 0;
             } else if (msg.type == GUI_MENU_SET) {
@@ -349,6 +349,8 @@ static I32 ServiceDrain(class GuiState *g)
             } else if (msg.type == GUI_DRAW) {
                 result = DrawRequest(g, &msg);
                 msg.size = 0;
+            } else if (msg.type >= GUI_SURFACE_LOAD && msg.type <= GUI_SURFACE_STOCK) {
+                result = PixmapRequest(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;

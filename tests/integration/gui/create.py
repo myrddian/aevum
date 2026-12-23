@@ -39,6 +39,7 @@ def fixtures(folder, disk):
 
 
 def launch(desk, command):
+    desk.wait(lambda: desk.lines(SHELL)[-1:] == ["/>"], "the shell to start")
     desk.m.tool("console_send", id=SHELL, text=command + "\n")
     desk.wait(lambda: "CREATE" in desk.tasks() and bar_text(desk, 1, 6) == "Create", "the studio's menus")
     desk.step(2)

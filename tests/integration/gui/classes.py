@@ -70,6 +70,12 @@ def consoles(m):
     return {c["id"]: m.tool("console_cells", id=c["id"])["lines"] for c in m.tool("console_list")["consoles"]}
 
 
+def shells_shown(m):
+    """MAIN's shell opens its window beside the boot shell's, and holds one more range while it does."""
+    until(m, "both shells' windows", lambda: {"GUI lists 0", "GUI lists 1"} <= set(gui_log(m)))
+    step(m)
+
+
 def first_list(m):
     """Before anything else, as the bar's message goes after five seconds."""
     takes(m, SHIPPED, 1)
@@ -282,6 +288,7 @@ def run(tmp, name):
             print("classes: %s passed" % check.__name__, flush=True)
         if probed:
             probe = Probe(m, boot_shell(m.tool, lambda: step(m)))
+            shells_shown(m)
         for check in probed:
             check(m, probe)
             print("classes: %s passed" % check.__name__, flush=True)

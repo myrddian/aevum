@@ -71,6 +71,17 @@ def settle(m, seconds=2):
     return video(m)
 
 
+def shell_ready(m, console=4):
+    """Waits for the prompt: a shell drops what is typed before it has started. Its console may still be
+    to come."""
+    for _ in range(20):
+        made = any(c["id"] == console for c in m.tool("console_list")["consoles"])
+        if made and [line for line in m.tool("console_cells", id=console)["lines"] if line][-1:] == ["/>"]:
+            return
+        settle(m, 1)
+    raise AssertionError("the shell did not start")
+
+
 def frames(m, count):
     # Start at a refresh boundary, rounding up so no sample misses a flip.
     start = video(m)["frame"]
@@ -193,6 +204,7 @@ def run(build):
         for mode, cmd in (("numbers", "FLOOD 600 1"), ("dense", "LOAD")):
             with guest(build, load_disk(build, tmp) if mode == "dense" else None) as m:
                 settle(m, 8)
+                shell_ready(m)
                 m.tool("console_send", id=4, text=f"/BIN/TST/{cmd}\n")
                 settle(m)
                 rate(m, mode)

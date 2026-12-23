@@ -12,7 +12,7 @@
 #include "../include/software_font.h"
 
 /* The visible part of area: inside the clip, and inside the pixel buffer. Empty gives w or h of 0. */
-static KitRect visible(const KitCanvas *canvas, KitRect area)
+KitRect kit_visible(const KitCanvas *canvas, KitRect area)
 {
     int32_t x0 = area.x > canvas->clip.x ? area.x : canvas->clip.x;
     int32_t y0 = area.y > canvas->clip.y ? area.y : canvas->clip.y;
@@ -29,7 +29,7 @@ static KitRect visible(const KitCanvas *canvas, KitRect area)
 static void put(KitCanvas *canvas, int32_t x, int32_t y, uint8_t value)
 {
     KitRect one = {x, y, 1, 1};
-    KitRect seen = visible(canvas, one);
+    KitRect seen = kit_visible(canvas, one);
 
     if (seen.w && seen.h) {
         canvas->pixels[y * canvas->stride + x] = value;
@@ -43,7 +43,7 @@ static uint8_t role_color(const KitCanvas *canvas, uint8_t role)
 
 static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
 {
-    KitRect r = visible(canvas, area);
+    KitRect r = kit_visible(canvas, area);
     if (canvas->list) {
         if (r.w && r.h) {
             kit_record_fill(canvas, r, color);
@@ -105,7 +105,7 @@ static void glyph_whole(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uin
 static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg,
                         uint8_t bg, bool smooth)
 {
-    KitRect seen = visible(canvas, (KitRect){x, y, count * KIT_GLYPH_W, KIT_GLYPH_H});
+    KitRect seen = kit_visible(canvas, (KitRect){x, y, count * KIT_GLYPH_W, KIT_GLYPH_H});
     if (!seen.w || !seen.h) {
         return;
     }
@@ -126,7 +126,7 @@ void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, 
     }
     for (int32_t i = 0; i < count; i++, x += KIT_GLYPH_W) {
         KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
-        KitRect seen = visible(canvas, cell);
+        KitRect seen = kit_visible(canvas, cell);
         if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
             glyph_whole(canvas, x, y, (uint8_t)text[i], fg, bg);
         } else if (seen.w && seen.h) {
@@ -141,29 +141,49 @@ void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t
                     role_color(canvas, bg_role), false);
 }
 
-/* Recording, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */
+/* Recording with no stock surface, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */
 static KitRect icon_page(KitCanvas *canvas, int32_t x, int32_t y)
 {
-    KitRect seen = visible(canvas, (KitRect){x, y, KIT_ICON_SIZE, KIT_ICON_SIZE});
+    KitRect seen = kit_visible(canvas, (KitRect){x, y, KIT_ICON_SIZE, KIT_ICON_SIZE});
     for (int32_t row = seen.y; row < seen.y + seen.h; row++) {
         memset(canvas->pixels + row * canvas->stride + seen.x, KIT_CANVAS_KEY, (size_t)seen.w);
     }
     return seen;
 }
 
+/* The desktop's stock surface has icon i at (0, 16 i) and beside it how it looks disabled. */
+static void icon_surface(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled)
+{
+    KitRect seen = kit_visible(canvas, (KitRect){x, y, KIT_ICON_SIZE, KIT_ICON_SIZE});
+    KitRect from = {(disabled ? KIT_ICON_SIZE : 0) + seen.x - x, (int32_t)icon * KIT_ICON_SIZE + seen.y - y, seen.w,
+                    seen.h};
+    if (seen.w && seen.h) {
+        kit_record_surface(canvas, canvas->theme->icon_surface, from, seen.x, seen.y, canvas->theme->icon_key);
+    }
+}
+
 /* A disabled icon keeps every second pixel, in the dark role. */
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled)
 {
-    if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && kit_record_full(canvas))) {
+    const struct KitTheme *theme = canvas->theme;
+    if (icon >= theme->icon_count || (canvas->list && kit_record_full(canvas))) {
+        return;
+    }
+    if (canvas->list && theme->icon_surface) {
+        icon_surface(canvas, x, y, icon, disabled);
+        return;
+    }
+    const uint8_t *icons = theme->icon_surface ? kit_atlas() : theme->icons;
+    if (!icons) {
         return;
     }
     KitRect whole = {x, y, KIT_ICON_SIZE, KIT_ICON_SIZE};
-    KitRect seen = canvas->list ? icon_page(canvas, x, y) : visible(canvas, whole);
+    KitRect seen = canvas->list ? icon_page(canvas, x, y) : kit_visible(canvas, whole);
     if (!seen.w || !seen.h) {
         return;
     }
     // Clipped once: each visible row of the bitmap is written straight into its row of pixels.
-    const uint8_t *bitmap = canvas->theme->icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
+    const uint8_t *bitmap = icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
     uint8_t dark = role_color(canvas, KIT_ROLE_DARK);
     for (int32_t row = seen.y - y; row < seen.y + seen.h - y; row++) {
         const uint8_t *from = bitmap + row * KIT_ICON_SIZE;
@@ -190,7 +210,7 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
 
 void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed)
 {
-    KitRect seen = canvas->list ? visible(canvas, r) : (KitRect){0, 0, 0, 0};
+    KitRect seen = canvas->list ? kit_visible(canvas, r) : (KitRect){0, 0, 0, 0};
     if (seen.w && seen.h) {
         kit_record_pixels(canvas, seen, keyed ? (int32_t)KIT_CANVAS_KEY : -1);
     }

@@ -7,7 +7,8 @@
 // The GPU path for draw lists (draw_service.HC): a window of the shown frame with a texture, on
 // DESKTOP or in a tiled frame (tile_gpu.HC, ADR 0069), has each list recorded into the frame draft,
 // over its image. FILL is a draw_fill and COPY a draw_copy within the image. PIXELS and KEYED go
-// through the staging ring (draw_ring.HC) and are a draw_copy or a draw_key from there. On V2 TEXT
+// through the staging ring (draw_ring.HC) and are a draw_copy or a draw_key from there. SURFACE copies
+// from an image kept in video memory, and the shapes are lines and fills (pixmap_gpu.HC). On V2 TEXT
 // is drawn by the tile program, in batches (dl_text.HC). Elsewhere, and for a run the tile program
 // cannot take, TEXT runs in software into the GUI's copy of the window, whose glyph cells then go
 // the way of PIXELS: a cell writes every pixel it covers, so the stale copy around it does not
@@ -85,10 +86,17 @@ static Bool GpuVisible(class GpuRun *r, I32 x, I32 y, I32 w, I32 h, I32 *v)
     return true;
 }
 
+// The box v of page, an image the window's size, to the same place in the window's.
+static U0 PageStage(class GpuRun *r, U8 *page, I32 *v, I32 op, U32 key)
+{
+    I32 stride = r->p->surface_w;
+    RingStage(r->p->image, page + v[1] * stride + v[0], stride, v, op, key);
+}
+
 static U0 GpuTextFlush(class GpuRun *r)
 {
     if (r->text[2] > r->text[0]) {
-        RingStage(r->p, r->p->surface, r->text, GPU_COPY, 0);
+        PageStage(r, r->p->surface, r->text, GPU_COPY, 0);
     }
     memset(r->text, 0, sizeof(r->text));
 }
@@ -146,6 +154,8 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     memcpy(r->text, v, sizeof(v));
 }
 
+#include "pixmap_gpu.HC"
+
 static U0 GpuClip(class GpuRun *r, U32 *c)
 {
     I32 x = c[1];
@@ -191,7 +201,11 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
             RingCommand(image, GPU_FILL, 0, 0, rect, c[5]);
         } else if ((op == DL_PIXELS || op == DL_KEYED) && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
             TextTouch(v);
-            RingStage(r->p, r->page, v, op == DL_KEYED ? GPU_KEY : GPU_COPY, c[5]);
+            PageStage(r, r->page, v, op == DL_KEYED ? GPU_KEY : GPU_COPY, c[5]);
+        } else if (op == DL_SURFACE) {
+            GpuSurface(r, c);
+        } else if (op >= DL_LINE && op <= DL_TRIANGLE) {
+            GpuShape(r, c);
         }
     }
 }

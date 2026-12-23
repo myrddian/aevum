@@ -13,8 +13,8 @@
 // The sizing control stops at that size, rounded up to whole cells. When a release of [#], a zoom
 // or a restore changes the body, the client gets GUI_EVENT_RESIZE with the new body size, posted
 // again each turn while its queue is full. The window keeps showing the old image, clipped, until
-// the client's GUI_SURFACE hands over a range of images in the new size. V1 has no DESKTOP: there
-// GUI_OPEN_KIT opens an ordinary fixed window and GUI_SURFACE is refused.
+// the client's GUI_IMAGES hands over a range of images in the new size. V1 has no DESKTOP: there
+// GUI_OPEN_KIT opens an ordinary fixed window and GUI_IMAGES is refused.
 
 // Whether handle names a range the session already holds.
 static Bool SurfaceInUse(class GuiState *g, I32 handle)
@@ -170,7 +170,7 @@ static U0 SurfaceRedraw(class GuiState *g, class Pane *p)
 // Moves a resizable window to the client's new range. The GUI shows image A of it next, in full.
 static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
 {
-    GuiSurface s;
+    GuiImages s;
     class Pane *p;
     I32 slot;
     U8 *base;

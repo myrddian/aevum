@@ -33,7 +33,7 @@ static I32 ScreenReserve()
         (status = Reserve(sizeof(art_data), &art_pixels)) ||
         (status = Reserve(sizeof(packed_patch), &patch_buffer)) ||
         (status = Reserve(2 * MENU_NAME_BYTES, &name_pixels)) ||
-        (status = Reserve(SYS_ICON_BYTES, &gear_pixels)) ||
+        (status = Reserve(SYS_ICON_BYTES, &gear_pixels)) || (status = Reserve(STOCK_BYTES, &pixmap_vram[0])) ||
         (status = Reserve(2 * SYS_ICON_BYTES, &plain_pixels))) {
         return status;
     }

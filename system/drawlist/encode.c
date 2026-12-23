@@ -119,5 +119,44 @@ bool dl_pixels(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t ke
     return true;
 }
 
+/* A command of count operands, at most 8. */
+static bool put(DlList *l, uint32_t op, const int32_t *operands, uint32_t count)
+{
+    uint32_t *c = begin(l, op, count + 1);
+    if (!c) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        c[i + 1] = (uint32_t)operands[i];
+    }
+    return true;
+}
+
+bool dl_line(DlList *l, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint8_t index)
+{
+    const int32_t operands[5] = {x0, y0, x1, y1, index};
+    return put(l, DL_LINE, operands, 5);
+}
+
+bool dl_shape(DlList *l, uint32_t op, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t index)
+{
+    const int32_t operands[5] = {x, y, w, h, index};
+    return (op == DL_FRAME || op == DL_ELLIPSE || op == DL_DISC) && put(l, op, operands, 5);
+}
+
+bool dl_triangle(DlList *l, const int32_t points[6], uint8_t index)
+{
+    int32_t operands[7];
+    memcpy(operands, points, 6 * sizeof operands[0]);
+    operands[6] = index;
+    return put(l, DL_TRIANGLE, operands, 7);
+}
+
+bool dl_surface(DlList *l, int32_t id, const int32_t source[4], int32_t x, int32_t y, int32_t key)
+{
+    const int32_t operands[8] = {id, source[0], source[1], source[2], source[3], x, y, key < 0 ? -1 : key};
+    return put(l, DL_SURFACE, operands, 8);
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later
