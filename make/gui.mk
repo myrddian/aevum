@@ -156,9 +156,15 @@ bench-create: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/de
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
 
 # The class registry's scan and lookup (tests/gui/class_bench.py): a measurement, in no test target.
+# It boots build/gui-scan-bench, the V2 GUI built to time its scan at start, in place of /BIN/GUI.
+build/gui-scan-bench: tests/gui/scan_bench.HC $(GUI_SOURCES) build/desk_art.h $(SOFTWARE_FONT) build/font8x16_smooth.h \
+                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) $(GUI_V2_LIBS) build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $(GUI_V2_LIBS)
+
 .PHONY: bench-classes
-bench-classes: build/class-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
-               build/font8x16.bin
+bench-classes: build/class-probe build/gui-scan-bench build/aevum-mcp build/kernel.c32n build/aevum-disk \
+               build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/class_bench.py
 
 # TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.

@@ -165,7 +165,13 @@ static U0 GuiStart(class GuiState *g)
         FrameSwitch(g, DESK_NAME);
     }
 #endif
+#ifdef GUI_SCAN_BENCH // the build that make bench-classes times (tests/gui/scan_bench.HC)
+    U32 began = TimeEdges();
+#endif
     ClassesLoad(g); // last, so that its bar message is the one left
+#ifdef GUI_SCAN_BENCH
+    "GUI class scan %u\n", TimeEdges() - began;
+#endif
 }
 
 // Draws pane p of the shown frame, all of it for force. Returns whether anything was drawn.
