@@ -266,7 +266,7 @@ An object process is a program that links a small server library, creates its re
 
 **End of life.** The server drops a caller's objects when the caller's port is gone, checked at least once a second as the GUI checks its clients. A server started for a caller exits when its object is destroyed or the caller is gone.
 
-**System limits.** The kernel has 16 ports of 8 messages, and 32 shared buffers, for everything. The GUI already uses two ports, the object server one, and each window uses one port and one buffer or more. So:
+**System limits.** The kernel has 20 ports of 8 messages, and 32 shared buffers, for everything. The GUI already uses two ports, the object server one, and each window uses one port and one buffer or more. So:
 
 - A server uses one port, and only while its object is active.
 - A document has at most one object active for editing. The others are drawn from their saved picture and need no server.

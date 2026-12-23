@@ -251,7 +251,7 @@ The kernel hands out only 4 KiB pages. For a protected program `PagesTake` reser
 
 ### Message ports
 
-A port is a named or anonymous queue owned by one task. Each message is 64 bytes: sender, token, type, size and 48 bytes of data. The kernel fills in the sender and the reply token and never reads the payload. There are 16 ports of 8 messages each. A full queue returns -6 at once; nothing is dropped. See [kernel v10](../../spec/abi/kernel-v10.md#ports).
+A port is a named or anonymous queue owned by one task. Each message is 64 bytes: sender, token, type, size and 48 bytes of data. The kernel fills in the sender and the reply token and never reads the payload. There are 20 ports of 8 messages each. A full queue returns -6 at once; nothing is dropped. See [kernel v10](../../spec/abi/kernel-v10.md#ports).
 
 | # | Call | Signature | Meaning | Returns | Since |
 | ---: | --- | --- | --- | --- | --- |

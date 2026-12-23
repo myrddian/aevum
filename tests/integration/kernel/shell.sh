@@ -297,8 +297,10 @@ cmd 'help'
 finish
 
 # FILL prints after the shell's prompt, and the new shell's greeting follows its last line.
-expect_lines 1 '/> run /BIN/TST/FILL &' '' "task $next_task started" "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task"
-expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task $next_task started" "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task" \
+expect_lines 1 '/> run /BIN/TST/FILL &' '' "task $next_task started" \
+    "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task"
+expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task $next_task started" \
+    "/> FILL holds $threads threads, error -7" "FILL took slot $shell_task" \
     "FILL frees task 63" "AEVUM shell. Type help for the commands."
 expect 3 '/> help' '.[0] == "Commands:"'
 

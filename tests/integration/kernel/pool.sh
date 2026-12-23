@@ -83,8 +83,9 @@ call memory_read '{"address":4096,"count":4}'
 finish
 tasks=$(jq -s 'map(select(.id == 2001))[0].result.structuredContent.values[3]' "$out")
 
-# Session 2: ids go in turn, so after the two compiles come the background CC and LD. task_list, sampled while LD loads and links, sees both at
-# once in some sample: how long LD takes is measured elsewhere, not here.
+# Session 2: ids go in turn, so after the two compiles come the background CC and LD. task_list,
+# sampled while LD loads and links, sees both at once in some sample: how long LD takes is measured
+# elsewhere, not here.
 task_ids
 cc_task=$((next_task + 2))
 ld_task=$((next_task + 3))

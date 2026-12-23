@@ -51,10 +51,11 @@ between it and a tiled frame. The GUI starts on MAIN unless booted with
 16 pane slots and allows up to twelve floating windows, including minimised
 windows. A thirteenth open returns `KERR_NO_SPACE`, and the bar shows
 `Close a window first`. The limit leaves tiled frames four slots, a readable
-taskbar button for each window and, with MAIN as it starts, a kernel port to
-spare. Each window takes one of the kernel's 16 ports, and so does each TERM in
-a tiled frame, while MUSIC takes two, so consoles in tiled frames can use the
-ports up before twelve windows are open.
+taskbar button for each window and, with MAIN as it starts, kernel ports to
+spare. Each window takes one of the kernel's 20 ports, and so does each TERM in
+a tiled frame, while MUSIC takes two, the GUI two and the object server one.
+Other programs with ports of their own can use the rest up before twelve windows
+are open.
 
 A program the desktop started, from an object, the menus or the Run box, that
 ends without a window is reported in the bar, whatever the bar shows. When no
@@ -1044,7 +1045,7 @@ figure, and the window must open with no toolbar atlas.
 16 and 19 to 21 are refused.
 
 Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
-[window limit test](../../tests/integration/gui/window_limit.py). With MAIN's shell closed it opens twelve windows, reads and clicks each
+[window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
 one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
 them show, with no picture taken for it, open it once one is minimised, and see the minimised one drawn again as it
 was when restored. A window that shows and loses its picture must have a plain body, with the pointer and the front
@@ -1053,8 +1054,9 @@ window still live, and come back as it was once another closes. The
 goes on while short: a small window under the one that
 goes without must keep its picture, the windows must be as they were after MAIN, after a full-screen program and
 after one grew and shrank, and
-one uncovered in a drag must be drawn before the release. With the kernel's ports used up by consoles, MUSIC, Pixel
-and About must each be reported in place of the message the bar shows.
+one uncovered in a drag must be drawn before the release.
+With the kernel's ports used up by consoles and a program that holds the rest, MUSIC, Pixel and
+About must each be reported in place of the message the bar shows.
 
 Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
 [window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one

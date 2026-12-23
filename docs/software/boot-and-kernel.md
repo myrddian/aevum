@@ -396,7 +396,7 @@ The libraries that drive the devices once they are owned are described in [libra
 | Symbol table | 1,024 entries; 130 are kernel exports |
 | Service numbers | 256 slots with stubs; 130 are kernel exports |
 | Consoles | 64, each up to 128 × 64 cells |
-| Message ports | 16, each a queue of 8 messages of 48 bytes |
+| Message ports | 20, each a queue of 8 messages of 48 bytes |
 | Shared buffers | 32, each up to 2 MiB |
 | Path | 255 bytes and a NUL; names 1 to 40 bytes |
 | Volumes | 10 adapter targets, each FAT v3 of at most 65,536 sectors |

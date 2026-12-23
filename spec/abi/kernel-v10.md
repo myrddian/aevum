@@ -37,7 +37,9 @@ can receive, reply or close. A task may own multiple ports. Handles are
 opaque, valid within one boot and never reused in that boot. Closing and
 recreating a service under the same name yields a different handle.
 
-The system has 16 ports (`PORT_CAPACITY`). Each holds eight complete
+The system has 20 ports (`PORT_CAPACITY`). It had 16 until the object server
+([objects-v1](objects-v1.md)) took one for every session, which would have left the
+desktop one fewer. The number may grow, so a program must not count on it. Each holds eight complete
 messages (`PORT_DEPTH`). A non-null name is a case-sensitive, nonempty
 string of up to 15 bytes plus its terminating zero (`PORT_NAME_SIZE` is 16).
 Names are global. The kernel takes a copy. Pass NULL to PortCreate for an

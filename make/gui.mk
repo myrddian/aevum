@@ -275,7 +275,12 @@ test-gui-v2-window-limit: build/aevum-mcp build/kernel.c32n build/default.img bu
 test-gui-v2-window-loan: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_loan.py
 
-test-gui-v2-window-room: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+build/port-probe: tests/integration/gui/port_probe.c $(KERNEL_HEADERS) build/libc.o build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o
+
+test-gui-v2-window-room: build/port-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                         build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
