@@ -5,12 +5,12 @@
  */
 
 #include "../libgui/protocol.h"
+#include "present.h"
 #include "studio.h"
 #include <aevum_gfx.h>
 #include <aevum_snd.h>
 
 static GuiWindow window;
-static uint8_t image[WIDTH * HEIGHT];
 static uint32_t voice;
 static bool audio, playing;
 bool standalone, session, quitting;
@@ -54,65 +54,6 @@ void sound(int pitch, bool note)
     playing = true;
 }
 
-static const uint32_t palette[16] = {0,        0x1d2b53, 0x7e2553, 0x008751, 0xab5236, 0x5f574f,
-                                     0xc2c3c7, 0xfff1e8, 0xff004d, 0xffa300, 0xffec27, 0x00e436,
-                                     0x29adff, 0x83769c, 0xff77a8, 0xffccaa};
-
-/* WORK maps both the default ink and paper to black. Use shared entries
- * for the window in that case, leaving the desktop's sixteen colours alone. */
-static void window_colours(uint32_t *pixels)
-{
-    int32_t ink = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 7, 0, 0);
-    if (ink >= 0 && ink != DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 0, 0, 0) &&
-        ink != DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 1, 0, 0)) {
-        return;
-    }
-    for (int i = 0; i < 16; i++) {
-        if (AEVUM_PALETTE[240 + i] != palette[i]) {
-            PaletteSet(240 + i, palette[i]);
-        }
-    }
-    for (int i = 0; i < WIDTH * HEIGHT / 4; i++) {
-        pixels[i] |= 0xf0f0f0f0u;
-    }
-}
-
-static bool open_screen(void)
-{
-    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0)) {
-        return false;
-    }
-    for (int i = 0; i < 16; i++) {
-        if (gfx_palette_set(i, palette[i])) {
-            return false;
-        }
-    }
-    for (int i = 0; i < 2; i++) {
-        if (gfx_fill(0, 0, 640, 480, 1) || gfx_present(NULL)) {
-            return false;
-        }
-    }
-    ConPointer(1, 1);
-    return true;
-}
-
-static int present(void)
-{
-    uint8_t *pixels = standalone ? image : gui_pixels(&window);
-    if (!pixels) {
-        return KERR_NOT_FOUND;
-    }
-    render(pixels);
-    if (!standalone) {
-        window_colours((uint32_t *)pixels);
-        return gui_present(&window);
-    }
-    if (gfx_raster_copy(80, 16, image, WIDTH, WIDTH, HEIGHT) || gfx_present(NULL)) {
-        return KERR_IO;
-    }
-    return 0;
-}
-
 static int poll_input(uint32_t *e)
 {
     if (!standalone) {
@@ -139,6 +80,9 @@ static int event_loop(void)
             if (!got) {
                 break;
             }
+            if (e == GUI_EVENT_EXPOSE) {
+                present_all();
+            }
             input(e);
             focus_check();
         }
@@ -150,7 +94,7 @@ static int event_loop(void)
          * time to receive input instead of queueing the next animation
          * frame immediately. Idle edits and interruption bypass this delay. */
         if (dirty && (!vm.depth || vm.paused || now - frame >= (standalone ? 55u : 135u))) {
-            int rc = present();
+            int rc = present(standalone ? NULL : &window);
             frame = TimeMs();
             if (rc && rc != KERR_BUSY) {
                 return rc;
