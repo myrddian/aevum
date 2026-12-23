@@ -208,11 +208,11 @@ static U0 UploadParts(class Pane *p, I32 *rects, I32 n)
     }
 }
 
-// Only new damage crosses the upload port.
+// Only new damage crosses the upload port. A drawable has nothing in RAM to upload.
 static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
 {
     I32 r[4] = {x, y, w, h};
-    if (failure || !UploadClip(p, r)) {
+    if (failure || !p->surface || !UploadClip(p, r)) {
         return;
     }
     if (p->texture && CompactDisplay() && r[2] < p->surface_w) {
@@ -232,6 +232,9 @@ static U0 ScreenUploadParts(class Pane *p, I32 *parts, I32 n)
         if (UploadClip(p, rects + kept * 4)) {
             kept++;
         }
+    }
+    if (!p->surface) {
+        return;
     }
     if (p->texture && CompactDisplay()) {
         UploadParts(p, rects, kept);

@@ -143,7 +143,7 @@ static Bool PictureDrop(class GuiState *g, I32 slot, Bool shows)
     memset(p->draw_held, 0, sizeof(p->draw_held));
     draw_hidden[slot] = draw_hidden[slot] || p->copy_stale;
     p->draw_gpu = false;
-    p->starved = g->frames[p->frame].desktop;
+    p->starved = g->frames[p->frame].desktop || p->drawable;
     pictures_starved = pictures_starved || p->starved;
     if (shows && p->starved) {
         // The screen still has the last picture, which would pass for what the window shows now.

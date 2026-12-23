@@ -189,6 +189,7 @@ class Pane {
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
     U32 size_event;       // a resize event word still to post, or 0
+    Bool drawable;  // a GUI_OPEN_DRAWABLE window: surface is NULL and only its texture has its image
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
     I32 surface_h;

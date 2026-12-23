@@ -12,8 +12,9 @@
 // texture, on DESKTOP or in a tiled frame (ADR 0069), runs it on the GPU path (draw_gpu.HC).
 // Otherwise it takes the software path: the list runs into
 // the GUI's copy of the window, and its bounds join the patch the next frame uploads. The lists of
-// a step that continues hold their bounds in draw_held until the last one. A window's first list
-// that runs is logged as "GUI lists <slot>".
+// a step that continues hold their bounds in draw_held until the last one. A window without images
+// (GUI_OPEN_DRAWABLE) has its commands in its own range, names no writable image and has only the GPU
+// path (DrawableRun). A window's first list that runs is logged as "GUI lists <slot>".
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 #include "../../build/font8x16_smooth.h"
@@ -27,6 +28,17 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 {
     if (p->draw_handle) {
         return handle == p->draw_handle ? 0 : KERR_INVALID;
+    }
+    if (p->drawable) {
+        if (handle != p->shared_id) {
+            return KERR_INVALID;
+        }
+        p->draw_handle = handle;
+        p->draw_base = p->shared_base;
+#ifdef GUI_V2
+        draw_hidden[p - g->panes] = false;
+#endif
+        return 0;
     }
     if (handle <= 0 || handle == clipboard.handle) {
         return KERR_INVALID;
@@ -55,9 +67,11 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 // range outside it.
 static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 {
+    U32 first = p->drawable ? GUI_DRAWABLE_LIST : 0; // where the command allocation begins
+    U32 end = first + GUI_DRAW_BYTES;
     I32 bound;
 
-    if (list->offset > GUI_DRAW_BYTES || list->size > GUI_DRAW_BYTES - list->offset || list->size & 3) {
+    if (list->offset < first || list->offset > end || list->size > end - list->offset || list->size & 3) {
         return KERR_INVALID;
     }
     bound = DrawBind(g, p, list->handle);
@@ -132,32 +146,71 @@ static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
     }
     GpuShow(g, p, (req->flags & GUI_DRAW_CONTINUES) != 0, bounds);
 }
+
+// Runs the copied list in a window without images. Its first list since it opened or changed size makes
+// its texture, unless a frame has, and draws over the theme's plain body. When there is no room, or no
+// live view, the list is skipped: the frame that sees to that asks the client to draw again (PictureFill).
+static I32 DrawableRun(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
+{
+    CoreRect whole = {0, 0, p->surface_w, p->surface_h};
+    Bool made = false;
+
+    if (dl_check(t, draw_words, req->list.size / 4) != 0) {
+        return KERR_INVALID;
+    }
+    if ((!p->drawn && (failure || PaneTexture(p, &made, PICTURE_UNSEEN) != 0)) || !GpuReady(g, p) ||
+        !(p->draw_gpu || GpuStart(p))) {
+        p->shared_dirty = p->shared_dirty || made; // it is still to be filled
+        return DrawSkip(g, p, t, req);
+    }
+    if (made) {
+        p->smooth_pairs = 0;
+        RingCommand(p->image, GPU_FILL, 0, 0, whole, g->theme.body);
+    }
+    p->drawn = true;
+    p->close_asked = false;
+    DrawGpu(g, p, req, NULL);
+    return 0;
+}
 #endif
+
+// Whether the request names the client's writable image, or none for a window that has none.
+static Bool DrawPage(class Pane *p, U32 page)
+{
+    U32 bytes = p->surface_w * p->surface_h;
+
+    if (p->drawable) {
+        return page == 0;
+    }
+    return (page == GUI_HEADER_BYTES || page == GUI_HEADER_BYTES + bytes) && p->surface != p->shared_base + page;
+}
 
 // Runs the copied list into the window, with page the client's writable image.
 static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
 {
-    U32 bytes = p->surface_w * p->surface_h;
     I32 bounds[4];
     I32 merged[4];
     DlTarget t;
 
-    if ((req->page != GUI_HEADER_BYTES && req->page != GUI_HEADER_BYTES + bytes) ||
-        p->surface == p->shared_base + req->page) {
+    if (!DrawPage(p, req->page)) {
         return KERR_INVALID;
     }
     t.pixels = p->surface;
     t.stride = p->surface_w;
     t.height = p->surface_h;
-    t.page = p->shared_base + req->page;
+    t.page = p->drawable ? NULL : p->shared_base + req->page;
     t.font = software_font();
     t.smooth = aevum_smooth_font;
     t.surfaces = pixmaps;
     t.surface_count = PIXMAPS;
     t.owner = p->events;
 #ifdef GUI_V2
-    if (p->frame != g->frame || g->lent || g->reopen || p->starved || ViewLost(g, p)) {
+    if (p->frame != g->frame || g->lent || g->reopen || p->starved ||
+        ((p->drawn || !p->drawable) && ViewLost(g, p))) {
         return DrawSkip(g, p, &t, req);
+    }
+    if (p->drawable) {
+        return DrawableRun(g, p, &t, req);
     }
     if (GpuReady(g, p)) {
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {

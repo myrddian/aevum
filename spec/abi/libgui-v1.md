@@ -369,7 +369,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | Call | Result |
 | --- | --- |
 | `gui_open(&w, title, width, height)` | 0 once the GUI has mapped the images and focused the pane |
-| `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
+| `gui_pixels(&w)` | Writable back image, or NULL for an empty window, one closed by the user or one without images |
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_present_pair(&w, rects)` | Copy two rectangles from the same writable page in a single message |
@@ -379,6 +379,9 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_ask(service, &msg)` | `MsgSend` of a request made once, tried again for about a second while the GUI's queue is full. A program that asks again and again, as LIBKIT does for the theme's stamp, sends once and leaves a full queue to the next time |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
+| `gui_open_drawable(&w, title, width, height, min_w, min_h)` | As `gui_open_kit`, for a [window without images](#windows-without-images) |
+| `gui_use_pixels(&w)` | 0 once such a window has two blank images, or at once when it has them |
+| `gui_alive(&w)` | Whether the window is open and the user has not closed it |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
 | `gui_draw(&w, words, count, continues)` | 0 once the GUI has run count words of drawing commands into the window's image |
 | `gui_surface_load(&w, pixels, stride, width, height)` | The handle, above 0, of a [surface](#surfaces) holding a copy of the pixels |
@@ -499,6 +502,26 @@ Reacquire `gui_pixels` and draw a whole image. On failure, including
 texture, the old images stay in use. A window opened with `gui_open`
 cannot be resized, and on the obsolete `emulator_1` profile, which has no DESKTOP,
 `gui_open_kit` opens an ordinary fixed window that `gui_resize` refuses.
+
+### Windows without images
+
+`gui_open_drawable` opens a resizable window that its program draws with lists (`gui_draw`) and nothing
+else. The GUI keeps its image in video memory only, and neither side has a copy in RAM: the window shares
+20 KiB with the GUI, where an 800 × 640 one with images shares 1,040,388 bytes. LIBKIT opens every window
+so. It behaves as a `gui_open_kit` window except that:
+
+- `gui_pixels` is NULL, `gui_present`, `gui_present_rect` and `gui_present_pair` fail with `KERR_INVALID`, and
+  so does a list with `PIXELS` or `KEYED`. `gui_alive` says whether the window is still open.
+- It shows the theme's plain body colour until its first list, and again after each `gui_resize` until the next,
+  and wherever that list draws nothing. `gui_resize` names only a size and changes no range. The program then
+  draws the whole window without being asked.
+- When the image is lost, as after a full-screen program or for want of video memory, the window shows the plain
+  body until the program has answered `GUI_EVENT_EXPOSE`. A tile that finds no video memory does the same, with
+  the message a DESKTOP window gives, where a tile with images is drawn in software.
+
+`gui_use_pixels` gives such a window two blank images. From then on it is as `gui_open_kit` leaves one, for good.
+LIBKIT does so for a window put in pixels. Only V2 has these windows: the obsolete profiles refuse them with
+`KERR_INVALID`, and LIBKIT then calls `gui_open_kit`.
 
 ### Global menu bar
 
@@ -851,7 +874,7 @@ other direction as a one-way post with the event word in `type`.
 | 11, present rectangle | Same `KSharedRange` as type 2 followed by one or two signed x, y, width, height tuples |
 | 12, theme get | Empty |
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
-| 14, replace images | Current handle, fresh shared handle, width, height |
+| 14, replace images | Current handle, fresh shared handle or 0, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
 | 16, retired | None: the reply is `KERR_INVALID` |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
@@ -859,6 +882,7 @@ other direction as a one-way post with the event word in `type`.
 | 22, surface load | Current handle, kind, `KSharedRange` of the pixels, width, height |
 | 23, surface free | Current handle, surface |
 | 24, surface stock | Which stock surface |
+| 25, open without images | As type 13 |
 
 Types 19 to 21 are unused, and the reply to them is `KERR_INVALID`. They were kept for the class registry, which the
 [object server](objects-v1.md) now has on a port of its own.
@@ -896,10 +920,22 @@ mailbox, or the reply is `KERR_NOT_FOUND` for no such window and
 must hold two images of the stated size and must not already be a window,
 launch record or clipboard item. A size outside 4 to 1024 (a multiple of 4)
 by 1 to 736 is `KERR_INVALID`. On success the GUI releases its mapping of
-the old range and shows image A of the new one in full. The resize event
+the old range and shows image A of the new one in full. For a window without
+images (type 25) a new handle of 0 gives it the stated size and no images, and a
+range of images ends that state, along with the binding of its command allocation. For
+any other window 0 is `KERR_INVALID`. The resize event
 word is type 11, `AEVUM_EVENT_SURFACE` in `aevum.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which
 counts cells.
+
+Open without images (type 25, a `GuiOpenKit`) has the checks and reply of type
+13. Its handle names one range of exactly 20,480 bytes (`GUI_DRAWABLE_BYTES`),
+kept for the window's life: word zero is the closed flag and the command
+allocation starts at byte 4096 (`GUI_DRAWABLE_LIST`). A draw request then names
+that handle for both the window and the list, whose offset counts from the
+range's start, and gives `page` 0. Presents are `KERR_INVALID`. The GUI posts no
+`GUI_EVENT_EXPOSE` for the image it makes before the first list since the open
+or a resize, as the program is about to send that.
 
 Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
 [drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
@@ -945,7 +981,9 @@ refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 the window's life. On V2, while the window's frame is shown, DESKTOP or tiled,
 and the display is not lent, the GUI records the list into the window's video
 memory image as part of its next frame and stops keeping its own copy current
-(ADR 0069). A window in a tiled frame gets that image at the first frame after
+(ADR 0069). A [window without images](#windows-without-images) has no copy and no software
+path: its first list makes its image, and a list that cannot run on the GPU is dropped
+and the window exposed. Any other window in a tiled frame gets that image at the first frame after
 its first list, and again after each resize, so the list before it takes the
 software path, which runs the list in software into the GUI's copy of the
 window and uploads the changed area as a present rectangle does. A list that
@@ -1175,6 +1213,14 @@ Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
 [window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one
 window is covered whole and another minimised, and both must have what they had when they show again. So must a tile
 of MAIN, with the program run from the tile beside it and from DESKTOP.
+
+Run `make test-gui-v2-drawable`, part of `make test-gui`, for the
+[test of windows without images](../../tests/integration/gui/drawable.py). Its
+[probe](../../tests/integration/gui/drawable_client.c) sends what such a window must be refused. What its lists
+draw, with text in both fonts, must equal the picture it makes itself and presents once it has asked for images, in
+two sizes. A resized window must be plain where its first list draws nothing, and ask for no second one. The picture
+must be back after a full-screen program, and programs that end or fault must leave no range behind. LIBKIT's windows
+are such windows, so the window limit, room and loan tests, whose windows are TERM's, cover shortages.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

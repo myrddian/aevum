@@ -209,6 +209,7 @@ Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libg
 | --- | --- |
 | One pixel window per task: draw 8-bit palette indices into a back image, then present | `gui_open`, `gui_pixels`, `gui_present`, `gui_present_rect`, `gui_present_pair`, `gui_poll`, `gui_close` |
 | Resizable desktop windows | `gui_open_kit`, `gui_resize` |
+| Resizable windows drawn with lists alone, whose only image is in video memory | `gui_open_drawable`, `gui_use_pixels`, `gui_alive` |
 | Draw lists: send a window's drawing as commands instead of pixels | `gui_draw` |
 | Surfaces: images the desktop keeps in video memory, which draw lists copy from by handle | `gui_surface_load`, `gui_surface_file`, `gui_surface_free`, `gui_surface_stock` |
 | Events, and waking a window's own wait from another thread | `gui_receive`, `gui_wake` |
@@ -216,7 +217,7 @@ Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libg
 | A request to the GUI by its message, for the libraries above LIBGUI: waits out a full queue for about a second | `gui_ask` |
 | Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_read_head`, `gui_clip_clear` |
 
-Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
+Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use or, for a window without images, with the window, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
 
 ### LIBKIT
 
@@ -230,13 +231,13 @@ LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's
 | A window that hosts an object tree | `kit_window_open`, `kit_window_open_status`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |
-| Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_line`, `kit_shape`, `kit_triangle`, `kit_surface`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
+| Drawing on a themed canvas | `kit_fill`, `kit_fill_color`, `kit_bevel`, `kit_line`, `kit_shape`, `kit_triangle`, `kit_surface`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
 | Scrolling a window's contents by a pixel shift | `kit_window_scroll`, `kit_scroll` |
 | How a window reaches the screen | `kit_window_draw_mode`, `kit_window_drawer`, `kit_window_owed` |
 
 Colours come from 16 theme roles (ink, face, light, dark, selection and so on), so a theme change restyles every object. `kit_text_styled` can draw in the smooth font.
 
-**Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS`, `KEYED`, `LINE`, `FRAME`, `ELLIPSE`, `DISC`, `TRIANGLE` and `SURFACE` ([Draw commands](../../spec/abi/libgui-v1.md#draw-commands)). Toolbar icons are `SURFACE` commands on one [surface](../../spec/abi/libgui-v1.md#surfaces) the desktop shares with every program, so no program keeps or sends their pixels. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
+**Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS`, `KEYED`, `LINE`, `FRAME`, `ELLIPSE`, `DISC`, `TRIANGLE` and `SURFACE` ([Draw commands](../../spec/abi/libgui-v1.md#draw-commands)). Toolbar icons are `SURFACE` commands on one [surface](../../spec/abi/libgui-v1.md#surfaces) the desktop shares with every program, so no program keeps or sends their pixels. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. The window is [one without images](../../spec/abi/libgui-v1.md#windows-without-images): it has no picture in RAM, its own or the desktop's. `kit_window_draw_mode` with `KIT_DRAW_PIXELS`, for tests and `create -pixels`, asks the desktop for them. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
 
 CREATE, the studio, TERM, the terminal, and ABOUT, the About window, are built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into them on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
 

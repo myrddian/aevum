@@ -29,7 +29,8 @@ typedef struct GuiWindow {
 } GuiWindow;
 
 int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t height);
-/* The writable page has width bytes per row. Reacquire after a successful present. */
+/* The writable page has width bytes per row. Reacquire after a successful present. NULL once the window
+ * has closed, and for one opened with gui_open_drawable. */
 uint8_t *gui_pixels(GuiWindow *window);
 int32_t gui_present(GuiWindow *window);
 /* Copy this part of the writable page to the front. The writable page stays put. */
@@ -53,6 +54,16 @@ int32_t gui_close(GuiWindow *window);
  * gives it an image of that size. */
 int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
                      int32_t min_h);
+/* As gui_open_kit, for a window its program draws with gui_draw alone. The desktop keeps its image in
+ * video memory only and shares no copy, so gui_pixels is NULL, the presents fail with KERR_INVALID and
+ * so do lists with PIXELS or KEYED. It shows the theme's body colour until its first list, and after
+ * each resize until the next. A desktop that cannot do this answers KERR_INVALID: use gui_open_kit. */
+int32_t gui_open_drawable(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
+                          int32_t min_h);
+/* Gives such a window two blank images of its size. It is then as gui_open_kit leaves one. */
+int32_t gui_use_pixels(GuiWindow *window);
+/* Whether the window is open and the desktop has not closed it. */
+bool gui_alive(const GuiWindow *window);
 /* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
 int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
 

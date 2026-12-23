@@ -86,9 +86,9 @@ bool dl_command_ok(const DlTarget *t, const uint32_t *c)
     case DL_COPY:
         return words == 7 && copy_ok(t, c);
     case DL_PIXELS:
-        return words == 5 && rect_ok(c);
+        return t->page && words == 5 && rect_ok(c);
     case DL_KEYED:
-        return words == 6 && rect_ok(c) && c[5] < 256;
+        return t->page && words == 6 && rect_ok(c) && c[5] < 256;
     case DL_LINE:
         return words == 6 && point_ok(c + 1) && point_ok(c + 3) && c[5] < 256;
     case DL_FRAME:

@@ -5383,6 +5383,25 @@ The scrolled line and Page Up were measured with the bounded follow in place; ne
 In the idle case the two watcher threads spend 0.42M in 10 s and TERM's main tasks 0.26M, 0.68M
 together against the 1.60M the polling main tasks spent. TERM's echo is still about 0.3M, one
 frame, behind a text pane's.
+
+## Logo sends only the rows that changed
+
+2026-12-24. Logo drew its page and sent all 480 x 448 pixels of it on every input event. It now compares the page
+with what is shown and sends the bands of rows that differ, and a key's release no longer repaints. Busy guest
+clocks in the 8,000,000 that follow each input, main (9a4c6c5f) against the branch, mean of 8, on a loaded host:
+
+| Input | full screen, before | full screen, after | desktop, before | desktop, after |
+| --- | ---: | ---: | ---: | ---: |
+| none | 500,000 | 500,000 | 2,140,000 | 2,170,000 |
+| Tab | 5,030,000 | 3,480,000 | 5,100,000 | 4,590,000 |
+| a letter | 3,660,000 | 2,650,000 | 4,870,000 | 4,180,000 |
+
+In `logo.py` the Stop button changes 3,875,000 clocks after Esc full screen, from 5,125,000, and 7,750,000 on
+the desktop, from 11,875,000. Drawing and comparing the page take about 2,000,000 clocks of what is left.
+
+The Logo suites took 820 s of host CPU in `make test-all`, from 883 s, one run each. The other suites took
+more in the second run, so the host was not equally quiet. About a quarter of the suites' CPU is booting.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -5684,6 +5703,55 @@ The cases without art did not change. The same build measured from three start m
 apart, gave a toolbar hover 1.7 to 2.3M cycles of work, the next button 2.0 to 2.5M and a tree selection 0.3 to
 1.1M, with latencies within 0.1M. So single runs that differ by less than about 0.8M of work show nothing,
 which goes for most of the work savings in the table of the entry above. Its latencies stand.
+
+## Windows without pictures in RAM
+
+2026-12-24. A LIBKIT window's only image is its texture in video memory, where it also shared two whole pictures
+with the desktop. Main (4c270140) against the branch, on the deterministic guest clock. `make bench-windows`,
+new here, opens TERM at 800 x 640, zooms it to the whole desktop and back three times, then opens CREATE:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| RAM in use, desktop with its shells | 4,848 KiB | 3,028 KiB |
+| with that TERM | 6,476 KiB | 3,660 KiB |
+| with CREATE too | 8,340 KiB | 4,164 KiB |
+| TERM opened, cycles to the last change | 37,500,000 | 31,500,000 |
+| zoomed | 21,583,333 | 12,416,666 |
+| restored | 17,500,000 | 11,333,333 |
+
+`make bench-create`, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| toolbar hover | 1,083,333 | 1,083,333 | 1,600,000 | 1,600,000 |
+| toolbar hover to the next button | 750,000 | 750,000 | 2,700,000 | 2,400,000 |
+| code wheel notch | 3,000,000 | 3,000,000 | 1,500,000 | 1,100,000 |
+| tree selection | 1,833,333 | 1,750,000 | 900,000 | 900,000 |
+| map press | 1,500,000 | 1,333,333 | 1,100,000 | 700,000 |
+| map redrawn whole | 10,000,000 | 10,000,000 | 6,700,000 | 4,700,000 |
+| tiles redrawn | 6,666,666 | 6,666,666 | 4,000,000 | 2,900,000 |
+
+`make bench-term` for TERM, in cycles of latency, each case in a session of its own:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| echo busy, mean | 1,362,500 | 1,315,625 |
+| echo after idle, mean | 1,365,625 | 1,334,375 |
+| scrolled line, history filling | 2,187,500 | 1,925,000 |
+| Page Up | 6,800,000 | 6,550,000 |
+| flood of 2000 lines | 879,000,000 | 874,000,000 |
+
+Its idle case, one second taken from 8 s after power on, was 69.9 % busy before and 11.6 % after. That says
+the desktop finishes its boot sooner, not that a settled one idles better, which was not measured.
+
+The bench's "resize by a row" watched for 8M cycles, which ends before the redraw, so the figures for it in the
+entries above are not the redraw's. It now watches for 19M. Traced in steps of 0.1M over eight resizes, the text
+was back after 15.6 to 16.6M cycles before and 7.1 to 10.7M after, blank for the last 4.6 to 4.8M before and 3.0 to
+4.8M after. The bench's split of the work by task still reads 0.00M for GUI2, TERM and SHELL.
+
+CREATE draws its map and art as fills when the desktop refuses it a surface, as it has no picture to paint in.
+With every surface refused, all 49 screens of the CREATE replay are right, but the map drawn whole is not complete
+within 30M cycles, where it took a third of that from its surface. No ISA, image or file format changed.
 
 ## MUSIC's playhead at a change of bar
 

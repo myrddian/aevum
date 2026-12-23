@@ -74,10 +74,10 @@ static U8 *ShareMap(I32 handle, U32 bytes)
     return base;
 }
 
-// Maps the images of an open request: their base, or NULL.
-static U8 *ClientMap(GuiOpenRequest *req)
+// The bytes an open request's range has with two images in it.
+static U32 ClientBytes(GuiOpenRequest *req)
 {
-    return ShareMap(req->handle, GUI_HEADER_BYTES + 2 * req->width * req->height);
+    return GUI_HEADER_BYTES + 2 * req->width * req->height;
 }
 
 // Gives shared pane slot the request's images, mapped at base, and focuses it when its frame is
@@ -101,12 +101,12 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     }
 }
 
-// Gives a reserved tile (PaneReserve) the window of a valid open request from sender, under the
-// window's title. Returns the pane's slot or a negative KERR.
-static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req)
+// Gives a reserved tile (PaneReserve) the window of a valid open request from sender, whose range has
+// bytes, under the window's title. Returns the pane's slot or a negative KERR.
+static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, U32 bytes)
 {
     class Pane *p = &g->panes[slot];
-    U8 *base = ClientMap(req);
+    U8 *base = ShareMap(req->handle, bytes);
 
     if (base == NULL) {
         return KERR_INVALID;
@@ -120,10 +120,10 @@ static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *
     return slot;
 }
 
-// Validates and maps an open request from sender and places its pane, in front and focused, unless
+// Validates an open request from sender, maps bytes of its range and places its pane, in front and focused, unless
 // it is an awaited TERM's since whose start the focus moved (term_wait.HC): then just below the
 // focused window, unfocused. Returns the pane's slot or a negative KERR.
-static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
+static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req, U32 bytes)
 {
     class Pane *p;
     I32 slot = ClientValid(g, sender, req);
@@ -132,7 +132,7 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
     if (slot < 0) {
         return slot;
     }
-    base = ClientMap(req);
+    base = ShareMap(req->handle, bytes);
     if (base == NULL) {
         return KERR_INVALID;
     }
@@ -176,7 +176,7 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
         return KERR_INVALID;
     }
     memcpy(&req, msg->data, sizeof(req));
-    slot = ClientAttach(g, msg->sender, &req);
+    slot = ClientAttach(g, msg->sender, &req, ClientBytes(&req));
     return slot < 0 ? slot : 0;
 }
 
@@ -272,6 +272,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             PaneClose(g, i);
             return 0;
         }
+        if (p->drawable) {
+            return KERR_INVALID; // it has no image to present
+        }
         p->close_asked = false;
         bytes = p->surface_w * p->surface_h;
         if (range.size != bytes || (range.offset != GUI_HEADER_BYTES &&
@@ -340,7 +343,7 @@ static I32 ServiceDrain(class GuiState *g)
                 result = ThemeGet(g, &msg);
             } else if (msg.type == GUI_STATUS_GET) {
                 result = StatusGet(&msg);
-            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_IMAGES) {
+            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_IMAGES || msg.type == GUI_OPEN_DRAWABLE) {
                 result = SurfaceRequest(g, &msg);
                 msg.size = 0;
             } else if (msg.type == GUI_MENU_SET) {

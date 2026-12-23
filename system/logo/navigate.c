@@ -58,6 +58,7 @@ void focus_check(void)
 {
     if (focus && outlined(list_now()) < 0) {
         focus = 0;
+        dirty = true;
     }
 }
 

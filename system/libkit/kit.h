@@ -283,6 +283,8 @@ int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
 
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
+/* As kit_fill, in a palette index rather than a role: for content with colours of its own. */
+void kit_fill_color(KitCanvas *canvas, KitRect area, uint8_t color);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
 /* count glyphs of text at x, y in palette indices fg and bg, not roles, so a terminal can draw any

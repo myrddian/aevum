@@ -7,7 +7,7 @@
 # again as a desktop client for the theme-changed event.
 
 LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set kit_query \
-               kit_notify kit_fill kit_bevel kit_text kit_icon kit_canvas_pixels kit_line kit_shape \
+               kit_notify kit_fill kit_fill_color kit_bevel kit_text kit_icon kit_canvas_pixels kit_line kit_shape \
                kit_triangle kit_surface kit_decode kit_theme_load kit_theme_parse kit_text_styled \
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \

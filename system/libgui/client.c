@@ -12,16 +12,16 @@ static void detach(GuiWindow *w)
     if (w->handle > 0) {
         ShmClose(w->handle);
     }
-    if (w->draw > 0) {
+    if (w->draw > 0 && w->draw != w->handle) {
         ShmClose(w->draw);
     }
     PortClose(w->events);
     memset(w, 0, sizeof(*w));
 }
 
-static bool closed(GuiWindow *w)
+static bool closed(const GuiWindow *w)
 {
-    return *(volatile uint32_t *)w->base != 0;
+    return *(const volatile uint32_t *)w->base != 0;
 }
 
 /* All replies carry one signed status in type. once says the request is one gui_ask is for. */
@@ -52,11 +52,15 @@ static bool size_ok(int32_t width, int32_t height, int32_t most_h)
     return width >= 4 && width <= 1024 && width % 4 == 0 && height >= 1 && height <= most_h;
 }
 
-/* A fresh zeroed range holding the closed flag and two images, mapped. Returns the handle or a
- * negative KERR. */
-static int32_t share(int32_t width, int32_t height, uint8_t **base)
+/* What a window with two images shares: the closed flag and both. */
+static uint32_t image_bytes(int32_t width, int32_t height)
 {
-    uint32_t bytes = GUI_HEADER_BYTES + 2 * width * height;
+    return GUI_HEADER_BYTES + 2 * (uint32_t)width * (uint32_t)height;
+}
+
+/* A fresh zeroed range, mapped. Returns the handle or a negative KERR. */
+static int32_t share(uint32_t bytes, uint8_t **base)
+{
     int32_t handle = ShmCreate(bytes);
     if (handle < 0) {
         return handle;
@@ -77,8 +81,8 @@ static void use_images(GuiWindow *w, int32_t width, int32_t height)
     w->offset = GUI_HEADER_BYTES + width * height;
 }
 
-/* Makes the events port and the images. The caller then names both in its request. */
-static int32_t attach(GuiWindow *w, int32_t width, int32_t height)
+/* Makes the events port and a shared range of bytes. The caller then names both in its request. */
+static int32_t attach(GuiWindow *w, uint32_t bytes)
 {
     char name[PORT_NAME_SIZE];
     int32_t service = PortFind(GUI_SERVICE);
@@ -92,7 +96,7 @@ static int32_t attach(GuiWindow *w, int32_t width, int32_t height)
     }
     w->service = service;
     w->events = events;
-    int32_t handle = share(width, height, &w->base);
+    int32_t handle = share(bytes, &w->base);
     if (handle < 0) {
         detach(w);
         return handle;
@@ -101,16 +105,13 @@ static int32_t attach(GuiWindow *w, int32_t width, int32_t height)
     return 0;
 }
 
-static int32_t opened(GuiWindow *w, int32_t width, int32_t height, uint32_t op, const void *payload,
-                      uint32_t bytes)
+static int32_t opened(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes)
 {
     int32_t status = request(w, op, payload, bytes, true);
     if (status != 0) {
         detach(w);
-        return status;
     }
-    use_images(w, width, height);
-    return 0;
+    return status;
 }
 
 static bool title_ok(const char *title)
@@ -124,7 +125,7 @@ int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
     if (!w || w->base || !title_ok(title) || !size_ok(width, height, 768)) {
         return KERR_INVALID;
     }
-    int32_t status = attach(w, width, height);
+    int32_t status = attach(w, image_bytes(width, height));
     if (status != 0) {
         return status;
     }
@@ -133,18 +134,22 @@ int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
     request.width = width;
     request.height = height;
     strcpy(request.title, title);
-    return opened(w, width, height, GUI_OPEN, &request, sizeof request);
+    status = opened(w, GUI_OPEN, &request, sizeof request);
+    if (status == 0) {
+        use_images(w, width, height);
+    }
+    return status;
 }
 
-int32_t gui_open_kit(GuiWindow *w, const char *title, int32_t width, int32_t height, int32_t min_w,
-                     int32_t min_h)
+static int32_t open_resizable(GuiWindow *w, const char *title, int32_t width, int32_t height, int32_t min_w,
+                              int32_t min_h, uint32_t op)
 {
     GuiOpenKit request = {0};
     if (!w || w->base || !title_ok(title) || !size_ok(width, height, GUI_KIT_H_MAX) || min_w < 4 ||
         min_w > width || min_h < 1 || min_h > height) {
         return KERR_INVALID;
     }
-    int32_t status = attach(w, width, height);
+    int32_t status = attach(w, op == GUI_OPEN_KIT ? image_bytes(width, height) : GUI_DRAWABLE_BYTES);
     if (status != 0) {
         return status;
     }
@@ -155,47 +160,99 @@ int32_t gui_open_kit(GuiWindow *w, const char *title, int32_t width, int32_t hei
     request.min_w = (uint16_t)min_w;
     request.min_h = (uint16_t)min_h;
     strcpy(request.title, title);
-    return opened(w, width, height, GUI_OPEN_KIT, &request, sizeof request);
+    return opened(w, op, &request, sizeof request);
 }
 
-int32_t gui_resize(GuiWindow *w, int32_t width, int32_t height)
+int32_t gui_open_kit(GuiWindow *w, const char *title, int32_t width, int32_t height, int32_t min_w,
+                     int32_t min_h)
 {
-    GuiImages request;
+    int32_t status = open_resizable(w, title, width, height, min_w, min_h, GUI_OPEN_KIT);
+    if (status == 0) {
+        use_images(w, width, height);
+    }
+    return status;
+}
+
+/* The window's one range holds its command allocation too. An offset of 0 says it has no images. */
+int32_t gui_open_drawable(GuiWindow *w, const char *title, int32_t width, int32_t height, int32_t min_w,
+                          int32_t min_h)
+{
+    int32_t status = open_resizable(w, title, width, height, min_w, min_h, GUI_OPEN_DRAWABLE);
+    if (status == 0) {
+        w->width = width;
+        w->height = height;
+        w->draw = w->handle;
+        w->draw_base = w->base + GUI_DRAWABLE_LIST;
+    }
+    return status;
+}
+
+/* Moves the window to a fresh range of images. One without images had its commands in the old one. */
+static int32_t replace(GuiWindow *w, int32_t width, int32_t height)
+{
     uint8_t *base;
-    if (!w || !w->base || !size_ok(width, height, GUI_KIT_H_MAX)) {
-        return KERR_INVALID;
-    }
-    if (closed(w)) {
-        return KERR_NOT_FOUND;
-    }
-    int32_t handle = share(width, height, &base);
+    int32_t handle = share(image_bytes(width, height), &base);
     if (handle < 0) {
         return handle;
     }
-    request.old_handle = w->handle;
-    request.new_handle = handle;
-    request.width = width;
-    request.height = height;
+    GuiImages request = {w->handle, handle, width, height};
     int32_t status = call(w, GUI_IMAGES, &request, sizeof request);
     if (status != 0) {
         ShmClose(handle);
         return status;
     }
     ShmClose(w->handle);
+    if (w->draw == w->handle) {
+        w->draw = 0;
+        w->draw_base = NULL;
+    }
     w->handle = handle;
     w->base = base;
     use_images(w, width, height);
     return 0;
 }
 
+int32_t gui_resize(GuiWindow *w, int32_t width, int32_t height)
+{
+    if (!w || !w->base || !size_ok(width, height, GUI_KIT_H_MAX)) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    if (w->offset) {
+        return replace(w, width, height);
+    }
+    GuiImages request = {w->handle, 0, width, height};
+    int32_t status = call(w, GUI_IMAGES, &request, sizeof request);
+    if (status == 0) {
+        w->width = width;
+        w->height = height;
+    }
+    return status;
+}
+
+int32_t gui_use_pixels(GuiWindow *w)
+{
+    if (!gui_alive(w)) {
+        return w && w->base ? KERR_NOT_FOUND : KERR_INVALID;
+    }
+    return w->offset ? 0 : replace(w, w->width, w->height);
+}
+
+bool gui_alive(const GuiWindow *w)
+{
+    return w && w->base && !closed(w);
+}
+
 uint8_t *gui_pixels(GuiWindow *w)
 {
-    return w && w->base && !closed(w) ? w->base + w->offset : NULL;
+    return gui_alive(w) && w->offset ? w->base + w->offset : NULL;
 }
 
 int32_t gui_present(GuiWindow *w)
 {
-    if (!w || !w->base) {
+    if (!w || !w->base || !w->offset) {
         return KERR_INVALID;
     }
     if (closed(w)) {
@@ -214,7 +271,7 @@ int32_t gui_present(GuiWindow *w)
 
 int32_t gui_present_rect(GuiWindow *w, int32_t x, int32_t y, int32_t width, int32_t height)
 {
-    if (!w || !w->base || x < 0 || y < 0 || width < 1 || height < 1 ||
+    if (!w || !w->base || !w->offset || x < 0 || y < 0 || width < 1 || height < 1 ||
         x > w->width - width || y > w->height - height) {
         return KERR_INVALID;
     }
@@ -227,7 +284,7 @@ int32_t gui_present_rect(GuiWindow *w, int32_t x, int32_t y, int32_t width, int3
 
 int32_t gui_present_pair(GuiWindow *w, const int32_t *rects)
 {
-    if (!w || !w->base || !rects) {
+    if (!w || !w->base || !w->offset || !rects) {
         return KERR_INVALID;
     }
     if (closed(w)) {
@@ -238,7 +295,8 @@ int32_t gui_present_pair(GuiWindow *w, const int32_t *rects)
     return call(w, GUI_PRESENT_RECT, &pair, sizeof pair);
 }
 
-/* The command allocation lives as long as the window, through resizes, and gui_close frees it. */
+/* A window without images opened with its command allocation. Any other's is made here, lives as long
+ * as the window, through resizes, and is freed by gui_close. */
 static int32_t draw_buffer(GuiWindow *w)
 {
     if (w->draw) {
@@ -271,7 +329,8 @@ int32_t gui_draw(GuiWindow *w, const uint32_t *words, int32_t count, bool contin
     }
     memcpy(w->draw_base, words, (uint32_t)count * 4);
     uint32_t flags = continues ? GUI_DRAW_CONTINUES : 0;
-    GuiDraw request = {w->handle, w->offset, {w->draw, 0, (uint32_t)count * 4}, flags};
+    uint32_t at = w->offset ? 0 : GUI_DRAWABLE_LIST;
+    GuiDraw request = {w->handle, w->offset, {w->draw, at, (uint32_t)count * 4}, flags};
     return call(w, GUI_DRAW, &request, sizeof request);
 }
 
@@ -313,96 +372,6 @@ int32_t gui_close(GuiWindow *w)
         return result;
     }
     detach(w);
-    return result;
-}
-
-/* Only a client that requests control retains the launch page. Its non-reused
- * handle gives the GUI a lifetime check independent of the launcher's task ID. */
-int32_t gui_console_open(GuiConsole *out, const char *path, const char *args)
-{
-    GuiConsoleLaunch *launch;
-    KMessage msg = {0};
-    if (!path) {
-        path = "/BIN/SHELL";
-    }
-    if ((out && out->control) || path[0] != '/' || strlen(path) >= sizeof launch->path ||
-        (args && strlen(args) >= sizeof launch->args)) {
-        return KERR_INVALID;
-    }
-    int32_t service = PortFind(GUI_SERVICE);
-    if (service < 0) {
-        return service;
-    }
-    int32_t handle = ShmCreate(sizeof *launch);
-    if (handle < 0) {
-        return handle;
-    }
-    launch = ShmMap(handle, 0, sizeof *launch);
-    if (!launch) {
-        ShmClose(handle);
-        return KERR_NOT_FOUND;
-    }
-    strcpy(launch->path, path);
-    if (args) {
-        strcpy(launch->args, args);
-    }
-    msg.type = GUI_CONSOLE_OPEN;
-    msg.size = sizeof handle;
-    memcpy(msg.data, &handle, sizeof handle);
-    int32_t result = gui_ask(service, &msg);
-    if (!result) {
-        result = (int32_t)msg.type;
-    }
-    if (!result && msg.size != sizeof(GuiConsole)) {
-        result = KERR_INVALID;
-    }
-    if (result || !out) {
-        ShmClose(handle);
-    } else {
-        memset(launch, 0, sizeof *launch);
-        memcpy(out, msg.data, sizeof *out);
-        out->service = service;
-        out->control = handle;
-    }
-    return result;
-}
-
-static int32_t console_control(const GuiConsole *pane, uint32_t op)
-{
-    KMessage msg = {0};
-    if (!pane || !pane->control || pane->service <= 0) {
-        return KERR_INVALID;
-    }
-    msg.type = op;
-    msg.size = sizeof pane->control;
-    memcpy(msg.data, &pane->control, msg.size);
-    int32_t result = MsgSend(pane->service, &msg, &msg);
-    return result ? result : (int32_t)msg.type;
-}
-
-int32_t gui_console_focus(const GuiConsole *pane)
-{
-    return console_control(pane, GUI_CONSOLE_FOCUS);
-}
-
-int32_t gui_console_detach(GuiConsole *pane)
-{
-    if (!pane || pane->control <= 0) {
-        return KERR_INVALID;
-    }
-    int32_t result = ShmClose(pane->control);
-    if (!result) {
-        memset(pane, 0, sizeof *pane);
-    }
-    return result;
-}
-
-int32_t gui_console_close(GuiConsole *pane)
-{
-    int32_t result = console_control(pane, GUI_CONSOLE_CLOSE);
-    if (!result || result == KERR_NOT_FOUND) {
-        gui_console_detach(pane);
-    }
     return result;
 }
 

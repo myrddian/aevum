@@ -12,12 +12,15 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
-LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
+LIBGUI_NAMES = gui_open gui_open_kit gui_open_drawable gui_use_pixels gui_alive gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
                gui_poll gui_close gui_ask gui_surface_load gui_surface_file gui_surface_free gui_surface_stock \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
+build/libgui-console.o: system/libgui/console.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
@@ -35,8 +38,8 @@ build/libgui-ask.o: system/libgui/ask.c system/libgui/protocol.h $(KERNEL_HEADER
 build/libgui-surface.o: system/libgui/surface.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-ask.o build/libgui-surface.o build/libgui-client.o build/libgui-clipboard.o \
-               build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
+build/libgui.o: build/libgui-ask.o build/libgui-surface.o build/libgui-client.o build/libgui-console.o \
+               build/libgui-clipboard.o build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -150,6 +153,11 @@ bench-term: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/defa
             build/term-off/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/term_bench.py
 
+# Opening and resizing a large LIBKIT window and the RAM it takes: a measurement, in no test target.
+.PHONY: bench-windows
+bench-windows: build/aevum-mcp build/kernel.c32n build/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/window_bench.py
+
 .PHONY: test-music
 test-music: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py
@@ -175,6 +183,18 @@ build/surface-probe: tests/integration/gui/surface_client.c system/drawlist/draw
 test-gui-v2-surface: build/surface-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                      build/font8x16.bin build/TOOLBAR.ICN
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/surface.py
+
+build/drawable-probe: tests/integration/gui/drawable_client.c system/drawlist/drawlist.h system/libgui/protocol.h \
+                      $(SOFTWARE_FONT) build/font8x16_smooth.h build/drawlist.o build/libgui.o build/libc.o \
+                      build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
+
+# Windows without images (type 25) on DESKTOP and refused on V1.
+.PHONY: test-gui-v2-drawable
+test-gui-v2-drawable: build/drawable-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+                      build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/drawable.py
 
 # LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
 .PHONY: test-libgui
@@ -270,7 +290,7 @@ GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline p
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
              test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
              test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface \
-             test-gui-v2-patches
+             test-gui-v2-patches test-gui-v2-drawable
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus

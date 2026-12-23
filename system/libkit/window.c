@@ -46,7 +46,8 @@ void kit_window_scoped(KitWindow *kw)
 }
 
 /* The desktop rounds a window's opening body up to whole cells and does not tell the client, so the
- * image is asked for at that size: the body and the image then agree from the start. */
+ * image is asked for at that size: the body and the image then agree from the start. A desktop that
+ * keeps no window without images, as V1's, opens one with them. */
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h)
 {
     KitWindow *kw = malloc(sizeof *kw);
@@ -58,7 +59,10 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
     memset(kw, 0, sizeof *kw);
     w = w > 0 ? (w + CELL_W - 1) / CELL_W * CELL_W : w;
     h = h > 0 ? (h + CELL_H - 1) / CELL_H * CELL_H : h;
-    open_status = gui_open_kit(&kw->gui, title, w, h, min_w, min_h);
+    open_status = gui_open_drawable(&kw->gui, title, w, h, min_w, min_h);
+    if (open_status == KERR_INVALID) {
+        open_status = gui_open_kit(&kw->gui, title, w, h, min_w, min_h);
+    }
     if (open_status != 0) {
         free(kw);
         return NULL;
