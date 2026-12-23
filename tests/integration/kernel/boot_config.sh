@@ -195,6 +195,20 @@ jq -e -s 'map(select(.id == 2001))[0].result.structuredContent.tasks |
 expect_count 1 1 'Commands:'
 expect_count 1 0 'ECHO got'
 
+# The service's supervisor, task 2, cannot be killed. The service, task 3, can, and runs again as
+# task 5, after the shell's 4.
+image kill 'SERVICE=/BIN/TST/ECHO\nSESSION=/BIN/SHELL\n'
+start kill
+cmd 'kill 2'
+cmd 'kill 3'
+call task_list
+finish "$scratch/kill.img"
+expect_lines 1 '/> kill 2' '/>' "error: task 2 is a system task; it cannot be killed"
+expect_count 2 1 'killed task 3'
+jq -e -s 'map(select(.id == 2001))[0].result.structuredContent.tasks | map([.id, .name]) |
+    . == [[0, "idle"], [1, "kernel"], [2, "service"], [4, "SHELL"], [5, "ECHO"]]' "$out" >/dev/null ||
+    fail "the killed service did not run again: $(jq -s -c 'map(select(.id == 2001))[0].result' "$out")"
+
 echo "boot config: all tests passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

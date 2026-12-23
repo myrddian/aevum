@@ -125,6 +125,13 @@ static void run_service(void)
     say_ended("service", service, kernel_supervise(service, SUPERVISE_QUICK_ENDS, false), "\n");
 }
 
+/* Whether live task id supervises the service, so TaskKill refuses it. Once it has ended, a later
+ * task that takes its id is an ordinary task. */
+bool session_service_supervisor(int32_t id)
+{
+    return kernel_task_table[id].entry == (uint32_t)&run_service;
+}
+
 /* Starts the service that /SYS/BOOT.CFG named, if any, without waiting for it. */
 static void start_service(void)
 {

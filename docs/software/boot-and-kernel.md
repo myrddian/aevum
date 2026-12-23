@@ -132,6 +132,7 @@ A `SERVICE=` line names a **service**, a program that runs beside the session. N
 - The session does not wait for the service, and the service's lines can appear anywhere in the session's output.
 - The service never gets console input from the supervisor, so every key goes to the session.
 - A service that is missing, cannot start or keeps failing gets one line that begins `service:`. Nothing runs in its place.
+- `TaskKill` refuses the `service` task. The service itself can be killed, and is run again.
 
 The exact messages are in [kernel v1](../../spec/abi/kernel-v1.md#session).
 

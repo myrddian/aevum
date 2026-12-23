@@ -177,7 +177,7 @@ Up to 64 tasks run at three priorities: 0 system, 1 interactive, 2 background. W
 | ---: | --- | --- | --- | --- | --- |
 | 6 | `TaskSpawnFn` | `I32 TaskSpawnFn(U0 (*fn)(), U8 *name, I32 priority, U32 heap_pages)` | Starts a thread of the caller's program running fn, which must lie in its text; priority 1 or 2 from a protected program; heap_pages is only a hint there | Task id, -3, -4, -7, -14 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time), [v19](../../spec/abi/kernel-v19.md#threads) |
 | 7 | `TaskExit` | `U0 TaskExit(I32 code)` | Ends the caller with code | Does not return | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
-| 8 | `TaskKill` | `I32 TaskKill(I32 id)` | Ends a task with exit code -1; a task in a file call ends when the call completes | 0, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
+| 8 | `TaskKill` | `I32 TaskKill(I32 id)` | Ends a task with exit code -1; a task in a file call ends when the call completes. Refuses the idle task, the kernel task, the service's supervisor and kernel workers | 0, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 9 | `TaskYield` | `U0 TaskYield()` | Lets other ready tasks of the same priority run | none | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 11 | `TaskWait` | `I32 TaskWait(I32 id)` | Waits for a task to end | Its exit code, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 12 | `TaskId` | `I32 TaskId()` | The caller's id | Id | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |

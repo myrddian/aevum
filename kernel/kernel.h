@@ -397,6 +397,7 @@ void kernel_halt(uint32_t tos);
 #define SUPERVISE_GAVE_UP 1     /* kernel_supervise's result then */
 int32_t kernel_supervise(const char *path, uint32_t full_tries, bool session);
 void kernel_run_session(void);
+bool session_service_supervisor(int32_t id);
 
 /* main.c in the real kernel, replaced by demos or the test kernel. */
 void KernelMain(void);
