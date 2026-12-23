@@ -19,6 +19,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Renumbered on merging main:** the class requests that this plan numbers 18 to 20 are gui.v1 types 19 (list), 20 (find) and 21 (rescan), because main uses 18 for `GUI_STATUS_GET`.
 
+**Replaced in part:** the `gui.v1` class requests and their LIBGUI calls that this plan adds were replaced by the object server of [plan 1b](object-server-plan-1b.md).
+
 ## Global Constraints
 
 - The registry describes classes and nothing else. No setting, preference or program state goes in it.

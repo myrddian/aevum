@@ -5516,6 +5516,8 @@ An earlier entry, measured at 1045be8d, had 172.19 ms and 552.73 ms for the resc
 of the scan: it was how much later MAIN's shell reached its prompt with the scan than without,
 sampled every 0.1 s.
 
+The registry has since moved out of the GUI, and its figures are under [Object server](#object-server).
+
 ## About window
 
 2026-12-23. The System corner's About became the LIBKIT program `/BIN/ABOUT`, and the V2 GUI keeps
@@ -5578,3 +5580,51 @@ kept in one aligned block.
 VRAM for twelve TERM shells and MAIN's tiled one, with nothing given up: 36 handles of 64 and 7,554,560 of 8,388,608
 bytes. The desktop itself keeps 4,542,976 bytes, which leaves about 3.7 MiB for windows. No ISA, image or
 file format changed.
+
+## Object server
+
+2026-12-23, 924f3bd6. The class registry moved from the GUI to its own program, `/BIN/OBJSERV`, which the
+kernel starts beside the session. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2` and
+`build/default.img`, three runs of each case. Edges are at 16 MHz. The machine is deterministic, so each run
+boots with a comment of another length in `BOOT.CFG` and starts its timed calls at another point of a frame.
+Runs that still agree say little about the spread.
+
+| Classes | Run | First scan | `obj_class_rescan` | `obj_class_find` |
+| ---: | ---: | ---: | ---: | ---: |
+| 21, as shipped | 1 | 4,442,415 edges, 277.65 ms | 3,164,611 edges, 197.79 ms | 94,094 edges, 5.88 ms |
+| | 2 | 4,442,464 edges, 277.65 ms | 3,164,611 edges, 197.79 ms | 94,094 edges, 5.88 ms |
+| | 3 | 4,442,330 edges, 277.65 ms | 3,288,213 edges, 205.51 ms | 94,068 edges, 5.88 ms |
+| 64, the limit | 1 | 15,140,351 edges, 946.27 ms | 10,364,106 edges, 647.76 ms | 140,021 edges, 8.75 ms |
+| | 2 | 16,631,614 edges, 1039.48 ms | 10,286,475 edges, 642.90 ms | 210,065 edges, 13.13 ms |
+| | 3 | 13,988,560 edges, 874.28 ms | 10,281,779 edges, 642.61 ms | 102,496 edges, 6.41 ms |
+
+Against the GUI's registry ([Class registry](#class-registry), one sample each):
+
+| Measure | GUI | Object server | |
+| --- | ---: | ---: | --- |
+| First scan, 21 | 316 ms | 278 ms | 12 % faster |
+| First scan, 64 | 656 ms | 874 to 1039 ms | 33 to 59 % slower |
+| Rescan, 21 | 176 ms | 198 to 206 ms | 12 to 17 % slower |
+| Rescan, 64 | 522 ms | 643 to 648 ms | 23 to 24 % slower |
+| Find, 21 and 64 | 16 and 21 ms | 6, and 6 to 13 ms | faster: no wait for the desktop's turn |
+
+The desktop's start, in milliseconds from power on, stepped by one, and the page pool once it is idle:
+
+| `SERVICE=/BIN/OBJSERV` | Run | Task GUI | First frame | Pool used |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 1 | 2731 | 4817 | 5036 KiB |
+| | 2 | 2731 | 4800 | 5036 KiB |
+| | 3 | 2731 | 4817 | 5036 KiB |
+| No | 1 | 2644 | 4534 | 4876 KiB |
+| | 2 | 2644 | 4534 | 4876 KiB |
+| | 3 | 2644 | 4550 | 4876 KiB |
+
+**The desktop's first frame comes 266 to 283 ms later with the service**, which is over the 100 ms at which
+the plan wants the owner told. Of that, 87 ms pass before the task GUI is there. The server and its
+supervisor hold 160 KiB of the page pool.
+
+A quick look at why, not an investigation: the same server on the shell image, where nothing else starts,
+scans 21 classes in 173 ms and 64 in 504 ms, and a rescan there takes 163 and 513 ms (one run each). That
+suggests that the scan itself is not slower. The rest is probably time that the server and the starting or idle desktop take
+from each other, on the processor and the disk. The GUI used to scan inside its own start, so that desktop
+paid for a scan too. How its first frame compares with these was not measured.

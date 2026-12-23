@@ -144,7 +144,8 @@ One server runs at a time. A second one prints `OBJSERV: objects.v1 is taken` an
 [probe](../../tests/integration/objserv/class_probe.c) lists, finds and rescans through LIBOBJ and sends
 malformed requests, while the test breaks and doubles class files, fills the folder past 64, removes it and
 puts a file in its place, asks for rescans together and during one, ends a waiting caller, ends the server
-and its scan under one, and boots an image that has no server. `make bench-classes` measures the scan and the lookup.
+and its scan under one, and boots an image that has no server. `make bench-classes` measures the scan and the lookup,
+and what the server costs the desktop's start and the page pool.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # The object server
 
-**Status: approved by the owner on 23 December 2026, revised the same day and approved again.** Project 1 is built inside the GUI, as first designed; nothing else is. This is a design to plan from. Project 1 followed its [plan](object-server-plan-1.md), and project 1b has [one](object-server-plan-1b.md). The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
+**Status: approved by the owner on 23 December 2026, revised the same day and approved again.** Projects 1 and 1b are built; nothing else is. This is a design to plan from. Project 1 followed its [plan](object-server-plan-1.md), which put the registry in the GUI, and project 1b followed [its own](object-server-plan-1b.md), which moved it to `/BIN/OBJSERV`. The current system is described in [software/libraries.md](software/libraries.md#libkit) and [libgui-v1](../spec/abi/libgui-v1.md). Each project below updates those pages and [decisions.md](decisions.md) when it lands.
 
 Items marked *(call)* were filled in by the author of this document. The owner approved both versions with their calls in them, without ruling on each.
 
@@ -365,7 +365,7 @@ Each project gets its own plan, lands alone and leaves the desktop working.
 | 5. Embedding and paste | The `OBJ1` record, PIXEL's compact editor inside CREATE, object paste | A sprite is edited in place, saved, reopened, and pasted after PIXEL has ended |
 | 6. Background Listener | TERM without a window, the priority call, the file system lock fix, the preload | After the load, opening the Listener shows a prompt at once. A definition survives closing and opening it |
 
-Project 1b comes next and lands together with project 1, so that `main` never has the class requests on the GUI's port. Project 3 needs only 1b, so it can come before project 2. Project 6 needs none of the others and can come at any time after 1b. *(call)*
+Project 1b lands together with project 1, so that `main` never has the class requests on the GUI's port. Project 3 needs only 1b, so it can come before project 2. Project 6 needs none of the others and can come at any time after 1b. *(call)*
 
 ## Testing and measurement
 

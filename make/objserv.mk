@@ -57,7 +57,7 @@ test-gui-v2-classes: build/class-probe build/aevum-mcp build/kernel.c32n build/a
                      build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/classes.py
 
-# The registry's scan and lookup (tests/gui/class_bench.py): a measurement, in no test target. It
+# What the object server costs (tests/gui/class_bench.py): a measurement, in no test target. Half of it
 # boots build/objserv-scan-bench, OBJSERV built to time its first scan, in place of /BIN/OBJSERV.
 build/objserv-scan-bench: tests/gui/scan_bench.HC $(OBJSERV_SOURCES) build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
