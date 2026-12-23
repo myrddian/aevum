@@ -48,6 +48,7 @@ static class GuiState gui;
 static U0 ResetCapture(class GuiState *g);
 #include "fullscreen.HC"
 #include "layout.HC"
+#include "starts.HC"
 #include "term_wait.HC"
 #include "term_open.HC"
 #include "frame.HC"
@@ -351,6 +352,7 @@ I32 main()
         AboutCheck(&gui);
 #endif
         LogoCheck(&gui);
+        StartCheck(&gui);
         second = StatusTick(&gui, &since, &frames);
         if (second) {
             SecondChecks(&gui);

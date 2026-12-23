@@ -16,7 +16,7 @@
 // 32-63, workstation art 64-95, shadow tints 96-255): five (fg, bg) pairs of three entries, entry 31
 // unused (ruling R8, 2026-12-19). A pair is never taken from a window that may still show it: each
 // pane keeps a mask of the pairs its lists drew with, cleared when its texture is drawn again whole
-// from the GUI's copy (GpuStart, after an expose, a resize or a loan) and ignored once it closes. A
+// (PictureFill, or GpuStart's fresh copy) and ignored once it closes. A
 // pair is free only when no open pane's mask holds it. A smooth style whose pair finds no free entries,
 // or whose fg or bg is itself a pool entry, is drawn thresholded, ink where the coverage is 8 or more
 // and paper elsewhere, as in software. The entries' colours are made again from the loaded RGB

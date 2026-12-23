@@ -13,7 +13,7 @@
 // - in a tiled frame (ruling R17), a tile kept for a frame's shell TERM that closes unclaimed (TERM
 //   ended, or the 5 s are up) becomes a text pane SHELL in place, so no frame is left without one.
 
-#define TERM_WAITS 8 // DESKTOP TERMs whose windows may be awaited at once
+#define TERM_WAITS GUI_PANES_MAX // DESKTOP TERMs whose windows may be awaited at once
 
 static I32 term_wait_task[TERM_WAITS];   // a DESKTOP TERM whose window has not come, or 0
 static Bool term_wait_moved[TERM_WAITS]; // the focus moved to another window since it started
@@ -92,6 +92,7 @@ static U0 TermTileClosed(class GuiState *g, I32 i)
 
     if (p->used && p->kind == PANE_SHARED && p->reserved_task) {
         term_tile_shell[i] = false;
+        StartDone(p->reserved_task);
         if (TermLive(p->reserved_task)) {
             TaskTreeKill(p->reserved_task, true);
         }

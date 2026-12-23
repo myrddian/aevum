@@ -146,7 +146,7 @@ The centre of the V2-native stack. **Status: current.** Spec: [libgfxcore-v1](..
 | Concept | Calls |
 | --- | --- |
 | Context: one task-owned V2 session, 640 × 480 or 1024 × 768 | `core_open`, `core_close`, `core_restore`, `core_caps`, `core_status`, `core_palette` |
-| Resources and views: VRAM, input and map allocations, and views onto them | `core_alloc`, `core_upload`, `core_view`, `core_subview`, `core_backbuffer`, `core_release` |
+| Resources and views: VRAM, input and map allocations, and views onto them | `core_alloc`, `core_fits`, `core_upload`, `core_view`, `core_subview`, `core_backbuffer`, `core_release` |
 | Frames: a draft that specialists add to, then one submission | `core_begin`, `core_submit`, `core_discard`, `core_measure`, `core_wait` |
 | Pixel programs: PP code, bindings of surfaces, uniforms and lookup tables | `core_program`, `core_bind`, `core_bind_surface`, `core_bind_uniform`, `core_bind_remap`, `core_draw`, `core_compute` |
 | Bands: draw in horizontal bands that the hardware writes back automatically | `core_begin_bands`, `core_end_bands` |
@@ -212,6 +212,7 @@ Pixel windows, console panes, the clipboard and the class registry. **Status: cu
 | Events, and waking a window's own wait from another thread | `gui_receive`, `gui_wake` |
 | Console panes: start a program in a GUI text pane | `gui_console_open`, `gui_console_focus`, `gui_console_detach`, `gui_console_close` |
 | The desktop's class registry, read from `/SYS/CLASSES`: every class, one by name, and a rescan | `gui_class_list`, `gui_class_find`, `gui_class_rescan` |
+| A request to the GUI by its message, for the libraries above LIBGUI: waits out a full queue for about a second | `gui_ask` |
 | Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_read_head`, `gui_clip_clear` |
 
 Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.

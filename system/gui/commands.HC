@@ -260,6 +260,12 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
     g->opening.kind = PANE_TEXT;
 
     if (pane < 0) {
+#ifdef GUI_V2
+        // DESKTOP has said which limit it met (DeskOpen).
+        if (ON_DESK(g)) {
+            return COMMAND_FAILED;
+        }
+#endif
         CmdlineMessage(g, "no room for a pane: ", path);
         return COMMAND_FAILED;
     }

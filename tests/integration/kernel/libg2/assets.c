@@ -18,7 +18,7 @@
 #define HEAP_BYTES 8388608u
 #define PAGE 65536u
 #define CHUNKED_BYTES 4100u /* four chunks of 1,024 bytes and one of 4 */
-#define HANDLES 32u
+#define HANDLES 64u
 #define OP_FILL 0x35u
 #define RASTER 1u
 #define SURFACE_8BPP 0x80000003u /* VALID, VRAM, 8 bpp */
@@ -63,7 +63,7 @@ static uint32_t vram_of(uint32_t asset)
     return g2_asset_info(asset, &info) == AEVUM_DEVICE_OK ? info.vram : 0u;
 }
 
-/* asset_heap: sizes, first fit, the 32 handles and their generations (ruling L17). */
+/* asset_heap: sizes, first fit, the 64 handles and their generations (ruling L17). */
 static int32_t asset_heap(void)
 {
     uint32_t first = 0, second = 0, small = 0, handles[HANDLES];
@@ -94,6 +94,42 @@ static int32_t asset_heap(void)
     OK(g2_asset_alloc(4, 0, &first));
     CHECK(first != handles[0] && vram_of(first) == HEAP && heap_free() == HEAP_BYTES - 4u);
     OK(g2_asset_free(first));
+    return 0;
+}
+
+/* asset_fits: what an allocation would find once others were freed, with nothing changed: bytes, their
+ * contiguity and handles. */
+static int32_t asset_fits(void)
+{
+    uint32_t part = HEAP_BYTES / 4u, big[4], handles[HANDLES], pair[2];
+
+    for (uint32_t i = 0; i < 4u; i++) {
+        OK(g2_asset_alloc(part, 0, &big[i]));
+    }
+    CHECK(g2_asset_fits(0, NULL, 0) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_asset_fits(4, NULL, 0) == AEVUM_DEVICE_NO_SPACE);
+    CHECK(g2_asset_fits(part, &big[1], 1) == AEVUM_DEVICE_OK);
+    CHECK(g2_asset_fits(part + 4u, &big[1], 1) == AEVUM_DEVICE_NO_SPACE);
+    CHECK(g2_asset_fits(2u * part, &big[1], 2) == AEVUM_DEVICE_OK);
+    pair[0] = big[0];
+    pair[1] = big[2];
+    CHECK(g2_asset_fits(2u * part, pair, 2) == AEVUM_DEVICE_NO_SPACE);
+    pair[1] = big[0];
+    CHECK(g2_asset_fits(4, pair, 2) == AEVUM_DEVICE_INVALID);
+    CHECK(heap_free() == 0 && vram_of(big[0]) == HEAP && vram_of(big[2]) == HEAP + 2u * part);
+    for (uint32_t i = 0; i < 4u; i++) {
+        OK(g2_asset_free(big[i]));
+    }
+    CHECK(g2_asset_fits(4, big, 1) == AEVUM_DEVICE_INVALID);
+    for (uint32_t i = 0; i < HANDLES; i++) {
+        OK(g2_asset_alloc(4, 0, &handles[i]));
+    }
+    CHECK(g2_asset_fits(4, NULL, 0) == AEVUM_DEVICE_NO_SPACE);
+    CHECK(g2_asset_fits(PAGE, handles, 1) == AEVUM_DEVICE_OK);
+    for (uint32_t i = 0; i < HANDLES; i++) {
+        OK(g2_asset_free(handles[i]));
+    }
+    CHECK(heap_free() == HEAP_BYTES);
     return 0;
 }
 
@@ -256,7 +292,7 @@ static int32_t upload_and_read(void)
 
 int32_t main(void)
 {
-    static int32_t (*const tests[])(void) = {asset_heap, asset_page, surface_rules, upload_lock,
+    static int32_t (*const tests[])(void) = {asset_heap, asset_fits, asset_page, surface_rules, upload_lock,
                                              upload_guard, upload_and_read};
     int32_t result = 0;
     uint32_t test = 0;

@@ -157,7 +157,7 @@ static void refresh(KitWindow *kw, AboutView *v, AboutFigures *shown)
 {
     AboutFigures now;
 
-    about_figures_read(&now);
+    about_figures_read(&now, false);
     for (int32_t i = 0; i < ABOUT_FIGURES; i++) {
         if (v->value[i] && now.text[i][0] && strcmp(now.text[i], shown->text[i]) != 0) {
             strcpy(shown->text[i], now.text[i]);
@@ -189,7 +189,7 @@ int main(void)
     kit_register(&view_class);
     kit_register(&about_heading_class);
     kit_register(&about_rule_class);
-    about_figures_read(&shown);
+    about_figures_read(&shown, true);
     v = build(&shown);
     if (!v) {
         Print("ABOUT: out of memory.\n");

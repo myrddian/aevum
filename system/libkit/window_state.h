@@ -48,6 +48,9 @@ struct KitWindow {
 
 /* Draws what was damaged and presents it with what was scrolled (paint.c). */
 void kit_window_paint(KitWindow *kw);
+/* kit_theme_load, which waits for room in the desktop's queue only when wait is set: a window's own
+ * checks ask once and leave a full queue to the next tick, so its events never wait. */
+int32_t kit_theme_ask(GuiWindow *w, struct KitTheme *out, bool wait);
 /* Forgets the queued scrolls and damages the whole window, for a step that draws everything. */
 void kit_window_redraw(KitWindow *kw);
 

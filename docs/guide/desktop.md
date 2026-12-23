@@ -19,7 +19,9 @@ Click a window to raise it. Drag its title to move its last complete image.
 The four buttons on the right resize, minimise, maximise or restore, and
 close the window. Drag the resize grip to preview an outline. Release to
 apply the change or press **Escape** to cancel. The taskbar on
-the bottom row has a button for each window and brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+the bottom row has a button for each window and brings hidden windows back.
+Up to twelve windows can be open. When large ones fill the video memory, the
+top line asks you to close or minimise one. Add `DRAG=LIVE` or `RESIZE=LIVE`
 to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
 discard text when the console shrinks.
 
@@ -81,7 +83,8 @@ the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
 to disable them. Run `make test-compact-gui` for raster, input
 and scrollback checks. Use `make bench-compact-gui` for [visible update
 rates and latency](../../archive/research/gui-compact-pp.md). FPS counts GUI
-updates per guest second and settles at zero when idle.
+updates per guest second and settles at zero when idle. `make bench-compact-music`
+prints how soon MUSIC sounds and moves after Play, against targets.
 
 Consoles keep [128 lines of scrollback](../../spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
@@ -120,23 +123,13 @@ icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE use
 
 ## Applications
 
-**[Logo turtle graphics](../../spec/tools/logo-v1.md).** Type `LOGO` on either
-the legacy or V2 system disk. It opens full screen at the shell and in a window
-when the desktop is running. The desktop also has a **Logo** object, and F10
-`logo` launches or focuses it.
-
-Press **Step** (F6) on an empty page to try the growing spiral. Watch the
-highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the
-whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
-book and F2 edits your program. **Learn** offers six drawing challenges.
-
-For a [personal disk](../../spec/tools/logo-v1.md#keeping-your-work) use
-`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for the obsolete `emulator_1` profile. Both modes
-share **My work** (Ctrl+G) on the same graphics version. Wait for the green
-save light before closing the simulator. The general-purpose `run-gui`
-targets discard changes on exit. `make test-logo` checks both graphics devices.
-The [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md) tracks
-the seven milestones from personal workspaces to games, music and language support.
+**[Logo turtle graphics](logo.md).** Open the **Logo** object, or press **F10**
+and enter `logo`. Typing `LOGO` in a shell opens the same window, and full screen
+when no desktop is running. Every screen shows the keys it takes. The general-purpose
+`run-gui` targets discard changes on exit, so use
+[a personal disk](logo.md#where-work-is-saved) to keep drawings. The
+[Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md) tracks the
+milestones from personal workspaces to games, music and language support.
 
 **[CREATE game studio](../../spec/tools/create-v1.md).** Start `make run-gui-v2`
 and open CREATE from its desktop icon, or enter `create QUEST lisp` in a
@@ -236,4 +229,4 @@ The file tools ([ADR 0015](../../archive/adr/0015-system-utilities.md#utilities-
 
 `make test-tools`, part of `make test`, runs them from the shell through MCP on a copy of the system disk, with a 40-byte mixed-case name and a 2 MiB file.
 
-`help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns, and the system disk carries them as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.
+`help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns. A page can have any length: `help logobook` prints the whole Logo manual. The system disk carries the pages as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.

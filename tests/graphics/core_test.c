@@ -122,6 +122,9 @@ int test_core(CoreContext ctx)
     CoreFence fence = 123;
     CoreRect area = {-2, -2, 18, 10};
     OK(core_alloc(ctx, CORE_VRAM, 128, 0, &bytes));
+    INVALID(core_fits(ctx, 0, NULL, 0));
+    CHECK(core_fits(ctx, 0x800000, NULL, 0) == AEVUM_DEVICE_NO_SPACE);
+    OK(core_fits(ctx, 0x800000 - 128, &bytes, 1));
     OK(core_view(ctx, bytes, &s, &dst));
     OK(core_bind(ctx, code, &effect));
     CHECK(core_drop_program(ctx, code) == AEVUM_DEVICE_BUSY);
@@ -152,6 +155,7 @@ int test_core(CoreContext ctx)
     INVALID(core_bind_uniform(ctx, effect, 0, 2));
     OK(core_drop_program(ctx, code));
     OK(core_release(ctx, bytes));
+    INVALID(core_fits(ctx, 4, &bytes, 1));
     INVALID(core_view_info(ctx, dst, &s));
     return 0;
 }

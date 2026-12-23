@@ -25,6 +25,7 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
         result = AboutOpen(g);
         return result == COMMAND_FAILED ? KERR_NO_SPACE : 0;
     }
+    U8 *started = NULL; // the program of an object that opens its own window
     if (stack_size >= DESK_LIMIT || PaneSlot(g) < 0) {
         CmdlineMessage(g, "Close a window first", "");
         return KERR_NO_SPACE;
@@ -33,9 +34,11 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
         // Logo keeps one window: a second open focuses it (launcher.HC).
         result = LaunchLogo(g) == COMMAND_FAILED ? KERR_NO_SPACE : 0;
     } else if (!strcmp(o->kind, "program")) {
-        result = TaskRunWith(o->target, NULL, TASK_INTERACTIVE, 0);
+        started = o->target;
+        result = TaskRunWith(started, NULL, TASK_INTERACTIVE, 0);
     } else if (!strcmp(o->kind, "sprite")) {
-        result = TaskRunArgs("/BIN/PIXEL", o->target, strlen(o->target) + 1, TASK_INTERACTIVE, 0, 0);
+        started = "/BIN/PIXEL";
+        result = TaskRunArgs(started, o->target, strlen(o->target) + 1, TASK_INTERACTIVE, 0, 0);
     } else if (folder || !strcmp(o->kind, "document")) {
         // Packed argv keeps a file name containing spaces in one argument.
         U8 args[GUI_PATH_MAX + 3];
@@ -47,6 +50,9 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
         g->opening.arg_bytes = 0;
     } else {
         result = CommandOpen(g, o->target, !strcmp(o->kind, "listener") ? "--desktop" : "");
+    }
+    if (started && result > 0) {
+        StartAdd(result, started, true);
     }
     // A TERM window on DESKTOP comes once TERM runs: no pane yet (CommandOpen). In a tiled frame
     // no pane means TERM ended before its tile was kept.

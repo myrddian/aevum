@@ -3,17 +3,11 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Both boot modes of a graphics version use one private image. Keep it
-# outside build/ so a clean build cannot erase a child's work.
+# Both ways to start Logo use one private image. Keep it outside build/ so
+# a clean build cannot erase a child's work.
 set -eu
 umask 077
-version=$1
-mode=$2
-case "$version" in
-    v1) seed=build/system-v1.img ;;
-    v2) seed=build/system-v2.img ;;
-    *) exit 2 ;;
-esac
+mode=$1
 case "$mode" in
     studio|gui) ;;
     *) exit 2 ;;
@@ -21,16 +15,24 @@ esac
 
 home=${LOGO_HOME:-"$HOME/.aevum/logo"}
 mkdir -p "$home"
-disk="$home/$version.img"
+home=$(cd "$home" && pwd)
+if [ -e "$home/v1.img" ]; then
+    echo "$home/v1.img is an older Logo disk that is no longer opened." >&2
+    echo "It has been left as it is." >&2
+fi
+disk="$home/v2.img"
 lock="$disk.lock"
 if ! mkdir "$lock" 2>/dev/null; then
     echo "Cannot lock $disk. Close the other Logo session first." >&2
+    if [ -d "$lock" ]; then
+        echo "If no Logo session is open, remove the folder $lock." >&2
+    fi
     exit 1
 fi
 trap 'rm -f "$lock/new.img" "$lock/boot.cfg" "$lock/current.cfg"; rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
 if [ ! -f "$disk" ]; then
-    cp "$seed" "$lock/new.img"
+    cp build/system-v2.img "$lock/new.img"
     mv "$lock/new.img" "$disk"
 fi
 if [ "$mode" = gui ]; then
@@ -45,8 +47,8 @@ if ! cmp -s "$lock/current.cfg" "$lock/boot.cfg"; then
     mv "$lock/new.img" "$disk"
 fi
 echo "Logo personal disk: $disk"
-if [ "${3:-}" != "--prepare" ]; then
-    build/aevum-desktop --graphics "$version" --disk "$disk" build/kernel.c32n
+if [ "${2:-}" != "--prepare" ]; then
+    build/aevum-desktop --graphics v2 --disk "$disk" build/kernel.c32n
 fi
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -8,7 +8,8 @@
 // so buttons stay put even when a click changes the stacking order.
 // The taskbar on TaskRow, row 46, or the screen's last row on the V2 display, which has no bottom
 // rows (rows_gone): the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button for
-// each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119. Windows
+// each window, from cell 16, every 18 cells, or closer once more than six are open, so that every
+// window always has one (TaskWidth). MAIN takes x 0 to 47 and DESKTOP 48 to 119. Windows
 // stay above it (DESK_BOTTOM); the System corner's window list (syscorner.HC) lists them too.
 #define DESK_TASK_WIDTH 18
 #define DESK_TASK_FIRST 16
@@ -72,6 +73,14 @@ static U0 DeskTitle(class Pane *p, class Theme *t)
     p->title_dirty = false;
 }
 
+// The cells from one button to the next. The last is a gap, but not when they are closer than usual.
+static I32 TaskWidth()
+{
+    I32 width = (GUI_COLUMNS - DESK_TASK_FIRST) / (stack_size ? stack_size : 1);
+
+    return width < DESK_TASK_WIDTH ? width : DESK_TASK_WIDTH;
+}
+
 static I32 TaskSlot(class GuiState *g, I32 button)
 {
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
@@ -98,25 +107,33 @@ static U0 DeskTasks(class GuiState *g)
         RowText(0, " MAIN ", t->icon, t->icon_back, false);
         RowText(6, " DESKTOP ", t->icon_back, t->icon, false);
     }
+    I32 width = TaskWidth();
+    I32 gap = width == DESK_TASK_WIDTH;
+    U8 blank[DESK_TASK_WIDTH];
+    memset(blank, ' ', width - 1);
+    blank[width - 1] = 0;
     for (I32 i = 0; i < stack_size; i++) {
         I32 slot = TaskSlot(g, i);
         if (slot >= 0) {
             class Pane *p = &g->panes[slot];
-            I32 x = DESK_TASK_FIRST + i * DESK_TASK_WIDTH;
-            U8 label[16];
-            strncpy(label, DeskName(p), 14);
-            label[14] = 0;
+            I32 x = DESK_TASK_FIRST + i * width;
+            U8 label[DESK_TASK_WIDTH];
+            // The label follows the light, or in cells the > or -, and ends before the gap.
+            strncpy(label, DeskName(p), width - 3 - gap);
+            label[width - 3 - gap] = 0;
             Bool hidden = p->hidden && !(captured && slot == held_window);
             if (styled) {
-                ArtTask(x * 8, p->focused, hidden);
+                ArtTask(x * 8, (width - gap) * 8, p->focused, hidden);
                 ArtText(x + 3, label, hidden ? 71 : 64);
                 continue;
             }
             U32 bg = p->focused ? t->icon : t->icon_back;
             U32 fg = p->focused ? t->icon_back : t->icon;
-            RowText(x, "                 ", fg, bg, false);
-            RowText(x, hidden ? " -" : " >", fg, bg, false);
-            RowText(x + 3, label, fg, bg, t->upper);
+            // Close buttons keep a cell between them too, so their mark starts a cell earlier.
+            I32 mark = x + gap;
+            RowText(x, blank, fg, bg, false);
+            RowText(mark, hidden ? "-" : ">", fg, bg, false);
+            RowText(mark + 2, label, fg, bg, t->upper);
         }
     }
     RowPut(TaskRow());
@@ -220,11 +237,13 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     I32 y = g->pointer_y;
     CmdlineFocus(g, false);
     if (y / 16 == TaskRow()) {
-        I32 first = 8 * DESK_TASK_FIRST;
+        I32 at = x - 8 * DESK_TASK_FIRST;
+        I32 width = 8 * TaskWidth();
+        I32 gap = width == 8 * DESK_TASK_WIDTH ? 8 : 0;
         if (x < DESK_SWITCH_END) {
             FrameSwitch(g, "MAIN");
-        } else if (x >= first && (x - first) % (8 * DESK_TASK_WIDTH) < 8 * DESK_TASK_WIDTH - 8) {
-            slot = TaskSlot(g, (x - first) / (8 * DESK_TASK_WIDTH));
+        } else if (at >= 0 && at % width < width - gap) {
+            slot = TaskSlot(g, at / width);
             if (slot >= 0) {
                 DeskSelect(g, slot);
             }
