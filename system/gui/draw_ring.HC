@@ -21,13 +21,15 @@
 #define GPU_COPY 1
 #define GPU_KEY 2
 #define GPU_TEXT 3
+#define GPU_LINE 4
 
 class RingOp {
-    I32 op;        // GPU_FILL, GPU_COPY or GPU_KEY
+    I32 op;        // GPU_FILL, GPU_COPY, GPU_KEY, GPU_TEXT or GPU_LINE
     I32 x, y;      // where in the image
-    CoreRect rect; // the rectangle, of the image or, for a staged op, of the ring
+    CoreRect rect; // the rectangle, of the image or of what it copies from; for a line, its end
     U32 value;     // the colour or the key
     Bool staged;   // its source is the ring
+    CoreView from; // or this surface (pixmap_gpu.HC), or 0 for the image
 };
 
 static U32 ring_words[RING_W * RING_ROWS / 4];
@@ -83,6 +85,9 @@ static I32 GpuCall(class RingOp *o, CoreView dst, CoreView src)
     }
     if (o->op == GPU_KEY) {
         return draw_key(&draft, dst, o->x, o->y, src, o->rect, o->value, 0);
+    }
+    if (o->op == GPU_LINE) {
+        return draw_line(&draft, dst, o->x, o->y, o->rect.x, o->rect.y, o->value, 0);
     }
     return draw_copy(&draft, dst, o->x, o->y, src, o->rect, 0);
 }
@@ -162,7 +167,7 @@ static U0 RingDrain(CoreView image)
         if (o->op == GPU_TEXT) {
             TextEmit(o, image);
         } else {
-            GpuEmit(o, image, o->staged ? view : image);
+            GpuEmit(o, image, o->staged ? view : (o->from ? o->from : image));
         }
     }
     TextDone();
@@ -212,6 +217,7 @@ static U0 RingQueue(I32 op, I32 x, I32 y, CoreRect rect, U32 value, Bool staged)
     o->rect = rect;
     o->value = value;
     o->staged = staged;
+    o->from = 0;
 }
 
 // A FILL, or a COPY within the image, in turn with the staged commands.
@@ -223,23 +229,24 @@ static U0 RingCommand(CoreView image, I32 op, I32 x, I32 y, CoreRect rect, U32 v
     RingQueue(op, x, y, rect, value, false);
 }
 
-// Copies the box v (x0, y0, x1, y1) of src, an image the window's size, to the same place in the
-// image through the ring, in bands of the rows the ring has. GPU_KEY skips bytes equal to key.
-static U0 RingStage(class Pane *p, U8 *src, I32 *v, I32 op, U32 key)
+// Fills the box v (x0, y0, x1, y1) of the image through the ring from src, the pixel for its corner in
+// rows of stride bytes that start on a word, in bands of the rows the ring has. GPU_KEY skips bytes
+// equal to key.
+static U0 RingStage(CoreView image, U8 *src, I32 stride, I32 *v, I32 op, U32 key)
 {
-    I32 left = v[0] & ~3;
-    I32 width = ((v[2] + 3) & ~3) - left;
+    I32 skip = (U32)src & 3;
+    I32 width = (skip + v[2] - v[0] + 3) & ~3;
     I32 y = v[1];
     while (y < v[3] && !failure) {
         I32 h = v[3] - y;
         I32 at_x;
         I32 at_y;
         if (ring_count == RING_OPS || !RingPlace(width, &h, &at_x, &at_y)) {
-            RingDrain(p->image);
+            RingDrain(image);
             continue;
         }
-        RingPack(src + y * p->surface_w + left, p->surface_w, width, h, at_x, at_y);
-        CoreRect rect = {at_x + v[0] - left, at_y, v[2] - v[0], h};
+        RingPack(src - skip + (y - v[1]) * stride, stride, width, h, at_x, at_y);
+        CoreRect rect = {at_x + skip, at_y, v[2] - v[0], h};
         RingQueue(op, v[0], y, rect, key, true);
         y += h;
     }

@@ -160,6 +160,7 @@ static I32 ThemeSwitch(class GuiState *g, U8 *name)
     if (!g->lent) {
         LookScreen(g, false);
     }
+    PixmapsTheme(g);
     ThemeBroadcast(g);
     return 0;
 }

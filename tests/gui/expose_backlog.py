@@ -61,6 +61,7 @@ def main():
         with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
             d = Desk(m)
             d.step(8)
+            d.wait(lambda: d.lines(SHELL)[-1:] == ["/>"], "the shell to start")
             empty = screen(d)
             m.tool("console_send", id=SHELL, text="run /WORK/KITPROBE expose &\n")
             d.wait(lambda: printed(d, "EXPOSE READY"), "the probe's window", ticks=60)

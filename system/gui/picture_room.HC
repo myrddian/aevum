@@ -4,7 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Room for a window picture (pictures.HC). When one does not fit, others give theirs up, in this order:
+// Room for a window picture (pictures.HC). When one does not fit, the programs' surfaces leave video
+// memory (PixmapsYield). If that is not enough other windows give their pictures up, in this order:
 // those of minimised windows and of frames not shown, those of windows covered whole and, only for a
 // window already open, those of the visible windows below it, the lowest first. What must go is worked
 // out before any does, by asking CORE whether the heap would then hold the new picture (core_fits):
@@ -29,6 +30,10 @@ class PictureOrder {
 // Releases the textures of windows closed or resized, in any frame, before a frame allocates any.
 static U0 TexturesRelease()
 {
+    if (pixmaps_gone) {
+        PixmapsRelease();
+        pictures_room = true;
+    }
     // A list just submitted ahead of the frame pins the texture it drew into until it has run, and
     // CORE will not release a pinned one: a window closed or resized in the list's turn waits here.
     if (retired_count) {
@@ -162,6 +167,7 @@ static I32 PictureTake(class GuiState *g, I32 bytes, class Pane *keep, I32 below
         // Lists still to run pin the textures they draw into.
         GpuSettle();
         TexturesRelease();
+        PixmapsYield();
         PictureOffers(g, keep, below, &o);
         if (!failure && PictureChoose(&o, bytes)) {
             for (I32 i = 0; i < o.count; i++) {
