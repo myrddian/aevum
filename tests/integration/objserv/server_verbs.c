@@ -183,17 +183,37 @@ static void orphan(void)
     Print(result ? "FAIL orphan %d\n" : "ORPHANED\n", result);
 }
 
-static void kill_server(bool as_child_waits)
+/* Ends the first task called name, as the next OBJSERV, under a later id, is to live. */
+static void kill_named(const char *name, const char *done)
 {
-    int32_t child = as_child_waits ? waiting_rescan() : 0;
     KTaskInfo info;
 
     for (int32_t id = 1; id < TASKS; id++) {
-        if (TaskInfo(id, &info) == 0 && !strcmp(info.name, "OBJSERV")) {
-            Print(TaskKill(id) ? "FAIL kill\n" : "KILLED\n");
-            break; /* the next one, under a later id, is to live */
+        if (TaskInfo(id, &info) == 0 && !strcmp(info.name, name)) {
+            Print("%s\n", TaskKill(id) ? "FAIL kill" : done);
+            return;
         }
     }
+    Print("FAIL no task %s\n", name);
+}
+
+static void lose_scan(void)
+{
+    ObjClassInfo info;
+    int32_t first = waiting_rescan();
+    int32_t second = waiting_rescan();
+
+    kill_named("scan", "LOST");
+    expect("find_goes_on", obj_class_find("sprite", &info) == 0);
+    TaskWait(first);
+    TaskWait(second);
+}
+
+static void kill_server(bool as_child_waits)
+{
+    int32_t child = as_child_waits ? waiting_rescan() : 0;
+
+    kill_named("OBJSERV", "KILLED");
     if (child) {
         TaskWait(child);
     }
@@ -300,6 +320,8 @@ void serve(const char *verb, bool rescanning)
         absent();
     } else if (!strcmp(verb, "kill")) {
         kill_server(rescanning);
+    } else if (!strcmp(verb, "lose")) {
+        lose_scan();
     } else if (!strcmp(verb, "orphan")) {
         orphan();
     } else if (!strcmp(verb, "table")) {

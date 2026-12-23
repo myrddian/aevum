@@ -190,6 +190,18 @@ def killed(m, probe):
     assert any("RESCAN %d" % (SHIPPED + 7) in line for line in m.console()), m.console()
 
 
+def scan_lost(m, probe):
+    """A scan thread that ends early costs its caller an error. The one that waits for the next scan gets
+    that, the list stays in use and a later rescan works."""
+    before = generation(probe, SHIPPED + 7, "Bad class file DUP1.CLS")
+    assert probe("lose") == ["LOST", "PASS find_goes_on"]
+    answers = [line[line.index("RESCAN"):] for line in m.console() if "RESCAN" in line]
+    assert answers[-2:] == ["RESCAN -5", "RESCAN %d" % (SHIPPED + 7)], m.console()
+    assert probe("rescan") == ["RESCAN %d" % (SHIPPED + 7)]
+    assert probe("find sprite") == ["FOUND sprite /BIN/PIXEL"]
+    assert generation(probe, SHIPPED + 7, "Bad class file DUP1.CLS") == before + 2
+
+
 def suffix(m, probe):
     """A class whose suffix is taken is valid and loaded without it."""
     assert not errors(m), m.console()
@@ -254,7 +266,8 @@ def no_service(disk):
 
 
 GUESTS = {
-    "broken": (FIXTURES, (first_scan, listed, looked_up, second_server, from_memory, together, overtaken, orphan, watched, killed)),
+    "broken": (FIXTURES, (first_scan, listed, looked_up, second_server, from_memory, together, overtaken, orphan,
+                          watched, killed, scan_lost)),
     "shipped": ({}, (suffix, limit, empty, unreadable)),
     "alone": ({}, (absent,)),
 }

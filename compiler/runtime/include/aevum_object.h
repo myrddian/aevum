@@ -38,11 +38,11 @@ typedef struct ObjClassInfo {
 /* Each call waits up to 2 seconds for a server that is missing or busy, then returns OBJ_NO_SERVER
  * or KERR_BUSY. After one OBJ_NO_SERVER the program's later calls do not wait for a missing one. */
 
-/* The number of classes, in name order of their files. KERR_NO_SPACE when capacity is less, and the
- * count alone for a null out. */
+/* The number of classes, in name order of their files. KERR_NO_SPACE when capacity is less or
+ * there is no room to map the list, and the count alone for a null out. */
 int32_t obj_class_list(ObjClassInfo *out, int32_t capacity);
 int32_t obj_class_find(const char *name, ObjClassInfo *out); /* 0, KERR_NOT_FOUND or OBJ_NO_SERVER */
-int32_t obj_class_rescan(void);                              /* the new count */
+int32_t obj_class_rescan(void);                              /* the new count, or KERR_IO when the scan ended early */
 
 #endif
 

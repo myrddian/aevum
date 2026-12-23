@@ -106,7 +106,7 @@ static U0 Call(KMessage *msg)
     Answer(msg->token, result);
 }
 
-// A message that nobody waits on, the scan thread's wake-up among them.
+// A message that nobody waits on.
 static U0 Post(KMessage *msg)
 {
     if (msg->type == OBJ_CLASS_RESCAN && msg->size == 0) {
@@ -138,15 +138,15 @@ I32 main()
         return 1;
     }
     while (true) {
-        if (MsgReceive(service_port, &msg, WatchesDue() ? MSG_POLL : MSG_WAIT) != 0) {
-            TaskSleep(10); // a watcher's port was full
+        if (MsgReceive(service_port, &msg, rescan_thread || WatchesDue() ? MSG_POLL : MSG_WAIT) != 0) {
+            TaskSleep(10); // a scan runs, or a watcher's port was full
         } else if (msg.token) {
             Call(&msg);
         } else {
             Post(&msg);
         }
-        if (rescan_done) {
-            RescanFinish();
+        if (rescan_thread) {
+            RescanCheck();
         }
         WatchesPost();
     }

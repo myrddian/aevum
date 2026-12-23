@@ -7,7 +7,8 @@
 // Rescans. The disk is read on a thread, into the table that is not in use, so requests are answered
 // from the old one meanwhile. Each caller is answered from a scan that began after it asked: one that
 // asks during a scan waits for the next. Only the port's owner can reply, so the main thread takes the
-// new table into use and answers.
+// new table into use and answers. It looks for the end of the thread every 10 ms, as one that is killed
+// or traps says nothing.
 
 #define RESCAN_CALLERS 8 // for one scan
 
@@ -15,7 +16,7 @@ static U32 rescan_running[RESCAN_CALLERS]; // the reply tokens of the scan that 
 static I32 rescan_running_count;
 static U32 rescan_next[RESCAN_CALLERS];
 static I32 rescan_next_count;
-static Bool rescan_active;
+static I32 rescan_thread; // the scan that runs, or 0
 static Bool rescan_due; // another scan was asked for while one ran
 static volatile Bool rescan_done; // set by the thread, whose table is complete
 
@@ -24,15 +25,11 @@ static ObjClassTable *RescanTable()
     return classes == &class_tables[0] ? &class_tables[1] : &class_tables[0];
 }
 
-// The thread. The message only wakes the main thread, which is awake anyway if the port is full.
+// The thread. Each scan sets all that it uses, so one that ended early leaves nothing to put right.
 static U0 RescanRun()
 {
-    KMessage msg;
-
     ClassesScan(RescanTable());
-    memset(&msg, 0, sizeof(msg));
     rescan_done = true;
-    MsgSend(service_port, &msg, NULL);
 }
 
 // Starts a scan. Returns 0 or the error that kept its thread from starting.
@@ -40,8 +37,8 @@ static I32 RescanStart()
 {
     I32 thread = TaskSpawnFn(&RescanRun, "scan", TASK_INTERACTIVE, 0);
 
-    rescan_active = thread >= 0;
-    return rescan_active ? 0 : thread;
+    rescan_thread = thread > 0 ? thread : 0;
+    return thread > 0 ? 0 : thread;
 }
 
 // Takes a rescan request, which a post makes with token 0. Returns 0 when the caller, if there is
@@ -50,7 +47,7 @@ static I32 RescanAsk(U32 token)
 {
     I32 result;
 
-    if (!rescan_active) {
+    if (!rescan_thread) {
         result = RescanStart();
         if (result == 0 && token) {
             rescan_running[0] = token;
@@ -78,18 +75,12 @@ static U0 RescanAnswer(I32 result)
     rescan_running_count = 0;
 }
 
-// The thread is done: its table comes into use, and the scan that is due starts.
-static U0 RescanFinish()
+// The scan is over: its callers get result, and the scan that is due starts.
+static U0 RescanEnd(I32 result)
 {
-    ObjClassTable *filled = RescanTable();
-    I32 result;
-
     rescan_done = false;
-    rescan_active = false;
-    filled->generation = classes->generation + 1;
-    classes = filled;
-    RescanAnswer(classes->count);
-    WatchesChanged();
+    rescan_thread = 0;
+    RescanAnswer(result);
     if (rescan_due) {
         rescan_due = false;
         memcpy(rescan_running, rescan_next, sizeof(rescan_next));
@@ -100,6 +91,34 @@ static U0 RescanFinish()
             RescanAnswer(result);
         }
     }
+}
+
+// Whether the thread still runs. Another program's task that has its id has another parent.
+static Bool RescanRuns()
+{
+    KTaskInfo info;
+
+    return TaskInfo(rescan_thread, &info) == 0 && info.parent == TaskId();
+}
+
+// Each turn of a scan: takes the table of one that is complete into use. One whose thread ended early
+// leaves the old table in use. The thread can finish just before it is seen to be gone, so whether it
+// did is asked last.
+static U0 RescanCheck()
+{
+    ObjClassTable *filled = RescanTable();
+
+    if (!rescan_done && RescanRuns()) {
+        return;
+    }
+    if (!rescan_done) {
+        RescanEnd(KERR_IO);
+        return;
+    }
+    filled->generation = classes->generation + 1;
+    classes = filled;
+    WatchesChanged();
+    RescanEnd(classes->count);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

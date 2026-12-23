@@ -67,15 +67,16 @@ new one is complete.
 
 | Call | Result |
 | --- | --- |
-| `obj_class_list(out, capacity)` | The number of classes, in name order of their files, copied to `out`. `KERR_NO_SPACE` when `capacity` is less, with nothing copied. A null `out` asks for the number alone |
+| `obj_class_list(out, capacity)` | The number of classes, in name order of their files, copied to `out`. `KERR_NO_SPACE` when `capacity` is less or the caller has no room to map the list, with nothing copied. A null `out` asks for the number alone |
 | `obj_class_find(name, out)` | 0 and the record, or `KERR_NOT_FOUND`. A name of over 15 bytes is not found without asking the server |
-| `obj_class_rescan()` | The number of classes, from a scan that began after the call |
+| `obj_class_rescan()` | The number of classes, from a scan that began after the call, or `KERR_IO` when that scan ended early |
 
 Each can also return an error of `ShmCreate` or one of these:
 
 - `OBJ_NO_SERVER` (-100): no object server answered. It is not `KERR_NOT_FOUND`, which means that the
   server knows no such class.
 - `KERR_BUSY`: the server took no more requests.
+- `KERR_NO_SPACE`: the caller has no room to map the record or list that it asked for.
 
 **Retry.** A missing port, a port that closes before the answer, a full port and a `KERR_BUSY` answer are
 tried again every 20 ms for 2 seconds. This covers a restart of the server, so a program that is waiting
@@ -112,8 +113,9 @@ type are answered `KERR_INVALID`.
 
 **Rescan.** A caller is answered from a scan that began after its request was taken. One that asks during a
 scan waits for the next, which all who asked by then share. At most 8 callers wait for that next scan, and
-one more is answered `KERR_BUSY`. If the scan cannot start, its callers get the kernel's error and the old
-list stays. A rescan can also be posted. It is then not answered, and is dropped if the scan cannot start.
+one more is answered `KERR_BUSY`. If the scan cannot start, its callers get the kernel's error. If its thread is
+killed or traps, they get `KERR_IO` within about 10 ms, and those who wait for the next scan get that one. Either
+way the old list stays in use, its generation is the same and watchers are told nothing. A rescan can also be posted. It is then not answered, and is dropped if the scan cannot start.
 
 **Watch.** A program that keeps the list posts a watch request. The server fills the range and posts to the
 watcher's port, now and until that port closes:
@@ -139,7 +141,7 @@ One server runs at a time. A second one prints `OBJSERV: objects.v1 is taken` an
 [probe](../../tests/integration/objserv/class_probe.c) lists, finds and rescans through LIBOBJ and sends
 malformed requests, while the test breaks and doubles class files, fills the folder past 64, removes it and
 puts a file in its place, asks for rescans together and during one, ends a waiting caller, ends the server
-under one, and boots an image that has no server. `make bench-classes` measures the scan and the lookup.
+and its scan under one, and boots an image that has no server. `make bench-classes` measures the scan and the lookup.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

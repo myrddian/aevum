@@ -23,6 +23,8 @@
  *   absent         two finds of sprite: FIND, the result, and waited or at once
  *   kill           ends the task OBJSERV: KILLED. After it, a word rescan first starts a copy of the
  *                  probe that rescans, and waits until that is waiting for its answer
+ *   lose           starts two copies that rescan, the second to wait for the next scan, ends the
+ *                  server's scan thread and finds sprite: LOST, then PASS
  *   orphan         starts a copy that rescans and ends it as it waits: ORPHANED
  *   table          TABLE and the generation, count and problem that a watch request returns
  *   watch          PASS and a name for each check of the events posted to a watcher
