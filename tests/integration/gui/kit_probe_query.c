@@ -1,8 +1,7 @@
 /* Copyright (c) 2026 Enzo Reyes.
  * Licensed under the GNU General Public License, version 3 or any later version.
  * Distributed without warranty, including implied warranties of merchantability or fitness for a
- * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
- * redistribution.
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
 #include <string.h>
@@ -44,26 +43,64 @@ static void check_query_none(void)
     kit_destroy(n);
 }
 
-/* The helpers that take a class's object check its class first. A Button, or a null object, passed
- * to them must come back unchanged. */
+/* The selected node or item of a Tree or List. */
+static int32_t selected(KitObject *o)
+{
+    KitValue v = {KIT_VALUE_INT, -2, 0};
+
+    kit_get(o, KIT_PROP_SELECTED, &v);
+    return v.number;
+}
+
+static void select_index(KitObject *o, int32_t index)
+{
+    KitValue v = {KIT_VALUE_INT, index, 0};
+
+    kit_set(o, KIT_PROP_SELECTED, &v);
+}
+
+/* A Tree and a List under another class's table have the layout that the helpers write, so one that
+ * does not check the class changes the selection: shutting the root moves it there from the child,
+ * and clearing the list drops it. */
+static bool helpers_refuse(KitObject *tree, KitObject *list)
+{
+    static KitClassTable tree_like, list_like;
+    const KitClassTable *tree_class = tree->table;
+    const KitClassTable *list_class = list->table;
+    bool ok = kit_tree_add(tree, -1, "root", 0, 0) == 0 && kit_tree_add(tree, 0, "child", 0, 0) == 1 &&
+              kit_list_add(list, "a", 0) == 0 && kit_list_add(list, "b", 0) == 1;
+
+    kit_tree_expand(tree, 0, true);
+    select_index(tree, 1);
+    select_index(list, 1);
+    tree_like = *tree_class;
+    list_like = *list_class;
+    tree->table = &tree_like;
+    list->table = &list_like;
+    ok = ok && selected(tree) == 1 && selected(list) == 1;
+    kit_tree_expand(tree, 0, false);
+    kit_list_clear(list);
+    ok = ok && selected(tree) == 1 && selected(list) == 1;
+    ok = ok && kit_tree_add(tree, -1, "x", 0, 0) == -1 && kit_list_add(list, "x", 0) == -1;
+    tree->table = tree_class;
+    list->table = list_class;
+    return ok;
+}
+
+/* The helpers that take a class's object check its class first, and a null object. */
 static void check_helper_class(void)
 {
     KitObject *b = kit_create("Button", 0, 0, 0);
-    unsigned char before[128];
-    bool sized = b && b->table->size <= sizeof before;
-    bool ok;
+    KitObject *t = kit_create("Tree", 0, 0, 0);
+    KitObject *l = kit_create("List", 0, 0, 0);
+    bool ok = b && t && l && helpers_refuse(t, l) && kit_dialog_panel(b).w == 0;
 
-    if (sized) {
-        memcpy(before, b, b->table->size);
-    }
-    ok = kit_list_add(b, "x", 0) == -1 && kit_tree_add(b, -1, "x", 0, 0) == -1 && kit_dialog_panel(b).w == 0;
-    kit_list_clear(b);
-    kit_tree_expand(b, 0, true);
     ok = ok && kit_list_add(0, "x", 0) == -1 && kit_tree_add(0, -1, "x", 0, 0) == -1 && kit_dialog_panel(0).w == 0;
     kit_list_clear(0);
     kit_tree_expand(0, 0, true);
-    ok = ok && sized && memcmp(before, b, b->table->size) == 0;
-    report("helper_wrong_class", ok, "a Button changed by a list, tree or dialog helper");
+    report("helper_wrong_class", ok, "a list, tree or dialog helper took another class's object");
+    kit_destroy(l);
+    kit_destroy(t);
     kit_destroy(b);
 }
 

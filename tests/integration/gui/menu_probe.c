@@ -21,10 +21,11 @@
  * with a payload, each of which must be refused with KERR_INVALID. Each placement of its root prints
  * PLACE and the window's width and height (tests/integration/gui/term_tile.py). Started with now it
  * ends at once, with exit after 0.5 s and with late after 30 s, opening no window; now and exit
- * print NOWINDOW and the mode first. Started with smooth it draws "AAAA" white on black in the smooth font at (8, 40), and draws it again every
- * 50 turns, 5 times, so that lists come after the desktop has given its window a texture; then it
- * prints SMOOTH DONE. Started with bare it sends no tree, so the bar shows the Desktop menu over its
- * window, and it keeps its window through the close request, printing CLOSE ASKED, until q. */
+ * print NOWINDOW and the mode first. Started with smooth it draws "AAAA" white on black in the smooth
+ * font at (8, 40), and draws it again every 50 turns, 5 times, so that lists come after the desktop
+ * has given its window a texture; then it prints SMOOTH DONE. Started with bare it sends no tree, so
+ * the bar shows the Desktop menu over its window, and it keeps its window through the close request,
+ * printing CLOSE ASKED, until q. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2

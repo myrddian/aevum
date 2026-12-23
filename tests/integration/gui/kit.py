@@ -16,7 +16,8 @@ from lisp_demos import Machine
 from workspace import Client
 
 EXPECTED = ["create_unknown", "register_create", "query_default", "query_custom",
-            "query_null", "query_none", "helper_wrong_class", "fill_clips", "bevel_edges", "text_clips", "text_cut", "icon_draws",
+            "query_null", "query_none", "helper_wrong_class", "fill_clips", "bevel_edges", "text_clips",
+            "text_cut", "icon_draws",
             "decode_words", "theme_no_desktop", "stack_layout", "split_ratio", "split_min", "tabs_switch",
             "tabs_close", "tabs_remove_cases", "tabs_remove_last", "split_unset", "tabs_route", "theme_redraw",
             "iconbar_click", "iconbar_disabled", "tooltip_delay", "scrollbar_drag", "scrollbar_icons",
