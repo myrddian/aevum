@@ -7,15 +7,28 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # ÆVUM
 
+![The ÆVUM desktop, with a shell and a Logo drawing in windows over a sunset wallpaper](docs/screenshots/desktop.png)
+
 ÆVUM is a 32-bit workstation that never existed, built so that it could have. Its machine, the ÆVUM 32, has a CPU with writable microcode, a graphics processor, a sound chip with a programmable synthesizer, and a multitasking operating system with a window desktop. It runs in a simulator on macOS, Linux and Windows, and on real hardware as a MiSTer FPGA core.
 
 The system on it is its own: C and HolyC32 compiled on the machine, a live compiled Lisp, BASIC, Logo, editors, a sprite and music studio, a game studio and demos. People and agents share one running machine, because the simulator also speaks MCP.
 
 The project was called CONS-32 until December 2026. The old name survives only in the on-disk marker of a protected kernel image and in the names of MiSTer files built before then.
 
-![The ÆVUM 32: CPU, bus controller, memory, graphics, I/O adapter, sound and system devices](docs/diagrams/machine.svg)
+## Screenshots
+
+These frames, and the desktop above, are the machine's own output, captured from the simulator.
+
+| | |
+| --- | --- |
+| ![The Lisp Listener evaluating a factorial function](docs/screenshots/lisp.png) | ![The CREATE game studio with a C game open in its editor](docs/screenshots/create.png) |
+| [Lisp](docs/guide/lisp.md), compiled as you type it | CREATE, the [game studio](docs/guide/desktop.md#applications), with a game in C |
+| ![The Afterglow demo: a pixel-art city at sunset](docs/screenshots/afterglow.png) | ![The Gravitas demo: two star clusters colliding](docs/screenshots/gravitas.png) |
+| The Afterglow [demo](docs/guide/games-and-demos.md#demos) | Gravitas, a simulation of 128 bodies |
 
 ## The machine in brief
+
+![The ÆVUM 32: CPU, bus controller, memory, graphics, I/O adapter, sound and system devices](docs/diagrams/machine.svg)
 
 | Part | What it is |
 | --- | --- |
