@@ -55,7 +55,7 @@ The desktop's close box does not ask about a changed example, as Esc and Ctrl+Q 
 | `test-logo-workspace` | My work and drafts on one disk, full screen and then in a window |
 | `test-logo-debug` | Step, and the watch panel |
 
-It also runs `build/logo-language`, `build/logo-controls` and `build/logo-manual` on the host, and `logo.py` for drawing, sound and files in the guest. All guest tests of Logo together start at most one machine for each core, so `make -j` is safe.
+It also runs `build/logo-language`, `build/logo-controls` and `build/logo-manual` on the host, and `logo.py` for drawing, sound and files in the guest. All guest tests of Logo together start at most one machine for each core, or `TEST_JOBS` machines under `make test-all`, so `make -j` is safe.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
