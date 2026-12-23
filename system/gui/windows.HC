@@ -21,21 +21,20 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
-// Window textures to release at the next frame. retired holds at most one a slot: the compositor
-// allocates a window's next texture only after releasing all of them, so a pane with a live texture
-// never has one pending there. retired_start holds the texture GpuStart replaced (draw_gpu.HC), which
-// a pane with a live texture may have pending: the two never overwrite each other, so a window that
-// closes in the same turn as its first GPU list leaks neither.
-static CoreResource retired[GUI_PANES_MAX];
-static CoreResource retired_start[GUI_PANES_MAX];
+// Window textures to release at the next frame (TexturesRelease). Several can come from one slot
+// between two frames, as when a window closes and another opens and closes in its place, so they are a
+// list. Each is a live allocation, of which CORE has RETIRED_MAX in all: the list cannot fill.
+#define RETIRED_MAX 64
+static CoreResource retired[RETIRED_MAX];
+static I32 retired_count;
 static I32 desk_textures; // window textures allocated and not yet released
 
 // Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).
 // Close may arrive while another program owns the graphics device.
-static U0 TextureRetire(class Pane *p, I32 slot)
+static U0 TextureRetire(class Pane *p)
 {
     if (p->texture) {
-        retired[slot] = p->texture;
+        retired[retired_count++] = p->texture;
         p->texture = 0;
     }
 }
@@ -139,8 +138,11 @@ static U0 DeskBelow(class GuiState *g, I32 slot, I32 under)
     WindowDamage(g, &g->panes[slot]);
 }
 
+static Bool PictureOpen(class GuiState *g, I32 w, I32 h, CoreResource *out); // pictures.HC
+
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
+    CoreResource picture = 0;
     I32 slot = PaneSlot(g);
     // Keep 68 x 20 client cells inside the compact desktop frame.
     I32 w = DESK_TEXT_W;
@@ -150,6 +152,10 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
         return -1;
     }
     if (g->opening.kind != PANE_TEXT) {
+        if (!PictureOpen(g, g->opening.w, g->opening.h, &picture)) {
+            CmdlineMessage(g, "Close or minimise a window first", "");
+            return -1;
+        }
         w = DeskClamp((g->opening.w + 7) & ~7, DESK_MIN_W, GUI_WIDTH);
         h = DeskClamp(((g->opening.h + 15) & ~15) + 16, DESK_MIN_H, DESK_BOTTOM - 16);
     }
@@ -158,8 +164,14 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
     I32 low = DeskClamp(GUI_CMDLINE_ROW * GUI_CELL_H - h, 16, DESK_BOTTOM - h);
     I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, low);
     if (PaneOpen(&g->panes[slot], slot, path, args, x, y, w, h, &g->opening) != 0) {
+        // Nothing has used the picture, so it goes back at once.
+        if (picture && core_release(display, picture) == 0) {
+            desk_textures--;
+        }
+        CmdlineMessage(g, "no room for a pane: ", path);
         return -1;
     }
+    g->panes[slot].texture = picture;
     g->panes[slot].frame = g->frame;
     g->panes[slot].node = -1;
     stack_order[stack_size++] = slot;
@@ -171,7 +183,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
     class GuiFrame *f = &g->frames[p->frame];
-    TextureRetire(p, slot);
+    TextureRetire(p);
     if (p->events == capture_port) {
         capture_port = 0;
     }

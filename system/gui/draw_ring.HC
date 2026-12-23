@@ -130,9 +130,6 @@ static CoreView RingUpload(I32 i)
     CoreSurface info;
     U32 bytes = (ring_y + ring_h) * RING_W;
 
-    if (!failure && !ring_buffers[i]) {
-        failure = core_alloc(display, CORE_VRAM, RING_W * RING_ROWS, 0, &ring_buffers[i]);
-    }
     if (!failure && (!ring_views[i] || core_view_info(display, ring_views[i], &info))) {
         failure = core_view(display, ring_buffers[i], &s, &ring_views[i]);
     }

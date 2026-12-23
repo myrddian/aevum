@@ -26,7 +26,9 @@ typedef struct {
 
 /* The label of figure i, in the order the window shows them. */
 const char *about_figure_name(int32_t i);
-void about_figures_read(AboutFigures *out);
+/* The desktop's figures are left out while its queue is full, which wait waits out for a while: the first
+ * read decides which rows the window has, and those once a second must not hold up its events. */
+void about_figures_read(AboutFigures *out, bool wait);
 
 /* "AboutHeading": KIT_PROP_TEXT, borrowed, in the machine's font at ABOUT_SCALE times its size, in
  * ink. "AboutRule": an etched line across the middle of its area. */

@@ -705,7 +705,7 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
               g2_palette_set g2_palette_get \
               g2_present g2_region_set g2_glyphs g2_glyph_cells g2_glyph_rows g2_glyph_move \
               g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
-              g2_asset_alloc g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
+              g2_asset_alloc g2_asset_fits g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
               g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
               g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch \
               g2_tc_fill g2_tc_blit g2_tc_commit
@@ -2804,7 +2804,8 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-lisp-media test-lisp-packed-module test-lisp-workbench test-lisp-repl-loops
 
 
-test-slow: test-create-replay test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
+test-slow: test-create-replay test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges \
+           test-gui-v2-window-room
 
 test-lisp: test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
           test-lisp-workbench test-lisp-repl-loops

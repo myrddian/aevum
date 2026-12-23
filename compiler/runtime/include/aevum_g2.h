@@ -161,6 +161,7 @@ AevumDeviceStatus g2_copper_disable(void);
 
 /* Assets. */
 AevumDeviceStatus g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset);
+AevumDeviceStatus g2_asset_fits(uint32_t bytes, const uint32_t *freed, uint32_t count);
 AevumDeviceStatus g2_asset_free(uint32_t asset);
 AevumDeviceStatus g2_asset_info(uint32_t asset, AevumG2Asset *out);
 AevumDeviceStatus g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_t *bytes,

@@ -13,7 +13,7 @@ build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
-               gui_poll gui_close \
+               gui_poll gui_close gui_ask \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
@@ -26,7 +26,10 @@ build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(K
 build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-wake.o build/aevum-ld
+build/libgui-ask.o: system/libgui/ask.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
+build/libgui.o: build/libgui-ask.o build/libgui-client.o build/libgui-clipboard.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -242,7 +245,8 @@ run-gui-v2-tiled: build/aevum-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall \
+             test-gui-v2-window-limit test-gui-v2-window-loan
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
@@ -254,6 +258,20 @@ test-gui-v2-menus: build/menu-probe build/aevum-mcp build/kernel.c32n build/aevu
 .PHONY: test-gui-v2-kit-tall
 test-gui-v2-kit-tall: build/gui-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_tall.py
+
+# DESKTOP's window limit and what it does when the windows' pictures fill the video memory. The second,
+# which goes on while that or the kernel's ports are short, is part of make test-slow.
+.PHONY: test-gui-v2-window-limit test-gui-v2-window-room
+test-gui-v2-window-limit: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_limit.py
+
+# Windows that do not show while a full-screen program has the display.
+.PHONY: test-gui-v2-window-loan
+test-gui-v2-window-loan: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_loan.py
+
+test-gui-v2-window-room: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/window_room.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile
@@ -304,7 +322,7 @@ build/gui-console-load: build/gui-console-load.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $<
 
 COMPACT_GUI_DEPS = build/aevum-mcp build/kernel.c32n build/default.img build/aevum-disk build/gui-console-load
-.PHONY: test-compact-gui bench-compact-gui
+.PHONY: test-compact-gui bench-compact-gui bench-compact-music
 # compact.py and scrollback.py boot TERM=OFF (R14): compact.py compares the boot window's geometry,
 # console size and raster, and scrollback.py drives the text pane's own scrollback. shadows.py and
 # compact_handoff.py run on default.img, TERM=ON, and assert that no GPU upload is refused.
@@ -316,6 +334,9 @@ test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.
 
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
+
+bench-compact-music: $(COMPACT_GUI_DEPS)
+	PYTHONPATH=tests/integration python3 -B tests/gui/music_bench.py
 
 # Keep the historical glyph-plane checks alongside the raster-only session. Its desktop run boots
 # TERM=OFF (R14): it compares the boot window's titles, console ids and sizes, and pixels, at exact

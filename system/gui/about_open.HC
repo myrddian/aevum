@@ -67,11 +67,12 @@ static I32 AboutOpen(class GuiState *g)
         CmdlineMessage(g, "could not start: ", GUI_ABOUT);
         return COMMAND_FAILED;
     }
+    StartAdd(about_task, GUI_ABOUT, false);
     return COMMAND_NO_PANE;
 }
 
 // Each turn while the GUI's ABOUT runs: notes that its window has come, and forgets the task when it
-// ends. The user is told when it ended without a window.
+// ends. The user is told when it ended without a window (starts.HC).
 static U0 AboutCheck(class GuiState *g)
 {
     if (!about_task) {
@@ -79,9 +80,6 @@ static U0 AboutCheck(class GuiState *g)
     }
     if (!AboutLive()) {
         about_task = 0;
-        if (!about_opened) {
-            CmdlineMessage(g, "could not start: ", GUI_ABOUT);
-        }
     } else if (!about_opened) {
         about_opened = AboutWindow(g) >= 0;
     }

@@ -71,6 +71,8 @@ static U0 RepairBody(class Pane *p, class Theme *t, CoreRect clip)
         src.x -= x;
         src.y -= y;
         failure = draw_copy(&draft, back, x + src.x, y + src.y, p->image, src, 0);
+    } else if (!p->image) {
+        PatchFill(clip, x, y, w, h, t->body); // starved (pictures.HC)
     }
     PatchFill(clip, x + w, y, p->w - w, h, t->body);
     PatchFill(clip, x, y + h, p->w, p->h - h - 16, t->body);
@@ -85,9 +87,6 @@ static CoreView rail;
 static U0 RailPrepare()
 {
     CoreSurface s = {0, RAIL_WIDTH, SKY_ROWS, RAIL_WIDTH, 8, CORE_VRAM, 0, 0};
-    if (!failure && !rail_pixels) {
-        failure = core_alloc(display, CORE_VRAM, RAIL_WIDTH * SKY_ROWS, 0, &rail_pixels);
-    }
     if (!failure && (!rail || core_view_info(display, rail, &s))) {
         failure = core_view(display, rail_pixels, &s, &rail);
     }
@@ -144,12 +143,14 @@ static Bool Repair(class GuiState *g, I32 z, CoreRect area, I32 stop)
 
 // Pixels arriving behind a window must never invalidate its covering
 // title, body or borders. Save visible fragments for each page separately.
+// A window whose snapshot is dragged covers nothing where it was (DragCapture).
 static U0 DamageVisible(class GuiState *g, I32 z, CoreRect r)
 {
     while (z < stack_size) {
-        class Pane *p = &g->panes[stack_order[z++]];
+        I32 slot = stack_order[z++];
+        class Pane *p = &g->panes[slot];
         CoreRect hit;
-        if (!p->hidden && Intersect(r, Bounds(p), &hit)) {
+        if (!p->hidden && !(captured && slot == held_window) && Intersect(r, Bounds(p), &hit)) {
             CoreRect rest[4];
             I32 n = Outside(r, hit, rest);
             for (I32 i = 0; i < n; i++) {

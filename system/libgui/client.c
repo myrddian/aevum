@@ -24,14 +24,14 @@ static bool closed(GuiWindow *w)
     return *(volatile uint32_t *)w->base != 0;
 }
 
-/* All replies carry one signed status in type. */
-static int32_t call(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes)
+/* All replies carry one signed status in type. once says the request is one gui_ask is for. */
+static int32_t request(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes, bool once)
 {
     KMessage msg = {0};
     msg.type = op;
     msg.size = bytes;
     memcpy(msg.data, payload, bytes);
-    int32_t result = MsgSend(w->service, &msg, &msg);
+    int32_t result = once ? gui_ask(w->service, &msg) : MsgSend(w->service, &msg, &msg);
     if (result < 0) {
         return result;
     }
@@ -40,6 +40,11 @@ static int32_t call(GuiWindow *w, uint32_t op, const void *payload, uint32_t byt
     }
     w->server = msg.sender;
     return (int32_t)msg.type;
+}
+
+static int32_t call(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes)
+{
+    return request(w, op, payload, bytes, false);
 }
 
 static bool size_ok(int32_t width, int32_t height, int32_t most_h)
@@ -96,10 +101,10 @@ static int32_t attach(GuiWindow *w, int32_t width, int32_t height)
     return 0;
 }
 
-static int32_t opened(GuiWindow *w, int32_t width, int32_t height, uint32_t op, const void *request,
+static int32_t opened(GuiWindow *w, int32_t width, int32_t height, uint32_t op, const void *payload,
                       uint32_t bytes)
 {
-    int32_t status = call(w, op, request, bytes);
+    int32_t status = request(w, op, payload, bytes, true);
     if (status != 0) {
         detach(w);
         return status;
@@ -344,7 +349,7 @@ int32_t gui_console_open(GuiConsole *out, const char *path, const char *args)
     msg.type = GUI_CONSOLE_OPEN;
     msg.size = sizeof handle;
     memcpy(msg.data, &handle, sizeof handle);
-    int32_t result = MsgSend(service, &msg, &msg);
+    int32_t result = gui_ask(service, &msg);
     if (!result) {
         result = (int32_t)msg.type;
     }

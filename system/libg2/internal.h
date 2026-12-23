@@ -299,14 +299,14 @@ void g2_plan_end(G2Plan *plan, uint32_t nodes);
 
 /* asset.c: the asset heap (spec/abi/libg2-v1.md#assets, Stage 7 ruling L17), first fit over
  * G2_ASSET_BASE to VRAM_SIZE - 1 with G2_ASSET_LIMIT handles. A handle is a generation above
- * the slot in its low five bits, so a freed handle is never live again. `taken` is the extent
+ * the slot in its low six bits, so a freed handle is never live again. `taken` is the extent
  * the asset holds, whole pages for AEVUM_G2_ASSET_PAGE; `bytes` is what it was asked for,
  * rounded up to a word. g2_asset_entry is the live asset of a handle, or NULL. g2_asset_take
  * allocates without a session test and gives the handle, or 0 when the heap or the handles are
  * full (the text atlas uses it). g2_assets_reset empties the heap; g2_assets_free is its free
  * bytes. g2_asset_resolve describes a live asset as g2_asset_info does. g2_assets_lose marks
  * every asset lost (design ruling V12). */
-#define G2_ASSET_LIMIT 32u
+#define G2_ASSET_LIMIT 64u
 
 typedef struct {
     uint32_t handle; /* 0 for a free slot */
