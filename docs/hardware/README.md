@@ -90,6 +90,5 @@ Guest time is 16 MHz on both: on the board one edge of the timebase and the time
 
 Approved and in progress, not yet part of the finished machine:
 
-- A branch predictor and a radix-4 divider. First versions are in the board's split CPU RTL.
-- A five-stage CPU pipeline.
+- A five-stage CPU pipeline. The branch predictor and radix-4 divider approved with it are built ([cpu.md](cpu.md#the-board-cpu)).
 - The hardware specification freezes once the SDRAM work is finished.
