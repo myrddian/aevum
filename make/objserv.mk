@@ -35,16 +35,19 @@ build/class-probe: $(wildcard tests/integration/objserv/*.c tests/integration/ob
 # ClassParse, the object server's class file parser, runs on the host, over the system's files too.
 .PHONY: test-class-file
 test: test-class-file
-test-class-file: tests/integration/objserv/class_file_test.c system/objserv/class_file.HC \
-                 compiler/runtime/include/aevum_object.h $(CLASS_FILES)
-	mkdir -p build
-	$(CC) $(C17_FLAGS) -idirafter compiler/runtime/include -o build/class-file-test $<
+test-class-file: build/class-file-test $(CLASS_FILES)
 	build/class-file-test $(CLASS_FILES)
 
-# The object server beside the shell, through the class probe.
+build/class-file-test: tests/integration/objserv/class_file_test.c system/objserv/class_file.HC \
+                       compiler/runtime/include/aevum_object.h
+	mkdir -p $(@D)
+	$(CC) $(C17_FLAGS) -idirafter compiler/runtime/include -o $@ $<
+
+# The object server beside the shell, through the class probe and /BIN/CLASSES.
 .PHONY: test-objserv
 test: test-objserv
-test-objserv: build/class-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img
+test-objserv: build/class-probe build/class-file-test build/aevum-mcp build/kernel.c32n build/aevum-disk \
+              build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/objserv.py
 
 # The desktop no longer answers the registry's requests.

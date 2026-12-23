@@ -9,8 +9,9 @@ its own class, at most 64 files are read, and the folder is read again on a resc
 list still answers. Every rescan that is asked for at once is answered from a scan that began later. The
 server outlives a caller that is killed, and its callers outlive the server: they get their answer from the
 one that the kernel starts next. A watcher is given the list, its generation and the scan's first problem,
-and is told of each change. An image whose BOOT.CFG names no service costs a program one wait. Each guest
-runs on its own copy of the image, all at once."""
+and is told of each change. /BIN/CLASSES prints the list, one class as its file and the count after a rescan.
+An image whose BOOT.CFG names no service costs a program one wait. Each guest runs on its own copy of the
+image, all at once."""
 
 import base64
 import shutil
@@ -64,6 +65,7 @@ class Probe:
 
     def __init__(self, m, console=1, step=step):
         self.m, self.console, self.step, self.runs = m, console, step, 0
+        self.scratch = None  # a host folder for the checks' files
 
     def start(self, args, background=False):
         """Types the command and returns the file its output goes to."""
@@ -244,6 +246,58 @@ def absent(m, probe):
     assert not any("service" in line or "OBJSERV" in line for line in m.console()), m.console()
 
 
+def classes(m, *args):
+    """/BIN/CLASSES, run beside the shell: its exit code and output."""
+    result = m.tool("guest.run", path="/BIN/CLASSES", args=list(args))
+    assert not result["truncated"] and not result["timedOut"], result
+    return result["exitCode"], result["output"]
+
+
+def shipped_records():
+    """The keys of each class file of the image, in the files' name order."""
+    return [dict(line.split("=", 1) for line in path.read_text().splitlines())
+            for path in sorted(Path("system/classes").glob("*.CLS"))]
+
+
+def command_lists(m, probe):
+    rows = ["%-16s%-8s%s" % (keys["CLASS"], keys["SERVER"], keys.get("CODE", "-")) for keys in shipped_records()]
+    assert len(rows) == SHIPPED
+    assert classes(m) == (0, "".join(row + "\n" for row in rows) + "%d classes\n" % SHIPPED)
+    assert classes(m, "--rescan") == (0, "%d classes\n" % SHIPPED)
+
+
+def command_describes(m, probe):
+    """A class is printed as a class file: a program's, an app's without a name and a desktop's without code."""
+    shipped = {keys["CLASS"]: keys for keys in shipped_records()}
+    order = "CLASS VERSION NAME ICON SERVER RUN CODE INTERFACES FILES".split()
+    for name in ("sprite", "Button", "console"):
+        keys = shipped[name]
+        text = "".join("%s=%s\n" % (key, keys[key]) for key in order if key in keys)
+        assert classes(m, name) == (0, text)
+        printed = Path(probe.scratch) / (name + ".CLS")
+        printed.write_text(text)
+        subprocess.run([BUILD / "class-file-test", printed], check=True, stdout=subprocess.DEVNULL)
+
+
+def command_refuses(m, probe):
+    for name in ("nope", "Sprite", "a-name-of-more-than-fifteen-bytes"):
+        assert classes(m, name) == (1, "classes: no class %s\n" % name)
+    for args in (["--bad"], ["-r"], ["sprite", "console"]):
+        assert classes(m, *args) == (1, "usage: classes [NAME | --rescan]\n"), args
+    m.tool("console_send", id=1, text="classes nope\n")
+    m.await_state("the shell's run", lambda lines: "classes: no class nope" in lines and "exit 1" in lines)
+
+
+def command_beside_a_problem(m, probe):
+    """The first problem goes to the system console, so a rescan still prints only the count."""
+    assert classes(m, "--rescan") == (0, "%d classes\n" % (SHIPPED + 7))
+
+
+def command_unserved(m, probe):
+    for args in ([], ["sprite"], ["--rescan"]):
+        assert classes(m, *args) == (1, "classes: no object server\n"), args
+
+
 def image(tmp, base, name, fixtures):
     """A copy of the image base with the probe and fixtures on it."""
     disk = Path(tmp) / name
@@ -267,9 +321,9 @@ def no_service(disk):
 
 GUESTS = {
     "broken": (FIXTURES, (first_scan, listed, looked_up, second_server, from_memory, together, overtaken, orphan,
-                          watched, killed, scan_lost)),
-    "shipped": ({}, (suffix, limit, empty, unreadable)),
-    "alone": ({}, (absent,)),
+                          watched, killed, scan_lost, command_beside_a_problem)),
+    "shipped": ({}, (command_lists, command_describes, command_refuses, suffix, limit, empty, unreadable)),
+    "alone": ({}, (absent, command_unserved)),
 }
 
 
@@ -283,6 +337,7 @@ def run(tmp, name):
     with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, "--disk-volatile", "--graphics", "v2") as m:
         m.await_state("the prompt", lambda lines: any(line.startswith("/>") for line in lines))
         probe = Probe(m)
+        probe.scratch = folder
         for check in checks:
             check(m, probe)
             print("objserv: %s passed" % check.__name__, flush=True)

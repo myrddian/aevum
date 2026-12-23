@@ -1634,7 +1634,7 @@ TST_LD_FLAGS_gfxlend = --libc build/libc.o build/compat/libgfx.o
 # The tools (ADR 0015) are one HolyC32 program each, system/tools/NAME.HC including tool.HC, built
 # as build/programs/NAME in uppercase and put on the disk as /BIN/NAME in the order listed. VI,
 # the editor, is several files in system/tools/vi that vi.HC includes, and is installed last.
-TOOL_NAMES = ls cp mv rm mkdir hexdump grep more help fsck mem find cmp stat lines search cat
+TOOL_NAMES = ls cp mv rm mkdir hexdump grep more help fsck mem find cmp stat lines search cat classes
 TOOL_PROGRAMS = $(addprefix build/programs/,$(shell echo $(TOOL_NAMES) | tr a-z A-Z)) build/programs/VI
 VI_SOURCES = $(wildcard system/tools/vi/*.HC)
 SYSTEM_PROGRAMS = build/programs/SHELL build/programs/MODPLAY build/programs/COPPER build/programs/SYNTH \
@@ -1799,9 +1799,10 @@ build/lisp-device.img: build/shell.img build/programs/LISP
 $(filter-out build/programs/BASIC build/programs/COPBLIT build/programs/LISP,$(SYSTEM_PROGRAMS)): build/programs/%: \
         build/system-objs/%.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o,$^) $(SOUND_LIBRARY)
+	build/aevum-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o build/libobj.o,$^) $(SOUND_LIBRARY)
 
 build/programs/SHELL: build/libgui.o
+build/programs/CLASSES: build/libobj.o
 
 SOUND_PROGRAMS = $(addprefix build/programs/,MODPLAY COPPER SYNTH)
 $(SOUND_PROGRAMS): SOUND_LIBRARY = build/libsnd.o

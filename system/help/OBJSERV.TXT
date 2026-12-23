@@ -2,8 +2,9 @@ usage: started by the kernel, not from the shell
 
 OBJSERV  The object server
 Reads the class files in /SYS/CLASSES and tells programs which classes
-of object there are. It runs with or without the desktop, has no window
-and prints only what is wrong, on console 1.
+of object there are; the classes command shows them. It runs with or
+without the desktop, has no window and prints only what is wrong, on
+console 1.
 
 The kernel starts it beside the session when /SYS/BOOT.CFG has the line
   SERVICE=/BIN/OBJSERV
