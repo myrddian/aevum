@@ -330,11 +330,12 @@ def other_disk(m):
     f = at_work(m, "/DISK3")
     # The kernel reads a disk's table at each turn from one to another: that must not keep the program busy.
     settle(m, 2)
+    # Look often, at a rate no loop in the guest shares, or the count depends on how the two line up.
     busy = 0
-    for _ in range(50):
-        m.step(CLOCK // 25)
+    for _ in range(400):
+        m.step(CLOCK // 199)
         busy += any(t["name"] == "FILES" and t["state"] == "running" for t in m.tool("task_list")["tasks"])
-    assert busy < 25, busy
+    assert busy < 200, busy
     assert f.path == "/DISK3" and f.names == [] and "31.8 MB" in f.status, vars(f)
     go(m, "/WORK")
     for name in ("MIX", "BIG.BIN"):
