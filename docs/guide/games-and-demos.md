@@ -28,6 +28,8 @@ score, choose a preset with 1-6 and play the keyboard with A-K.
 Type `run patchbay` for [PATCHBAY](../../examples/sound/patchbay/README.md).
 Use Z to route modules, X to draw a wave and P to compile the new sound.
 The standalone shell also accepts `run patchbay mouse` for pointer editing.
+Type `run rotor` for [Night Rotor](../../examples/sound/README.md#night-rotor), a 96-second
+theme that plays all twelve PCM voices alongside its own [DSP patch](../../examples/sound/rotor/README.md).
 
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
 hardware-managed input TRAM.

@@ -293,6 +293,7 @@ All of these are on both standard images. Type the name at a shell prompt, or `r
 | `lutlight` | A moving light on a trefoil, using LIBMATH | [examples/graphics/lutlight](../../examples/graphics/lutlight/) |
 | `flux2`, `tunnel` | A rotating, zooming texture, and a flight through a polar texture tunnel | [examples/graphics/flux](../../examples/graphics/flux/) |
 | `overtone` | An FM synthesizer on the programmable synth DSP, with six presets | [examples/sound/overtone](../../examples/sound/overtone/) |
+| `rotor` | Night Rotor, an original theme for all twelve PCM voices and its own DSP patch | [examples/sound/rotor](../../examples/sound/rotor/) |
 | `patchbay` | A modular synthesizer: route modules, draw a wave, apply the patch | [examples/sound/patchbay](../../examples/sound/patchbay/) |
 | `copblit2`, `copblit` | Wireframe, Copper and filled-vector showcases | [system/graphics](../../system/graphics/) |
 | `robolisp` | Robo-Soccer in native Lisp, with a live genetic tournament and music | [examples/lisp/robo-soccer](../../examples/lisp/robo-soccer/) |

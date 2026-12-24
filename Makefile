@@ -848,6 +848,7 @@ include make/afterglow.mk
 include make/gravitas.mk
 include make/overtone.mk
 include make/patchbay.mk
+include make/rotor.mk
 
 # Copy from the same prepared disk independently. A saved session in one
 # public image must never become the template for another.
@@ -868,6 +869,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
+                     build/rotor build/ROTOR.PCM build/ROTOR.DSP \
                      build/lutlight build/LUTLIGHT.DAT \
                      build/liquid-bin build/LIQUID.DAT build/glow-bin build/GLOW.DAT build/GLOW.PCM \
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
@@ -912,6 +914,9 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/aevum-disk $@.tmp put build/overtone /DEMO/OVERTONE
 	build/aevum-disk $@.tmp put build/OVER.DSP /DEMO/OVER.DSP
 	build/aevum-disk $@.tmp put build/PANEL.DAT /DEMO/PANEL.DAT
+	build/aevum-disk $@.tmp put build/rotor /DEMO/ROTOR
+	build/aevum-disk $@.tmp put build/ROTOR.PCM /DEMO/ROTOR.PCM
+	build/aevum-disk $@.tmp put build/ROTOR.DSP /DEMO/ROTOR.DSP
 	build/aevum-disk $@.tmp put build/lutlight /DEMO/LUTLIGHT
 	build/aevum-disk $@.tmp put build/LUTLIGHT.DAT /DEMO/LUTLIGHT.DAT
 	build/aevum-disk $@.tmp put build/liquid-bin /DEMO/LIQUID
