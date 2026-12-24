@@ -23,6 +23,7 @@
 #define MENU_RUN 5
 #define MENU_FRAME 16 // Show the frame numbered command - MENU_FRAME
 #define MENU_SYSTEM -2
+#define MENU_OBJECT -3 // a desktop object's menu (object_menu.HC)
 
 class MenuTree {
     I32 events; // the window's event port when the tree was set, 0 for none
@@ -35,6 +36,7 @@ static class MenuTree menu_trees[GUI_PANES_MAX];
 static class MenuTree menu_desktop;
 static class MenuTree menu_scratch; // a request's copy, checked before it replaces a tree
 static class MenuTree menu_system;  // the system corner's, built as it opens
+static class MenuTree menu_object;  // a desktop object's, built as it opens
 static class MenuTree menu_built;   // the Desktop menu as the frames now are
 static U32 menu_serial;
 static I32 menu_frames = -1;        // the frame count menu_desktop was built for

@@ -90,7 +90,7 @@ static I32 DesktopAction(class GuiState *g, U32 action, DesktopRecord *r)
         return KERR_BUSY;
     }
     if (action == DESKTOP_ADD_SPRITE) {
-        return inspected >= 0 || swallow || capture_port ? KERR_BUSY : DesktopAddSprite(g, r);
+        return swallow || capture_port ? KERR_BUSY : DesktopAddSprite(g, r);
     }
     I32 slot = DesktopLookup(r, action);
     if (slot < 0) {
@@ -103,13 +103,15 @@ static I32 DesktopAction(class GuiState *g, U32 action, DesktopRecord *r)
     if (action == DESKTOP_FIND || action == DESKTOP_EVENT) {
         return slot;
     }
-    if (inspected >= 0 || swallow || capture_port || !FolderUnchanged(o->resolved)) {
+    if (swallow || capture_port || !FolderUnchanged(o->resolved)) {
         return KERR_BUSY;
     }
     if (action == DESKTOP_INSPECT) {
         ObjectView(g, o->parent, slot);
-        inspected = slot;
         CmdlineFocus(g, false);
+        if (PropsOpen(g, slot) == COMMAND_FAILED) {
+            return KERR_NO_SPACE;
+        }
     } else if (action == DESKTOP_SHADOW) {
         I32 parent = DesktopFolder(r->folder);
         return parent == -2 ? KERR_NOT_FOUND : ObjectShadow(g, slot, parent);
@@ -130,6 +132,7 @@ static I32 DesktopAction(class GuiState *g, U32 action, DesktopRecord *r)
 
 static I32 DesktopRequest(class GuiState *g, KMessage *msg)
 {
+    Bool entry = msg->type >= DESKTOP_READ && msg->type <= DESKTOP_ACTIVATE;
     I32 handle;
     if (msg->size != sizeof(handle)) {
         return KERR_INVALID;
@@ -138,9 +141,14 @@ static I32 DesktopRequest(class GuiState *g, KMessage *msg)
     if (handle <= 0 || RangeHeld(g, handle)) {
         return KERR_INVALID;
     }
-    DesktopRecord *shared = ShmMap(handle, 0, sizeof(DesktopRecord));
+    DesktopRecord *shared = ShmMap(handle, 0, entry ? sizeof(DesktopEntry) : sizeof(DesktopRecord));
     if (!shared) {
         return KERR_INVALID;
+    }
+    if (entry) {
+        I32 result = EntryRequest(g, msg->type, (DesktopEntry *)shared);
+        ShmClose(handle);
+        return result;
     }
     DesktopRecord r;
     memcpy(&r, shared, sizeof(r));

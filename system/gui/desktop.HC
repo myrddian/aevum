@@ -33,7 +33,7 @@ static U0 DeskTitle(class Pane *p, class Theme *t)
     U8 label[GUI_PATH_MAX + 20];
 
     // The text ring reserves one extra row for the title. Reuse it
-    // when a covering window moves away or an inspector closes.
+    // when a covering window moves away or a menu closes.
     U32 *saved = NULL;
     if (p->kind == PANE_TEXT && p->words && cols == p->columns) {
         saved = p->words + p->rows * cols;
@@ -174,7 +174,7 @@ static U0 DeskLabels(class GuiState *g)
         AppendDecimal(page, (object_end - object_first + OBJECT_PAGE - 1) / OBJECT_PAGE);
         RowText(0, page, t->icon, t->icon_back, false);
     } else {
-        RowText(1, "RMB  Inspect", t->icon, t->icon_back, false);
+        RowText(1, "RMB  Menu", t->icon, t->icon_back, false);
     }
     ScreenCells(1, 43, chrome_row, object_problem ? 24 : 14);
     if (!object_problem) {
@@ -214,12 +214,15 @@ static I32 TitleAction(class Pane *p, I32 x)
     return right <= 4 * DESK_BUTTON ? POINTER_SIZE : POINTER_MOVE;
 }
 
+static Bool MenuDropRect(CoreRect *r); // menudrop.HC
+
 static I32 DeskCursor(class GuiState *g)
 {
     if (held_window >= 0) {
         return sizing ? POINTER_SIZE : POINTER_MOVE;
     }
-    if (!ON_DESK(g) || inspected >= 0 || capture_port || scroll_drag || held_object >= 0) {
+    CoreRect card;
+    if (!ON_DESK(g) || MenuDropRect(&card) || capture_port || scroll_drag || held_object >= 0) {
         return POINTER_ARROW;
     }
     I32 slot = DeskHit(g);
@@ -292,14 +295,6 @@ static Bool DeskPointer(class GuiState *g, U32 event)
         return true;
     }
     if ((event & 255) != ROUTE_LEFT) {
-        if (!swallow && !capture_port && (event & 255) == 3 && (event & ROUTE_PRESSED) && DeskHit(g) < 0) {
-            inspected = ObjectHit(g);
-            if (inspected >= 0) {
-                CmdlineFocus(g, false);
-                InspectDamage();
-                return true;
-            }
-        }
         return swallow;
     }
     if (!(event & ROUTE_PRESSED)) {

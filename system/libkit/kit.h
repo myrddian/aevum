@@ -179,6 +179,7 @@ typedef struct {
 #define KIT_PROP_VALUE 7    /* number */
 #define KIT_PROP_RANGE 8    /* number: the largest value */
 #define KIT_PROP_FOCUS 9    /* object, set only: the keys go to the child that is or holds it */
+#define KIT_PROP_SMOOTH 10  /* number: 1 for text in the smooth font, set only (Button and TextField) */
 
 struct KitObject {
     const KitClassTable *table;

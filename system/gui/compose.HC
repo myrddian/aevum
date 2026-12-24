@@ -8,6 +8,7 @@
 #include "picture_room.HC"
 #include "pictures.HC"
 #include "draw_start.HC"
+#include "popup.HC"
 
 static Bool covered[GUI_PANES_MAX], patching;
 
@@ -295,7 +296,9 @@ static U0 DeskRepair(class GuiState *g)
         RunPaint(g);
     }
     if (menu) {
+        Bool drawn = recording;
         MenuDropPaint(g);
+        MenuDropShow(drawn);
     }
 }
 
@@ -359,12 +362,7 @@ static Bool DeskDraw(class GuiState *g)
         shown.y * 16 != target.y || shown.w * 8 != target.w || shown.h * 16 != target.h) {
         DragRestore(force);
     }
-    if (inspected < 0 || force || glyph_damage.count) {
-        DeskGlyphs(g, force);
-        if (inspected >= 0) {
-            InspectDraw(&g->theme);
-        }
-    }
+    DeskGlyphs(g, force);
     if (run_shown) {
         RunCells(g);
     }

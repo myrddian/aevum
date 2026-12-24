@@ -135,10 +135,16 @@ void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, 
     }
 }
 
-void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
+void kit_text_face(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role,
+                   bool smooth)
 {
     kit_text_styled(canvas, x, y, text, (int32_t)strlen(text), role_color(canvas, fg_role),
-                    role_color(canvas, bg_role), false);
+                    role_color(canvas, bg_role), smooth);
+}
+
+void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
+{
+    kit_text_face(canvas, x, y, text, fg_role, bg_role, false);
 }
 
 /* Recording with no stock surface, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */

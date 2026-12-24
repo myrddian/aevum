@@ -83,8 +83,10 @@ def desktop(m):
     assert "Pixel   Drag onto a folder" in screen_line(m.tool, 0, 0, 128), screen_line(m.tool, 0, 0, 128)
     act(m, ESC, UP)
     assert check_pixels(m) == start
+    # A menu's shadow is drawn by the GPU, as the menu bar's are.
     act(m, motion(60, 228), 0x03010003, 0x03000003)
-    assert "INSPECTOR" in screen_line(m.tool, 0, 14, 128)
+    rows = [screen_line(m.tool, 0, y, 40) for y in range(12, 22)]
+    assert "Properties..." in "".join(rows), rows
     act(m, ESC)
     assert check_pixels(m) == start
 
