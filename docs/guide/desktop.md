@@ -40,11 +40,19 @@ choose **About AEVUM** for the kernel's release, free memory and disk, the
 frame rate and the uptime. The gear also lists the themes and the open
 windows. In a tiled workspace enter `about` in the Run box.
 
-**Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
-Choose **Make shadow**. The new icon with a `>` badge opens the same program.
+**Desktop objects.** Right-click Pixel for its menu, and choose
+**Make Shadow**. The new icon with a `>` badge opens the same program.
 Right-click that icon and choose **Lisp Listener**. At the prompt, evaluate
 `(read-text-file (car (cdr (cdr *object*))))` to see the shadow's own file.
 The original ID appears in its `TARGET` field.
+
+![Pixel's menu open over the desktop, beside its Properties window](../screenshots/object-properties.png)
+
+To change an object's name or picture, right-click it and choose
+**Properties...**, or enter `desktop pixel` at **F10**. Type the name,
+click a picture and choose **Save**. **Cancel**, Escape and the close box
+drop the changes. Ordinary files and folders show their details there but
+cannot be changed.
 
 Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects)
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
@@ -52,7 +60,7 @@ at **F10** to refresh. Click the file to edit it in EMACS.
 
 Choose **New folder**, type `Projects` and press Return. Drag the Pixel
 icon onto Projects. Right-click Pixel inside that folder and choose
-**Pin to desktop**. The new shadow follows Pixel across folders. Click
+**Pin to Desktop**. The new shadow follows Pixel across folders. Click
 **Up** to go to the parent folder or drag an object onto **Up** to move it
 there. Dragging moves valid `.OBJ` entries only. The
 [object desktop design](../../archive/designs/2026-12-13-object-desktop-design.md)
@@ -72,7 +80,7 @@ Click Hero. The Listener prints `"hero"`. Now enter
 Hero again. Pixel opens the same image. The method handles every sprite
 and its shadows while this Listener is running. Use `:quit` to return
 clicks to the GUI. See the [Lisp desktop API](../../spec/lang/lisp-v1.md#desktop-listener)
-for inspection, invocation and making shadows.
+for properties, invocation and making shadows.
 
 The V2 image installs [the CORE compositor](../../spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. The V2 desktop draws text, icons, controls and window

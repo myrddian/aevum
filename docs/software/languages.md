@@ -235,7 +235,7 @@ Device calls look like `(device-call :gfx-fill 24 176 176 64 20)`, from [example
 | `:describe NAME`, `:find-definition NAME` | Show a symbol's kind, arguments and documentation, or where its source is |
 | `:save NAME`, `:quit` | Save a band with entry `NAME`, or return to the shell |
 
-On the desktop the **Listener** object opens `/BIN/LISP --desktop`, which loads `/LISP/DESKTOP.LSP`. Its forms find, inspect and open desktop objects, and a `defmethod` on `desktop-open` changes what a click does while the desktop runs. The text REPL, the debugger and the MCP (Model Context Protocol) server all drive the same world. On-machine help: [LISP.TXT](../../system/help/LISP.TXT).
+On the desktop the **Listener** object opens `/BIN/LISP --desktop`, which loads `/LISP/DESKTOP.LSP`. Its forms find and open desktop objects and show their properties, and a `defmethod` on `desktop-open` changes what a click does while the desktop runs. The text REPL, the debugger and the MCP (Model Context Protocol) server all drive the same world. On-machine help: [LISP.TXT](../../system/help/LISP.TXT).
 
 ### EMACS
 

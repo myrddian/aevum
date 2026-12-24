@@ -23,6 +23,7 @@ typedef struct {
     bool enabled;
     bool armed;
     bool inside;
+    bool smooth;
 } KitButton;
 
 static void button_init(KitObject *self)
@@ -44,8 +45,8 @@ static void button_draw(KitObject *self, KitCanvas *canvas)
     int32_t w = (int32_t)strlen(b->text) * KIT_GLYPH_W;
 
     kit_bevel(canvas, a, !down);
-    kit_text(canvas, a.x + (a.w - w) / 2 + down, a.y + (a.h - KIT_GLYPH_H) / 2 + down, b->text,
-             b->enabled ? KIT_ROLE_INK : KIT_ROLE_DARK, KIT_ROLE_FACE);
+    kit_text_face(canvas, a.x + (a.w - w) / 2 + down, a.y + (a.h - KIT_GLYPH_H) / 2 + down, b->text,
+                  b->enabled ? KIT_ROLE_INK : KIT_ROLE_DARK, KIT_ROLE_FACE, b->smooth);
 }
 
 static bool button_handle(KitObject *self, const KitEvent *e)
@@ -113,6 +114,8 @@ static int32_t button_set(KitObject *self, uint32_t property, const KitValue *va
     } else if (property == KIT_PROP_ENABLED) {
         b->enabled = value->number != 0;
         b->armed = b->armed && b->enabled;
+    } else if (property == KIT_PROP_SMOOTH) {
+        b->smooth = value->number != 0;
     } else {
         return KIT_NO_PROPERTY;
     }

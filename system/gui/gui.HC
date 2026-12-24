@@ -65,6 +65,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "service.HC"
 #include "menu_tree.HC"
 #include "pixmap.HC"
+#include "stock.HC"
 #ifdef GUI_V2
 #include "damage.HC"
 #include "windows.HC"
@@ -72,12 +73,13 @@ static U0 ResetCapture(class GuiState *g);
 #include "objects.HC"
 #include "folders.HC"
 #include "object_actions.HC"
-#include "inspector.HC"
+#include "entry_ipc.HC"
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"
 #include "runbox.HC"
-#include "about_open.HC"
+#include "single_window.HC"
+#include "object_menu.HC"
 #include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
@@ -341,7 +343,7 @@ I32 main()
         ServiceDrain(&gui);
 #ifdef GUI_V2
         DesktopDrain(&gui);
-        AboutCheck(&gui);
+        SingleCheck(&gui);
 #endif
         LogoCheck(&gui);
         StartCheck(&gui);

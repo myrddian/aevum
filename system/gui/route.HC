@@ -26,6 +26,7 @@
 #define ROUTE_F11 68u
 #define ROUTE_F12 69u
 #define ROUTE_LEFT 1u
+#define ROUTE_RIGHT 3u
 #define ROUTE_GRAB 4 // a press this many pixels either side of a divider takes it
 
 #include "client_input.HC"
@@ -343,7 +344,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
         return;
 #ifdef GUI_V2
     } else if (MenuEvent(g, event) || RunPointer(g, event) ||
-               (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event)))) {
+               (ON_DESK(g) && DragEscape(g, event))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {

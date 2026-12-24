@@ -17,7 +17,7 @@
 //      pixels W H COMMAND  runs COMMAND in a new pixel pane of W x H pixels (pixel_pane.HC)
 //      scene COMMAND       runs COMMAND in a new scene pane, leasing it the scene engine
 //                          (scene_pane.HC)
-//      desktop [ID]        shows and refreshes DESKTOP, optionally inspecting an object (V2)
+//      desktop [ID]        shows and refreshes DESKTOP, optionally with an object's Properties (V2)
 //      theme NAME   switches to the theme in /SYS/THEMES/NAME.THM, or keeps the current one and
 //                   shows cannot load theme: NAME when it does not load (look.HC)
 // 2. the saved commands (saved.HC), which win over a program of the same name: the saved line,

@@ -29,6 +29,7 @@ typedef struct {
     KitObject base;
     char text[TEXT_MAX + 1];
     int32_t length, caret, first;
+    bool smooth;
 } KitField;
 
 static int32_t columns(const KitField *f)
@@ -76,7 +77,7 @@ static void field_draw(KitObject *self, KitCanvas *canvas)
     kit_bevel(canvas, a, false);
     saved = kit_clip_enter(canvas, inner);
     kit_fill(canvas, inner, KIT_ROLE_PANE);
-    kit_text(canvas, inner.x, inner.y, f->text + f->first, KIT_ROLE_PANE_INK, KIT_ROLE_PANE);
+    kit_text_face(canvas, inner.x, inner.y, f->text + f->first, KIT_ROLE_PANE_INK, KIT_ROLE_PANE, f->smooth);
     kit_fill(canvas, (KitRect){inner.x + (f->caret - f->first) * KIT_GLYPH_W, inner.y, 1, KIT_GLYPH_H},
              KIT_ROLE_ACCENT);
     canvas->clip = saved;
@@ -171,6 +172,10 @@ static int32_t field_set(KitObject *self, uint32_t property, const KitValue *val
 {
     KitField *f = (KitField *)self;
 
+    if (property == KIT_PROP_SMOOTH) {
+        f->smooth = value->number != 0;
+        return 0;
+    }
     if (property != KIT_PROP_TEXT) {
         return KIT_NO_PROPERTY;
     }

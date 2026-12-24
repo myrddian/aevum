@@ -5,8 +5,8 @@
  */
 
 // The directory is authoritative. Rebuild the cache on entry and explicit
-// refresh, never in the drawing loop. The inspector retains a slot only
-// while the cache is unchanged.
+// refresh, never in the drawing loop. An object's menu retains a slot only
+// while object_serial is unchanged.
 #define OBJECT_LIMIT 128
 #define OBJECT_PAGE 8
 #define OBJECT_BYTES 320
@@ -22,6 +22,7 @@ class DeskObject {
     U8 *error;
     I32 parent; // directory slot, -1 for DESKTOP
     Bool duplicate;
+    Bool descriptor; // a .OBJ file that was read, whose name and icon can change
     Bool directory; // physical directory, never follow a descriptor during scan
     U32 stamp; // revision of the descriptor or physical directory at scan time
     I32 link;     // direct edge for a shadow, or a lookup failure
@@ -31,7 +32,7 @@ class DeskObject {
 static class DeskObject objects[OBJECT_LIMIT];
 static I32 object_count;
 static I32 object_parent, object_first, object_start, object_end;
-static I32 inspected = -1;
+static U32 object_serial; // counts the scans and the folders and pages shown
 static U8 object_dir[GUI_PATH_MAX];
 static U8 *object_problem;
 static U32 desktop_stamp;
@@ -158,27 +159,23 @@ static Bool ObjectRead(class DeskObject *o, I32 parent, U8 *file)
     o->parent = parent;
     o->directory = folder;
     strcpy(o->file, file);
-    if (folder) {
-        KFileStat dir;
-        if (FileStat(path, &dir) || !dir.is_dir) {
-            return false;
-        }
-        o->stamp = dir.stamp;
+    KFileStat stat;
+    Bool found = FileStat(path, &stat) == 0;
+    if (folder && (!found || !stat.is_dir)) {
+        return false;
+    }
+    if (found) {
+        o->stamp = stat.stamp;
     }
     if (!folder && ext && ObjectEqual(ext, ".OBJ")) {
-        KFileStat stat;
-        if (FileStat(path, &stat) == 0 && ObjectParse(o, path)) {
-            o->stamp = stat.stamp;
+        if (found && ObjectParse(o, path)) {
+            o->descriptor = true;
             return true;
         }
         o->error = "Malformed object";
         strcpy(o->kind, "invalid");
         o->id[0] = 0;
     } else {
-        KFileStat file_info;
-        if (!folder && FileStat(path, &file_info) == 0) {
-            o->stamp = file_info.stamp;
-        }
         strcpy(o->kind, folder ? "folder" : "document");
         if (!folder && ext && (ObjectEqual(ext, ".SPR") || ObjectEqual(ext, ".PX"))) {
             strcpy(o->kind, "sprite");
@@ -280,7 +277,7 @@ static Bool ObjectScan(I32 parent)
 
 static U0 ObjectView(class GuiState *g, I32 parent, I32 selected)
 {
-    inspected = -1;
+    object_serial++;
     held_object = -1;
     g->dirty |= GUI_DIRTY_CMDLINE;
     object_parent = parent;
@@ -342,8 +339,7 @@ static I32 ObjectInspect(class GuiState *g, U8 *id)
         return COMMAND_FAILED;
     }
     ObjectView(g, objects[slot].parent, slot);
-    inspected = slot;
-    return COMMAND_NO_PANE;
+    return PropsOpen(g, slot);
 }
 
 static I32 ObjectVisible()

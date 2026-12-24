@@ -12,7 +12,7 @@
 #include "about.h"
 
 /* ABOUT: a small window naming the system, with its kernel, display, memory, disk, frame rate and
- * uptime. The desktop starts it from the System corner and keeps one open (system/gui/about_open.HC).
+ * uptime. The desktop starts it from the System corner and keeps one open (system/gui/single_window.HC).
  * OK, Return, Escape and the close box close it. A figure whose source does not answer when the window
  * opens has no row. Once a second the figures are read again and only the values that changed are
  * drawn, as one step. */

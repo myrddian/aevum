@@ -21,7 +21,7 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
     }
     I32 result;
     if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_ABOUT)) {
-        // About keeps one window, which it shows even with DESKTOP full (about_open.HC).
+        // About keeps one window, which it shows even with DESKTOP full (single_window.HC).
         result = AboutOpen(g);
         return result == COMMAND_FAILED ? KERR_NO_SPACE : 0;
     }
@@ -69,8 +69,7 @@ static U0 ObjectOpen(class GuiState *g, I32 slot)
 {
     class DeskObject *o = &objects[slot];
     if (o->error) {
-        inspected = slot;
-        InspectDamage();
+        PropsOpen(g, slot);
         return;
     }
     o = &objects[o->resolved];

@@ -334,12 +334,16 @@ test-gui-demos: build/aevum-mcp build/kernel.c32n build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demos.py
 
 .PHONY: test-gui-v2-automation
-test-gui-v2-automation: build/aevum-mcp build/kernel.c32n build/desktop-v2.img
+test-gui-v2-automation: build/aevum-mcp build/kernel.c32n build/desktop-v2.img build/font8x16.bin \
+                        build/font8x16_smooth.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/automation.py
 
-.PHONY: test-gui-v2-objects
-test-gui-v2-objects: build/aevum-mcp build/kernel.c32n build/aevum-disk build/desktop-v2.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
+OBJECTS_TESTS = $(addprefix test-gui-v2-objects-,opening sessions folders)
+.PHONY: test-gui-v2-objects $(OBJECTS_TESTS)
+test-gui-v2-objects: $(OBJECTS_TESTS)
+$(OBJECTS_TESTS): test-gui-v2-objects-%: build/aevum-mcp build/kernel.c32n build/aevum-disk build/desktop-v2.img \
+                  build/font8x16.bin build/font8x16_smooth.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py $*
 
 DRAG_DEPS = build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui.img
 .PHONY: bench-gui-drag test-gui-drag

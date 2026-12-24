@@ -11,18 +11,11 @@
 //
 // A surface belongs to the window it was loaded for, which its events port names, as port handles are
 // never reused. Only that window's lists can draw it, and it goes with the window however that ends
-// (PaneEnd). Slot 0 is the stock surface of toolbar icons, which every window can draw: the atlas in
-// one column and, beside each icon, how it looks disabled, in the theme's dark role.
+// (PaneEnd). The first slots are the GUI's own, which every window can draw (stock.HC).
 #include "../drawlist/drawlist.h"
 
 #define PIXMAPS 32
-#define STOCK_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
-#define STOCK_SIDE 16
-#define STOCK_W (2 * STOCK_SIDE)
-#define STOCK_ICONS_MAX 32
-#define STOCK_BYTES (STOCK_W * STOCK_SIDE * STOCK_ICONS_MAX)
-#define STOCK_KEY 255 // no icon and no theme role uses it
-#define STOCK_DARK 3  // LIBKIT's KIT_ROLE_DARK
+#define STOCKS 2 // the slots of the stock surfaces, from 0
 
 static DlSurface pixmaps[PIXMAPS];
 static U32 pixmap_serial;
@@ -33,6 +26,7 @@ static Bool pixmap_stale[PIXMAPS];        // that copy is to be made again
 static Bool pixmaps_gone;                 // a freed one still has its video memory (PixmapsRelease)
 #endif
 
+static I32 StockGet(class GuiState *g, KMessage *msg);
 static I32 SurfaceFind(class GuiState *g, I32 handle);
 static Bool SurfaceInUse(class GuiState *g, I32 handle);
 
@@ -64,7 +58,7 @@ static U0 PixmapFree(I32 i)
 // A window has ended: its surfaces go.
 static U0 PixmapsEnd(I32 owner)
 {
-    for (I32 i = 1; i < PIXMAPS && owner > 0; i++) {
+    for (I32 i = STOCKS; i < PIXMAPS && owner > 0; i++) {
         if (pixmaps[i].id && pixmaps[i].owner == owner) {
             PixmapFree(i);
         }
@@ -77,7 +71,7 @@ static I32 PixmapSlot(I32 owner, I32 bytes)
     I32 count = 0;
     I32 slot = KERR_NO_SPACE;
 
-    for (I32 i = 1; i < PIXMAPS; i++) {
+    for (I32 i = STOCKS; i < PIXMAPS; i++) {
         DlSurface *s = &pixmaps[i];
         if (s->id && s->owner == owner) {
             count++;
@@ -160,98 +154,11 @@ static I32 PixmapDrop(class GuiState *g, KMessage *msg)
         return owner;
     }
     const DlSurface *s = dl_surface_find(pixmaps, PIXMAPS, owner, req.surface);
-    if (s == NULL || s == pixmaps) {
+    if (s == NULL || s - pixmaps < STOCKS) {
         return KERR_NOT_FOUND;
     }
     PixmapFree(s - pixmaps);
     return 0;
-}
-
-// Draws the stock icons' disabled column: every second pixel of each icon, in the dark role.
-static U0 StockDisabled(class GuiState *g)
-{
-    U8 *row = (U8 *)pixmaps[0].pixels;
-
-    for (I32 y = 0; y < pixmaps[0].height; y++, row += STOCK_W) {
-        for (I32 x = 0; x < STOCK_SIDE; x++) {
-            Bool set = row[x] != STOCK_KEY && !((x + y) & 1);
-            row[STOCK_SIDE + x] = set ? g->theme.kit[STOCK_DARK] : STOCK_KEY;
-        }
-    }
-#ifdef GUI_V2
-    pixmap_stale[0] = true;
-#endif
-}
-
-// Reads the atlas (system/libkit/icons.py), whose index 0 is transparent, at the first request for it.
-static Bool StockIcons(class GuiState *g)
-{
-    U32 count = 0;
-
-    if (pixmaps[0].id) {
-        return true;
-    }
-    // The file is its count of icons, then their pixels.
-    U8 *atlas = malloc(4 + STOCK_BYTES / 2);
-    U8 *image = NULL;
-    if (atlas == NULL) {
-        return false;
-    }
-    I32 size = FileReadAt(STOCK_ATLAS, atlas, 4 + STOCK_BYTES / 2, 0);
-    if (size > 4) {
-        memcpy(&count, atlas, 4);
-    }
-    if (count && count <= STOCK_ICONS_MAX && size == 4 + count * STOCK_SIDE * STOCK_SIDE) {
-        image = malloc(count * STOCK_SIDE * STOCK_W);
-    }
-    if (image == NULL) {
-        free(atlas);
-        return false;
-    }
-    U8 *from = atlas + 4;
-    for (I32 y = 0; y < count * STOCK_SIDE; y++) {
-        for (I32 x = 0; x < STOCK_SIDE; x++, from++) {
-            image[y * STOCK_W + x] = *from ? *from : STOCK_KEY;
-        }
-    }
-    free(atlas);
-    PixmapSet(0, 0, image, STOCK_W, count * STOCK_SIDE);
-    StockDisabled(g);
-    return true;
-}
-
-// GUI_SURFACE_STOCK: the reply's data is a GuiSurfaceInfo.
-static I32 StockGet(class GuiState *g, KMessage *msg)
-{
-    GuiSurfaceInfo info;
-    U32 which = ~0u;
-
-    if (msg->size == sizeof(which)) {
-        memcpy(&which, msg->data, sizeof(which));
-    }
-    msg->size = 0;
-    if (which != GUI_STOCK_ICONS) {
-        return KERR_INVALID;
-    }
-    if (!StockIcons(g)) {
-        return KERR_NOT_FOUND;
-    }
-    info.surface = pixmaps[0].id;
-    info.width = pixmaps[0].width;
-    info.height = pixmaps[0].height;
-    info.key = STOCK_KEY;
-    info.count = pixmaps[0].height / STOCK_SIDE;
-    memcpy(msg->data, &info, sizeof(info));
-    msg->size = sizeof(info);
-    return 0;
-}
-
-// The theme has changed, and with it the disabled icons.
-static U0 PixmapsTheme(class GuiState *g)
-{
-    if (pixmaps[0].id) {
-        StockDisabled(g);
-    }
 }
 
 static I32 PixmapRequest(class GuiState *g, KMessage *msg)

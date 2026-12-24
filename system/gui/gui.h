@@ -52,7 +52,8 @@
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
 #define GUI_LOGO "/BIN/LOGO"
 #define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
-#define GUI_ABOUT "/BIN/ABOUT" // the LIBKIT program behind the System corner's About item (about_open.HC)
+#define GUI_ABOUT "/BIN/ABOUT" // the LIBKIT program behind the System corner's About item (single_window.HC)
+#define GUI_PROPS "/BIN/PROPS" // a desktop object's Properties window (single_window.HC)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -178,7 +179,7 @@ class Pane {
     Bool draw_late;    // its open step outlived its hold: shown list by list, holding no frame
     Bool draw_gpu;     // its lists run into its texture, not surface (draw_gpu.HC)
     Bool copy_stale;   // a list has run or been skipped that surface does not have
-    Bool expose_pending; // GUI_EVENT_EXPOSE is still to post, as a full queue held it back
+    Bool expose_pending; // GUI_EVENT_EXPOSE is still to post: a full queue or a loan holds it
     Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_IMAGES
                        // replaces (surface.HC)
     I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
@@ -295,8 +296,7 @@ static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
-static U0 InspectDamage();
-static Bool InspectEvent(class GuiState *g, U32 event);
+static I32 PropsOpen(class GuiState *g, I32 slot);
 static Bool MenuEvent(class GuiState *g, U32 event);
 static U0 MenuBarDraw(class GuiState *g);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);

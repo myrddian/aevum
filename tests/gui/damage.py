@@ -73,11 +73,13 @@ def desktop(m):
     assert "PIXEL" in m.tool("glyph_read", x=52, y=16, w=16, h=1)["lines"][0]
     act(m, ESC, UP)
     assert glyphs(m) == start
+    assert m.tool("video_inspect")["v2"]["frame_started"] == frame
+    # A menu's shadow is drawn by the GPU, as the menu bar's are.
     act(m, motion(60, 228), 0x03010003, 0x03000003)
-    assert "INSPECTOR" in m.tool("glyph_read", x=0, y=14, w=128, h=1)["lines"][0]
+    rows = m.tool("glyph_read", x=0, y=12, w=40, h=10)["lines"]
+    assert "Properties..." in "".join(rows), rows
     act(m, ESC)
     assert glyphs(m) == start
-    assert m.tool("video_inspect")["v2"]["frame_started"] == frame
 
     # Cover the launcher strip, move diagonally, then restore and compare
     # each exposed fragment with the independent full composition path.

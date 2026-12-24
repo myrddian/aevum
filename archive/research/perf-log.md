@@ -5671,3 +5671,41 @@ was back after 15.6 to 16.6M cycles before and 7.1 to 10.7M after, blank for the
 CREATE draws its map and art as fills when the desktop refuses it a surface, as it has no picture to paint in.
 With every surface refused, all 49 screens of the CREATE replay are right, but the map drawn whole is not complete
 within 30M cycles, where it took a third of that from its surface. No ISA, image or file format changed.
+
+## The object menu and the Properties window
+
+2026-12-24, on top of 1801e5a5. `make bench-object-menu` on `--graphics v2`, `build/default.img`, the mean of
+three, in cycles from the input to the last change on the screen, in steps of 50,000. Before, a right press
+opened a card of text cells.
+
+| Case | before | after |
+| --- | ---: | ---: |
+| right press to the card or menu | 1,100,000 | 2,066,666 |
+| the next item highlighted | not applicable | 1,400,000 |
+| Properties... to the finished window | not applicable | 14,116,666 |
+| a picture chosen in the window | not applicable | 2,300,000 |
+| RAM in use, desktop with its shells | 3,024 KiB | 3,120 KiB |
+| with a Properties window | not applicable | 3,472 KiB |
+
+The menu is slower than the card because its image, 176 by 112 pixels of smooth text and icons, is drawn by
+the CPU. Its first opening also reads the toolbar icons and took 2,400,000. Opening the window includes loading
+the program. The 96 KiB are the menu's image, the shared object pictures and code. No ISA, image or file format
+changed.
+
+### A redraw request during a loan
+
+2026-12-24. `make test-gui-demo-rates` fell from 1,470 flips of the AV workers in 1,800 refreshes to 1,341. The cause was
+older than the menu and depended on when the demo took the display. The desktop lost a frame with TERM's last
+list in it to the loan and asked TERM to redraw at once. TERM takes any word from the desktop for the loan's end,
+so both TERM tasks polled for as long as the demo ran. The desktop now keeps such a request until it has the
+display back. Flips in 600 refreshes, with the key that starts the demo moved by 0 to 750 ms:
+
+| | flips | TERM and its watcher |
+| --- | ---: | ---: |
+| 1801e5a5, 0 to 330 ms | 496 to 503 | 0.1 % |
+| 1801e5a5, 500 ms | 472 | 4.0 % |
+| the menu, 0 to 330 ms | 456 to 464 | 3.7 to 4.2 % |
+| the menu, 500 ms | 496 | 0.1 % |
+| with the fix, all nine | 491 to 497 | 0.0 to 0.1 % |
+
+The test reads 1,460 with the fix.
