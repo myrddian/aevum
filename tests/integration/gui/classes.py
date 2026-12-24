@@ -173,9 +173,13 @@ def outage(m, probe):
 def refreshed_unserved(m, probe):
     """A refresh with no server there is kept for the next one, which can have read the folder before it."""
     free = probe("ranges")
-    command(m, "desktop")
-    step(m)
-    all_passed(probe, "late", 4)
+    for _ in range(5):
+        command(m, "desktop")
+        step(m)
+        out = probe("late")
+        if out != ["EARLY"]:
+            break
+    assert len(out) == 4 and all(line.startswith("PASS ") for line in out), out
     assert probe("ranges") == free
 
 

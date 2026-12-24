@@ -159,6 +159,7 @@ bool entry_name_equal(const uint8_t *a, const uint8_t *b);
 typedef int32_t (*DirVisit)(const uint8_t *raw, void *context);
 int32_t dir_scan(uint32_t dir, DirVisit visit, void *context, DirSlot *slot);
 int32_t dir_visit_other(const uint8_t *raw, void *context);
+bool dir_listed(const uint8_t *raw);
 int32_t dir_read_slot(uint32_t dir, uint32_t index, DirEntry *entry, uint8_t *first);
 int32_t dir_open(KPath *path, uint32_t count, uint32_t *dir);
 void dir_forget(void);
@@ -181,6 +182,7 @@ uint32_t path_length(const KPath *path);
 uint32_t path_name_length(const uint8_t *name);
 uint32_t path_entry_text(const DirEntry *entry, char *out);
 bool path_is_dot(const uint8_t *name);
+bool path_name_sound(const uint8_t *name);
 
 /* What a path names: its directory, its name and, when it exists, its entry. */
 typedef struct Target {

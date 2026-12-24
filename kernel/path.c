@@ -18,6 +18,11 @@
 #define NAME_FIRST_BYTE 0x20u
 #define NAME_LAST_BYTE 0x7Eu
 
+static bool name_byte(uint8_t c)
+{
+    return c >= NAME_FIRST_BYTE && c <= NAME_LAST_BYTE && c != '/';
+}
+
 /* Copies the length bytes at text into the name's 40 bytes, padded with NULs. */
 static int32_t parse_name(const char *text, uint32_t length, uint8_t *name)
 {
@@ -30,7 +35,7 @@ static int32_t parse_name(const char *text, uint32_t length, uint8_t *name)
     for (i = 0; i < length; i++) {
         uint8_t c = (uint8_t)text[i];
 
-        if (c < NAME_FIRST_BYTE || c > NAME_LAST_BYTE) {
+        if (!name_byte(c)) {
             return KERR_INVALID;
         }
         name[i] = c;
@@ -163,6 +168,20 @@ uint32_t path_entry_text(const DirEntry *entry, char *out)
     }
     out[length] = 0;
     return length;
+}
+
+/* Whether a stored name is one that a path can hold, with only NULs after it. A disk written elsewhere
+ * can store any bytes, and a name such as ../X would lead a program out of the directory it lists. */
+bool path_name_sound(const uint8_t *name)
+{
+    static const uint8_t nothing[NAME_BYTES];
+    const uint8_t *end = name + NAME_BYTES;
+    const uint8_t *at = name;
+
+    while (at < end && *at >= NAME_FIRST_BYTE && *at <= NAME_LAST_BYTE && *at != '/') {
+        at++;
+    }
+    return at > name && memcmp(at, nothing, (uint32_t)(end - at)) == 0 && !path_is_dot(name);
 }
 
 /* Whether a NUL-padded name is . or .. */

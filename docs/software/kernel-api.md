@@ -218,7 +218,7 @@ The file system is FAT v3 on the disks of the I/O adapter, one volume per mounte
 | 33 | `FileStat` | `I32 FileStat(U8 *path, KFileStat *out)` | Size, change stamp and whether it is a directory | 0 or a negative code | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 34 | `FileRename` | `I32 FileRename(U8 *from, U8 *to)` | Moves or renames a file or directory within one volume | 0, -2 if to exists, other codes | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 19 | `DirMake` | `I32 DirMake(U8 *path)` | Makes a directory | 0 or a negative code | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
-| 20 | `DirList` | `I32 DirList(U8 *path, U8 *buf, U32 max)` | Writes one `NAME` or `NAME/` line per entry, then a NUL | Entry count, -3 if it does not fit | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
+| 20 | `DirList` | `I32 DirList(U8 *path, U8 *buf, U32 max)` | Writes one `NAME` or `NAME/` line per entry, then a NUL. Leaves out entries with damaged names | Entry count, -3 if it does not fit | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 21 | `DirChange` | `I32 DirChange(U8 *path)` | Sets the caller's current directory | 0, -1, -4, -8 | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 22 | `DirCurrent` | `U8 *DirCurrent()` | The caller's current directory, such as `/SYS/BIN` | String | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 

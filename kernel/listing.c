@@ -10,7 +10,8 @@
 #include <string.h>
 
 /* DirList's text (spec/abi/kernel-v1.md#files-and-directories): one line for each live entry but
- * . and .., in directory order, with the name as stored and a / after a directory's. */
+ * . and .. and those with a damaged name, in directory order, with the name as stored and a / after
+ * a directory's. */
 
 /* The listing being written by dir_list. */
 typedef struct Listing {
@@ -28,7 +29,7 @@ static int32_t visit_list(const uint8_t *raw, void *context)
     DirEntry entry;
     uint32_t length;
 
-    if (!dir_visit_other(raw, NULL)) {
+    if (!dir_listed(raw)) {
         return 0;
     }
     entry_decode(raw, &entry);
@@ -46,7 +47,7 @@ static int32_t visit_list(const uint8_t *raw, void *context)
     return 0;
 }
 
-/* Writes a line for each live entry but . and .., in directory order, and a NUL. Returns the
+/* Writes a line for each entry that dir_listed takes, in directory order, and a NUL. Returns the
  * count, or -3 when the lines and the NUL do not fit in max bytes. */
 int32_t dir_list(uint32_t dir, uint8_t *buf, uint32_t max)
 {

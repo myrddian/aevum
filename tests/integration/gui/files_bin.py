@@ -269,21 +269,20 @@ def crafted(m):
     f = Files(m)
     assert f.names == ["IN", "A.TXT"], vars(f)
     go(m, "/WORK")
-    # Neither a copy nor a deletion follows the name out of the folder.
+    # Neither a copy nor a deletion follows the name out of the folder. A copy has what the list shows.
     pick(m, "MIX")
     control(m, COPY)
     go(m, "/WORK/TO")
     control(m, PASTE)
     settle(m, 2)
-    refused(m, "Cannot copy MIX.", "A name in it is damaged.")
-    assert Files(m).names == ["IN"], vars(Files(m))
+    assert Ask(m).title is None and Files(m).names == ["IN", "MIX"], vars(Files(m))
     go(m, "/WORK")
     to_trash(m, "MIX")
     go(m, TRASH)
     choose(m, "MIX", "Delete for Good...")
     answer(m, "Delete")
     settle(m, 2)
-    refused(m, "Cannot delete all of MIX.", "A name in it is damaged.")
+    refused(m, "Cannot delete all of MIX.", "It holds a damaged name. Run fsck.")
     choose(m, "C.TXT", "Put Back")
     refused(m, "Cannot put C.TXT back.")
     choose(m, "IN", "Put Back")
@@ -292,6 +291,7 @@ def crafted(m):
 
 def crafted_after(disk):
     assert content(disk, "/WORK/B.TXT") == FILES["B.TXT"]
+    assert names(disk, "/WORK/TO/MIX") == ["A.TXT", "IN"], names(disk, "/WORK/TO/MIX")
     assert "B.TXT" not in names(disk, TRASH) and "C.TXT" in names(disk, TRASH) and "C.TXT" not in names(disk, "/SYS")
 
 

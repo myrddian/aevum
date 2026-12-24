@@ -113,21 +113,15 @@ bool path_exists(const char *path)
     return FileStat(path, &stat) != KERR_NOT_FOUND;
 }
 
-bool name_sound(const char *name, size_t length)
-{
-    for (size_t i = 0; i < length; i++) {
-        if (name[i] < 32 || name[i] > 126 || name[i] == '/') {
-            return false;
-        }
-    }
-    return length > 0 && length <= NAME_BYTES && !(length <= 2 && name[0] == '.' && name[length - 1] == '.');
-}
-
 bool name_valid(const char *name)
 {
-    size_t length = strlen(name);
+    int32_t n = 0;
 
-    return name_sound(name, length) && name[0] != ' ' && name[length - 1] != ' ';
+    while (name[n] >= 32 && name[n] <= 126 && name[n] != '/') {
+        n++;
+    }
+    return n > 0 && n <= NAME_BYTES && !name[n] && name[0] != ' ' && name[n - 1] != ' ' && strcmp(name, ".") != 0 &&
+           strcmp(name, "..") != 0;
 }
 
 /* Appends number to out, whose length is returned. */

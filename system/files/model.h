@@ -34,9 +34,6 @@ bool path_exists(const char *path);
 bool name_same(const char *a, const char *b);
 int32_t name_compare(const char *a, const char *b);
 /* Whether the disk takes name: 1 to 40 printable characters without a slash, not "." or "..". */
-/* Whether a name read from a disk can be added to a path. The kernel lists what is stored, so that a disk
- * made elsewhere can hold a name such as "../X", which would lead out of its folder. */
-bool name_sound(const char *name, size_t length);
 bool name_valid(const char *name);
 /* Writes to out the first of name, "NAME 2.EXT", "NAME 3.EXT"... that dir does not have. */
 bool path_free_name(char *out, const char *dir, const char *name);
@@ -73,7 +70,7 @@ typedef struct {
     Entry entries[ENTRIES_MAX];
     uint16_t order[ENTRIES_MAX];
     int32_t count;
-    int32_t left_out; /* entries that there was no room for, or whose names are not sound */
+    int32_t left_out; /* entries that there was no room for */
     int32_t looked;   /* how many entries folder_look has done */
     uint32_t names;   /* a sum of the names, which tells when they changed */
     Sort sort;
