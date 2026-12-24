@@ -64,8 +64,10 @@ at the final frame.
 
 The genetic program is in `maze-gp.lsp`. The viewer and controls are in
 `maze-3d.lsp`. Star Seeker's Lisp entry point is in `maze-cute.lsp`, with
-guest-clock animation and synth timing in `maze-cute-play.c` and scene setup in
-`maze-cute-scene.c`. The two Python generators produce `SCENE.LSP`, including the
+guest-clock animation and synth timing in `maze-cute-play.c` and drawing in
+`maze-cute-scene.c`. LIBSCENE2 composes the maze and its sprites at 272 × 176, and
+the [demo stage](../graphics/guest/stage.h) doubles the picture onto the screen in the
+same frame. Star Seeker needs V2. The two Python generators produce `SCENE.LSP`, including the
 original pixel art and note sequence. The system image includes the compiled code and the corresponding Lisp source.
 The keyboard bridge is in `maze-3d-input.c`.
 

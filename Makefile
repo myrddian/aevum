@@ -493,8 +493,9 @@ build/graphics-v2-fill.c32n: tests/integration/graphics/v2_fill.c build/aevumcc 
 
 GRAPHICS_DEMO_SOURCES = $(filter-out examples/graphics/demo-copper-blitter.c,$(wildcard examples/graphics/*.c))
 GRAPHICS_GUEST_VBLANKS = 300
-GRAPHICS_GUEST_SOURCES = examples/graphics/guest/desktop.c examples/graphics/scenery.c \
-                        examples/graphics/emblem.c
+DEMO_STAGE = examples/graphics/guest/stage.c examples/graphics/guest/stage.h
+GRAPHICS_GUEST_SOURCES = examples/graphics/guest/desktop.c examples/graphics/guest/stage.c \
+                        examples/graphics/scenery.c examples/graphics/emblem.c examples/graphics/trig.c
 GRAPHICS_GUEST_PROGRAMS = build/programs/GFXDESK build/programs/GFXPANEL
 
 build/graphics-demo.c32n: $(GRAPHICS_DEMO_SOURCES) examples/graphics/demo.h build/aevumcc $(COMPILER_RUNTIME)
@@ -1659,7 +1660,7 @@ test-truecol: build/aevum-monitor build/kernel.c32n build/aevum-disk build/syste
 	sh tests/integration/kernel/truecol.sh build/aevum-monitor build/kernel.c32n build/aevum-disk \
 	    build/system-v2.img
 
-build/system-objs/GFXDESK.o: $(GRAPHICS_GUEST_SOURCES) examples/graphics/demo.h $(KERNEL_HEADERS) \
+build/system-objs/GFXDESK.o: $(GRAPHICS_GUEST_SOURCES) $(DEMO_STAGE) examples/graphics/demo.h $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/aevumcc
 	mkdir -p $(@D)
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST_SOURCES)
@@ -1669,10 +1670,14 @@ build/system-objs/GFXPANEL.o: examples/graphics/guest/panel.HC $(KERNEL_HEADERS)
 	mkdir -p $(@D)
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-$(GRAPHICS_GUEST_PROGRAMS): build/programs/%: build/system-objs/%.o build/compat/libgfx.o \
-                                             build/libc.o build/aevum-ld
+build/programs/GFXPANEL: build/system-objs/GFXPANEL.o build/compat/libgfx.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
 	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
+
+GFXDESK_LIBS = build/libscene2.o build/libdraw.o build/libpp.o build/libgfxcore.o build/libg2-driver.o
+build/programs/GFXDESK: build/system-objs/GFXDESK.o $(GFXDESK_LIBS) build/libc.o build/aevum-ld
+	mkdir -p $(@D)
+	build/aevum-ld --libc build/libc.o -o $@ $< $(GFXDESK_LIBS)
 
 build/aevum-modgen: tools/modgen/main.odin | build
 	$(ODIN) build tools/modgen $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
@@ -1746,8 +1751,8 @@ build/programs/ROBOMAZE: build/font8x16.h system/include/software_font.h \
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh factory $@.tmp && mv $@.tmp $@
 
-build/programs/MAZE: $(LISP_DEMO_COMMON) build/libdraw.o build/libtext.o build/libpp.o \
-                     build/libgfxcore.o build/libg2-driver.o \
+build/programs/MAZE: $(LISP_DEMO_COMMON) build/libdraw.o build/libtext.o build/libscene2.o build/libpp.o \
+                     $(DEMO_STAGE) build/libgfxcore.o build/libg2-driver.o \
                      $(wildcard $(LISP_EXAMPLES)/maze-*.c $(LISP_EXAMPLES)/maze-*.h)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh maze $@.tmp && mv $@.tmp $@
@@ -2613,7 +2618,7 @@ test-lisp-compiler-seed: build/aevum-mcp build/kernel.c32n build/aevum-disk buil
 test-lisp-native-cache: build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img
 	sh tests/integration/lisp_compiler.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img cache
 
-test-lisp-demos: build/aevum-mcp build/kernel.c32n build/shell.img
+test-lisp-demos: build/aevum-mcp build/kernel.c32n build/shell.img build/font8x16.bin
 	python3 tests/integration/lisp_demos.py build/aevum-mcp build/kernel.c32n build/shell.img
 
 test-lisp-devices: build/aevum-mcp build/kernel.c32n build/aevum-disk build/lisp-device.img

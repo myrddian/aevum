@@ -71,8 +71,7 @@ the source in that world. The shell command loads the precompiled editor module.
 At the guest shell, use `run robolisp` for [Robo-Soccer](../../examples/lisp/robo-soccer/README.md),
 or `run maze` for the [native Lisp demo menu](../../examples/lisp/README.md). The menu includes
 text maze evolution, first-person 3D, Star Seeker sprites and music, and a concurrent
-graphics and sound demo. Star Seeker needs the scene compositor of the obsolete `emulator_1` and
-`emulator_2` profiles, so it does not start on V2. `run more /DEMO/README.TXT` lists the bundled demos.
+graphics and sound demo. `run more /DEMO/README.TXT` lists the bundled demos.
 
 ## Lisp graphics and sound
 

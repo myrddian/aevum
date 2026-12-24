@@ -302,7 +302,7 @@ All of these are on both standard images. Type the name at a shell prompt, or `r
 | `railball` | Three-on-three arena sports | [examples/railball](../../examples/railball/) |
 | `copper`, `synth` | The Copper Steps MOD, and a 30-second synth piece | [system/sound](../../system/sound/) |
 | `swatches`, `sprplay` | A LIBGUI palette window, and a sprite player for PIXEL projects | [examples/gui](../../examples/gui/) |
-| `gfxdesk`, `gfxpanel` | Graphics desktop and panel showcases | [examples/graphics/guest](../../examples/graphics/guest/) |
+| `gfxdesk`, `gfxpanel` | A LIBSCENE2 scene with a turning emblem behind a window, and a LIBGFX panel | [examples/graphics/guest](../../examples/graphics/guest/) |
 | `truecol` | The true-colour raster: gradients, panels and text | [system/diag/truecol.c](../../system/diag/truecol.c) |
 | `losttest` | Loses the graphics device on purpose and checks that the program recovers | [system/diag/losttest.c](../../system/diag/losttest.c) |
 

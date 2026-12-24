@@ -62,7 +62,7 @@ case "$flavor" in
         ;;
     maze)
         set -- "$demo/maze-launch.c" "$demo/maze-3d-input.c" "$demo/maze-cute-play.c" \
-               "$demo/maze-cute-scene.c" "$demo/maze-view.c"
+               "$demo/maze-cute-scene.c" "$demo/maze-view.c" examples/graphics/guest/stage.c
         ;;
     robo)
         python3 "$demo/robo-soccer/pitch-art.py" > "$scratch/pitch-art.h"
@@ -118,7 +118,8 @@ build/aevumcc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I
     -I "$demo" -o "$scratch/runtime.o" "$@"
 set -- "$scratch/runtime.o" "$library" build/libsnd.o
 if [ "$flavor" = maze ]; then
-    set -- "$@" build/libdraw.o build/libtext.o build/libpp.o build/libgfxcore.o build/libg2-driver.o
+    set -- "$@" build/libdraw.o build/libtext.o build/libscene2.o build/libpp.o \
+           build/libgfxcore.o build/libg2-driver.o
 fi
 build/aevum-ld --libc build/libc.o -o "$output" "$@"
 
