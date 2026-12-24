@@ -236,7 +236,6 @@ bool protected_repair(PProcess *process);
 bool protected_seal(PProcess *process);
 bool protected_recover(PProcess *process);
 bool protected_fast_syscall(uint32_t *frame);
-int32_t protected_glyph_rows(const uint32_t *a);
 int32_t protected_bank(const uint32_t *args);
 int32_t protected_raw(const uint32_t *args);
 int32_t protected_submit(const uint32_t *args);

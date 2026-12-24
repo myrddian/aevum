@@ -115,8 +115,8 @@ Rules that apply to every graphics program:
 
 - **One library per claim.** Graphics ownership belongs to one task at a time ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff)). A launcher may link LIBGFX and one G2 implementation for separate claims, but one claim uses one library.
 - **One G2 implementation per program.** `LIBG2.O`, `LIBG2D.O` and `LIBG2DRV.O` all export `g2_open` and the other session calls, so link exactly one.
-- **V2 only.** The standard objects check for the V2 board profile before claiming and return `AEVUM_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, `libg2.o` and `libg2-driver.o`, whose target check accepts the older compatibility profiles. The only difference is `system/libgfx/compat/target.c`.
-- **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits, fences and glyphs ([kernel-api.md](kernel-api.md#driver-requests)).
+- **V2 only.** The standard objects check for the V2 board profile before claiming and return `AEVUM_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, whose target check accepts the older compatibility profiles, and the benchmarks that read device cost link LIBG2 and its driver from `build/cost/` in the same way. The only difference is `system/libgfx/compat/target.c`.
+- **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits and fences ([kernel-api.md](kernel-api.md#driver-requests)).
 
 ### Three layers in the managed stack
 
@@ -153,7 +153,7 @@ The centre of the V2-native stack. **Status: current.** Spec: [libgfxcore-v1](..
 | Bands: draw in horizontal bands that the hardware writes back automatically | `core_begin_bands`, `core_end_bands` |
 | Compute jobs and readback | `core_job_start`, `core_job_poll`, `core_job_finish`, `core_readback` |
 | Compiled lists for replay | `core_compile`, `core_begin_list`, `core_submit_list` |
-| Glyph plane and Display Copper | `core_glyphs`, `core_glyph_rows`, `core_copper_commit` |
+| Display Copper | `core_copper_commit`, `core_copper_disable` |
 
 The `gc_` exports are private between matching builds of CORE and its specialists. Do not call them.
 
@@ -183,7 +183,7 @@ The trusted driver under CORE. **Status: current.** Spec: [libg2-driver-v1](../.
 
 ### LIBG2 and LIBG2D
 
-The direct V2 library. **Status: current, for experts.** Spec: [libg2-v1](../../spec/abi/libg2-v1.md). Sits on the kernel's graphics claim and the V2 device. A program builds a draw list (`g2_list_init`, `g2_submit`), manages VRAM assets (`g2_asset_alloc`, `g2_asset_upload`), sets palettes and presentation (`g2_palette_set`, `g2_present`), and waits on frame fences (`g2_frame_wait`). Raw mode (`g2_raw_begin`, `g2_raw_words`, `g2_raw_slot`, `g2_raw_commit`) writes command-list and PP words unchecked: the device validates them at COMMIT. The release build `LIBG2.O` trusts your commands. The debug build `LIBG2D.O` checks every one. The compiler has no `-D`, so you choose by the object you link.
+The direct V2 library. **Status: current, for experts.** Spec: [libg2-v1](../../spec/abi/libg2-v1.md). Sits on the kernel's graphics claim and the V2 device. A program builds a draw list (`g2_list_init`, `g2_submit`), manages VRAM assets (`g2_asset_alloc`, `g2_asset_upload`), sets the palette and its Copper list (`g2_palette_set`, `g2_copper_commit`), and waits on frame fences (`g2_frame_wait`). Raw mode (`g2_raw_begin`, `g2_raw_words`, `g2_raw_slot`, `g2_raw_commit`) writes command-list and PP words unchecked: the device validates them at COMMIT. The release build `LIBG2.O` trusts your commands. The debug build `LIBG2D.O` checks every one. The compiler has no `-D`, so you choose by the object you link.
 
 ### LIBSCENE (v1)
 

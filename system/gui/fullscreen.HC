@@ -47,20 +47,16 @@ static I32 ScreenOpen(Bool boot)
         return status;
     }
 #ifdef GUI_V2
-    // Compact can relinquish the raster, but has no hold or resume.
-    if (CompactDisplay()) {
-        compact_epoch = GraphicsEpoch();
-        status = ScreenPlane();
-        return status ? status : GraphicsYieldOnAcquire(1);
-    }
-#endif
+    // V2 can relinquish the raster, but has no hold or resume.
+    compact_epoch = GraphicsEpoch();
+    CompactReset();
+    return GraphicsYieldOnAcquire(1);
+#else
     status = GraphicsLend(1);
     if (status != 0 && boot) {
         "GUI lend error %d\n", status;
     } else if (status != 0) {
-#ifndef GUI_V2
         ScreenClose();
-#endif
         return status;
     }
     status = ScreenPlane();
@@ -68,12 +64,11 @@ static I32 ScreenOpen(Bool boot)
         if (boot) {
             "GUI glyphs error %d\n", status;
         }
-#ifndef GUI_V2
         ScreenClose();
-#endif
         return status;
     }
     return 0;
+#endif
 }
 
 // Opens graphics again after a full-screen program (ScreenBack). Until it succeeds the GUI stays
@@ -259,7 +254,7 @@ static U0 FullscreenCheck(class GuiState *g)
 
 #ifdef GUI_V2
     // A full input ring can lose even the first type-9 event.
-    if (CompactDisplay() && !g->lent && GraphicsEpoch() != compact_epoch) {
+    if (!g->lent && GraphicsEpoch() != compact_epoch) {
         g->lent = true;
         g->lent_task = 0;
     }

@@ -12,24 +12,11 @@
  * the epoch once while it owns the screen and makes every span test that one, so a handover
  * during it makes the next call CONFLICT and then LOST, and the program restores again. */
 
-/* RASTER, MODE and the presentation and glyph words the session last set (design ruling V11);
- * the region table is the kernel's reset one, and the program sends its regions again. The
- * caller holds a guarded span. */
+/* RASTER and MODE as the session last set them. The caller holds a guarded span. */
 static void display_again(void)
 {
     *AEVUM_VIDEO_RASTER = g2_state.raster;
     *AEVUM_MODE = g2_state.display_mode;
-    if (g2_state.single_raster) {
-        return;
-    }
-    *AEVUM_PRESENT_CONTROL = g2_state.present[0];
-    *AEVUM_PRESENT_ORIGIN = g2_state.present[1];
-    *AEVUM_PRESENT_CLIP_ORIGIN = g2_state.present[2];
-    *AEVUM_PRESENT_CLIP_SIZE = g2_state.present[3];
-    *AEVUM_PRESENT_KEY = g2_state.present[4];
-    *AEVUM_GLYPH_FONT = g2_state.glyph[1];
-    *AEVUM_GLYPH_ORIGIN = g2_state.glyph[2];
-    *AEVUM_GLYPH_CONTROL = g2_state.glyph[0];
 }
 
 /* GRAPHICS_RELEASE and the wait for IDLE, the display words and the bind frame's working set,

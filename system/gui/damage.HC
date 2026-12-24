@@ -12,8 +12,7 @@ class Damage {
     CoreRect area[DAMAGE_MAX];
 };
 
-static class Damage glyph_damage, pages[2];
-static I32 draw_page;
+static class Damage glyph_damage, page_damage;
 
 static CoreRect Bounds(class Pane *p)
 {
@@ -91,12 +90,9 @@ static U0 Mark(class Damage *d, CoreRect r)
 
 static U0 RasterDamage(CoreRect r)
 {
-    Mark(&pages[0], r);
-    // Compact has one retained painting. The compositor propagates
-    // its changes to both output pages independently.
-    if (!CompactDisplay()) {
-        Mark(&pages[1], r);
-    }
+    // There is one retained painting. The compositor propagates its
+    // changes to both output pages independently.
+    Mark(&page_damage, r);
 }
 
 static U0 LayoutDamage(CoreRect r)

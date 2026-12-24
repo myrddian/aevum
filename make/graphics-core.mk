@@ -8,7 +8,7 @@
 MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
 MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
 MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
-G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move g2_glyph_load \
+G2_DRIVER_NAMES = g2_driver_open \
                   g2_driver_job_start g2_driver_job_poll g2_driver_job_finish \
                   g2_driver_pp_check g2_driver_compute g2_driver_compute_times \
                   g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
@@ -24,7 +24,6 @@ G2_DRIVER_SOURCES = $(filter-out system/libg2/atlas_upload.c system/libg2/submit
                     $(patsubst build/libgfx-objs/%.o,system/libgfx/%.c,$(filter-out %/target.o,$(LIBG2_SHARED)))
 G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h kernel/include/*.h system/include/*.h)
 
-# Keep the two target policies separate while sharing the same analysed driver.
 build/libg2-driver-all.o: build/font8x16.h
 build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/aevumcc make/graphics-core.mk
 	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
@@ -32,14 +31,15 @@ build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_R
 build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/aevum-ld make/graphics-core.mk
 	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
-build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/aevum-ld \
-                            make/graphics-core.mk
+# For the benchmarks that read device cost, as build/cost/libg2.o in the Makefile.
+build/cost/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/aevum-ld \
+                           make/graphics-core.mk
 	mkdir -p $(@D)
 	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
 .PHONY: v2-graphics compat-graphics
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
-compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
+compat-graphics: build/compat/libgfx.o
 
 libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r pp_numeric pp_packed \
                 pp_begin pp_emit pp_load_le pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
@@ -50,8 +50,7 @@ libscene2_exports = scene_attach scene_rebind scene_set_scroll scene_set_sprite 
                     scene_render scene_detach
 libtext_exports = text_open text_reload text_reserve text_set text_measure text_revision \
                   text_draw text_mask text_release text_close
-libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move core_glyph_load \
-                     core_copper_commit core_copper_disable \
+libgfxcore_exports = core_copper_commit core_copper_disable \
                      core_open core_close core_restore core_caps core_status core_palette core_alloc \
                      core_fits core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
                      core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \

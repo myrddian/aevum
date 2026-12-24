@@ -13,12 +13,8 @@
 #include <string.h>
 
 /* LIBG2 raw mode. Slots 1 and 2 are the raster pages. Slot 3 holds the font,
- * 4..7 the pitch surfaces and 8 the scene target. The two pixel programs
- * start at 32, followed by five sprites and space for the HUD transfers. */
+ * 4 the pitch and players. The transfers' slots start at 40. */
 #define XY(x, y) AEVUM_PACK_XY(x, y)
-#define SCENE_SIZE XY(SCENE_WIDTH, SCENE_HEIGHT)
-#define SCENE_LIST 224u
-#define SPRITES 34u
 #define HUD 40u
 #define TRANSFERS (255u - HUD)
 #define OK(call) ((call) == AEVUM_DEVICE_OK)
@@ -31,7 +27,7 @@
 static uint32_t commands[TRANSFERS + 1];
 static uint32_t pending;
 bool soccer_pitch_flips_hud = true;
-bool soccer_pitch_raster;
+bool soccer_pitch_raster = true;
 
 /* Raster changes precede the pitch. The display code paints a second copy
  * on the other page after a flip. Carry that work into the next commit.
@@ -39,7 +35,7 @@ bool soccer_pitch_raster;
 static bool flush(uint32_t flags)
 {
     uint32_t fence;
-    commands[pending] = flags & AEVUM_G2_RAW_FLIP_SCENE ? 0x01000000u | SCENE_LIST : 0;
+    commands[pending] = 0;
     if (!OK(g2_raw_words(0, commands, pending + 1)) || !OK(g2_raw_commit(flags, &fence))) {
         return false;
     }
@@ -97,7 +93,7 @@ bool soccer_display_wait(void)
     return true;
 }
 
-/* The compact display has only raster pages. Bind the font at slot 3 and
+/* V2 has only raster pages. Bind the font at slot 3 and
  * the unpacked pitch and player atlas at slot 4, both in the same VRAM asset. */
 static bool load_raster_art(void)
 {
@@ -119,71 +115,13 @@ static bool load_raster_art(void)
     return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) && OK(g2_raw_slot(4, atlas));
 }
 
-/* Retain the font, tiles and padded map together until the session closes. */
-typedef struct {
-    uint8_t font[4096];
-    uint8_t tiles[sizeof(soccer_tiles)];
-    uint16_t map[64 * 32];
-} Art;
-
-static bool load_art(void)
-{
-    static Art art;
-    uint32_t handle, done;
-    AevumG2Asset asset;
-    uint32_t font[16] = {0, XY(8, 4096), 1, 0x80000000};
-
-    memcpy(art.tiles, soccer_tiles, sizeof(art.tiles));
-    for (uint32_t y = 0; y < SOCCER_MAP_HEIGHT; y++) {
-        memcpy(&art.map[y * 64], soccer_tilemap + y * SOCCER_MAP_WIDTH, SOCCER_MAP_WIDTH * 2);
-    }
-    if (!OK(g2_font_read(0, art.font, 256)) || !OK(g2_asset_alloc(sizeof(art), 0, &handle)) ||
-        !OK(g2_asset_upload(handle, 0, (const uint8_t *)&art, sizeof(art), &done)) ||
-        done != sizeof(art) || !OK(g2_asset_info(handle, &asset))) {
-        return false;
-    }
-    font[0] = asset.vram;
-    return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) &&
-           OK(g2_raw_managed(6, handle, sizeof(art.font), 64, sizeof(art.tiles) / 32, 32,
-                             AEVUM_G2_INPUT4)) &&
-           OK(g2_raw_managed(7, handle, sizeof(art.font) + sizeof(art.tiles), 128, 32, 128,
-                             AEVUM_G2_MAP8));
-}
-
-/* Backdrop index zero lets TILE write every pixel. Sprite texel zero is
- * transparent. Reverse slot order puts the ball and noses above the bodies. */
-static bool install_pitch(void)
-{
-    static const uint32_t scene[16] = {0, SCENE_SIZE, 640, 0x80002003};
-    static const uint32_t background[16] = {0x20020000, 0x5C000000}; /* TILE S0,S1 | OUT */
-    static const uint32_t player[16] = {0x30000000, 0x40080000, 0, 0x5C000000}; /* SPR | KEY, OUT */
-    static const uint32_t list[] = {
-        0x10000600, 0x10000701,                         /* S0 tiles, S1 map */
-        0x12010011, 0x10,                               /* U17 map width 64, height 32 */
-        0x22010008, 92,                                 /* two bands */
-        0x11000020, 0x20020000, 0,          SCENE_SIZE, /* pitch */
-        0x11000121,                                     /* two-word sprite program */
-        0x21000026, 0x21000025, 0x21000024, 0x21000023, 0x21000022, 0x23000000, 0, /* ENDB, END */
-    };
-    return OK(g2_raw_slot(8, scene)) && OK(g2_raw_slot(32, background)) &&
-           OK(g2_raw_slot(33, player)) && OK(g2_raw_words(SCENE_LIST, list, sizeof(list) / 4));
-}
-
 bool soccer_display_open(const uint32_t *colors, uint32_t count)
 {
     if (!OK(g2_open(AEVUM_G2_640, 0))) {
         return false;
     }
     pending = 0;
-    soccer_pitch_raster = (*AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP) != 0;
-    bool ready = OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, INK, colors, count));
-    if (ready && soccer_pitch_raster) {
-        ready = load_raster_art();
-    } else if (ready) {
-        ready = OK(g2_palette_set(AEVUM_G2_PALETTE_SCENE, 0, soccer_palette, 16)) &&
-                load_art() && install_pitch();
-    }
-    if (!ready) {
+    if (!OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, INK, colors, count)) || !load_raster_art()) {
         g2_close();
         return false;
     }
@@ -204,42 +142,23 @@ void soccer_display_close(void)
 
 bool soccer_pitch_setup(void)
 {
-    if (soccer_pitch_raster) {
-        return true;
-    }
-    AevumG2Present view = {1, XY(SCENE_X, SCENE_Y), XY(SCENE_X, SCENE_Y), SCENE_SIZE,
-                            SOCCER_VIEW_PITCH_KEY};
-    return OK(g2_present(&view)) && soccer_pitch_show();
+    return true;
 }
 
 bool soccer_pitch_show(void)
 {
-    if (soccer_pitch_raster) {
-        return raster_pitch();
-    }
-    return soccer_view_fill(SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT, SOCCER_VIEW_PITCH_KEY);
+    return raster_pitch();
 }
 
 static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t size)
 {
-    if (soccer_pitch_raster) {
-        return stage_raster_player(slot, x, y, tile, size);
-    }
-    uint32_t player[16] = {XY(x, y), XY(4 * size, 4 * size), AEVUM_SPRITE_SIZE(tile, size, size),
-                           1};
-    return OK(g2_raw_slot(SPRITES + slot, player));
+    return stage_raster_player(slot, x, y, tile, size);
 }
 
 bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
-    if (soccer_pitch_raster) {
-        return raster_match(match);
-    }
-    uint32_t flags = AEVUM_G2_RAW_FLIP_SCENE;
-    if (hud || pending != 0) {
-        flags |= AEVUM_G2_RAW_FLIP_RASTER;
-    }
-    return stage_players(match) && flush(flags);
+    (void)hud;
+    return raster_match(match);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

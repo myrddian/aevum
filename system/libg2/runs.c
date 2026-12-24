@@ -8,7 +8,7 @@
 #include "../include/address_limit.h"
 
 /* Runs of words and bytes between RAM and block RAM (spec/abi/libg2-v1.md#guarded-spans): each
- * run of at most 16 palette, region, glyph or Display Copper words is one guarded span, so a
+ * run of at most 16 palette or Display Copper words is one guarded span, so a
  * lender that runs on while its screen is lent writes nothing after the span that fails. */
 
 #define RUN_WORDS 16u
@@ -22,7 +22,7 @@ AevumDeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t *
     while (count != 0 && status == AEVUM_DEVICE_OK) {
         uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
         uint32_t offset = (uint32_t)to - (uint32_t)AEVUM_GFX2_SLOT(0);
-        if (offset < 0x5000u && !(offset & 3u) && g2_state.raw && g2_state.single_raster &&
+        if (offset < 0x5000u && !(offset & 3u) && g2_state.raw &&
             !g2_state.probe_before && !g2_state.probe && program_limit() == 0xF0000000u &&
             g2_state.owner == program_task_id()) {
             int32_t sent = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, (uint32_t)from,

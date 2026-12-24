@@ -21,12 +21,14 @@ declares every call of this page.
 
 ## V2 hardware
 
-The default, debug and driver objects target the [V2 hardware](../devices/mister-compact-v2.md).
-V2 has one indexed raster pair and palette Copper. Hardware overlay, glyph,
-scene and region operations are unavailable. Use raster text and PP draws.
-The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists. Raw commands are
-explicit. The historical device behavior below applies to the compatibility build on the obsolete
-`--graphics emulator_2` profile. See [ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
+The library targets the [V2 hardware](../devices/mister-compact-v2.md). The only build that opens
+elsewhere is `build/cost/libg2.o`, for benchmarks that read device cost on `emulator_2`. V2 has one indexed raster pair, its palette and a palette Copper. It has no
+second (scene) pair, no text overlay, no glyph plane and no region table, so the library has no
+calls for them: text, sprites and layers are drawn into the raster in software. The calls that
+reached that hardware were removed on 24 December 2026
+([the decision](../../docs/decisions.md#the-v2-libraries-offer-only-what-v2-has-owner)). The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies)
+applies to draw lists. Raw commands are explicit. See
+[ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
 
 ## Names and build
 
@@ -69,24 +71,20 @@ N6, the interim rules before these exports, ended with plan Task 14.
 | --- | ---: | --- |
 | `AevumG2Caps` | 8 | `version` (1), `tram_input`, `tram_map`, `tram_output`, `vram`, `asset_free`, `pass_transfers` (223), `epoch` |
 | `AevumG2Frame` | 14 | `state`, `issued`, `started`, `published`, `cost`, `remaining`, `deferred`; of the last submit `passes`, `commands`, `transfers`, `submit_cost`, `text_bytes`, `bank_words`; `reserved` |
-| `AevumG2Present` | 5 | `control`, `origin`, `clip_origin`, `clip_size`, `key`: the presentation registers |
-| `AevumG2Region` | 8 | As LIBGFX's `AevumGfxRegion` |
-| `AevumG2Glyphs` | 5 | As LIBGFX's `AevumGfxGlyphs` |
 | `AevumG2Asset` | 7 | `vram`, `bytes`, `width`, `height`, `stride`, `format`, `lost` |
 | `AevumG2Measure` | 4 | `passes`, `commands`, `transfers`, `cost` |
 | `AevumG2Cmd` | 10 | 40 bytes; see [the draw list](#the-draw-list) |
 | `AevumG2Patch` | 3 | `slot`, `word`, `value`, each a `uint32_t` |
 | `AevumG2List` | 5 | `first` and four library words |
 
-Constants: `AEVUM_G2_1024` 0 and `AEVUM_G2_640` 1; the display flags `AEVUM_G2_TEXT_OVERLAY` 1
-and `AEVUM_G2_HIDDEN` 2; the open flag `AEVUM_G2_TRUECOLOUR` 4; the submit flags `FLIP` 1,
+Constants: `AEVUM_G2_1024` 0 and `AEVUM_G2_640` 1; the display flag
+`AEVUM_G2_HIDDEN` 2; the open flag `AEVUM_G2_TRUECOLOUR` 4; the submit flags `FLIP` 1,
 `WAIT` 2, `NOWAIT` 4 and `REBUILD` 8; the
 events `STARTED` 1 and `PUBLISHED` 2; `AEVUM_G2_FRONT` `FFFFFFFF`; the ops `CLIP` 1, `FILL` 2,
 `COPY` 3, `KEY` 4, `EXPAND` 5, `LINE` 6 and `TEXT` 7, with `AEVUM_G2_HIDE` `80` in `mode` and
 `AEVUM_G2_OPAQUE` `10000` in an expand's colour; `AEVUM_G2_ASSET_PAGE` 1; the surface formats
-`AEVUM_G2_1BPP` 1 and `AEVUM_G2_8BPP` 8; the palettes `AEVUM_G2_PALETTE_RASTER` 0 and
-`AEVUM_G2_PALETTE_SCENE` 1; and the raw commit flags `RAW_REPEAT` 1, `RAW_FLIP_RASTER` 2 and
-`RAW_FLIP_SCENE` 4.
+`AEVUM_G2_1BPP` 1 and `AEVUM_G2_8BPP` 8; the palette `AEVUM_G2_PALETTE_RASTER` 0;
+and the raw commit flags `RAW_REPEAT` 1 and `RAW_FLIP_RASTER` 2.
 
 ## The model
 
@@ -107,10 +105,7 @@ events `STARTED` 1 and `PUBLISHED` 2; `AEVUM_G2_FRONT` `FFFFFFFF`; the ops `CLIP
   twice. Between frames the device is stopped and the last published picture stays.
 - **The working-set layout is kept.** The library writes the owner part of the working set
   with the gates, the gate record and the commit span of the frame builder's rulings F2 and F3,
-  and uses the scene transfer slots as an owner with no scene does. It has no scene lessee in
-  this design (*ruling V14*): a `LIBG2` program must not call `SceneLease`, and `g2_submit` and
-  `g2_raw_begin` return BUSY while `SceneLessee()` is not 0. The layout is kept so that a
-  V2-native lessee can be added later without moving anything.
+  and uses the scene transfer slots too, since V2 has no scene to lease.
 
 ## Status values
 
@@ -141,33 +136,27 @@ committed frame is unpublished, and closes nothing.
 | `g2_caps(AevumG2Caps *out)` | Reports the machine and the session |
 | `g2_restore(void)` | Acknowledges `LOST` and re-establishes the session on the device |
 
-- **`g2_open`.** `mode` is `AEVUM_G2_1024` (0) or `AEVUM_G2_640` (1). `flags` are the display
-  flags of LIBGFX v1's `gfx_open`, with the same values, since MODE is a kept register: 0,
-  `AEVUM_G2_TEXT_OVERLAY` or `AEVUM_G2_HIDDEN`, in the 640 mode only. Any other value, both
-  flags (3) included, and any flag in the 1024 mode return INVALID, as LIBGFX v1's do.
+- **`g2_open`.** `mode` is `AEVUM_G2_1024` (0) or `AEVUM_G2_640` (1). `flags` is 0, or
+  `AEVUM_G2_HIDDEN` in the 640 mode only. Any other value, 1 (LIBGFX's text overlay) included,
+  and that flag in the 1024 mode return INVALID.
   `AEVUM_G2_TRUECOLOUR` (4) may be added in either mode for the [true-colour](#true-colour)
-  raster; without PP_CAPS bit 5 on a compact device it returns FAULT_UNAVAILABLE.
+  raster; without PP_CAPS bit 5 it returns FAULT_UNAVAILABLE.
   1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
      SYSTEM_FEATURES equal to 24 and STATUS bit 10. Other machines return
-     `AEVUM_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility object
-     `build/compat/libg2.o` accepts V2 and the obsolete `emulator_2` profile and refuses the
-     obsolete `emulator_1` profile.
+     `AEVUM_DEVICE_FAULT_UNAVAILABLE` before any graphics claim.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
      graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares
      itself with `GraphicsRestores(1)` ([the kernel](../../archive/designs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). A hold key
      pressed between those two calls ends the program, as it ends any borrower that has not
      declared itself. That window of a few hundred edges is accepted.
-  3. It writes GRAPHICS_RELEASE, waits for the frame state IDLE, sets RASTER, turns the
-     presentation and the glyph plane off, resets the region table as LIBGFX v1's open does
-     (region 0 the whole 1024 × 768 screen, the others off), initialises the working set and
-     publishes one empty frame with only the mode's raster pair valid. The fixed scene page
-     addresses remain reserved. A raw commit marks the scene pair valid when an enabled surface
-     in slots 1 to 31 names the scene front or back, or the commit requests a scene flip.
-     A scene lessee also enables the pair on its flip. G2 records the graphics epoch.
+  3. It writes GRAPHICS_RELEASE, waits for the frame state IDLE, sets RASTER and
+     MODE, initialises the working set and publishes one empty frame with only the mode's raster
+     pair valid. The fixed scene page addresses remain reserved. A raw commit with an enabled
+     surface in slots 1 to 31 that names a scene page returns FAULT_UNAVAILABLE. G2 records the
+     graphics epoch.
 - **`g2_close`** cannot cancel a committed frame. It waits for it, for at most 64 vertical
-  blanks, then writes GRAPHICS_RELEASE, turns the glyph plane off, resets the region table and
-  restores the display controls in a guarded span that tests ownership alone. While its screen is
+  blanks, then writes GRAPHICS_RELEASE and restores RASTER and MODE in a guarded span that tests ownership alone. While its screen is
   lent away it writes nothing to the device and only ends the session's state. Assets are not
   freed one by one: the heap is the session's and ends with it.
 - **`AevumG2Caps`** is eight words: the library version (1), TRAM_INPUT_SIZE, TRAM_MAP_SIZE,
@@ -258,13 +247,13 @@ list construction and can differ from hardware time.
 32 to 191, at most 223 transfers and 13 surface slots (3 to 15), with list words from 1 and a
 closing `JUMP 512`. A part is written only after the session's previous commit has started,
 and slots that an earlier part named and this one does not are withdrawn (word 3 zero) before
-the commit. While the scene is leased a part writes nothing and its commit returns BUSY.
+the commit.
 
 **The submit's counts.** A submit clears the last submit's counts when it starts, and each of its
 parts adds to them, so `passes`, `transfers`, `submit_cost` and `bank_words` cover every pass.
 `commands` counts the commands that took at least one transfer. A submit that fails leaves the
-counts of what it committed, none for a submit that committed nothing. Raw mode and a scene
-lease make `g2_submit` return BUSY before it waits for the slot.
+counts of what it committed, none for a submit that committed nothing. Raw mode
+makes `g2_submit` return BUSY before it waits for the slot.
 
 ### How the library waits
 
@@ -314,9 +303,8 @@ device write safe (*ruling V16*). No shared file changes for it.
   hint for a lock and the NONE hint for a busy window. Every retry checks
   ownership and epoch again. Progress counts only complete chunks.
 - **Everything else the library writes** is in a guarded span too: `gfx2_set_init` (five list
-  words and two slots, one span), the bind frame's slots, each run of at most 16 palette, region,
-  glyph or Display Copper words, the presentation and glyph control registers, and
-  GRAPHICS_RELEASE.
+  words and two slots, one span), the bind frame's slots, each run of at most 16 palette or
+  Display Copper words, and GRAPHICS_RELEASE.
 - **Which test a span makes.** Normal spans test owned and the session's epoch. Three calls use
   a different test, because they run when the epoch is known to have changed:
   - `g2_open` records the epoch right after `GraphicsAcquire` and tests against that.
@@ -367,11 +355,8 @@ library's own, over the same addresses LIBGFX's shared code uses.
 
 | Call | Reaches |
 | --- | --- |
-| `g2_palette_set(uint32_t which, uint32_t first, const uint32_t *rgb, uint32_t count)`, `g2_palette_get` | The raster palette (`which` 0) or the scene palette (1) |
-| `g2_present(const AevumG2Present *p)` | The presentation registers: control, origin, clip and key, which place the scene pair on the raster |
-| `g2_region_set(uint32_t index, const AevumG2Region *r)` | The raster region table |
-| `g2_glyphs`, `g2_glyph_cells`, `g2_glyph_rows`, `g2_glyph_move`, `g2_glyph_load` | The glyph plane, with LIBGFX v1's arguments |
-| `g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length)`, `g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)` | Read glyph RAM or the console font, respectively |
+| `g2_palette_set(uint32_t which, uint32_t first, const uint32_t *rgb, uint32_t count)`, `g2_palette_get` | The raster palette (`which` is `AEVUM_G2_PALETTE_RASTER`, 0) |
+| `g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)` | Reads the console font |
 | `g2_copper_commit(const uint32_t *moves, uint32_t count)`, `g2_copper_disable(void)` | The Display Copper: the inactive bank, DISPLAY_COPPER and the wait for its latch |
 
 - The value macros a program passes (`AEVUM_COPPER_MOVE`, the target codes, `AEVUM_PACK_XY`)
@@ -379,43 +364,27 @@ library's own, over the same addresses LIBGFX's shared code uses.
 - The Display Copper is not latched while a frame runs
   ([peripherals v14 ruling R5](../devices/mmio-v14.md#rulings)), so
   `g2_copper_commit` may wait more than one blank, and with interrupts off returns BUSY.
-- There is no scene Copper call. Row effects on a scene are `ROWTAB` in raw list mode.
+- Row effects other than palette changes are `ROWTAB` in raw list mode.
 - **Arguments and checks.** Every call tests the session first, as [the epoch](#holds-and-the-epoch)
   says (INVALID without the caller's session, CONFLICT or LOST), and then checks its arguments
-  before it writes anything: a call that returns INVALID has written nothing. Each run of at most 16 words, or 64 bytes of glyph RAM or Font RAM, is one
+  before it writes anything: a call that returns INVALID has written nothing. Each run of at most 16 words, or 64 bytes of the font, is one
   [guarded span](#guarded-spans), reads included, so a call that loses the screen part way
   returns CONFLICT or LOST with the runs before it written.
-  - `g2_palette_set` and `g2_palette_get` take `which` 0 or 1, `first` 0 to 255 and `count`
+  - `g2_palette_set` and `g2_palette_get` take `which` 0, `first` 0 to 255 and `count`
     up to 256 − `first` entries of a word-aligned buffer. Each colour is 0 to `FFFFFF`.
-  - `g2_present` takes the five words as the registers hold them: `control` 0 to 3, `origin`
-    and `clip_origin` packed signed X and Y, `clip_size` packed width and height, `key` 0 to
-    255. They are written in one span, `control` last.
-  - `g2_region_set` takes `index` 0 to 15 and fields of 0 to 65,535, as LIBGFX's
-    `gfx_region_set`.
-  - The glyph plane is the 1024 raster's. In the 640 mode `g2_glyphs`, `g2_glyph_cells`,
-    `g2_glyph_rows`, `g2_glyph_move` and `g2_glyph_load` return INVALID, as LIBGFX v1's do;
-    their arguments and checks are LIBGFX v1's and v2's. `g2_glyph_load` counts `first` in
-    glyphs of the cell size the session last set with `g2_glyphs` (8 × 16 after the open).
-    `AEVUM_G2_GLYPH_8X16` 0, `AEVUM_G2_GLYPH_8X8` 1 and `AEVUM_G2_GLYPH_16X16` 2 name the
-    cells.
-  - `g2_glyph_read` reads `length` bytes from `offset`, with `offset + length` at most 32,768.
-    `g2_font_read` reads the 16 rows of each of `glyphs` glyphs from `first`, with `first +
-    glyphs` at most 256. Both work in either resolution on extended V2.
-    On [V2](../devices/mister-compact-v2.md#display), `g2_font_read` uses
-    the guest copy of the 8 × 16 boot font in either resolution. Each row is
+  - `g2_font_read` reads the 16 rows of each of `glyphs` glyphs from `first`, with `first +
+    glyphs` at most 256. It uses the guest copy of the 8 × 16 boot font
+    in either resolution. Each row is
     one byte with the left pixel in bit 7. The same rows supply raster text.
-    `g2_glyph_read` and the glyph plane calls return UNAVAILABLE on V2.
   - `g2_copper_commit` takes `count` moves, at most 1,023, of two words each:
     `AEVUM_COPPER_MOVE(line, target)` and the value. It checks them as LIBGFX v1's
     `gfx_copper_move` checks a display move (line below 768, lines in order, at most 8 on a
-    line, a display target and its value rule), writes them and an END to the bank that is not
+    line), and takes only the raster palette as a target, with a colour of 0 to
+    `FFFFFF`. It writes them and an END to the bank that is not
     live, selects that bank and returns OK once the selection is live. A bank that is still live
     because the last selection has not latched is waited for first. `g2_copper_disable` selects
     no list and waits the same way. Each wait is at most 64 vertical blanks, then CONFLICT.
     With interrupts off both return BUSY before they write anything.
-- **What the library keeps.** The presentation words and the glyph words (control, font and
-  origin) the session last wrote, which `g2_restore` writes again (design ruling V11). The
-  open keeps presentation off and the glyph plane off.
 - All of this is *content* in the sense of [the epoch](#holds-and-the-epoch): after `LOST` the
   program sends it again.
 
@@ -651,7 +620,7 @@ the library last wrote there.**
   slots after it, and those differ and are written. Nothing is special-cased.
 - **The shadow is invalid**, so that every word is written, after every `gfx2_set_init`
   (`g2_open`, `g2_raw_end`, `g2_restore`), at `g2_raw_begin`, whose spans zero the list
-  words, whenever a submit or a part sees a scene lessee (who owns slots 32 to 191), after a
+  words, after a
   submit of more than one pass, whose
   later passes overwrote the part, after any failed guarded span, and after a submit that
   returns anything but OK once it has written a bank word. The library keeps a generation for
@@ -745,12 +714,12 @@ device does, at COMMIT.
 
 | Call | Result |
 | --- | --- |
-| `g2_raw_begin(void)` | Waits for the last frame's publication and enters raw mode; BUSY while a scene lease is held |
+| `g2_raw_begin(void)` | Waits for the last frame's publication and enters raw mode |
 | `g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count)` | Writes list words of the working bank |
 | `g2_raw_slot(uint32_t slot, const uint32_t *words)` | Writes the 16 words of descriptor slot 1 to 254 |
 | `g2_raw_managed(slot, asset, offset, width, height, stride, flags)` | Binds a VRAM-backed PP view. All arguments are uint32_t. |
 | `g2_raw_patch(const AevumG2Patch *patches, uint32_t count)` | Writes individual words in free slots 32 to 254 |
-| `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `AEVUM_G2_RAW_REPEAT` (1) free-runs; `AEVUM_G2_RAW_FLIP_RASTER` (2), `AEVUM_G2_RAW_FLIP_SCENE` (4) |
+| `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `AEVUM_G2_RAW_REPEAT` (1) free-runs; `AEVUM_G2_RAW_FLIP_RASTER` (2) flips |
 | `g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost)` | COMMIT_RESULT and COMMIT_COST of the last commit |
 | `g2_raw_stop(void)` | Sets STOP and waits for the frame state IDLE |
 | `g2_raw_end(void)` | Stops, leaves raw mode and initialises the working set again |
@@ -778,7 +747,7 @@ device does, at COMMIT.
 - `g2_raw_begin` zeroes the list bank, so an unwritten list is `END`. It withdraws surface
   slots 3 to 31 (word 3 zero), since the device's upload locks take every valid surface there
   and an owner part or an earlier session may have left one; the other slots keep what they
-  held. It returns BUSY in raw mode, while the scene is leased, and with interrupts off
+  held. It returns BUSY in raw mode, and with interrupts off
   while the last frame is unpublished.
 - `g2_raw_words` returns INVALID for a range past word 1,023, and `g2_raw_slot` for slots 0 and
   255. Each slot, and each run of at most 16 list words, is one guarded span.
@@ -823,8 +792,8 @@ the raster pages are the 3 MiB pages at VRAM `000000` and `300000`, whose pixels
 little-endian `0x00RRGGBB` words with a pitch of 4,096 bytes in the 1024 mode and 2,560 in the
 640 mode. The fixed VRAM map's staging and bitmap areas lie inside the second page, so the
 session draws only through these calls, in raw list mode, and `g2_submit` returns
-FAULT_UNAVAILABLE. Assets, uploads and the raw calls work as usual. The palette, the Copper and
-the presentation registers do not affect the picture.
+FAULT_UNAVAILABLE. Assets, uploads and the raw calls work as usual. The palette and the Copper
+do not affect the picture.
 
 | Call | Result |
 | --- | --- |
@@ -869,16 +838,14 @@ got LOST can ask `g2_asset_info` which assets to upload again.
 
 - every asset's bytes, and the text atlas with them;
 - the working set, which the kernel zeroes at each handover, and any commit that had not started;
-- TRAM, both raster pages and the scene pages;
-- the palettes, the glyph map and glyph RAM, the Display Copper banks and the region table,
-  which the other program may have written.
+- TRAM and both raster pages;
+- the palette and the Display Copper banks, which the other program may have written.
 
-**`g2_restore`** writes GRAPHICS_RELEASE, waits for IDLE, sets RASTER and the presentation and
-glyph control registers to the values the session last set (the library keeps those few words
-in RAM), initialises the working set, publishes the bind frame, marks every asset lost and
+**`g2_restore`** writes GRAPHICS_RELEASE, waits for IDLE, sets RASTER and MODE to the
+session's values, initialises the working set, publishes the bind frame, marks every asset lost and
 every text command changed, leaves raw mode and records the new epoch. It returns CONFLICT
 while another task still has the screen. After it, the program sends its content again:
-palettes, glyph cells, Copper list, regions and assets. Its next `g2_submit` then draws the
+palette, Copper list and assets. Its next `g2_submit` then draws the
 picture, because the draw list is the picture.
 
 **A lender waits for its events.** CONFLICT returns at once, so a loop that submits again on
@@ -892,9 +859,7 @@ returns LOST.
 
 **A held program** does not run, so it sees none of this until `GraphicsResume`. Then it owns
 the screen, the kernel has published a bind frame for its raster mode, which shows black, and
-its first call returns LOST. The glyph plane is off and the region table is reset, so
-`g2_restore` writes the glyph control word the session kept, and the program sends its regions
-again.
+its first call returns LOST.
 
 **A device LOST** (prototype, [ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)
 decision 3; [kernel v15](kernel-v15.md#device-lost)) is a second cause of the epoch change.

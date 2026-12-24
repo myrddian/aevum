@@ -22,25 +22,7 @@
 
 static bool target_valid(uint32_t target, uint32_t value)
 {
-    if (g2_state.single_raster) {
-        return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_RASTER_RGB(255) &&
-               value <= 0xFFFFFFu;
-    }
-    if (target <= AEVUM_COPPER_PRESENT_KEY) {
-        return (target != AEVUM_COPPER_PRESENT_CONTROL || value <= 3u) &&
-               (target != AEVUM_COPPER_PRESENT_KEY || value <= 255u);
-    }
-    if (target == AEVUM_COPPER_GLYPH_CONTROL) {
-        return value <= 5u;
-    }
-    if (target == AEVUM_COPPER_GLYPH_FONT) {
-        return value <= 0xFFFu;
-    }
-    if (target == AEVUM_COPPER_GLYPH_ORIGIN ||
-        (target >= AEVUM_COPPER_REGION(0, 0) && target <= AEVUM_COPPER_REGION(15, 3))) {
-        return true;
-    }
-    return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_SCENE_RGB(255) &&
+    return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_RASTER_RGB(255) &&
            value <= 0xFFFFFFu;
 }
 

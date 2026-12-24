@@ -97,17 +97,11 @@ CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio 
 .PHONY: test-create $(CREATE_TESTS) test-create-replay
 test-create: $(CREATE_TESTS)
 
-build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/aevum-disk
-	cp $< $@.tmp
-	build/aevum-disk $@.tmp write build/compat/libg2-driver.o /SYS/LIB/LIBG2DRV.O
-	build/aevum-disk $@.tmp write build/compat/lispcart /SYS/LIB/LISPCART
-	mv $@.tmp $@
-
-$(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img \
+$(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                                 build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
-test-create-replay: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img build/font8x16.bin
+test-create-replay: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_replay.py
 
 # DiagParse, the Output pane's diagnostic parser, runs on the host.
@@ -139,23 +133,23 @@ test-drawlist: tests/integration/gui/drawlist_test.c tests/integration/gui/drawl
 # A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
 .PHONY: test-expose-backlog
 test-suites: test-expose-backlog
-test-expose-backlog: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img \
+test-expose-backlog: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                      build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/expose_backlog.py
 
 .PHONY: bench-create
-bench-create: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img build/font8x16.bin
+bench-create: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
 
 # TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.
 .PHONY: bench-term
-bench-term: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img \
-            build/term-off/compat/default.img build/font8x16.bin
+bench-term: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
+            build/term-off/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/term_bench.py
 
 # Opening and resizing a large LIBKIT window and the RAM it takes: a measurement, in no test target.
 .PHONY: bench-windows
-bench-windows: build/aevum-mcp build/kernel.c32n build/compat/default.img build/font8x16.bin
+bench-windows: build/aevum-mcp build/kernel.c32n build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/window_bench.py
 
 .PHONY: test-music
@@ -201,9 +195,9 @@ test-gui-v2-drawable: build/drawable-probe build/aevum-mcp build/kernel.c32n bui
 # draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
 # TERMs hold one.
 test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-probe build/wake-probe build/draw-probe build/aevum-mcp build/kernel.c32n build/aevum-disk \
-             build/gui-v2.img build/term-off/compat/default.img build/font8x16.bin
+             build/gui-v2.img build/term-off/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
-	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/draw.py
 
 GUI_SOURCES = system/include/aevum_block.h system/libgui/protocol.h system/libobj/protocol.h system/drawlist/drawlist.h \
@@ -227,7 +221,7 @@ build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(CO
 	mkdir -p $(@D)
 	build/aevumcc --isa=7 -I kernel/include -o $@ system/gui/gui_v2.HC
 
-GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o build/drawlist.o
+GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/libg2-driver.o build/drawlist.o
 build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/aevum-ld
 	mkdir -p $(@D)
 	build/aevum-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
@@ -340,7 +334,7 @@ test-gui-v2-term-tile: build/menu-probe build/aevum-mcp build/kernel.c32n build/
 
 # CREATE's chrome, read back from the raster, draws with the theme's 16 roles only, under FRIENDLY and WORK.
 .PHONY: test-gui-v2-frame
-test-gui-v2-frame: build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img build/TOOLBAR.ICN \
+test-gui-v2-frame: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img build/TOOLBAR.ICN \
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_frame.py
 

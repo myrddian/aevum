@@ -607,7 +607,6 @@ build/libgfx.o: $(LIBGFX_OBJECTS) build/aevum-ld
 # compatibility policy. Keep the SDK and the V2 disk hardware-only.
 compat_objects = $(subst build/libgfx-objs/target.o,build/libgfx-objs/compat/target.o,$(1))
 LIBGFX_COMPAT = $(call compat_objects,$(LIBGFX_OBJECTS))
-LIBG2_COMPAT = $(call compat_objects,$(LIBG2_SHARED))
 
 build/compat/libgfx.o: $(LIBGFX_COMPAT) build/aevum-ld
 	mkdir -p $(@D)
@@ -668,16 +667,14 @@ LIBG2_SHARED = $(addprefix build/libgfx-objs/,v2_set.o v2_commit.o v2_fence.o v2
                v2_flight.o v2_copy.o v2_pages.o target.o)
 LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_frame_status \
               g2_palette_set g2_palette_get \
-              g2_present g2_region_set g2_glyphs g2_glyph_cells g2_glyph_rows g2_glyph_move \
-              g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
+              g2_font_read g2_copper_commit g2_copper_disable \
               g2_asset_alloc g2_asset_fits g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
               g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
               g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch \
               g2_tc_fill g2_tc_blit g2_tc_commit
 # The library's commit and owner part, and the probe build's switch (system/libg2/probe/), exported
 # for its probes only by build/libg2-core.o.
-LIBG2_CORE_NAMES = g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move \
-                   g2_commit g2_slot_wait g2_part_open g2_part_fits g2_part_add g2_part_surface \
+LIBG2_CORE_NAMES = g2_commit g2_slot_wait g2_part_open g2_part_fits g2_part_add g2_part_surface \
                    g2_part_commit g2_probe_fail_from g2_probe_spans g2_probe_settling \
                    g2_assets_lose g2_probe_on_wait g2_shadow_invalidate g2_probe_before_span \
                    gfx2_pages_probe
@@ -699,13 +696,15 @@ build/libg2.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_SHARED) build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(LIBG2_OBJECTS) \
 	    $(LIBG2_RELEASE) $(LIBG2_SHARED)
 
+# LIBG2 for the benchmarks that read device cost. The V2 profile reports none, so they run on
+# emulator_2, which the standard objects refuse. Only target.c differs. It is never installed.
+build/cost/libg2.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(call compat_objects,$(LIBG2_SHARED)) build/aevum-ld
+	mkdir -p $(@D)
+	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(filter %.o,$^)
+
 build/libg2-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_SHARED) build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(LIBG2_OBJECTS) \
 	    $(LIBG2_DEBUG) $(LIBG2_SHARED)
-
-build/compat/libg2.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/aevum-ld
-	mkdir -p $(@D)
-	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(filter %.o,$^)
 
 build/libg2-core.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED) \
                     build/aevum-ld
@@ -807,10 +806,10 @@ build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o buil
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o build/libsnd.o
 
-build/libg2-both: tests/integration/kernel/libg2/both.c build/compat/libgfx.o build/compat/libg2.o build/libc.o Makefile \
+build/libg2-both: tests/integration/kernel/libg2/both.c build/compat/libgfx.o build/libg2.o build/libc.o Makefile \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
-	build/aevum-ld --libc build/libc.o -o $@ $@.o build/compat/libgfx.o build/compat/libg2.o
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/compat/libgfx.o build/libg2.o
 
 LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_move_many scene_submit
 LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene/scene.o
@@ -828,10 +827,14 @@ build/scene-bench.o: $(wildcard $(SCENE_BENCH)/*.c) $(SCENE_BENCH)/bench.h $(KER
                      $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
 
-build/scene-bench: build/scene-bench.o build/libscene.o build/compat/libg2.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/compat/libg2.o
+build/scene-bench: build/scene-bench.o build/libscene.o build/libg2.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/libg2.o
+
+build/cost/scene-bench: build/scene-bench.o build/libscene.o build/cost/libg2.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/cost/libg2.o
 
 .PHONY: test-libscene bench-libscene
+bench-libscene: build/cost/scene-bench
 test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel.c32n \
                                build/aevum-mcp build/aevum-disk
 	PYTHONPATH=tests/integration python3 -B $(SCENE_BENCH)/run.py $@
@@ -1417,12 +1420,6 @@ LISP_DEMO_COMMON = $(LISP_SOURCES) $(LISP_HEADERS) $(LISP_DEVICE_SOURCES) $(LISP
                    $(LISP_EXAMPLES)/demo-start.h $(KERNEL_HEADERS) build/aevumcc build/aevum-ld \
                    build/libc.o build/compat/libgfx.o build/libsnd.o
 
-# CREATE regression fixtures exercise the extended emulator's desktop.
-COMPAT_CART_LIBS = $(subst build/libg2-driver.o,build/compat/libg2-driver.o,$(CART_LIBS))
-build/compat/lispcart: build/lispcart.o build/cart-runtime.o $(COMPAT_CART_LIBS) build/libc.o build/aevum-ld
-	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $(filter-out build/libc.o build/aevum-ld,$^)
-
 # Every program on the disk is compiled by aevumcc into build/system-objs or build/tst-objs, then
 # linked by aevum-ld with the C library into build/programs or build/tst. Each test program
 # becomes build/tst/NAME, put on the disk as /BIN/TST/NAME in uppercase. TST_LD_FLAGS_NAME
@@ -1453,7 +1450,7 @@ SYSTEM_PROGRAMS = build/programs/SHELL build/programs/MODPLAY build/programs/COP
 
 BASIC_SOURCES = $(wildcard system/basic/*.c)
 BASIC_EXAMPLES = $(wildcard examples/basic/*.BAS examples/basic/*.PX)
-BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o build/libsnd.o
+BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
 build/system-objs/BASIC.o: $(BASIC_SOURCES) $(wildcard system/basic/*.h) $(KERNEL_HEADERS) \
                            build/aevumcc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
@@ -1616,9 +1613,9 @@ SOUND_PROGRAMS = $(addprefix build/programs/,MODPLAY COPPER SYNTH)
 $(SOUND_PROGRAMS): SOUND_LIBRARY = build/libsnd.o
 $(SOUND_PROGRAMS): build/libsnd.o
 
-build/programs/COPBLIT: build/system-objs/COPBLIT.o build/compat/libgfx.o build/compat/libg2.o build/libpp.o build/libc.o build/aevum-ld
+build/programs/COPBLIT: build/system-objs/COPBLIT.o build/compat/libgfx.o build/libg2.o build/libpp.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/compat/libg2.o build/libpp.o
+	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/libg2.o build/libpp.o
 
 # COPBLIT2, the copper-blitter demo on LIBG2 (V2 library plan Task 16), with the logo, mesh and
 # display Copper list it shares with the V1 demo. It goes into system-v2.img only.
@@ -1630,27 +1627,30 @@ build/system-objs/COPBLIT2.o: $(COPBLIT2_SOURCES) $(wildcard system/graphics/*.h
 	mkdir -p $(@D)
 	build/aevumcc --compile-all -c -I kernel/include -o $@ $(COPBLIT2_SOURCES)
 
-build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/compat/libg2.o build/libc.o build/aevum-ld
+build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/libg2.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+	build/aevum-ld --libc build/libc.o -o $@ $< build/libg2.o
 
 # LOSTTEST loses the graphics device on purpose and checks recovery (ADR 0070 prototype).
 build/system-objs/LOSTTEST.o: system/diag/losttest.c $(KERNEL_HEADERS) build/aevumcc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
 	build/aevumcc --compile-all -c -I kernel/include -o $@ system/diag/losttest.c
 
-build/programs/LOSTTEST: build/system-objs/LOSTTEST.o build/compat/libg2.o build/libc.o build/aevum-ld
+build/cost/COPBLIT2: build/system-objs/COPBLIT2.o build/cost/libg2.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ $< build/cost/libg2.o
+
+build/programs/LOSTTEST: build/system-objs/LOSTTEST.o build/libg2.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+	build/aevum-ld --libc build/libc.o -o $@ $< build/libg2.o
 
 # TRUECOL draws gradients, panels and text in the true-colour raster (ADR 0071).
 build/system-objs/TRUECOL.o: system/diag/truecol.c $(KERNEL_HEADERS) build/aevumcc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
 	build/aevumcc --compile-all -c -I kernel/include -o $@ system/diag/truecol.c
 
-build/programs/TRUECOL: build/system-objs/TRUECOL.o build/compat/libg2.o build/libc.o build/aevum-ld
+build/programs/TRUECOL: build/system-objs/TRUECOL.o build/libg2.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+	build/aevum-ld --libc build/libc.o -o $@ $< build/libg2.o
 
 # TRUECOL as the compact emulator's boot session, checked while it animates.
 .PHONY: test-truecol
@@ -1747,7 +1747,7 @@ build/programs/ROBOMAZE: build/font8x16.h system/include/software_font.h \
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh factory $@.tmp && mv $@.tmp $@
 
 build/programs/MAZE: $(LISP_DEMO_COMMON) build/libdraw.o build/libtext.o build/libpp.o \
-                     build/libgfxcore.o build/compat/libg2-driver.o \
+                     build/libgfxcore.o build/libg2-driver.o \
                      $(wildcard $(LISP_EXAMPLES)/maze-*.c $(LISP_EXAMPLES)/maze-*.h)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh maze $@.tmp && mv $@.tmp $@
@@ -1756,7 +1756,7 @@ build/programs/ROBOLISP: $(LISP_DEMO_COMMON) $(wildcard $(LISP_ROBO)/*.c $(LISP_
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo $@.tmp && mv $@.tmp $@
 
-build/programs/ROBO2: $(LISP_DEMO_COMMON) build/compat/libg2.o $(wildcard $(LISP_ROBO)/*.c $(LISP_ROBO)/*.h \
+build/programs/ROBO2: $(LISP_DEMO_COMMON) build/libg2.o $(wildcard $(LISP_ROBO)/*.c $(LISP_ROBO)/*.h \
                       $(LISP_ROBO)/*.py $(LISP_ROBO)/v2/*.c)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo2 $@.tmp && mv $@.tmp $@
@@ -2297,14 +2297,14 @@ $(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/compat/libgfx.o
 $(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
 $(DUEL)/SERIAL: renderer = $(DUEL)/published.c
 $(DUEL)/SERIAL: $(DUEL)/published.c
-$(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/check2: $(ROBO_SOCCER_G2) build/compat/libg2.o
+$(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/check2: $(ROBO_SOCCER_G2) build/cost/libg2.o
 $(DUEL_PLAY) $(DUEL_CHECK): tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
         $(ROBO_SOCCER_DIR)/replay.c $(wildcard $(ROBO_SOCCER_DIR)/*.h) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
         $(DUEL)/pitch-art.h $(DUEL)/music-score.h build/aevumcc build/aevum-ld build/libc.o build/libsnd.o
 	build/aevumcc --compile-all -c -I kernel/include -I $(ROBO_SOCCER_DIR) -I $(DUEL) \
 	    -o $@.o tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
 	    $(loop_source) $(renderer)
-	build/aevum-ld --libc build/libc.o -o $@ $@.o $(filter build/compat/libgfx.o build/compat/libg2.o,$^) build/libsnd.o
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $(filter build/compat/libgfx.o build/cost/libg2.o,$^) build/libsnd.o
 
 build/bench-soccer.img: $(DUEL)/DUEL
 build/bench-soccer-v2.img: $(DUEL)/DUEL2
@@ -2323,7 +2323,7 @@ $(DUEL_DISKS): build/shell.img build/aevum-disk
 # compare-duel-v2 compares both V2 renderers with V1 at kickoff and every physics tick.
 .PHONY: demo-duel-v2 bench-duel-v2 compare-duel-v2 compare-duel-gfx
 demo-duel-v2: build/bench-soccer-v2.img build/aevum-desktop build/kernel.c32n
-	build/aevum-desktop $(GFX_ORACLE) --disk $< --disk-volatile build/kernel.c32n
+	build/aevum-desktop --graphics v2 --disk $< --disk-volatile build/kernel.c32n
 
 # Same 120-refresh sample, split CPU bus use and wait calls by V2 state (no host timing).
 .PHONY: bench-duel-waits-v2
@@ -2415,8 +2415,7 @@ bench-gui-v2: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.im
 # bench-video-v2 pairs V1 Blitter timings with LIBG2 transfers and the PP band timeline.
 # bench-upload-v2 times aligned, unaligned and locked uploads through the V2 window.
 # bench-gfx-text-v2 compares V1 raster text with unchanged and edited LIBG2 TEXT.
-# bench-lend-v2 times borrow, hold, resume, restore and redraw.
-GRAPHICS_BENCH = bench-libgfx bench-libgfx-scenes bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
+GRAPHICS_BENCH = bench-libgfx bench-libgfx-scenes bench-video-v2 bench-upload-v2 bench-gfx-text-v2
 .PHONY: $(GRAPHICS_BENCH)
 bench-libgfx: workload = pair
 bench-libgfx-scenes: workload = scenes
@@ -2425,9 +2424,8 @@ bench-video-v2: workload = video
 bench-video-v2: build/aevum-videobench
 bench-upload-v2: workload = upload
 bench-gfx-text-v2: workload = text
-bench-lend-v2: workload = lend
 $(GRAPHICS_BENCH): build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img \
-                   build/compat/libgfx.o build/compat/libg2.o build/libc.o build/aevumcc build/aevum-ld
+                   build/compat/libgfx.o build/cost/libg2.o build/libc.o build/aevumcc build/aevum-ld
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
 
 # bench-pp-v2 captures PP, TRAM and band work plus independent-DRAW scheduling estimates.
@@ -2447,7 +2445,7 @@ $(GRAPHICS_BENCH): build/aevum-mcp build/kernel.c32n build/aevum-disk build/shel
 bench-pp-v2 bench-tram-v2 capture-banks-v2 capture-refills-v2: build/aevum-monitor build/aevum-gfxdiff \
              build/kernel.c32n build/aevum-disk \
              build/system.img build/system-v2.img build/gfxid/scene build/gfxid/scene_small \
-             build/compat/libg2.o build/libc.o build/aevumcc build/aevum-ld build/flux-v2.img \
+             build/cost/libg2.o build/cost/COPBLIT2 build/libc.o build/aevumcc build/aevum-ld build/flux-v2.img \
              build/flux-tunnel.img build/bench-soccer-v2.img
 bench-pp-v2:
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh
@@ -2488,20 +2486,27 @@ build/FLUX.DAT: $(FLUX)/art.py | build
 	python3 -B $< $@.tmp && mv $@.tmp $@
 
 build/FLUX1 build/flux-check1: flux_lib = build/compat/libgfx.o
-build/FLUX2 build/flux-check2: flux_lib = build/compat/libg2.o
-build/FLUX1 build/FLUX2: $(FLUX)/main.c
+build/FLUX2: flux_lib = build/libg2.o
+build/cost/FLUX2 build/flux-check2: flux_lib = build/cost/libg2.o
+build/FLUX1 build/FLUX2 build/cost/FLUX2: $(FLUX)/main.c
 build/flux-check1 build/flux-check2: tests/benchmarks/flux-check.c tests/integration/kernel/libgfx/checkpoint.h
 build/FLUX1 build/flux-check1: $(FLUX)/v1.c build/compat/libgfx.o
-build/FLUX2 build/flux-check2: $(FLUX)/v2.c build/compat/libg2.o
-build/FLUX1 build/FLUX2 build/flux-check1 build/flux-check2: $(FLUX)/motion.c $(FLUX)/flux.h \
+build/FLUX2: $(FLUX)/v2.c build/libg2.o
+build/cost/FLUX2 build/flux-check2: $(FLUX)/v2.c build/cost/libg2.o
+build/FLUX1 build/FLUX2 build/cost/FLUX2 build/flux-check1 build/flux-check2: $(FLUX)/motion.c $(FLUX)/flux.h \
         build/aevumcc build/aevum-ld build/libc.o $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 	build/aevumcc --compile-all -c -I kernel/include -I $(FLUX) -o $@.o \
 	    $(filter $(FLUX)/%.c tests/benchmarks/flux-check.c,$^)
 	build/aevum-ld --libc build/libc.o -o $@ $@.o $(flux_lib)
 
 # The differential benchmark and legacy boot disk also need the V1-only executable.
-build/flux.img: build/system-v2.img build/FLUX1 build/aevum-disk
+# Its V2 programs are the cost builds, so that bench-flux and bench-pp-v2 can read device cost.
+build/flux.img: build/system-v2.img build/FLUX1 build/cost/FLUX2 build/aevum-disk
 	cp $< $@.tmp
+	build/aevum-disk $@.tmp rm /DEMO/FLUX2
+	build/aevum-disk $@.tmp rm /DEMO/TUNNEL
+	build/aevum-disk $@.tmp put build/cost/FLUX2 /DEMO/FLUX2
+	build/aevum-disk $@.tmp put build/cost/FLUX2 /DEMO/TUNNEL
 	build/aevum-disk $@.tmp put build/FLUX1 /DEMO/FLUX1
 	mv $@.tmp $@
 
@@ -2515,7 +2520,7 @@ build/flux-v1.img build/flux-v2.img build/flux-tunnel.img: build/flux.img
 	mv $@.tmp $@
 
 demo-flux-v1: graphics = --graphics emulator_1
-demo-flux-v2 demo-flux-tunnel: graphics = $(GFX_ORACLE)
+demo-flux-v2 demo-flux-tunnel: graphics = --graphics v2
 $(FLUX_DEMOS): demo-flux-%: build/flux-%.img build/aevum-desktop build/kernel.c32n
 	build/aevum-desktop $(graphics) --disk $< --disk-volatile build/kernel.c32n
 

@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 GLOW = examples/graphics/afterglow
-GLOW_LIBS = build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o build/libsnd.o
+GLOW_LIBS = build/libpp.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
 GLOW_SOURCES = $(GLOW)/show.c $(GLOW)/effects.c $(GLOW)/crystal.c $(GLOW)/stream.c
 
 build/glow-bin: $(GLOW_SOURCES) $(GLOW)/glow.h $(GLOW)/optics.h $(GLOW_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \

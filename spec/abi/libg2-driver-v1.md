@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 The [CORE backend](../../system/libgfxcore/backend.c) calls the immediate
 driver defined in [aevum_g2_driver.h](../../compiler/runtime/include/aevum_g2_driver.h). Use
 `build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its session operations. Both
-require V2. Use `build/compat/libg2-driver.o` only for the obsolete `emulator_2` profile. Link one
+require V2. Link one
 G2 implementation per program. Existing [LIBG2 v1](libg2-v1.md) builds keep their checked raw entry
 points.
 
@@ -46,7 +46,7 @@ or other memory before any device refusal.
 | `g2_driver_slot(slot, words)` | Write all 16 words of slot 1–254. A surface write updates tracking for upload and asset lifetime checks. |
 | `g2_driver_patch(patches, count)` | Write an array of `AevumG2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |
 | `g2_driver_patch_commit(patches, count, flags, fence, written)` | Apply the patches in order and commit once. Supply separate writable words for the fence and the number of patch words written. The count is returned even on failure. Only acceptance updates the fence. |
-| `g2_driver_commit(flags, fence)` | Use only the raw repeat and raster or scene flip bits. Commit the current working set and return the accepted stamp through the fence pointer. |
+| `g2_driver_commit(flags, fence)` | Use only the raw repeat and raster flip bits. Commit the current working set and return the accepted stamp through the fence pointer. |
 
 A zero count reads no input. The combined call still commits the working
 set. It accepts the same patch triples and flags as the individual calls.
@@ -81,30 +81,6 @@ The driver checks the job token and session on each poll and releases the
 job on completion or refusal. Discard partial output after any error.
 Use [`core_readback`](libgfxcore-pp-v1.md#numerical-results-and-vram-tables)
 for checked submission.
-
-## Glyph transfers
-
-These immediate operations require an owned 1024 session and nonempty
-rectangles within the 128 × 96 glyph map. They bypass the list and commit
-slot. The caller checks geometry before entry. On a machine without a glyph
-plane, such as V2, they return `AEVUM_DEVICE_FAULT_UNAVAILABLE` and write nothing.
-
-- `g2_driver_glyph_rows(x, y, cells, stride, count, rows)` writes a
-  rectangle from aligned RAM. Stride is in words from count to 65,536.
-- `g2_driver_glyph_fill(x, y, w, h, cell, edge)` writes the packed word
-  `edge` at both ends of every row and uses FILLW for the interior
-  `cell` words. A width of one or two writes only `edge`.
-- `g2_driver_glyph_move(dx, dy, sx, sy, w, h)` moves a rectangle inside
-  the map, working bottom up when the destination starts below the source.
-  Rectangles starting on the same row must be disjoint.
-
-One guard covers at most 256 cells and at most eight rows. Each group
-contains whole rows. A single RAM row uses MOVEW. A multi-row RAM upload
-uses a fresh MOVER descriptor for each group. Map moves use MOVEW in
-dependency order because adjacent source and destination rows may overlap.
-A source overlapping data stack homes uses the checked scalar path in
-spans of up to 16 words. Every guard checks ownership and epoch before
-writing. A handover may leave earlier groups visible.
 
 ## Compute readback and timings
 

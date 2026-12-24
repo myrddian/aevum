@@ -124,9 +124,6 @@ static U0 MenuDropChanged(class GuiState *g)
     }
     drop.paint = true;
     drop.changed = true;
-    if (MenuDropRect(&r) && !CompactDisplay()) {
-        RasterDamage(r); // both pages
-    }
 }
 
 // Shows the items after record of tree t, the tree of pane slot, closing any other card first. The
@@ -182,7 +179,7 @@ static Bool MenuDropOpen(class GuiState *g, I32 title, I32 col)
 // reaches it.
 static Bool MenuDropTouched(class GuiState *g)
 {
-    class Damage *d = &pages[draw_page];
+    class Damage *d = &page_damage;
     CoreRect r;
     CoreRect hit;
 
@@ -234,7 +231,7 @@ static U0 MenuDropShow(Bool drawn)
 {
     CoreRect r;
 
-    if (drop.changed && MenuDropRect(&r) && CompactDisplay() && (raster_patch.w || !drawn)) {
+    if (drop.changed && MenuDropRect(&r) && (raster_patch.w || !drawn)) {
         IncludeArea(&raster_patch, MenuDropArea(r));
     }
     drop.changed = false;

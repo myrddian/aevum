@@ -21,8 +21,8 @@
 #define TERM_ARGV_MAX 1024 // TERM's packed arguments: --type and its text, the program and its own
 #define TERM_NOT_STARTED -4 // TermStart's result when /BIN/TERM did not start: open a text pane
 
-#define DESK_TEXT_W (CompactDisplay() ? 560 : 544) // a DESKTOP text pane window, title included
-#define DESK_TEXT_H (CompactDisplay() ? 352 : 336)
+#define DESK_TEXT_W 560 // a DESKTOP text pane window, title included
+#define DESK_TEXT_H 352
 
 static U8 *term_type; // the text TERM is to type to its program, or NULL
 static U8 term_argv[TERM_ARGV_MAX];

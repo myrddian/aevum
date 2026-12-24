@@ -129,8 +129,7 @@ jumps to the oldest line. Shift+End or typing resumes live output.
 Run `run afterglow` in the V2 GUI shell and press **Q** to return
 to the same desktop. A [raster handoff](../../spec/abi/kernel-v14.md) gives
 full-screen programs exclusive graphics access until they return or exit.
-Use the obsolete `--graphics emulator_2` profile for the glyph plane, wide title font
-and hold/resume support. Star Seeker
+The V2 desktop runs on V2 only. Star Seeker
 still needs the scene compositor on the obsolete `emulator_1` or `emulator_2` profiles. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
 Run `make test-gui-v2` to check the desktop on V2. The reference benchmarks use

@@ -56,21 +56,6 @@ static int patch_refusal(void)
     return g2_raw_end() || g2_close();
 }
 
-/* V2 has no glyph plane. The calls check first for the 1024 x 768 mode that it needs. */
-static int plane(CoreContext ctx, AevumDeviceStatus refusal)
-{
-    CoreGlyphs cfg = {0, CORE_GLYPH_8X16, 0, 0, 0};
-    static const uint32_t cells[] = {10, 11, 99, 12, 13};
-    CoreRect cell = {1, 1, 1, 1};
-
-    if (core_glyphs(ctx, &cfg) != refusal ||
-        core_glyph_fill(ctx, cell, 1, 2) != refusal ||
-        core_glyph_rows(ctx, 1, 1, cells, 3, 2, 2) != refusal) {
-        return __LINE__;
-    }
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
     CoreContext ctx;
@@ -111,8 +96,7 @@ int main(int argc, char **argv)
         core_close(ctx);
         return result;
     }
-    AevumDeviceStatus refusal = mode == CORE_640 ? AEVUM_DEVICE_INVALID : AEVUM_DEVICE_FAULT_UNAVAILABLE;
-    if (check("plane", plane(ctx, refusal)) || check("core", test_core(ctx)) ||
+    if (check("core", test_core(ctx)) ||
         check("draw", test_draw(ctx)) || check("scene", test_scene(ctx)) ||
         check("text", test_text(ctx)) || check("mixed", test_mixed(ctx))) {
         core_close(ctx);

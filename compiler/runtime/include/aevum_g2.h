@@ -11,14 +11,14 @@
 #include <aevum_gfx_values.h>
 
 /* LIBG2, the V2 graphics library (spec/abi/libg2-v1.md). Use one graphics library per
- * claim. The SDK open returns AEVUM_DEVICE_FAULT_UNAVAILABLE on emulator_1 and emulator_2. */
+ * claim. g2_open returns AEVUM_DEVICE_FAULT_UNAVAILABLE on any display but V2.
+ * It offers what the V2 hardware has; anything more is drawn in software. */
 
 #define AEVUM_G2_VERSION 1u
 
 /* g2_open: the raster mode and the display flags, whose values are LIBGFX v1's. */
 #define AEVUM_G2_1024 0u
 #define AEVUM_G2_640 1u
-#define AEVUM_G2_TEXT_OVERLAY 1u
 #define AEVUM_G2_HIDDEN 2u
 /* A true-colour raster (ADR 0071), with either mode, on a compact device with PP_CAPS bit 5. */
 #define AEVUM_G2_TRUECOLOUR 4u
@@ -44,17 +44,11 @@
 #define AEVUM_G2_OPAQUE 0x10000u
 #define AEVUM_G2_TEXT_CAPACITY 128u
 
-/* The glyph plane's cells, as LIBGFX v1's. */
-#define AEVUM_G2_GLYPH_8X16 0u
-#define AEVUM_G2_GLYPH_8X8 1u
-#define AEVUM_G2_GLYPH_16X16 2u
-
-/* Assets, their surface formats in bits a pixel, the palettes and raw list mode. */
+/* Assets, their surface formats in bits a pixel, the palette and raw list mode. */
 #define AEVUM_G2_ASSET_PAGE 1u
 #define AEVUM_G2_1BPP 1u
 #define AEVUM_G2_8BPP 8u
 #define AEVUM_G2_PALETTE_RASTER 0u
-#define AEVUM_G2_PALETTE_SCENE 1u
 /* Read-only, VRAM-backed PP views. WRAP is optional. */
 #define AEVUM_G2_INPUT4 0x12u
 #define AEVUM_G2_INPUT8 0x13u
@@ -63,7 +57,6 @@
 #define AEVUM_G2_MANAGED 0x200u
 #define AEVUM_G2_RAW_REPEAT 1u
 #define AEVUM_G2_RAW_FLIP_RASTER 2u
-#define AEVUM_G2_RAW_FLIP_SCENE 4u
 
 /* The library version, the four memory sizes, the asset heap's free bytes, the transfers one
  * pass holds and the session's graphics epoch. */
@@ -78,22 +71,6 @@ typedef struct {
     uint32_t state, issued, started, published, cost, remaining, deferred;
     uint32_t passes, commands, transfers, submit_cost, text_bytes, bank_words, refusal;
 } AevumG2Frame;
-
-/* The five presentation registers. */
-typedef struct {
-    uint32_t control, origin, clip_origin, clip_size, key;
-} AevumG2Present;
-
-/* A raster region: screen rectangle, framebuffer source and scroll, each 0 to 65,535. */
-typedef struct {
-    uint32_t x, y, w, h, source_x, source_y, scroll_x, scroll_y;
-} AevumG2Region;
-
-/* The glyph plane: enabled, the cell size, the font base in glyphs and the origin. */
-typedef struct {
-    uint32_t enabled, cell, font;
-    int32_t origin_x, origin_y;
-} AevumG2Glyphs;
 
 /* An asset's extent, its surface description and whether it is lost. */
 typedef struct {
@@ -145,16 +122,6 @@ AevumDeviceStatus g2_font_reload(void);
 AevumDeviceStatus g2_palette_set(uint32_t which, uint32_t first, const uint32_t *rgb,
                                   uint32_t count);
 AevumDeviceStatus g2_palette_get(uint32_t which, uint32_t first, uint32_t *rgb, uint32_t count);
-AevumDeviceStatus g2_present(const AevumG2Present *p);
-AevumDeviceStatus g2_region_set(uint32_t index, const AevumG2Region *r);
-AevumDeviceStatus g2_glyphs(const AevumG2Glyphs *config);
-AevumDeviceStatus g2_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count);
-AevumDeviceStatus g2_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t stride,
-                                 uint32_t count, uint32_t rows);
-AevumDeviceStatus g2_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy, uint32_t w,
-                                 uint32_t h);
-AevumDeviceStatus g2_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes);
-AevumDeviceStatus g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);
 AevumDeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);
 AevumDeviceStatus g2_copper_commit(const uint32_t *moves, uint32_t count);
 AevumDeviceStatus g2_copper_disable(void);

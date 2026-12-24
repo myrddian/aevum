@@ -14,8 +14,10 @@ defaults to that machine. `make v2-graphics` builds LIBGFX, LIBG2, its debug
 build and the CORE driver for V2. The standard image installs them under
 `/SYS/LIB`. Opening them on the obsolete `emulator_1` or `emulator_2` profiles returns
 `AEVUM_DEVICE_FAULT_UNAVAILABLE`. For porting and regression comparisons,
-`make compat-graphics` places the old dispatch build in `build/compat/`.
+`make compat-graphics` places the old dispatch build of LIBGFX in `build/compat/`.
 Several prebuilt programs shared with legacy images still link that build.
+LIBG2 and the driver offer only what V2 has. Their builds in `build/cost/` are for
+benchmarks that read device cost, which only `emulator_2` reports.
 
 Large independent 8-bit bitmap copies in LIBGFX and LIBG2 can use the PP.
 See the [copy rules](../../spec/abi/libgfx-v3-frames.md#v2-bitmap-copies) for

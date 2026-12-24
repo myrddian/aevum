@@ -66,12 +66,7 @@ static U0 ObjectMenuOpen(class GuiState *g, I32 slot)
     object_menu_slot = slot;
     object_menu_serial = object_serial;
     memcpy(object_menu_roles, g->theme.kit, sizeof(object_menu_roles));
-    if (CompactDisplay()) {
-        PopupOpen(g);
-    } else {
-        drop.rows = drop.count;
-        drop.cols = MenuDropWidth();
-    }
+    PopupOpen(g);
     drop.col = DeskClamp(g->pointer_x / GUI_CELL_W, 0, GUI_COLUMNS - drop.cols);
     drop.row = DeskClamp(g->pointer_y / GUI_CELL_H, 1, DESK_BOTTOM / GUI_CELL_H - drop.rows);
     MenuDropChanged(g);

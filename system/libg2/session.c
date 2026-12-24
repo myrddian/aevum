@@ -18,64 +18,13 @@ static void display_save(void)
 {
     g2_state.saved[0] = *AEVUM_MODE;
     g2_state.saved[1] = *AEVUM_VIDEO_RASTER;
-    if (g2_state.single_raster) {
-        return;
-    }
-    g2_state.saved[2] = *AEVUM_PRESENT_CONTROL;
-    g2_state.saved[3] = *AEVUM_PRESENT_ORIGIN;
-    g2_state.saved[4] = *AEVUM_PRESENT_CLIP_ORIGIN;
-    g2_state.saved[5] = *AEVUM_PRESENT_CLIP_SIZE;
-    g2_state.saved[6] = *AEVUM_PRESENT_KEY;
 }
 
-/* The presentation and glyph words as the open leaves them, kept for g2_restore. */
-static void display_keep(void)
-{
-    g2_state.present[0] = 0;
-    for (uint32_t i = 1; i < G2_PRESENT_WORDS; i++) {
-        g2_state.present[i] = g2_state.saved[2u + i];
-    }
-    g2_state.glyph[0] = 0;
-    g2_state.glyph[1] = *AEVUM_GLYPH_FONT;
-    g2_state.glyph[2] = *AEVUM_GLYPH_ORIGIN;
-}
-
-/* The region table reset, a guarded span for each 16 words: at the close one that tests
- * ownership alone, at the open one that tests the session's epoch too. */
-static AevumDeviceStatus regions_reset(bool closing)
-{
-    AevumDeviceStatus status = AEVUM_DEVICE_OK;
-
-    if (g2_state.single_raster) {
-        return status;
-    }
-    for (uint32_t group = 0; group < G2_REGION_GROUPS && status == AEVUM_DEVICE_OK; group++) {
-        uint32_t enabled = closing ? g2_guard_owned(&status) : g2_guard_begin(&status);
-        if (status == AEVUM_DEVICE_OK) {
-            g2_regions_reset(group);
-        }
-        g2_guard_end(enabled);
-    }
-    return status;
-}
-
-/* GRAPHICS_RELEASE stops the device and discards a commit that has not started; the glyph plane
- * goes off and the display controls are put back, as LIBGFX v1's close leaves them. The caller
- * holds a guarded span. */
+/* GRAPHICS_RELEASE stops the device and discards a commit that has not started, and the display
+ * controls are put back. The caller holds a guarded span. */
 static void display_release(void)
 {
     *AEVUM_GRAPHICS_RELEASE = 1;
-    if (g2_state.single_raster) {
-        *AEVUM_VIDEO_RASTER = g2_state.saved[1];
-        *AEVUM_MODE = g2_state.saved[0];
-        return;
-    }
-    *AEVUM_PRESENT_CONTROL = g2_state.saved[2];
-    *AEVUM_PRESENT_ORIGIN = g2_state.saved[3];
-    *AEVUM_PRESENT_CLIP_ORIGIN = g2_state.saved[4];
-    *AEVUM_PRESENT_CLIP_SIZE = g2_state.saved[5];
-    *AEVUM_PRESENT_KEY = g2_state.saved[6];
-    *AEVUM_GLYPH_CONTROL = 0;
     *AEVUM_VIDEO_RASTER = g2_state.saved[1];
     *AEVUM_MODE = g2_state.saved[0];
 }
@@ -87,9 +36,6 @@ static void session_end(void)
     uint32_t enabled;
     AevumDeviceStatus status;
 
-    /* The regions go first, then the release. A lent session fails these spans and the next one
-     * alike. */
-    (void)regions_reset(true);
     enabled = g2_guard_owned(&status);
     if (status == AEVUM_DEVICE_OK) {
         display_release();
@@ -104,10 +50,9 @@ static void session_end(void)
     g2_atlas_reset(); /* the program's heap given back; the asset heap ends with the session */
 }
 
-/* Steps 3 and 4 of the open: release and wait for the frame state IDLE, then RASTER, MODE, the
- * presentation and glyph controls, the region table and the working set of the bind frame,
- * which is committed with ONCE and published. Each span tests against the epoch read right
- * after the claim. */
+/* Steps 3 and 4 of the open: release and wait for the frame state IDLE, then RASTER, MODE and
+ * the working set of the bind frame, which is committed with ONCE and published. Each span tests
+ * against the epoch read right after the claim. */
 static AevumDeviceStatus bind(void)
 {
     AevumDeviceStatus status;
@@ -122,9 +67,6 @@ static AevumDeviceStatus bind(void)
     if (status == AEVUM_DEVICE_OK) {
         status = gfx2_idle();
     }
-    if (status == AEVUM_DEVICE_OK) {
-        status = regions_reset(false);
-    }
     if (status != AEVUM_DEVICE_OK) {
         return status;
     }
@@ -132,11 +74,6 @@ static AevumDeviceStatus bind(void)
     if (status == AEVUM_DEVICE_OK) {
         *AEVUM_VIDEO_RASTER = g2_state.raster;
         *AEVUM_MODE = g2_state.display_mode;
-        if (!g2_state.single_raster) {
-            *AEVUM_PRESENT_CONTROL = 0;
-            *AEVUM_GLYPH_CONTROL = 0;
-            display_keep();
-        }
         g2_bind_frame();
     }
     g2_guard_end(enabled);
@@ -162,12 +99,7 @@ static void session_begin(uint32_t mode, uint32_t flags)
     g2_state.mode = mode;
     g2_state.truecolour = (flags & AEVUM_G2_TRUECOLOUR) != 0;
     g2_state.raster = (mode == AEVUM_G2_1024 ? 1u : 0u) | (g2_state.truecolour ? 2u : 0u);
-    g2_state.display_mode = 0;
-    if (flags & AEVUM_G2_HIDDEN) {
-        g2_state.display_mode = 1u;
-    } else if (flags & AEVUM_G2_TEXT_OVERLAY) {
-        g2_state.display_mode = 2u;
-    }
+    g2_state.display_mode = (flags & AEVUM_G2_HIDDEN) ? 1u : 0u;
     g2_state.epoch = g2_epoch_now();
     g2_assets_reset();
     g2_atlas_reset();
@@ -196,7 +128,7 @@ static AevumDeviceStatus open_session(uint32_t mode, uint32_t flags, bool manage
         return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     uint32_t display = flags & ~AEVUM_G2_TRUECOLOUR;
-    if (mode > AEVUM_G2_640 || display > AEVUM_G2_HIDDEN ||
+    if (mode > AEVUM_G2_640 || (display & ~AEVUM_G2_HIDDEN) != 0 ||
         (display != 0 && mode == AEVUM_G2_1024)) {
         return AEVUM_DEVICE_INVALID;
     }
@@ -213,10 +145,7 @@ static AevumDeviceStatus open_session(uint32_t mode, uint32_t flags, bool manage
          g2_state.mode != mode || g2_state.epoch != g2_epoch_now())) {
         return AEVUM_DEVICE_BUSY;
     }
-    bool single_raster = (*AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP) != 0;
-    bool truecolour = single_raster && (*AEVUM_GFX2_PP_CAPS & AEVUM_GFX2_CAP_TRUECOLOUR);
-    if ((single_raster && (flags & AEVUM_G2_TEXT_OVERLAY)) ||
-        ((flags & AEVUM_G2_TRUECOLOUR) && !truecolour)) {
+    if ((flags & AEVUM_G2_TRUECOLOUR) && !(*AEVUM_GFX2_PP_CAPS & AEVUM_GFX2_CAP_TRUECOLOUR)) {
         return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     AevumDeviceStatus status = GraphicsAcquire();
@@ -226,7 +155,6 @@ static AevumDeviceStatus open_session(uint32_t mode, uint32_t flags, bool manage
     (void)g2_state.graphics_restores(1); /* the session handles LOST: a hold keeps it (D3) */
     managed_claim = managed;
     session_begin(mode, flags);
-    g2_state.single_raster = single_raster;
     status = bind();
     if (status != AEVUM_DEVICE_OK) {
         session_end();

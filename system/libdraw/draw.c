@@ -91,7 +91,7 @@ AevumDeviceStatus draw_line(CoreFrame *frame, CoreView dst, int32_t x0, int32_t 
     CoreSurface surface;
     if (!gc_frame(frame) || gc_in_bands() || !gc_view(dst, &surface) ||
         surface.space != CORE_VRAM || surface.bpp != 8 || (surface.flags & CORE_READ_ONLY) ||
-        surface.role > CORE_SCENE_BACK || !valid_point(x0, y0) || !valid_point(x1, y1) ||
+        surface.role > CORE_RASTER_BACK || !valid_point(x0, y0) || !valid_point(x1, y1) ||
         color > 255 || logic > 3) {
         return AEVUM_DEVICE_INVALID;
     }

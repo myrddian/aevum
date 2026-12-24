@@ -23,7 +23,7 @@ from create_code import (code_clamp, code_click_caret, code_goto, code_keys, cod
                          code_work_theme, edit_starter, ROW, VIEW_Y)
 from create_views import GEMS, art_views, map_paint, type_path
 
-IMAGE = "build/compat/default.img"
+IMAGE = "build/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
 FILE, VIEW, PROJECT, BUILD = 8, 18, 23, 31
 QUIT_ROW, IMPORT_ROWS, CLEAR_ROW = 8, {"PIXEL.SPR": 1, "T.TIL": 2, "M.MUS": 3}, 4

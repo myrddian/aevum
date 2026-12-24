@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration" / "gu
 from lisp_demos import Machine  # noqa: E402
 from create_screen import CLOCK, Desk, key, motion  # noqa: E402
 
-ON, OFF = "build/compat/default.img", "build/term-off/compat/default.img"
+ON, OFF = "build/default.img", "build/term-off/default.img"
 STEP, MS = 50_000, 16_000
 COLS, ROWS = 80, 42
 # DESKTOP's boot window at (144, 96) is dragged by its title to (160, 16), and by its size button,

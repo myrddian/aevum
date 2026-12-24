@@ -256,8 +256,8 @@ static U0 DeskImages(class GuiState *g)
 // repair. Round out to complete cells so a fallback row is replayed too.
 static U0 LimitRaster(class GuiState *g)
 {
-    class Damage *d = &pages[draw_page];
-    if (!CompactDisplay() || !d->count || g->raster_pages || glyph_damage.count ||
+    class Damage *d = &page_damage;
+    if (!d->count || g->raster_pages || glyph_damage.count ||
         (g->dirty & ~GUI_DIRTY_WHO) || held_window >= 0) {
         return;
     }
@@ -274,10 +274,9 @@ static U0 LimitRaster(class GuiState *g)
 // A full redraw starts from empty damage and a fresh layout.
 static U0 DeskPrepare(class GuiState *g)
 {
-    g->raster_pages = CompactDisplay() ? 1 : GUI_RASTER_PAGES;
+    g->raster_pages = 1;
     glyph_damage.count = 0;
-    pages[0].count = 0;
-    pages[1].count = 0;
+    page_damage.count = 0;
     ScreenLayout();
     RailPrepare();
     if (!strcmp(g->theme.name, "FRIENDLY")) {
@@ -328,7 +327,7 @@ static Bool DeskDraw(class GuiState *g)
     MenuCheck(g);
     DragCapture(g);
     DeskImages(g);
-    if (pages[0].count > DAMAGE_MAX || pages[1].count > DAMAGE_MAX) {
+    if (page_damage.count > DAMAGE_MAX) {
         DeskDirty(g);
     }
     Bool force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
@@ -342,43 +341,15 @@ static Bool DeskDraw(class GuiState *g)
     }
     DeskRepair(g);
     g->presented = false;
-    if (!CompactDisplay()) {
-        ScreenSubmit();
-        // Finish live text resizes before repainting the glyph plane. Even
-        // if the release ended the drag this frame, the console gets its event.
-        if (live_console >= 0) {
-            class Pane *p = &g->panes[live_console];
-            if (p->used && p->resize_deferred && p->columns) {
-                PaneConsoleResize(p, live_console);
-            }
-            live_console = -1;
-        }
-        // Keep the old text and preview until the matching raster is ready.
-        if (force || glyph_damage.count) {
-            ScreenPublish(g);
-        }
-    }
-    if (force || glyph_damage.count || !preview || shown.x * 8 != target.x ||
-        shown.y * 16 != target.y || shown.w * 8 != target.w || shown.h * 16 != target.h) {
-        DragRestore(force);
-    }
+    DragRestore(force);
     DeskGlyphs(g, force);
     if (run_shown) {
         RunCells(g);
     }
     MenuDropCells(g);
-    DragPaint(&g->theme);
     ObjectTag(g);
-    if (CompactDisplay()) {
-        ScreenFinish(g);
-    } else {
-        ScreenPublish(g);
-        ScreenRecover(g);
-    }
+    ScreenFinish(g);
     DragPublished(g, was_captured);
-    if (g->presented && !CompactDisplay()) {
-        draw_page ^= 1;
-    }
     return drew || g->presented;
 }
 

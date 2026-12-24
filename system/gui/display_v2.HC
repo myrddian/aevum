@@ -4,15 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// CORE owns the 1024 display session. On V2 the glyph rows
-// are part of the raster draft. Full V2 has a separate hardware plane.
+// CORE owns the 1024 display session. Text is software: its rows are
+// part of the raster draft (compact_display.HC).
 static CoreContext display;
 static CoreFrame draft;
 static CoreView back, masks;
 static CoreResource pixels, icons;
 static Bool recording;
 static I32 failure;
-static Bool CompactDisplay();
 // Draw lists record into the draft between frames (draw_gpu.HC). list_only says the open draft
 // holds nothing but list commands, and draft_lists that it holds some, so a lost one posts expose.
 // list_fence is the newest list draft submitted ahead of its frame, which waits for it, and
@@ -63,7 +62,7 @@ static I32 DisplayOpen(Bool boot)
     // Keep live views so repeated attempts cannot exhaust CORE's view pool.
     if (boot || core_view_info(display, back, &info)) {
         image_count = 0;
-        status = compact_display ? CompactOpen(boot) : core_backbuffer(display, CORE_RASTER_BACK, &back);
+        status = CompactOpen(boot);
     }
     if (!status && boot) {
         status = core_alloc(display, CORE_VRAM, GUI_WIDTH * GUI_HEIGHT, 0, &pixels);
@@ -82,23 +81,11 @@ static U0 ScreenWait()
     WaitFrame();
 }
 
-static I32 ScreenPlane()
-{
-    CoreGlyphs glyphs = {1, CORE_GLYPH_8X16, 0, 0, 0};
-    if (compact_display) {
-        CompactReset();
-        return 0;
-    }
-    return core_glyphs(display, &glyphs);
-}
-
 static U0 ScreenPalette(class Theme *t)
 {
     if (!failure) {
-        compact_present = compact_display;
-        if (compact_display) {
-            CompactInvalidate();
-        }
+        compact_present = true;
+        CompactInvalidate();
     }
     ScreenColours(0, t->palette, THEME_COLOURS);
 }
@@ -125,44 +112,16 @@ static U0 ScreenCells(I32 x, I32 y, U32 *words, I32 count)
 
 static U0 ScreenGlyphFill(I32 x, I32 y, I32 w, I32 h, U32 cell, U32 edge)
 {
-    CoreRect bounds = {x, y, w, h};
-    if (!failure && compact_display) {
+    if (!failure) {
         CompactFill(x, y, w, h, cell, edge);
-    } else if (!failure) {
-        glyph_activity = true;
-        failure = core_glyph_fill(display, bounds, cell, edge);
     }
 }
 
 static U0 ScreenMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)
 {
-    if (!failure && compact_display) {
+    if (!failure) {
         CompactMove(x, y, sx, sy, w, h);
-    } else if (!failure) {
-        glyph_activity = true;
-        failure = core_glyph_move(display, x, y, sx, sy, w, h);
     }
-}
-
-static I32 ScreenFont(I32 first, U8 *bits, I32 bytes)
-{
-    return core_glyph_load(display, first, bits, bytes);
-}
-
-static I32 LookBand()
-{
-    U32 moves[] = {
-        AEVUM_COPPER_MOVE(0, AEVUM_COPPER_GLYPH_CONTROL), 1 | (CORE_GLYPH_16X16 << 1),
-        AEVUM_COPPER_MOVE(0, AEVUM_COPPER_GLYPH_FONT), LOOK_LARGE_FONT,
-        AEVUM_COPPER_MOVE(GUI_CELL_H, AEVUM_COPPER_GLYPH_CONTROL), 1,
-        AEVUM_COPPER_MOVE(GUI_CELL_H, AEVUM_COPPER_GLYPH_FONT), 0
-    };
-    return core_copper_commit(display, moves, 4);
-}
-
-static I32 ScreenDisable()
-{
-    return compact_display ? 0 : core_copper_disable(display);
 }
 
 static Bool ScreenDraft()
@@ -215,8 +174,7 @@ static Bool LookSubmit()
     return recording;
 }
 
-// Submit the single raster draft before doing independent glyph work.
-// Keep all referenced resources pinned up to publication.
+// Submit the single raster draft. Keep all referenced resources pinned up to publication.
 static CoreFence pending;
 
 static U0 ScreenSubmit()
@@ -254,7 +212,7 @@ static U0 ScreenPublish(class GuiState *g)
             failure = status;
         }
         g->presented = !failure;
-        if (compact_display && g->presented) {
+        if (g->presented) {
             output_page ^= 1;
         }
     }
@@ -278,9 +236,7 @@ static U0 ScreenRecover(class GuiState *g)
             LookError("frame", failure);
         }
         failure = 0;
-        if (compact_display) {
-            CompactInvalidate();
-        }
+        CompactInvalidate();
         g->dirty = GUI_DIRTY_ALL;
         if (lists) {
             DrawLost(g);
@@ -291,9 +247,7 @@ static U0 ScreenRecover(class GuiState *g)
 static U0 ScreenFinish(class GuiState *g)
 {
     g->presented = false;
-    if (compact_display) {
-        CompactCompose();
-    }
+    CompactCompose();
     ScreenSubmit();
     ScreenPublish(g);
     // The packed upload reached scratch VRAM. A discarded draft may

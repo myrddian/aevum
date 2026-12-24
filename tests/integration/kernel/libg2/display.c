@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* LIBG2's palette and display calls (spec/abi/libg2-v1.md#palette-and-display): the raster
- * palette, the font, the calls for hardware V2 does not have and the Display Copper
+ * palette, the font and the Display Copper
  * (display_copper.c). The suite puts build/font8x16.bin on the disk at FONT_FILE. */
 
 #define RASTER_PALETTE ((volatile uint32_t *)0xF0050000)
@@ -32,30 +32,10 @@ static int32_t palette(void)
     colours[0] = 0x123456u;
     colours[5] = 0x1000000u;
     CHECK(g2_palette_set(0, 0, colours, 6u) == AEVUM_DEVICE_INVALID && RASTER_PALETTE[0] == first);
-    CHECK(g2_palette_set(2u, 0, colours, 1u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_palette_set(1u, 0, colours, 1u) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_palette_get(1u, 0, back, 1u) == AEVUM_DEVICE_INVALID);
     CHECK(g2_palette_set(0, 250u, colours, 7u) == AEVUM_DEVICE_INVALID);
     CHECK(g2_palette_get(0, 0, (uint32_t *)((uint32_t)back + 2u), 1u) == AEVUM_DEVICE_INVALID);
-    return 0;
-}
-
-/* absent: V2 has one raster, so the scene palette, presentation, region and glyph plane calls
- * are UNAVAILABLE, and the raster palette stays as it was. */
-static int32_t absent(void)
-{
-    AevumG2Present present = {0, 0, 0, AEVUM_PACK_XY(1024, 768), 0};
-    AevumG2Region region = {0, 0, 1024u, 768u, 0, 0, 0, 0};
-    AevumG2Glyphs glyphs = {1u, 0, 0, 0, 0};
-    uint32_t cell = 0;
-    uint32_t entry = RASTER_PALETTE[3];
-
-    CHECK(g2_palette_set(AEVUM_G2_PALETTE_SCENE, 3u, &cell, 1u) ==
-          AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(g2_present(&present) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(g2_region_set(3u, &region) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(g2_glyphs(&glyphs) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(g2_glyph_cells(0, 0, &cell, 1u) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(g2_glyph_read(0, (uint8_t *)&cell, 1u) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    CHECK(RASTER_PALETTE[3] == entry);
     return 0;
 }
 
@@ -79,7 +59,7 @@ int32_t main(void)
     if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK) {
         result = __LINE__;
     }
-    int32_t (*const tests[])(void) = {palette, absent, font, probe_copper};
+    int32_t (*const tests[])(void) = {palette, font, probe_copper};
     for (uint32_t i = 0; result == 0 && i < sizeof(tests) / sizeof(tests[0]); i++) {
         result = tests[i]();
     }
