@@ -215,7 +215,7 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
     if (failure || !p->surface || !UploadClip(p, r)) {
         return;
     }
-    if (p->texture && CompactDisplay() && r[2] < p->surface_w) {
+    if (p->texture && r[2] < p->surface_w) {
         UploadParts(p, r, 1);
     } else {
         UploadRows(p, r);
@@ -236,7 +236,7 @@ static U0 ScreenUploadParts(class Pane *p, I32 *parts, I32 n)
     if (!p->surface) {
         return;
     }
-    if (p->texture && CompactDisplay()) {
+    if (p->texture) {
         UploadParts(p, rects, kept);
         return;
     }

@@ -18,8 +18,10 @@
 #define LOOK_FONT_GLYPHS 256
 #define LOOK_FONT_ROWS 16
 
+#ifndef GUI_V2
 static U8 look_font[LOOK_FONT_GLYPHS * LOOK_FONT_ROWS * 2];
 static Bool look_font_made;
+#endif
 static Bool look_logged; // a failure has been logged since the screen opened
 
 static class Theme theme_next; // a theme being loaded by theme NAME
@@ -33,6 +35,7 @@ static U0 LookError(U8 *what, I32 status)
     look_logged = true;
 }
 
+#ifndef GUI_V2
 // Loads the 16 x 16 set into glyph RAM, making it the first time. The plane is in 8 x 16 cells
 // (ScreenOpen), so ScreenFont counts glyphs of 16 bytes: byte 8,192 is glyph 512.
 static I32 LookFontLoad()
@@ -51,6 +54,7 @@ static I32 LookFontLoad()
     }
     return ScreenFont(LOOK_LARGE_FONT * 2, look_font, sizeof(look_font));
 }
+#endif
 
 // After the screen opens (fresh: a new session) or the theme changes: the theme's icons into
 // scratch, and the large font and its band, or no band. A failure is logged and leaves the frame
@@ -63,16 +67,15 @@ static U0 LookScreen(class GuiState *g, Bool fresh)
         look_logged = false;
     }
 #ifdef GUI_V2
-    if (CompactDisplay()) {
-        g->theme.large = false;
-        ArtOpen(&g->theme);
-    }
+    g->theme.large = false;
+    ArtOpen(&g->theme);
 #endif
     status = IconsUpload(&g->theme);
     if (status != 0) {
         LookError("icons", status);
     }
     g->large = false;
+#ifndef GUI_V2
     status = g->theme.large ? LookFontLoad() : AEVUM_DEVICE_OK;
     if (status != AEVUM_DEVICE_OK) {
         LookError("font", status);
@@ -86,6 +89,7 @@ static U0 LookScreen(class GuiState *g, Bool fresh)
     if (status != AEVUM_DEVICE_OK) {
         LookError("band", status);
     }
+#endif
 }
 
 // The frame bar's icons, where ChromeBar leaves their cells transparent.

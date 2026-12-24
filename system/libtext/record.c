@@ -112,7 +112,7 @@ AevumDeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun id, int32_t 
     CoreSurface target;
     if (!run || !gc_frame(frame) || gc_in_bands() || !gc_view(dst, &target) ||
         target.space != CORE_VRAM || target.bpp != 8 || (target.flags & CORE_READ_ONLY) ||
-        target.role > CORE_SCENE_BACK || x < -32768 || x > 32767 || y < -32768 || y > 32767 ||
+        target.role > CORE_RASTER_BACK || x < -32768 || x > 32767 || y < -32768 || y > 32767 ||
         ink.fg > 255 || ink.bg > 255 || ink.opaque > 1 || ink.logic > 3) {
         return AEVUM_DEVICE_INVALID;
     }

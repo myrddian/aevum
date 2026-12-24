@@ -63,8 +63,7 @@ for object in "$library" "$debug_library"; do
         tr '\n' ' ')
     [ -z "$others" ] || fail "$object exports names outside g2_: $others"
     for name in g2_open g2_close g2_caps g2_submit g2_list_init g2_list_measure g2_frame_wait \
-        g2_frame_status g2_palette_set g2_palette_get g2_present g2_region_set g2_glyphs \
-        g2_glyph_cells g2_glyph_rows g2_glyph_move g2_glyph_load g2_glyph_read g2_font_read \
+        g2_frame_status g2_palette_set g2_palette_get g2_font_read \
         g2_copper_commit g2_copper_disable g2_asset_alloc g2_asset_fits g2_asset_free g2_asset_info \
         g2_asset_upload g2_asset_surface g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_patch g2_raw_commit \
         g2_raw_result g2_raw_stop g2_raw_end g2_text_atlas g2_font_reload g2_restore; do
@@ -151,7 +150,7 @@ cmp -s "$scratch/aevum_gfx.values" "$values" ||
     fail "the two headers' values differ: $(cat "$scratch/aevum_gfx.values" "$values")"
 echo "libg2: values_header passed"
 
-# The palette and display calls: palette, present, region, glyphs, copper_latch, lent and reads.
+# The palette and display calls: palette, font and the Copper checks.
 cp "$system_img" "$scratch/display.img"
 "$disk_tool" "$scratch/display.img" put "$display" /BIN/TST/G2DISP
 "$disk_tool" "$scratch/display.img" write "$font" /BIN/TST/FONT.BIN

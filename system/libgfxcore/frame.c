@@ -178,8 +178,7 @@ uint32_t gc_surface(CoreView id, uint32_t write)
         return 0;
     }
     if (write && v->surface.role) {
-        gc_state.draft.flips |= v->surface.role == CORE_RASTER_BACK ? AEVUM_G2_RAW_FLIP_RASTER
-                                                                    : AEVUM_G2_RAW_FLIP_SCENE;
+        gc_state.draft.flips |= AEVUM_G2_RAW_FLIP_RASTER;
     }
     for (uint32_t i = 1; i <= gc_state.draft.surfaces; i++) {
         if (gc_state.surface[i] == id) {

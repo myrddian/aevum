@@ -107,13 +107,11 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     I32 v[4];
     DlTarget t;
 
-    if (CompactDisplay()) {
-        if (!GpuVisible(r, c[1], c[2], DL_GLYPH_W * (I32)c[3], DL_GLYPH_H, v) || TextAdd(c, r->clip, v)) {
-            return;
-        }
-        // In software after the batch, which it may cover.
-        TextFlush();
+    if (!GpuVisible(r, c[1], c[2], DL_GLYPH_W * (I32)c[3], DL_GLYPH_H, v) || TextAdd(c, r->clip, v)) {
+        return;
     }
+    // In software after the batch, which it may cover.
+    TextFlush();
 
     text_words[0] = DL_CLIP | 5 << 16;
     text_words[1] = r->clip[0];

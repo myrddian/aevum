@@ -5,21 +5,9 @@
  */
 
 // Keep the underlying glyph cells intact, including colours and transparency.
-// The map is readable. All changes still go through the owned CORE context.
 static CoreRect original, target, shown;
 static Bool live_move, live_size, visible;
-static I32 live_console = -1;
-static U32 west[GUI_ROWS], east[GUI_ROWS];
-// The rows under the outline's top and bottom edges. The kernel reads a run of the map at once only
-// into a single page (capture, kernel/protected/vxd_block.c); one that crosses pages goes a cell at a time
-// and can take most of a frame. So both are kept in one aligned block, wherever the linker puts this.
-#define EDGE_BYTES (2 * GUI_COLUMNS * 4)
-static U8 edge_room[2 * EDGE_BYTES];
-
-static U32 *EdgeRow(I32 row)
-{
-    return (U32 *)(((U32)edge_room + EDGE_BYTES - 1) & ~(EDGE_BYTES - 1)) + row * GUI_COLUMNS;
-}
+static U32 tag_row[GUI_COLUMNS]; // the cells under the object tag (folders.HC), which shown places
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {
@@ -39,81 +27,16 @@ static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 static U0 DragRestore(Bool reset)
 {
     if (visible && !reset) {
-        I32 x = shown.x;
-        I32 y = shown.y;
-        I32 w = shown.w;
-        I32 h = shown.h;
-        ScreenCells(x, y, EdgeRow(0), w);
-        if (h > 1) {
-            ScreenCells(x, y + h - 1, EdgeRow(1), w);
-            ScreenRows(x, y + 1, west, 1, 1, h - 2);
-            ScreenRows(x + w - 1, y + 1, east, 1, 1, h - 2);
-        }
+        ScreenCells(shown.x, shown.y, tag_row, shown.w);
     }
     visible = false;
-}
-
-static U0 DragPaint(class Theme *t)
-{
-    if (CompactDisplay() || !preview || held_window < 0 || failure || visible) {
-        return;
-    }
-    I32 x = target.x / 8;
-    I32 y = target.y / 16;
-    I32 w = target.w / 8;
-    I32 h = target.h / 16;
-    shown.x = x;
-    shown.y = y;
-    shown.w = w;
-    shown.h = h;
-    volatile U32 *map = ScreenMap() + y * GUI_COLUMNS + x;
-    __builtin_movew(EdgeRow(0), map, w);
-    __builtin_movew(EdgeRow(1), map + (h - 1) * GUI_COLUMNS, w);
-    if (h > 2) {
-        U32 pos = x | ((y + 1) << 8) | ((h - 2) << 16);
-        U32 epoch = GraphicsEpoch();
-        failure = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GLYPH_READ, pos, (U32)west, epoch);
-        if (!failure) {
-            failure = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GLYPH_READ, pos + w - 1, (U32)east, epoch);
-        }
-        if (failure) {
-            return;
-        }
-    }
-    U32 fg = t->icon;
-    U32 bg = t->icon_back;
-    U32 side = ScreenCell('|', fg, bg, 0);
-    U32 corner = ScreenCell('+', fg, bg, 0);
-    U32 line = ScreenCell('-', fg, bg, 0);
-    ScreenGlyphFill(x, y + 1, 1, h - 2, side, side);
-    ScreenGlyphFill(x + w - 1, y + 1, 1, h - 2, side, side);
-    ScreenGlyphFill(x, y + h - 1, w, 1, line, corner);
-    __builtin_fillw(chrome_row, line, w);
-    chrome_row[0] = corner;
-    chrome_row[w - 1] = corner;
-    if (sizing) {
-        U8 label[20];
-        strcpy(label, " ");
-        AppendDecimal(label, target.w);
-        strcat(label, " x ");
-        AppendDecimal(label, target.h);
-        strcat(label, " ");
-        RowText(2, label, bg, fg, false);
-    }
-    ScreenCells(x, y, chrome_row, w);
-    visible = true;
 }
 
 static U0 DragApply(class GuiState *g)
 {
     class Pane *p = &g->panes[held_window];
     if (p->x != target.x || p->y != target.y || p->w != target.w || p->h != target.h) {
-        defer_console = sizing && live_size && !CompactDisplay();
         DeskMove(p, held_window, target.x, target.y, target.w, target.h);
-        if (p->resize_deferred) {
-            live_console = held_window;
-        }
-        defer_console = false;
     }
 }
 
@@ -188,7 +111,7 @@ static Bool pointer_seen;
 
 static U0 DragCapture(class GuiState *g)
 {
-    if (!CompactDisplay() || held_window < 0 || sizing || live_move || !drag_ready || (!preview && !captured)) {
+    if (held_window < 0 || sizing || live_move || !drag_ready || (!preview && !captured)) {
         return;
     }
     class Pane *p = &g->panes[held_window];
@@ -229,7 +152,7 @@ static U0 DragPublished(class GuiState *g, Bool was_captured)
             drag_ready = false;
         }
     }
-    if (CompactDisplay() && held_window >= 0 && !drag_ready && g->presented) {
+    if (held_window >= 0 && !drag_ready && g->presented) {
         drag_ready = true;
         compact_present = preview;
     }

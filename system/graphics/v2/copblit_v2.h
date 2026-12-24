@@ -32,7 +32,6 @@ void demo2_frame_list(AevumG2List *list, uint32_t logo, uint32_t frame);
  * logo's sway for frame `frame`. */
 AevumDeviceStatus demo2_palette(void);
 AevumDeviceStatus demo2_copper(void);
-AevumDeviceStatus demo2_wobble(uint32_t frame);
 
 #endif
 

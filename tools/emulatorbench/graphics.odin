@@ -41,9 +41,11 @@ is_v2 :: proc(config: machine.Machine_Config) -> bool {
 }
 
 // FRAME_PUBLISHED also counts raster-only HUD updates and uploads. A scene publication
-// toggles the scene front index. Observe it once per blank, outside the host timer.
+// toggles the scene front index, and a LIBG2 frame the raster front index, since V2 has no scene.
+// Observe both once per blank, outside the host timer.
 Progress :: struct {
 	before, front, scenes: u32,
+	raster, flips:         u32,
 }
 
 begin_progress :: proc(system: ^machine.Machine) -> Progress {
@@ -51,6 +53,7 @@ begin_progress :: proc(system: ^machine.Machine) -> Progress {
 	if is_v2(system.config) {
 		state, _ := machine.inspect_gfx2(system)
 		progress.front = state.scene_front
+		progress.raster = state.raster_front
 	}
 	return progress
 }
@@ -61,6 +64,10 @@ count_scene :: proc(progress: ^Progress, system: ^machine.Machine) {
 		if state.scene_front != progress.front {
 			progress.scenes += 1
 			progress.front = state.scene_front
+		}
+		if state.raster_front != progress.raster {
+			progress.flips += 1
+			progress.raster = state.raster_front
 		}
 	}
 }

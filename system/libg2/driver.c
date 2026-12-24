@@ -76,7 +76,7 @@ static AevumDeviceStatus patch_runs(const AevumG2Patch *patches, uint32_t count,
         uint32_t run = left < RUN_WORDS ? left : RUN_WORDS;
         /* PATCH checks this task's claim and epoch in the same masked
          * call as the write. Keep the explicit guards for probe hooks. */
-        if (g2_state.single_raster && g2_state.open && program_limit() == 0xF0000000u &&
+        if (g2_state.open && program_limit() == 0xF0000000u &&
             g2_state.owner == program_task_id() && !g2_state.probe_before && !g2_state.probe) {
             status = patch_group(patches, run);
             if (!status) {
@@ -137,13 +137,6 @@ static AevumDeviceStatus commit_start(uint32_t flags, bool *was_free, const Aevu
         uint32_t word = GFX2_FRAME_RASTER_VALID;
         if (flags & AEVUM_G2_RAW_FLIP_RASTER) {
             word |= GFX2_FRAME_FLIP_RASTER;
-        }
-        /* A scene surface can be read or written without flipping its pair. */
-        if (g2_raw_has_scene() || (flags & AEVUM_G2_RAW_FLIP_SCENE)) {
-            word |= GFX2_FRAME_SCENE_VALID;
-        }
-        if (flags & AEVUM_G2_RAW_FLIP_SCENE) {
-            word |= GFX2_FRAME_FLIP_SCENE;
         }
         frame[GFX2_FRAME_FLAGS] = word;
         *was_free = g2_state.free_running;
@@ -240,7 +233,7 @@ AevumDeviceStatus g2_driver_patch_commit(const AevumG2Patch *patches, uint32_t c
 {
     bool sleeps = g2_interrupts_enabled();
     bool was_free = false;
-    if (g2_state.single_raster && (g2_raw_has_scene() || (flags & AEVUM_G2_RAW_FLIP_SCENE))) {
+    if (g2_raw_has_scene()) { /* a surface with a scene role, which V2 does not have */
         *written = 0;
         return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
@@ -260,7 +253,7 @@ AevumDeviceStatus g2_driver_patch_commit(const AevumG2Patch *patches, uint32_t c
     }
     uint32_t result[3];
     int32_t sent = 0;
-    if (status == AEVUM_DEVICE_OK && g2_state.single_raster && g2_state.raw &&
+    if (status == AEVUM_DEVICE_OK && g2_state.raw &&
         !(flags & AEVUM_G2_RAW_REPEAT) && program_limit() == 0xF0000000u &&
         !g2_state.probe_before && !g2_state.probe && g2_state.owner == program_task_id()) {
         sent = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, (flags & AEVUM_G2_RAW_FLIP_RASTER) != 0,

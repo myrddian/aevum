@@ -56,7 +56,7 @@ def width(d, pixels):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / "in.img"
-        shutil.copyfile("build/compat/default.img", image)
+        shutil.copyfile("build/default.img", image)
         subprocess.run(["build/aevum-disk", str(image), "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
         with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
             d = Desk(m)

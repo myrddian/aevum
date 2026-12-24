@@ -104,7 +104,7 @@ static int32_t open_close(void)
     CHECK(original(before) == 0);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0 && closed() == 0);
 
-    CHECK(g2_open(AEVUM_G2_1024, AEVUM_G2_TEXT_OVERLAY) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_open(AEVUM_G2_1024, 1u) == AEVUM_DEVICE_INVALID);
     CHECK(g2_open(2u, 0) == AEVUM_DEVICE_INVALID && *COMMIT_SEQ == 0);
     OK(g2_open(AEVUM_G2_1024, 0));
     CHECK(*FRAME_PUBLISHED == 1u && *FRAME_STARTED == 1u && *COMMIT_SEQ == 1u);
@@ -120,13 +120,13 @@ static int32_t open_close(void)
     return 0;
 }
 
-/* open_640: the 640 raster pair. The device has no text overlay, so asking for one is refused. */
+/* open_640: the 640 raster pair. Display flag 1, LIBGFX's text overlay, is not one of LIBG2's. */
 static int32_t open_640(void)
 {
     uint32_t before[DISPLAY_WORDS];
 
     CHECK(original(before) == 0);
-    CHECK(g2_open(AEVUM_G2_640, AEVUM_G2_TEXT_OVERLAY) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
+    CHECK(g2_open(AEVUM_G2_640, 1u) == AEVUM_DEVICE_INVALID);
     OK(g2_open(AEVUM_G2_640, 0));
     CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 0);
     CHECK(bound(0x00220000u, 0x002E0000u, 640u, 480u) == 0);

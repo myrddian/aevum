@@ -50,7 +50,7 @@ static U0 DeskCancel()
         LayoutDamage(drag_source);
         captured = false;
     }
-    if (held_window >= 0 && CompactDisplay()) {
+    if (held_window >= 0) {
         compact_present = true;
     }
     held_window = -1;

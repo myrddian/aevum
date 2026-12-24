@@ -66,5 +66,4 @@ The pages in `docs/` follow the code. These specifications and board notes do no
 ### Found while writing
 
 - LIBKIT and its headers are on no disk image, so LIBKIT programs cannot be built on the machine.
-- The desktop, BASIC, LIQUID and AFTERGLOW link `build/compat/libg2-driver.o`, the driver build that skips the V2 check.
 - The TERM bench shows an idle desktop about 63% busy. An earlier entry in the [performance log](../archive/research/perf-log.md) says 13.3%. Nobody has looked into why.

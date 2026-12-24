@@ -36,7 +36,7 @@ from lisp_demos import Machine  # noqa: E402
 # The probe's 160 x 64 window: in the MAIN frame it opens in the tile right of the shell on console 3,
 # under its title; on DESKTOP, from the shell on console 4, at its first free place.
 MAIN = ("build/gui-v2.img", 3, (512, 32, 160, 64), False)
-DESKTOP = (os.environ.get("GUI_DESKTOP_IMAGE", "build/compat/default.img"), 4, (256, 160, 160, 64), True)
+DESKTOP = (os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"), 4, (256, 160, 160, 64), True)
 FILL = (2, 2, 20, 10)
 GUI_CELL_H = 16
 MOVE = 64

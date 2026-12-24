@@ -110,7 +110,7 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
         return 0;
     }
 #ifdef GUI_V2
-    p->inset = CompactDisplay() && ON_DESK(&gui) && kind->kind == PANE_TEXT;
+    p->inset = ON_DESK(&gui) && kind->kind == PANE_TEXT;
 #endif
     p->console = PaneConsole(p, kind);
     if (p->console < 0) {
@@ -148,7 +148,6 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
 // which the renderer does not draw, and PaneCheck tries again; the first failure is logged.
 static U0 PaneConsoleResize(class Pane *p, I32 number)
 {
-    p->resize_deferred = false;
     I32 result = ConResize(p->console, p->columns, p->rows);
 
     if (result != 0 && !p->resize_pending) {
@@ -156,12 +155,6 @@ static U0 PaneConsoleResize(class Pane *p, I32 number)
     }
     p->resize_pending = result != 0;
 }
-
-#ifdef GUI_V2
-// A full V2 display can resize a console while the raster is publishing.
-// The geometry and shadows still change together in PaneMove.
-static Bool defer_console;
-#endif
 
 // Moves pane number to the rectangle x, y, w, h, resizing a text pane's console when its size in
 // cells changes (the program gets a type-8 event). A pixel pane's surface keeps its size and is
@@ -184,12 +177,6 @@ static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h)
         "GUI pane error %d -3\n", number;
         return;
     }
-#ifdef GUI_V2
-    if (defer_console) {
-        p->resize_deferred = true;
-        return;
-    }
-#endif
     PaneConsoleResize(p, number);
 }
 

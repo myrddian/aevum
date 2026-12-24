@@ -15,7 +15,7 @@ AevumDeviceStatus g2_driver_pp_check(uint32_t caps)
     AevumDeviceStatus status;
     uint32_t enabled = g2_guard_begin(&status);
     if (status == AEVUM_DEVICE_OK &&
-        (!g2_state.single_raster || (*AEVUM_GFX2_PP_CAPS & caps) != caps)) {
+        (*AEVUM_GFX2_PP_CAPS & caps) != caps) {
         status = AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     g2_guard_end(enabled);

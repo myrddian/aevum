@@ -103,7 +103,7 @@ static U0 SkyPrepare()
     if (!failure) {
         failure = core_view(display, sky, &s, &landscape);
     }
-    if (!failure && CompactDisplay()) {
+    if (!failure) {
         failure = SourcePP(sky, SKY_ROWS, &sky_input, &read_sky);
     }
 }
@@ -112,7 +112,7 @@ static U0 SkyPrepare()
 // many overlapping windows have fragmented the exposed wallpaper.
 static U0 SkyCopy(CoreRect src)
 {
-    if (CompactDisplay() && src.w * src.h >= 16384 && part_count < 4) {
+    if (src.w * src.h >= 16384 && part_count < 4) {
         CoreRect dst = {src.x, src.y + GUI_CELL_H, src.w, src.h};
         CopyRegion(back, dst, read_sky, src.x, src.y);
     } else {
