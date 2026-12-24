@@ -127,7 +127,9 @@ V2 through the graphics libraries through its device registers and requests.
   each device word through its driver and each RAM word through the process's tables, and
   replaces the three operands with 0. More than 4,096 units are done 4,096 at an exit, the rest
   left in the operands for the retry at PC. A unit the driver refuses ends the task. For `OUTW` only the RAM source
-  advances. `MOVER`, `FILLR` and `MOVEK` use the eight-word user descriptor. They checkpoint
+  advances. An `OUTW` of aligned words to the sound sample, DSP image or DSP parameter port goes to the device in
+  bursts of up to 32 words, with the sound claim checked for each burst.
+  `MOVER`, `FILLR` and `MOVEK` use the eight-word user descriptor. They checkpoint
   addresses and row and column progress between chunks. The final chunk returns zero without
   writing the descriptor. A refused unit ends the task and earlier writes stand.
 - **Narrow accesses.** A byte or aligned halfword load selects and extends its lane of a
