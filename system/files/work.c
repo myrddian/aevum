@@ -87,7 +87,9 @@ static int32_t each(char *path)
         char *end = strchr(line, '\n');
         size_t length = (size_t)(end - line);
         length -= length && end[-1] == '/' ? 1 : 0;
-        if (path) {
+        if (!name_sound(line, length)) {
+            status = KERR_CORRUPT;
+        } else if (path) {
             int32_t old = step_in(path, line, length);
             status = old < 0 ? KERR_INVALID : delete_tree(path);
             path[old < 0 ? strlen(path) : (size_t)old] = '\0';

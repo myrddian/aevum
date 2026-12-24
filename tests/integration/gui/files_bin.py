@@ -8,7 +8,7 @@ for good and emptying it; and dragging a file or folder onto a folder, in the tr
 
 import sys
 
-from files_change import at_work, chosen, menu_item, pick, refused
+from files_change import COPY, PASTE, at_work, chosen, menu_item, pick, refused
 from files_disk import FILES, content, names, put, run, shell, sound
 from files_window import (ARROW, BACKSPACE, DELETE, DOWN, ENTER, ESCAPE, F2, UP, Ask, Files, act, answer, choose, click, control,
                           erase, go, key, motion, open_files, settle, tap, typed)
@@ -242,9 +242,63 @@ def dragging_after(disk):
     assert content(disk, TRASH + "/FROM.LST") == b"DATA.BIN\t/WORK/DATA.BIN\n"
 
 
+def has(disk, path):
+    parent, name = path.rsplit("/", 1)
+    return name in names(disk, parent or "/")
+
+
+def crafted_disk(disk):
+    """A disk made elsewhere: a stored name with a slash, which no program here can write, and a Trash whose list says
+    that an item came from a protected folder by way of another."""
+    outside = b"../../../../WORK/B.TXT"
+    stored = b"Crafted".ljust(len(outside), b"#")
+    put(disk, "/WORK/MIX/" + stored.decode(), b"crafted\n")
+    data = disk.read_bytes()
+    assert data.count(stored) == 1, data.count(stored)
+    disk.write_bytes(data.replace(stored, outside))
+    for folder in ("/HOME", "/HOME/USER", TRASH, TRASH + "/IN"):
+        if not has(disk, folder):
+            disk_tool(disk, "mkdir", folder)
+    put(disk, TRASH + "/C.TXT", b"c\n")
+    put(disk, TRASH + "/FROM.LST", b"C.TXT\t/WORK/../SYS/C.TXT\nIN\tWORK/IN\n")
+
+
+def crafted(m):
+    at_work(m)
+    go(m, "/WORK/MIX")
+    f = Files(m)
+    assert f.names == ["IN", "A.TXT"], vars(f)
+    go(m, "/WORK")
+    # Neither a copy nor a deletion follows the name out of the folder.
+    pick(m, "MIX")
+    control(m, COPY)
+    go(m, "/WORK/TO")
+    control(m, PASTE)
+    settle(m, 2)
+    refused(m, "Cannot copy MIX.", "A name in it is damaged.")
+    assert Files(m).names == ["IN"], vars(Files(m))
+    go(m, "/WORK")
+    to_trash(m, "MIX")
+    go(m, TRASH)
+    choose(m, "MIX", "Delete for Good...")
+    answer(m, "Delete")
+    settle(m, 2)
+    refused(m, "Cannot delete all of MIX.", "A name in it is damaged.")
+    choose(m, "C.TXT", "Put Back")
+    refused(m, "Cannot put C.TXT back.")
+    choose(m, "IN", "Put Back")
+    refused(m, "Where IN came from is not known.", "Cut it and paste it where it belongs.")
+
+
+def crafted_after(disk):
+    assert content(disk, "/WORK/B.TXT") == FILES["B.TXT"]
+    assert "B.TXT" not in names(disk, TRASH) and "C.TXT" in names(disk, TRASH) and "C.TXT" not in names(disk, "/SYS")
+
+
 CHECKS = {"trashing": (None, trashing, trashing_after, None), "emptying": (None, emptying, emptying_after, None),
           "fast": (None, fast, fast_after, None),
-          "user": (user_disk, user, None, None), "dragging": (None, dragging, dragging_after, None)}
+          "user": (user_disk, user, None, None), "dragging": (None, dragging, dragging_after, None),
+          "crafted": (crafted_disk, crafted, crafted_after, None)}
 
 if __name__ == "__main__":
     for check in sys.argv[1:] or CHECKS:
