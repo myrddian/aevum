@@ -9,6 +9,8 @@
 
 #include "ptest.h"
 
+#include <string.h>
+
 /* The KernelMain of build/kernel-protected-test.c32n, for the stack-v6-mmu microcode only. It boots
  * the real kernel, then runs the protected test program (ptest.c, embedded as ptest_object) three
  * times: first in the fault mode, which the kernel must end with -1 while it goes on, then in the
@@ -116,6 +118,41 @@ static bool run_heap(void)
                   "libc, sparse pages and task teardown");
 }
 
+/* Two threads can fault on one absent page before either is served. The second repair then
+ * finds the page mapped, and must resume the thread unless the page refuses its access. */
+static bool run_shared_fault(void)
+{
+    static PProcess process;
+    uint32_t *root = (uint32_t *)PagesTake(1);
+    uint32_t *leaf = (uint32_t *)PagesTake(1);
+    uint32_t va = PVA_IMAGE + 8u;
+    uint32_t absent = MMU_STATUS_USER | MMU_KIND_ABSENT;
+    bool ok;
+
+    if (!root || !leaf) {
+        return expect(false, "pages for the shared fault");
+    }
+    memset(root, 0, PAGE_SIZE);
+    memset(leaf, 0, PAGE_SIZE);
+    root[0] = (uint32_t)leaf | PTE_V;
+    leaf[PVA_IMAGE / PAGE_SIZE] = (uint32_t)leaf | PTE_V | PTE_U | PTE_X;
+    process.space = &process;
+    process.root = (uint32_t)root;
+    process.image = PVA_IMAGE;
+    process.data = PVA_IMAGE + PAGE_SIZE;
+    process.frame[PFRAME_FAULT_ADDRESS] = va;
+    process.status = absent | MMU_STATUS_FETCH;
+    ok = expect(protected_repair(&process), "a page another thread mapped resumes a fetch");
+    process.status = absent;
+    ok = expect(protected_repair(&process), "a page another thread mapped resumes a load") && ok;
+    process.data = PVA_IMAGE;
+    process.status = absent | MMU_STATUS_WRITE;
+    ok = expect(!protected_repair(&process), "a store to a read-only page is not repaired") && ok;
+    PagesFree((uint32_t)leaf, 1);
+    PagesFree((uint32_t)root, 1);
+    return ok;
+}
+
 void KernelMain(void)
 {
     uint32_t params[PTEST_PARAMS];
@@ -154,6 +191,7 @@ void KernelMain(void)
     ok = expect(code == PTEST_PASS, "the full program passes") && ok;
     ok = check_counters() && ok;
     ok = run_heap() && ok;
+    ok = run_shared_fault() && ok;
     report_probes();
     Print("protected test: %s\n", ok ? "PASS" : "FAIL");
     kernel_halt(ok ? 1u : 0u);
