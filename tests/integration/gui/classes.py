@@ -27,6 +27,7 @@ from machine_slots import slot  # noqa: E402
 from menus import BUILD, F10, NOTE_END, char, gui_log, tap, text  # noqa: E402
 from objserv import SHIPPED, Probe, all_passed, image, step  # noqa: E402
 
+HANDLES = 19  # the checks of the probe's verb handles
 NOT_RUNNING = "Object server not running"
 NOT_ANSWERING = "Object server not answering"
 NOTE = "The object server is not needed to read this.\n"
@@ -244,6 +245,14 @@ def false_server(m, probe):
     assert probe("ranges") == free
 
 
+def held_ranges(m, probe):
+    """No request takes a range that the desktop holds for something else, and the desktop goes on."""
+    free = probe("ranges")
+    all_passed(probe, "handles", HANDLES)
+    assert probe("ranges") == free
+    assert text(m, 1, 0, 7).strip(), "the bar is gone"
+
+
 def service(disk, line):
     """Replaces the SERVICE= line of the image's BOOT.CFG."""
     old = "SERVICE=/BIN/OBJSERV\n"
@@ -271,7 +280,7 @@ GUESTS = {
     "shipped": ({}, None, (quiet_start,), (suffix, limit, missing, after_a_newer_message)),
     "outage": ({}, None, (quiet_start,), (places_held, outage, refreshed_unserved)),
     "stopped": ({}, no_program, (not_running,), ()),
-    "alone": ({}, lambda disk: service(disk, ""), (not_wanted,), (false_server,)),
+    "alone": ({}, lambda disk: service(disk, ""), (not_wanted,), (false_server, held_ranges)),
 }
 
 

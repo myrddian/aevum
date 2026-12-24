@@ -392,6 +392,11 @@ static U0 FocusSet(class GuiState *g, I32 pane);
 static U0 RouteEvent(class GuiState *g, U32 event);
 static U0 RouteFrame(class GuiState *g);
 
+// ranges.HC
+static Bool SessionHolds(I32 handle);
+static Bool PaneHolds(class GuiState *g, I32 handle);
+static Bool RangeHeld(class GuiState *g, I32 handle);
+
 // cmdline.HC
 static U0 CmdlineChar(class GuiState *g, U32 c);
 static U0 CmdlineKey(class GuiState *g, U32 event);

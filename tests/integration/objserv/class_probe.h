@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../../system/libobj/protocol.h"
+
 /* Writes a valid program class to /SYS/CLASSES/file. Returns whether it could, after saying so. */
 bool add(const char *name, const char *file, const char *suffixes);
 
@@ -23,8 +25,16 @@ int32_t post(int32_t port, uint32_t type, const void *data, uint32_t size);
 
 void expect(const char *name, bool passed);
 
-/* gui_verbs.c */
+/* gui_verbs.c. asked waits up to 10 seconds for the desktop's watch request on port. answer gives it one
+ * class and returns whether the desktop then let its range go. */
 void serve_gui(const char *verb);
+
+bool asked(int32_t port, ObjClassWatch *watch);
+
+bool answer(const ObjClassWatch *watch);
+
+/* handle_verbs.c */
+void handles(void);
 
 #endif
 

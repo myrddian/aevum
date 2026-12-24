@@ -887,6 +887,14 @@ other direction as a one-way post with the event word in `type`.
 Types 19 to 21 are unused, and the reply to them is `KERR_INVALID`. They were kept for the class registry, which the
 [object server](objects-v1.md) now has on a port of its own.
 
+A task holds a shared range once, however often it maps it, so the GUI refuses
+a range that it already holds for something else: a window's images or command
+allocation, the clipboard item, or the range it has sent the
+[object server](objects-v1.md) to fill. A console's launch record is refused
+too. The reply is `KERR_INVALID`, or `KERR_EXISTS` when an open request names a
+window's range or a launch record, and draw has its own rule for a buffer that
+another window bound. The requests of `desktop.v1` follow the same rule.
+
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
 to this item. Get returns a `KSharedRange` for that type. List returns only

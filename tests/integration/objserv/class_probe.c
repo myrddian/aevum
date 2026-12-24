@@ -36,6 +36,8 @@
  *                  how the desktop takes an unasked, a bad and an unended list
  *   late           serves objects.v1 falsely, at a port that is full at first, after a refresh that found
  *                  no server: PASS and a name for each check of what the desktop posts and holds
+ *   handles        serves objects.v1 falsely where there is no server, and names ranges that the desktop
+ *                  holds in its requests (handle_verbs.c): PASS and a name for each it refuses
  *   ranges         RANGES and the number of shared ranges that nobody holds
  *   add NAME FILE  writes a valid program class called NAME to /SYS/CLASSES/FILE: ADDED. A third
  *                  word is its FILES
