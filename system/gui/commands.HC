@@ -245,6 +245,10 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
         if (CommandIs(path, GUI_ABOUT)) {
             return AboutOpen(g);
         }
+        if (CommandIs(path, GUI_FILES) && strlen(args) < GUI_PATH_MAX) {
+            U8 *top = "/";
+            return FilesOpen(g, args[0] == '/' ? args : top);
+        }
 #endif
         if (CommandIs(path, GUI_TERM)) {
             return CommandTerm(g, focused, args);

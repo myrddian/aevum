@@ -149,6 +149,24 @@ KitRect kit_dialog_panel(KitObject *dialog);
 KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
                            void *owner, int32_t command);
 
+/* Popup, also built in: a menu inside the window, as a right press opens. kit_popup_open copies up to
+ * KIT_POPUP_MAX items and shows them with their corner at x, y, or further in where they would leave the
+ * window, as its modal object. An item with no label is a rule. A press or a release on an item, or Up,
+ * Down and Enter, closes the menu with KIT_ACTIVATED and the item's command. Escape, or a press beside
+ * it, closes it with KIT_CLOSED. The notification is the last thing it does, so the owner may destroy it
+ * there or later, and must, as with a dialog. */
+#define KIT_POPUP_MAX 16
+
+typedef struct {
+    const char *label;
+    uint32_t icon; /* or KIT_ICON_NONE */
+    int32_t command;
+    bool disabled;
+} KitPopupItem;
+
+KitObject *kit_popup_open(KitWindow *kw, const KitPopupItem *items, int32_t count, int32_t x, int32_t y,
+                          KitNotify notify, void *owner);
+
 /* Menus. The desktop draws the focused window's menus in its top bar (gui.v1 type 15) and posts the
  * command of an item the user chooses, which reaches the root as KIT_EV_MENU. kit_menu_begin starts
  * a tree whose bar begins with app_name in bold (none for a null or empty name); then each

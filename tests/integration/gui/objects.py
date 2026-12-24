@@ -217,9 +217,9 @@ def users(image):
         d.until(5, "42")
         d.click(60, 148)
         machine.step(40_000_000)
-        assert "PIXEL" in d.lines(6), d.lines(6)
+        assert "FILES" in [t["name"] for t in machine.tool("task_list")["tasks"]], d.lines(1)
         d.click(60, 68)
-        d.until(7, "AEVUM shell")
+        d.until(6, "AEVUM shell")
     disk(image, "mkdir", "/HOME/ADA")
     disk(image, "mkdir", "/HOME/ADA/DESKTOP")
     with boot(image, "--disk-volatile") as machine:

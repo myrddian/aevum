@@ -97,6 +97,17 @@ static I32 SingleOpen(class GuiState *g, U8 *path, U8 *entry)
     return SingleStart(g, path, entry);
 }
 
+// Whether task is the program of path that the desktop started.
+static Bool SingleOwns(U8 *path, I32 task)
+{
+    for (I32 i = 0; i < SINGLE_MAX; i++) {
+        if (singles[i].task == task && SingleLive(&singles[i]) && !strcmp(singles[i].path, path)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static I32 AboutOpen(class GuiState *g)
 {
     return SingleOpen(g, GUI_ABOUT, "");

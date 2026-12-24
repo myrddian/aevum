@@ -75,7 +75,7 @@ static U0 ObjectSeed()
                     "LOGO.OBJ"};
     U8 *data[7] = {
         "ID=shell\nCLASS=console\nNAME=Shell\nICON=shell\nTARGET=/BIN/SHELL\n",
-        "ID=files\nCLASS=folder\nNAME=Files\nICON=files\nTARGET=/BIN\n",
+        "ID=files\nCLASS=folder\nNAME=Files\nICON=files\nTARGET=/\n",
         "ID=pixel\nCLASS=program\nNAME=Pixel\nICON=paint\nTARGET=/BIN/PIXEL\n",
         "ID=music\nCLASS=program\nNAME=Music\nICON=music\nTARGET=/BIN/MUSIC\n",
         "ID=create\nCLASS=program\nNAME=Create\nICON=settings\nTARGET=/BIN/CREATE\n",

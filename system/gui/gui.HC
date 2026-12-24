@@ -76,6 +76,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "folders.HC"
 #include "object_actions.HC"
 #include "entry_ipc.HC"
+#include "files_ipc.HC"
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"

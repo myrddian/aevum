@@ -22,6 +22,24 @@
 #define DESKTOP_CHANGE 9u
 #define DESKTOP_ACTIVATE 10u
 
+/* These two take a DesktopFile. Launch opens the file at path as how says. Where returns the folder the
+ * desktop last asked the file explorer to show, and the user's home folder, with a number in how
+ * that changes each time it asks. An explorer that the desktop did not start is told "/" and 0. */
+#define DESKTOP_LAUNCH 11u
+#define DESKTOP_WHERE 12u
+
+/* How Launch opens a file: by its class (/SYS/CLASSES), in the text editor, as a program, or, for a file
+ * on the desktop, as its icon there does. */
+#define DESKTOP_AS_CLASS 1u
+#define DESKTOP_AS_TEXT 2u
+#define DESKTOP_AS_PROGRAM 3u
+#define DESKTOP_AS_OBJECT 4u
+#define DESKTOP_AS_PROPERTIES 5u /* its Properties window, also for a file on the desktop */
+
+/* The menu command that the desktop posts to the file explorer when Where has a new answer: above those
+ * of the explorer's own menus. */
+#define DESKTOP_FILES_GO 0xFFFF01u
+
 /* The desktop's pictures in order, as GUI_STOCK_OBJECTS has them. An icon of any other name shows the
  * blank page, whose own name is empty. */
 #define DESKTOP_ICONS 8
@@ -55,6 +73,12 @@ typedef struct DesktopEntry {
     char points[41];  // the name of a shadow's object
     char error[24];   // why it is broken, or empty
 } DesktopEntry;
+
+typedef struct DesktopFile {
+    char path[256];
+    char home[64];
+    uint32_t how;
+} DesktopFile;
 
 #endif
 

@@ -35,6 +35,10 @@ void check_query(void);
 int check_window(void);
 void check_damage(void);
 
+/* Table, and Popup in a window of its own (kit_probe_table.c). */
+void check_table(void);
+void check_popup(void);
+
 /* Scrolling by moving pixels (kit_probe_scroll.c). */
 void check_scroll(void);
 
