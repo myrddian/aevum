@@ -373,7 +373,7 @@ bench-gui-drag: $(DRAG_DEPS)
 # damage.py boots TERM=OFF (R14): it compares the boot window's exact geometry, console size and the
 # damage it leaves. drag.py measures, and writes its own BOOT.CFG, with no TERM= line, so it has text
 # panes too.
-test-gui-drag: $(DRAG_DEPS) build/gui-probe build/term-off/gui.img
+test-gui-drag: $(DRAG_DEPS) build/font8x16_smooth.bin build/gui-probe build/term-off/gui.img
 	GUI_DESKTOP_IMAGE=build/term-off/gui.img PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
 
 test-gui-v2: test-gui-drag

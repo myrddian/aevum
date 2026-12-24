@@ -17,7 +17,7 @@
 #define CROWD 12 /* more than the server has places for: one scan's caller and eight for the next */
 #define WATCH_PLACES 4
 #define GONE_WATCHERS (WATCH_PLACES + 1)
-#define HOLD_TRIES 4
+#define HOLD_TRIES 7
 
 static int32_t counts[TASKS];
 
@@ -288,9 +288,9 @@ static void watch(void)
 }
 
 /* Ends the server and asks the next one for all its places. Returns whether it got them: the desktop
- * looks for a new server once a second, and can come first. It then waits long enough to show the
- * places lost, gives up what it got and has moved on from the desktop's second. */
-static bool took_places(void)
+ * looks for a new server once a second, and can come first. It then gives up what it got and waits,
+ * a different time at each try, so that the tries do not keep step with the desktop's second. */
+static bool took_places(int32_t try)
 {
     const ObjClassTable *t;
     int32_t ports[WATCH_PLACES];
@@ -315,7 +315,7 @@ static bool took_places(void)
         ShmClose(handles[i]);
         PortClose(ports[i]);
     }
-    TaskSleep(370);
+    TaskSleep(370 + 130 * try);
     return false;
 }
 
@@ -325,7 +325,7 @@ static void hold(void)
     bool held = false;
 
     for (int32_t i = 0; i < HOLD_TRIES && !held; i++) {
-        held = took_places();
+        held = took_places(i);
     }
     if (held) {
         TaskSleep(8000);

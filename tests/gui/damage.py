@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from drag import DOWN, STEPS, UP, WIDTH, Machine, edge, grip, motion, screen_line, send, setup, title
+from props_window import menu_at
 
 ESC = 0x01010029
 PARK = motion(1016, 700)  # where the arrow, which V2 draws in the raster, is in every compared screen
@@ -83,10 +84,9 @@ def desktop(m):
     assert "Pixel   Drag onto a folder" in screen_line(m.tool, 0, 0, 128), screen_line(m.tool, 0, 0, 128)
     act(m, ESC, UP)
     assert check_pixels(m) == start
-    # A menu's shadow is drawn by the GPU, as the menu bar's are.
-    act(m, motion(60, 228), 0x03010003, 0x03000003)
-    rows = [screen_line(m.tool, 0, y, 40) for y in range(12, 22)]
-    assert "Properties..." in "".join(rows), rows
+    # A menu's shadow is drawn by the GPU, as the menu bar's are. The first menu reads its icons from the disk.
+    act(m, motion(60, 228), 0x03010003, 0x03000003, clocks=16_000_000)
+    assert menu_at(m, 60, 228).items()[-1] == "Properties...", menu_at(m, 60, 228).items()
     act(m, ESC)
     assert check_pixels(m) == start
 
