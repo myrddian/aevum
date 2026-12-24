@@ -108,7 +108,7 @@ static void choose_seed(LispWorld *world, char *notice)
 
 static bool train(LispWorld *world, char *notice)
 {
-    rm_notice("Training pilots on two seeded factory floors...");
+    rm_notice_now("Training pilots on two seeded factory floors...");
     LispValue champion =
         rm_eval(world, "(let ((*rm-champion* 0)) (evolve (aref *factory* 0) 2 10) *rm-champion*)");
     if (world->error != NULL) {

@@ -249,6 +249,11 @@ bool rm_notice(const char *text)
     return rm_glyph_row(5, 47, 118, AMBER, INK, true, text);
 }
 
+bool rm_notice_now(const char *text)
+{
+    return rm_notice(text) && rm_flush();
+}
+
 void rm_panel_hide(void)
 {
     if (rm_compact) {
