@@ -9,10 +9,8 @@
 #include "../gfx_device.h"
 #include "../timing.h"
 
-/* Source 10 and GraphicsWait (spec/abi/kernel-v9.md §Interrupts and §GraphicsWait). The V2 tests
- * pass at once on a V1 machine, and wait_v1 on a V2 machine. */
+/* Source 10 and GraphicsWait (spec/abi/kernel-v9.md §Interrupts and §GraphicsWait). */
 
-#define ENABLE_V1 0xE7u
 #define ENABLE_V2 0x4E7u
 #define ENABLE_SEQ 0x100u /* bit 8, the sequencer, on wherever seq_init found it */
 #define PUBLISH_FRAMES 8u /* blanks a fixture frame is waited for: it publishes at the third */
@@ -46,9 +44,6 @@ bool test_graphics_enable_mask(void)
 {
     uint32_t enable = *AEVUM_IRQ_ENABLE & ~ENABLE_SEQ;
 
-    if (!gfx_device_v2) {
-        return enable == ENABLE_V1;
-    }
     uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     bool ok = enable == ENABLE_V2 && gfx2_fill_commit(AEVUM_GFX2_ONCE);
 
@@ -78,9 +73,6 @@ static int32_t spawn_waiter(void)
  * returns p + 1 in the interrupt of the publishing blank, after which bit 10 is clear. */
 bool test_graphics_wait_publication(void)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
     int32_t id = spawn_waiter();
     if (id <= 0 || !graphics_waiting(task_get((uint32_t)id)) ||
         !gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
@@ -109,9 +101,6 @@ bool test_graphics_wait_publication(void)
 /* A publication before the call: at once with p + 1. With interrupts off: at once, unchanged. */
 bool test_graphics_wait_no_lost_wake(void)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
     uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     if (!gfx2_fill_commit(AEVUM_GFX2_ONCE) || frame_published(published) == 0) {
         return false;
@@ -124,23 +113,9 @@ bool test_graphics_wait_no_lost_wake(void)
     return late && off && *AEVUM_VIDEO_FRAME == frame;
 }
 
-/* On a V1 machine GraphicsWait is WaitFrame and returns 0. */
-bool test_graphics_wait_v1(void)
-{
-    if (gfx_device_v2) {
-        return true;
-    }
-    uint32_t frame = *AEVUM_VIDEO_FRAME;
-
-    return GraphicsWait(0) == 0 && *AEVUM_VIDEO_FRAME != frame;
-}
-
 /* A waiter killed in its sleep leaves the list, and the next publication readies nobody. */
 bool test_graphics_wait_killed(void)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
     int32_t id = spawn_waiter();
     if (id <= 0 || !graphics_waiting(task_get((uint32_t)id))) {
         return false;

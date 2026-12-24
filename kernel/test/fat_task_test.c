@@ -17,7 +17,6 @@
  * tests/integration/kernel/fat.sh replays: a trap leaves no lock or disk status behind, and a
  * kill waits for the call to end. */
 
-#define UNMAPPED 0x01000000u
 #define STATUS_COMPLETE 2u
 #define KILL_CLUSTERS 60u
 #define KILL_BYTES (KILL_CLUSTERS * SECTOR_BYTES)

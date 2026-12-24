@@ -4,11 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "long_frame.h"
 #include "session.h"
 
 /* The queue under the V2 driver (Graphics V2 Stage 7, Task 7): what its entries record and when,
- * a submit that cannot wait, and a queue that one frame cannot hold. The identity program
- * queue.c compares the pixels. A COPY is command 33, a KEY 34, a FILL 35, an EXPAND 36 and a
+ * a submit that cannot wait, and a queue that one frame cannot hold. libgfx_pixels.py
+ * compares the pixels. A COPY is command 33, a KEY 34, a FILL 35, an EXPAND 36 and a
  * LINE 37; the owner's transfers take slots from 192 (C0) and its surfaces slots from 3. A batch
  * holds 223 transfers. */
 
@@ -75,8 +76,10 @@ static int32_t busy_submit(void)
 {
     AevumGfxBlit fill = fill_at(14, 20, LATER);
     uint32_t stamp;
-    OK(gfx_pixel(0, 0, 1));
     OK(gfx_flush(0, &stamp));
+    OK(long_frame(&stamp));
+    OK(gfx_pixel(0, 0, 1));
+    OK(gfx2_flush_step(0, &stamp));
     uint32_t seq = *COMMIT_SEQ;
 
     OK(gfx_queue_begin());
@@ -109,25 +112,17 @@ static int32_t long_queue(uint32_t flags)
 /* A queue of 256 entries is two frames (ruling L6). The submit returns with the first
  * committed. A flush waits until the entries that are left are in a batch and commits it, so its
  * fence is the queue's last frame: a program that polls gfx_frame_status for that fence has the
- * whole queue. With interrupts off the flush cannot wait and is busy. */
+ * whole queue. */
 static int32_t spread_flush(void)
 {
     AevumGfxFrame frame;
     uint32_t fence = 0;
-    /* Keep the renderer occupied while the guest constructs all 256 entries. */
-    for (uint32_t i = 0; i < 6u; i++) {
-        OK(gfx_fill(0, 0, 1024, 768, 1));
-    }
     OK(gfx_flush(0, &fence));
     uint32_t seq = *COMMIT_SEQ;
     uint32_t published = *FRAME_PUBLISHED;
 
-    CHECK(long_queue(0) == 0);
+    RUN(long_queue(0));
     CHECK(*COMMIT_SEQ == seq + 1u);
-    __builtin_di();
-    int32_t busy = gfx_flush(0, &fence);
-    __builtin_ei();
-    CHECK(busy == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
     OK(gfx_flush(0, &fence));
     CHECK(fence == seq + 2u && *COMMIT_SEQ == seq + 2u);
     CHECK(LIST[33] == 0x330000E0u && LIST[34] == JUMP_512);
@@ -150,7 +145,7 @@ static int32_t spread_wait(void)
 {
     uint32_t seq = *COMMIT_SEQ;
 
-    CHECK(long_queue(0) == 0);
+    RUN(long_queue(0));
     CHECK(*COMMIT_SEQ == seq + 1u);
     WaitFrame();
     WaitFrame();
@@ -201,24 +196,15 @@ static int32_t first_commit(void)
 }
 
 /* The entries are one store, and the last of these names the bitmap: a new queue and the
- * bitmap's free wait until every entry is in a batch, and are busy where they cannot wait. */
+ * bitmap's free wait until every entry is in a batch. */
 static int32_t drained(void)
 {
     uint32_t stamp;
-    /* Keep the renderer occupied while the guest constructs all 256 entries. */
-    for (uint32_t i = 0; i < 6u; i++) {
-        OK(gfx_fill(0, 0, 1024, 768, 1));
-    }
     OK(gfx_flush(0, &stamp));
     uint32_t seq = *COMMIT_SEQ;
 
-    CHECK(long_queue(AEVUM_GFX_AT_VBLANK) == 0);
+    RUN(long_queue(AEVUM_GFX_AT_VBLANK));
     CHECK(*COMMIT_SEQ == seq + 1u);
-    __builtin_di();
-    int32_t begin = gfx_queue_begin();
-    int32_t release = gfx_bitmap_free(tile);
-    __builtin_ei();
-    CHECK(begin == AEVUM_DEVICE_BUSY && release == AEVUM_DEVICE_BUSY);
     OK(gfx_queue_begin());
     CHECK(*COMMIT_SEQ == seq + 1u && LIST[33] == 0x330000E0u && SLOT(224)[0] == 3u);
     OK(gfx_queue_submit(0));

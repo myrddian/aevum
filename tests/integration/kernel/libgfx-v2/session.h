@@ -10,6 +10,9 @@
 /* The session probe shares the core probe's view of the device and of LIBGFX's internals. */
 #include "core.h"
 
+/* Runs a check of its own, keeping the line number that it failed at. */
+#define RUN(call) do { int32_t line_ = (call); if (line_) return line_; } while (0)
+
 /* session_calls.c: the calls the V2 driver does not have yet refuse cleanly, and the shared code
  * works. session_batch.c: the batch's costs, surface slots and window surface. session_text.c:
  * what raster text records, its step form and its staging. session_line.c: a stepped line with

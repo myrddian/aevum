@@ -5,7 +5,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Graphics V2 host tools (Stage 6): the desktop (when its binary is given), the monitor's selection options, the V2 video line, the
-# headless export of a V2 frame and the snapshot round trip, driven by one bare-metal fixture.
+# headless export of a V2 frame and the refusal of a snapshot, driven by one bare-metal fixture.
 
 set -eu
 
@@ -52,33 +52,8 @@ fi
 grep -q 'emulator_2' "$scratch/err"
 test ! -e "$scratch/compact.c32s"
 
-# monitor_v1_refuses_fixture
-if "$monitor" --graphics emulator_1 --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
-    exit 1
-fi
-grep -q '^Faulted at ' "$scratch/v1"
-grep -q 'TOS=F005C304' "$scratch/v1"
-
-# monitor_v2_snapshot
-"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
-test "$(wc -c < "$scratch/s.c32s" | tr -d '[:space:]')" = 70053088
-test "$(od -An -tu4 -j 12 -N 20 "$scratch/s.c32s" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')" = \
-    "2 65536 16384 32768 16777216"
-"$monitor" --restore "$scratch/s.c32s" --vblanks 1 --frame "$scratch/g.ppm" > /dev/null
-cmp "$scratch/f.ppm" "$scratch/g.ppm"
-if "$monitor" --graphics emulator_1 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null 2> "$scratch/err"; then
-    exit 1
-fi
-grep -qi 'emulator_1' "$scratch/err"
-grep -qi 'emulator_2' "$scratch/err"
-if "$monitor" --graphics emulator_2 --vram-mib 32 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null \
-    2> "$scratch/err"; then
-    exit 1
-fi
-grep -qi 'vram' "$scratch/err"
-
 # monitor_usage
-for bad in "--graphics v3" "--vram-mib 16" "--graphics emulator_1 --tram-map-kib 16" "--graphics v2 --vram-mib 17"; do
+for bad in "--graphics v3" "--vram-mib 16" "--graphics v2 --vram-mib 17"; do
     status=0
     # shellcheck disable=SC2086
     "$monitor" $bad --native "$fixture" > /dev/null 2> "$scratch/err" || status=$?
@@ -129,14 +104,6 @@ jq -e -s '
         .v2.tram_output == 32768 and .v2.vram == 16777216)
 ' "$scratch/mcp" > /dev/null
 
-# mcp_v1_unchanged
-mcp_session "$fixture" --graphics emulator_1 > "$scratch/mcp1"
-jq -e -s '
-    (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
-    ($r["3"].structuredContent | .profile == "emulator_1" and .device == 1 and (has("v2") | not)) and
-    ($r["4"].structuredContent.bus.contract == 8)
-' "$scratch/mcp1" > /dev/null
-
 # mcp_usage: exit 2, the usage block, and a message naming the option.
 mcp_refused() {
     status=0
@@ -178,49 +145,7 @@ mcp_pure_session plain > "$scratch/plain"
 test "$(wc -l < "$scratch/plain" | tr -d '[:space:]')" = 5
 cmp "$scratch/inspected" "$scratch/plain"
 
-# mcp_v2_timeline: the modelled frame timeline of the v2_fill fixture, read twice around video_inspect.
-{
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"v2-test","version":"1"}}}'
-    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_until","arguments":{"clocks":1066667}}}'
-    n=3
-    for call in '"video_inspect"' '"gfx_timeline"' '"gfx_timeline_detail","arguments":{"event":1}' \
-        '"gfx_timeline_detail","arguments":{"event":2}' '"gfx_timeline","arguments":{"count":257}' \
-        '"gfx_timeline","arguments":{"set":"pending"}' '"video_inspect"' \
-        '"gfx_timeline_detail","arguments":{"set":"pending","event":0}'; do
-        printf '{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":%s}}\n' "$n" "$call"
-        n=$((n + 1))
-    done
-} | "$mcp" "$fixture" --graphics emulator_2 > "$scratch/tl"
-jq -e -s '
-    (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
-    ($r["3"].structuredContent.profile == "emulator_2") and
-    ($r["4"].structuredContent | .summary.cost == 4262 and .summary.events == 5 and
-        .events[1].opcode == "FILL" and .events[1].duration == 97 and .events[1].bytes == 32 and
-        .events[4].kind == "MEM_TRANSFER" and .events[4].duration == 4) and
-    ($r["5"].structuredContent | .total == 4 and ([.spans[].kind] == ["DECODE", "SETUP", "ROWS", "MOVE"]) and
-        ([.spans[].duration_q] == [4, 128, 128, 128])) and
-    ($r["6"].structuredContent.total == 0) and
-    ($r["7"].isError == true and ($r["7"].content[0].text | contains("256"))) and
-    ($r["8"].isError == true) and
-    ($r["9"].structuredContent == $r["3"].structuredContent) and
-    ($r["10"].isError == true and ($r["10"].content[0].text | contains("pending set is absent")))
-' "$scratch/tl" > /dev/null
-
-# monitor_v2_timeline: the CSV exports, and the run itself is unchanged by asking for them.
-"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/p.c32s" --frame "$scratch/p.ppm" > /dev/null
-"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/q.c32s" --frame "$scratch/q.ppm" \
-    --gfx-timeline "$scratch/t.csv" --gfx-timeline-event 1 --gfx-timeline-detail "$scratch/d.csv" > /dev/null
-cmp "$scratch/p.c32s" "$scratch/q.c32s"
-cmp "$scratch/p.ppm" "$scratch/q.ppm"
-test "$(wc -l < "$scratch/t.csv" | tr -d '[:space:]')" = 6
-test "$(awk -F, 'NR > 1 { sum += $3 } END { print sum }' "$scratch/t.csv")" = 4262
-test "$(wc -l < "$scratch/d.csv" | tr -d '[:space:]')" = 5
-if "$monitor" --graphics emulator_1 --native "$fixture" --vblanks 4 --gfx-timeline "$scratch/x.csv" > /dev/null 2> "$scratch/err"; then
-    exit 1
-fi
-grep -q -- '--gfx-timeline' "$scratch/err"
-test ! -e "$scratch/x.csv"
+# monitor_v2_timeline: the refusals of the timeline options.
 if "$monitor" --graphics v2 --native "$fixture" --vblanks 4 --gfx-timeline-detail "$scratch/x.csv" > /dev/null \
     2> "$scratch/err"; then
     exit 1

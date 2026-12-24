@@ -6,7 +6,7 @@
 
 # Usage: palette.sh MONITOR KERNEL.c32n SYSTEM-IMG
 # The kernel loads the reference text palette at boot (spec/abi/kernel-v1.md#boot, step 4).
-# The compact text console uses its own palette. Check the first 16 scanlines on both.
+# The compact text console uses its own palette. Check the first 16 scanlines.
 set -eu
 
 monitor=$1
@@ -21,8 +21,7 @@ fail() {
     exit 1
 }
 
-# Compact uses a fixed white-on-black console. The reference machine
-# still loads the programmable palette from the kernel.
+# Compact uses a fixed white-on-black console.
 check_banner() {
     "$monitor" --graphics "$1" --native "$kernel" --disk "$system_img" --max-clocks 45000000 --frame "$scratch/boot.ppm" \
         >/dev/null || true
@@ -40,7 +39,6 @@ $2" || fail "the $1 banner row is not $2 on 000000: $(tr '\n' ' ' <"$scratch/col
         fail "the background is not 000000"
 }
 check_banner v2 ffffff
-check_banner emulator_2 aaaaaa
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -181,7 +181,7 @@ if __name__ == "__main__":
         drawing(machine)
         errors(machine)
     # This desktop test specifically verifies display loans and resume.
-    with Client(mcp, "--graphics", "emulator_2", "--disk", gui, "--disk-volatile", kernel) as machine:
+    with Client(mcp, "--graphics", "v2", "--disk", gui, "--disk-volatile", kernel) as machine:
         desktop(machine)
     print("basic: flight, graphics, sound, controller and desktop resume passed")
 

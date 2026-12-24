@@ -9,9 +9,10 @@
 // with: units/mod_device_fixture.c
 #define MOD_FIXTURE_SAMPLES_ONLY
 #include "mod_replay_fixture.h"
+#include <aevum_compact.h>
 
 #define SPACE 1000u
-#define FIRST_SAMPLE (SND_SAMPLE_BYTES - SPACE)
+#define FIRST_SAMPLE (AEVUM_COMPACT_SAMPLE_BYTES - SPACE)
 
 static U8 Data[1084 + 1024 + 1202];
 static ModSong Song;

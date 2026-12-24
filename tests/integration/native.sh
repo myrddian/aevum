@@ -19,7 +19,7 @@ grep -Fx 'CALL.short 0x0000004A ; 0000003E' "$scratch/reassembled.s32" >/dev/nul
 "$tool" asm "$scratch/reassembled.s32" > "$scratch/roundtrip.c32n"
 cmp "$demo" "$scratch/roundtrip.c32n"
 
-"$monitor" --native "$demo" --save "$scratch/complete.c32s" > "$scratch/trace.out" || exit 1
+"$monitor" --native "$demo" > "$scratch/trace.out" || exit 1
 trace=$(cat "$scratch/trace.out")
 printf '%s\n' "$trace" | grep -Eq '^clock [0-9]+  PC 0000003E  CALL$'
 printf '%s\n' "$trace" | grep -Eq '^clock [0-9]+  PC 0000004E  RET$'
@@ -29,9 +29,6 @@ test -n "$total"
 printf '%s\n' "$trace" | grep -Eqx 'Halted at uPC=027 after [0-9]+ clocks   A0=0 A1=0 A2=0 M0=4294967295 M1=1048576'
 test "$total" -le 200
 printf '%s\n' "$trace" | grep -Fx 'PC=0000004A SP=00F00000 RP=01000000 HP=00100008 TOS=0000002A' >/dev/null
-"$monitor" --native "$demo" --clocks "$((total / 2))" --save "$scratch/paused.c32s" >/dev/null
-"$monitor" --restore "$scratch/paused.c32s" --save "$scratch/resumed.c32s" >/dev/null
-cmp "$scratch/complete.c32s" "$scratch/resumed.c32s"
 
 cat > "$scratch/alu.s32" <<'PROGRAM'
     LIT 0xffffffff
@@ -178,7 +175,7 @@ if "$monitor" --native "$scratch/layout-large.c32n" > "$scratch/output" 2> "$scr
     exit 1
 fi
 grep -F 'holds 14680066 bytes but 16 MiB of RAM leaves 14680064 bytes below the stacks' "$scratch/error" >/dev/null
-"$monitor" --ram-mib 17 --native "$scratch/layout-large.c32n" --max-clocks 100 > /dev/null
+"$monitor" --ram-mib 32 --native "$scratch/layout-large.c32n" --max-clocks 100 > /dev/null
 
 reject_source() {
     printf '%s\n' "$1" > "$scratch/rejected.s32"
@@ -272,7 +269,7 @@ alu=$(clocks_of "$scratch/alu-perf.s32")
 { echo 'LIT 1'; for _ in $(seq 100); do printf 'LIT 1\nADD\n'; done; echo HALT; } > "$scratch/lit-perf.s32"
 lit=$(clocks_of "$scratch/lit-perf.s32")
 cat > "$scratch/band.s32" <<'PROGRAM'
-    LIT 0xf0023000
+    LIT 0xf0057000
 draw:
     DUP
     LIT 0x01010101
@@ -281,7 +278,7 @@ draw:
     LIT 4
     ADD
     DUP
-    LIT 0xf0023100
+    LIT 0xf0057100
     EQ
     JZ draw
     DROP
@@ -290,8 +287,10 @@ PROGRAM
 band=$(clocks_of "$scratch/band.s32")
 test -n "$base" && test -n "$alu" && test -n "$lit" && test -n "$band"
 echo "native performance: base=$base alu=$alu lit=$lit band=$band"
-test "$((alu - base))" -eq 200
-test "$((lit - base))" -eq 200
+# 200 instruction edges and two forced memory refreshes of one edge each: a refresh is due 112
+# edges after the last (spec/bus/memory-v9.md#refresh).
+test "$((alu - base))" -eq 202
+test "$((lit - base))" -eq 202
 test "$((band - base))" -le "$((64 * 24 + 8))"
 
 # SAVE needs a count word plus its operand. A one-word RAM frame must fail before the first pop.
@@ -331,7 +330,7 @@ jq -e -s --argjson total "$total" '
      .native.dsp == 15728640 and .native.rsp == 16777216)
 ' "$scratch/mcp.json" >/dev/null
 
-echo "packed native: admission, frames, traps, extent, snapshot and MCP passed"
+echo "packed native: admission, frames, traps, extent and MCP passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -13,7 +13,7 @@
 //  5 sizes the heap cannot hold return NULL, and half the RAM succeeds once but not twice
 //  6 after freeing that block it can be allocated again
 // The sizes follow RAM_SIZE, because the heap ends below the stacks at the top of RAM
-// (spec/isa/native-v4.md): 16 MiB on emulator_2 and 32 MiB on the V2 profile.
+// (spec/isa/native-v4.md).
 #include <aevum.h>
 #include <stdlib.h>
 #include <string.h>

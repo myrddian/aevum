@@ -168,6 +168,7 @@ def many(m):
 def opening_disk(disk):
     put(disk, "/WORK/ART.PX", Path("examples/gui/HERO.PX").read_bytes())
     put(disk, "/WORK/SONG ONE.MOD", b"no song")
+    put(disk, "/WORK/GAME.BAS", b'10 PRINT "from basic"\n')
     disk_tool(disk, "mkdir", "/HOME/USER")
     disk_tool(disk, "mkdir", DESK[:-1])
     put(disk, DESK + "DEMOS.OBJ", b"ID=demos\nCLASS=folder\nNAME=Demos\nICON=files\nTARGET=/DEMO\n")
@@ -199,7 +200,8 @@ def opening(m):
     started(m, "/WORK", "ART.PX", "PIXEL")
     started(m, "/WORK", "A.TXT", "EMACS", "TERM")
     shows(m, "first")
-    started(m, "/WORK", "GAME.BAS", "BASIC", "TERM")
+    started(m, "/WORK", "GAME.BAS", "TERM")
+    shows(m, "from basic")  # BASIC itself runs for half a second, too short to look for its task
     started(m, "/WORK", "SONG ONE.MOD", "TERM")
     shows(m, "modplay: invalid or truncated MOD")  # it was given the file
     started(m, "/BIN", "ABOUT", "ABOUT")

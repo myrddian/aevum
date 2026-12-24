@@ -133,7 +133,7 @@ Use the obsolete `--graphics emulator_2` profile for the glyph plane, wide title
 and hold/resume support. Star Seeker
 still needs the scene compositor on the obsolete `emulator_1` or `emulator_2` profiles. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
-Run `make test-gui-v2` for both profiles. The reference benchmarks use
+Run `make test-gui-v2` to check the desktop on V2. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](../../archive/research/gui-drag.md).
@@ -153,7 +153,7 @@ Press **T** to launch a virtual console alongside the pixel window with
 [`gui_console_open`](../../spec/abi/libgui-v1.md#virtual-console-panes). Click
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](../../examples/gui/swatches.c) shows the complete client.
-`make test-libgui` exercises the session on V2 and the obsolete `emulator_1` and `emulator_2` profiles.
+`make test-libgui` exercises the session on V2.
 [LIBKIT](../../spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
 icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
 
@@ -196,8 +196,7 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/aevum-desktop --disk my.img build/kernel.c32n`
-with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
-`emulator_1` and `emulator_2` profiles.
+with that copy. `make test-pixel` checks editing and clipboard transfers.
 
 **[MUSIC piano roll](../../spec/tools/music-v1.md).** Enter `music` in the MAIN
 shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.

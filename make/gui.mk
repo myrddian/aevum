@@ -127,7 +127,7 @@ build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/drawlist-ch
 	build/aevum-ld --library $(addprefix --export ,$(DRAWLIST_NAMES)) -o $@ $(filter %.o,$^)
 
 .PHONY: test-drawlist
-test: test-drawlist
+test-suites: test-drawlist
 DRAWLIST_SOURCES = $(wildcard system/drawlist/*.c)
 test-drawlist: tests/integration/gui/drawlist_test.c tests/integration/gui/drawlist_shapes_test.c $(wildcard system/drawlist/*.h) $(DRAWLIST_SOURCES)
 	$(CC) $(C17_FLAGS) -o build/drawlist-test $< $(DRAWLIST_SOURCES)
@@ -138,7 +138,7 @@ test-drawlist: tests/integration/gui/drawlist_test.c tests/integration/gui/drawl
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
 # A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
 .PHONY: test-expose-backlog
-test: test-expose-backlog
+test-suites: test-expose-backlog
 test-expose-backlog: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/compat/default.img \
                      build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/expose_backlog.py
@@ -159,11 +159,11 @@ bench-windows: build/aevum-mcp build/kernel.c32n build/compat/default.img build/
 	PYTHONPATH=tests/integration python3 -B tests/gui/window_bench.py
 
 .PHONY: test-music
-test-music: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img build/gui-v2.img
+test-music: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py
 
 .PHONY: test-pixel
-test-pixel: build/clip-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img build/gui-v2.img
+test-pixel: build/clip-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/pixel.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/studio.py
 
@@ -190,18 +190,18 @@ build/drawable-probe: tests/integration/gui/drawable_client.c system/drawlist/dr
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
 
-# Windows without images (type 25) on DESKTOP and refused on V1.
+# Windows without images (type 25) on DESKTOP.
 .PHONY: test-gui-v2-drawable
 test-gui-v2-drawable: build/drawable-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                       build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/drawable.py
 
-# LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
+# LIBGUI's calls and checks, then draw lists (type 17).
 .PHONY: test-libgui
 # draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
 # TERMs hold one.
-test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-probe build/wake-probe build/draw-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img \
-             build/gui-v2.img build/term-off/compat/default.img
+test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-probe build/wake-probe build/draw-probe build/aevum-mcp build/kernel.c32n build/aevum-disk \
+             build/gui-v2.img build/term-off/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
 	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/draw.py
@@ -288,7 +288,7 @@ run-gui-v2-tiled: build/aevum-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
+             test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
              test-gui-v2-kit-tall test-gui-v2-window-limit test-gui-v2-window-loan test-gui-v2-surface \
              test-gui-v2-patches test-gui-v2-drawable
 
@@ -344,12 +344,13 @@ test-gui-v2-frame: build/aevum-mcp build/kernel.c32n build/aevum-disk build/comp
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_frame.py
 
-.PHONY: test-gui-demo-rates
-test-gui-demo-rates: build/aevum-mcp build/kernel.c32n build/default.img
+# How often the demos flip the screen in the desktop's session, printed.
+.PHONY: bench-gui-demo-rates
+bench-gui-demo-rates: build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demo_rates.py
 
 .PHONY: test-gui-demos
-test-gui-demos: build/aevum-mcp build/kernel.c32n build/default.img
+test-gui-demos: build/aevum-mcp build/kernel.c32n build/default.img build/aevum-disk build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demos.py
 
 .PHONY: test-gui-v2-automation
@@ -364,16 +365,15 @@ $(OBJECTS_TESTS): test-gui-v2-objects-%: build/aevum-mcp build/kernel.c32n build
                   build/font8x16.bin build/font8x16_smooth.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py $*
 
-DRAG_DEPS = build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui.img
+DRAG_DEPS = build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui.img build/font8x16.bin
 .PHONY: bench-gui-drag test-gui-drag
 bench-gui-drag: $(DRAG_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py $(DRAG_ARGS)
 
 # damage.py boots TERM=OFF (R14): it compares the boot window's exact geometry, console size and the
-# damage it leaves. drag.py writes its own BOOT.CFG, with no TERM= line, so it has text panes too.
-test-gui-drag: $(DRAG_DEPS) build/gui-probe build/term-off/gui.img
-	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --check
-	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --live --check
+# damage it leaves. drag.py measures, and writes its own BOOT.CFG, with no TERM= line, so it has text
+# panes too.
+test-gui-drag: $(DRAG_DEPS) build/font8x16_smooth.bin build/gui-probe build/term-off/gui.img
 	GUI_DESKTOP_IMAGE=build/term-off/gui.img PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
 
 test-gui-v2: test-gui-drag
@@ -401,31 +401,21 @@ bench-compact-gui: $(COMPACT_GUI_DEPS)
 bench-compact-music: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/music_bench.py
 
-# Keep the historical glyph-plane checks alongside the raster-only session. Its desktop run boots
+# The desktop's windows beside compact.py's session, and the shell image. Its desktop run boots
 # TERM=OFF (R14): it compares the boot window's titles, console ids and sizes, and pixels, at exact
 # places. The shell image's launch of the desktop runs with TERM=ON.
 .PHONY: test-gui-v2-desktop
 test-gui-v2-desktop: test-compact-gui build/aevum-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img \
-                     build/term-off/default.img
+                     build/term-off/default.img build/font8x16.bin
 	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/desktop.py
 
-$(GUI_V2_TESTS): test-gui-v2-%: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img
-	GRAPHICS_ARGS="--graphics emulator_2" sh tests/integration/gui/$*.sh \
+$(GUI_V2_TESTS): test-gui-v2-%: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img \
+                                build/font8x16.bin
+	GRAPHICS_ARGS="--graphics v2" sh tests/integration/gui/$*.sh \
 	    build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img
 
-.PHONY: test-gui-v1
-test-gui: test-gui-v2 test-gui-v1
-test-gui-v1: export GRAPHICS_ARGS = --graphics emulator_1
-test-gui-v1: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/session.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/text_pane.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/layout.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/route.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/cmdline.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/pixels.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/fullscreen.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
-	sh tests/integration/gui/themes.sh build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v1.img
+test-gui: test-gui-v2
 
 # The GUI's frame costs, measured and reported, never checked (tests/gui/bench.sh). Not part of
 # make test.

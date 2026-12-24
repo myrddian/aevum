@@ -72,7 +72,7 @@ expect_lines 4 '/SND> run ./HSOUND' '/SND>' 'exit 79'
 expect_lines 5 '/SND> run ./CSOUND' '/SND>' 'exit 77'
 jq -e -s '
     (map(select(.id == 2001))[0].result.structuredContent) as $sound |
-    ($sound.channels[0] | .control == 1 and .rate == 65536 and .pan == 0) and
+    ($sound.channels[0] | .control == 65 and .rate == 65536 and .pan == 0) and
     ($sound.voices[0] | .control == 65 and .freq == 167392 and .pan == 255 and .env == 255) and
     (map(select(.id == 2002))[0].result.structuredContent |
         .frames == 44100 and .nonsilent_frames == 44100 and

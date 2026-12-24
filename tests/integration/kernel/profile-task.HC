@@ -11,7 +11,7 @@
 #define RAM_SIZE_REG 0xF005D000u
 #define IRQ_ACK_REG 0xF005A008u
 #define TIMER_VALUE_REG 0xF0052004u
-#define VIDEO_SUBMIT_REG 0xF005C004u
+#define GFX_COMMIT_REG 0xF005C30Cu
 #define HOLE_REG 0xF0060000u
 
 #define COUNT 11
@@ -105,7 +105,7 @@ static void fault_leaf(void)
 
 static void opcode_leaf(void)
 {
-    asm { LIT 0; LIT VIDEO_SUBMIT_REG; STORE; LEAVE; RET }
+    asm { LIT 0; LIT GFX_COMMIT_REG; STORE; LEAVE; RET }
 }
 
 /* The audited function starts with ENTER and a short value, then a long MMIO literal. */
@@ -182,7 +182,7 @@ int main(int argc, char **argv)
     opcode_case = strcmp(argv[1], "opcode") == 0;
     if (opcode_case) {
         leaf = &opcode_leaf;
-        address = VIDEO_SUBMIT_REG;
+        address = GFX_COMMIT_REG;
     }
     guarded_pc = leaf_pc(leaf, address);
     check(guarded_pc != 0 && fault_state(0, 0, 0, 0, 0), 60);

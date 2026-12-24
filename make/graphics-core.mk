@@ -108,9 +108,6 @@ GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_devic
 build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
 
-build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
-
 build/ppcheck: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
 
@@ -125,7 +122,7 @@ build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o b
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
 .PHONY: test-v2-copy
-test: test-v2-copy
+test-suites: test-v2-copy
 test-v2-copy: build/v2-copy build/shell.img build/kernel.c32n build/aevum-mcp build/aevum-disk
 	python3 -B tests/integration/v2_copy.py
 
@@ -136,7 +133,7 @@ test-libdraw: build/draw-device build/libdraw.o
 test-libpp: build/pp-test build/libpp.o
 	build/pp-test
 
-test-gfxcore: build/managed-tests build/ppcheck.img build/kernel.c32n build/aevum-mcp build/aevum-disk
+test-gfxcore: build/ppcheck.img build/kernel.c32n build/kernel-supervisor.c32n build/aevum-mcp build/aevum-disk
 	PYTHONPATH=tests/integration python3 -B tests/graphics/run.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

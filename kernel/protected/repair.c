@@ -43,6 +43,7 @@ bool protected_repair(PProcess *process)
 {
     uint32_t status = process->status;
     uint32_t va = process->frame[PFRAME_FAULT_ADDRESS];
+    uint32_t need = PTE_V | PTE_U;
 
     if ((status & ~(MMU_STATUS_WRITE | MMU_STATUS_FETCH)) != (MMU_STATUS_USER | MMU_KIND_ABSENT)) {
         return false;
@@ -53,7 +54,14 @@ bool protected_repair(PProcess *process)
     if ((status & MMU_STATUS_WRITE) && va >= process->image && va < process->data) {
         return false;
     }
-    return protected_grow(process, va);
+    if (status & MMU_STATUS_FETCH) {
+        need |= PTE_X;
+    } else if (status & MMU_STATUS_WRITE) {
+        need |= PTE_W;
+    }
+    /* Another thread of the program can map the page at any point until protected_grow looks at
+     * it, which then refuses. The fault is repaired all the same, so look again after it. */
+    return protected_grow(process, va) || protected_translate(process, va, need) != 0;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

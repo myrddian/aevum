@@ -110,6 +110,7 @@ typedef struct PProcess {
     uint32_t saved_hp, text_bytes;
     uint32_t reply_pc;
     bool rejected;
+    bool driving; /* protected_device is making an access: a bus error ends this program */
     KTrapGuard guard;
     KTrapResult caught;
     PRun runs[PHEAP_RUNS];

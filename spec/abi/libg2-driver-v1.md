@@ -86,7 +86,8 @@ for checked submission.
 
 These immediate operations require an owned 1024 session and nonempty
 rectangles within the 128 × 96 glyph map. They bypass the list and commit
-slot. The caller checks geometry before entry.
+slot. The caller checks geometry before entry. On a machine without a glyph
+plane, such as V2, they return `AEVUM_DEVICE_FAULT_UNAVAILABLE` and write nothing.
 
 - `g2_driver_glyph_rows(x, y, cells, stride, count, rows)` writes a
   rectangle from aligned RAM. Stride is in words from count to 65,536.

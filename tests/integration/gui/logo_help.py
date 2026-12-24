@@ -18,8 +18,10 @@ def printed(machine, last):
     for _ in range(2000):
         machine.step(100_000)
         lines = machine.tool("console_cells", id=1)["lines"]
-        seen += [line for line in lines if line not in seen]
-        if last in lines:
+        ended = last in lines
+        # The lowest line may be only half printed, and its start can read like another line.
+        seen += [line for line in (lines if ended else lines[:-1]) if line not in seen]
+        if ended:
             return seen
     raise AssertionError(("the manual does not end", seen[-3:]))
 

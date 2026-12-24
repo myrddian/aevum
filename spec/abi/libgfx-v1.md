@@ -404,20 +404,10 @@ rechecks the epoch and retires only the enumerated draw page's damage.
 
 ## Verification
 
-`make test-libgfx` exercises the packaged C library on the guest kernel through MCP.
-The fixture checks paired clipping, line octants, both copy directions, a two-page
-damage cycle, Blitter and flip cancellation, checked buffers, scratch and font-copy reuse,
-scene publication and Copper latch boundaries, malformed drafts and affine arithmetic,
-and masked-batch edge measurements. In the v5.0 kernel fixture, sampled scalar fill,
-line, copy, upload and atlas expansion calls take 3559, 8969, 9905, 4123 and 8334
-guest edges respectively. These samples include guest call overhead.
-The same target runs `tests/integration/graphics/glyphs.c`, which checks the glyph calls and their
-rejections, banded fills and overlapping full-page copies, `BlitWait` after an admitted band and
-the timer advancing during a full-page copy, then reads the cells through MCP `glyph_read` before
-and after the kernel's task-end restore. Its `tests/integration/graphics/queue.c` checks the
-Blitter v2 calls: logic modes over a full-page XOR fill, expand on both paths, lines that tie,
-regions, a full queue, and a vertical-blank queue of 50 icon copies and 20 lines that it waits
-for with `BlitWait`, then leaves samples of those pixels in glyph map row 10 for MCP `glyph_read`.
+The tests run on the V2 display and are described in
+[LIBGFX v3](libgfx-v3.md#verification). In the v5.0 kernel, sampled scalar fill, line, copy, upload
+and atlas expansion calls took 3559, 8969, 9905, 4123 and 8334 guest edges on the V1 display,
+including guest call overhead.
 `make test-libgfx-video` links a HolyC32 caller to the same library, compares the full
 monitor and SDL frames and checks five literal pixels after publication at blank 100.
 `make test-gfx-demos` compares the direct kernel guest to the raw indexed desktop

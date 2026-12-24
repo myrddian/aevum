@@ -71,7 +71,8 @@ the source in that world. The shell command loads the precompiled editor module.
 At the guest shell, use `run robolisp` for [Robo-Soccer](../../examples/lisp/robo-soccer/README.md),
 or `run maze` for the [native Lisp demo menu](../../examples/lisp/README.md). The menu includes
 text maze evolution, first-person 3D, Star Seeker sprites and music, and a concurrent
-graphics and sound demo. `run more /DEMO/README.TXT` lists the bundled demos.
+graphics and sound demo. Star Seeker needs the scene compositor of the obsolete `emulator_1` and
+`emulator_2` profiles, so it does not start on V2. `run more /DEMO/README.TXT` lists the bundled demos.
 
 ## Lisp graphics and sound
 
@@ -79,7 +80,7 @@ Choose option 4 in the `run maze` menu. One native Lisp worker animates the rast
 another plays the included MOD with a resident sample effect. The REPL remains available
 while they run. Enter `(av-stop)` to close both sessions, then `:quit` to return to the shell.
 
-The demo opens the 640 × 480 text-overlay mode so the prompt stays visible. A program can
+The demo opens a buffered 640 × 480 raster, which covers the prompt until it closes. A program can
 select the default buffered 1024 × 768 raster with `(device-call :gfx-open 0 0)`.
 The system disk installs packed LIBC, LIBGFX and LIBSND objects. Guest C and HolyC32 programs
 compile with `run CC` and pass the device libraries they use to `run LD`.
@@ -103,7 +104,7 @@ Enter `run lisp` at the guest shell. Load the two source modules at the native L
 Loading compiles and installs the definitions. Open a session when the program is ready to use its device.
 
 ```lisp
-(gfx-open :buffered-640 :text-overlay)
+(gfx-open :buffered-640)
 (gfx-palette-set 12 16711680)
 (gfx-fill 24 176 96 48 12)
 (gfx-present)

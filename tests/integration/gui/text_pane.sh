@@ -7,18 +7,17 @@
 # Usage: text_pane.sh MCP KERNEL.c32n DISK-TOOL GUI-IMG
 # Text panes and the cell renderer (system/gui/text_pane.HC, GUI plan G2 Task 2) on the real kernel
 # through MCP. At boot the GUI has one full-area MAIN pane running /BIN/SHELL (ruling R6): a title
-# strip on row 1 and a console of 128 x 43 cells on rows 2 to 44, which console_list finds as the
-# GUI's console 3. In Friendly, /BIN/LS -1 /BIN typed into that console shows in the glyph map exactly
-# as console_cells reads it, in the theme's textmap colours, with the cursor cell in the cursor
-# colour and the first cell's pixels the Font RAM bitmap of C, whose left column shows the pane's
-# border (Task 6), the title colour, through the clear pixels of the transparent edge cell. In
-# Workstation, /BIN/TST/FLOOD
-# floods the pane for 300 frames (Review Focus 1): afterwards the glyph map matches the console,
-# whose last number line is FLOOD's last, and FLOOD's blue-on-black lines, white on white after
-# the textmap, are drawn black on white by the contrast rule. FLOOD 300 1 prints a line a frame,
-# so each draw finds a scroll of a row or two and turns the shadow (the path between no scroll and
-# a whole new screen): in the full-area pane and in an 81 x 20 pane (BENCH=81x20), whose odd width
-# starts every other row on a half word, the glyph map ends equal to the console, with 300 as the
+# strip on row 1 and a console of 128 x 46 cells on rows 2 to 47, which console_list finds as the
+# GUI's console 3. V2 has no glyph plane, so the cells are read back from the raster (cell_text.py).
+# In Friendly, /BIN/LS -1 /BIN typed into that console shows exactly as console_cells reads it, in
+# the theme's textmap colours, with the cursor cell in the cursor colour and the first cell's pixels
+# the font's A, whose left column shows the pane's border (Task 6), the title colour. In Workstation,
+# /BIN/TST/FLOOD floods the pane for 300 frames (Review Focus 1): afterwards the screen matches the
+# console, whose last number line is FLOOD's last, and FLOOD's blue-on-black lines, white on white
+# after the textmap, are drawn black on white by the contrast rule. FLOOD 300 1 prints a line a
+# frame, so each draw finds a scroll of a row or two and turns the shadow (the path between no scroll
+# and a whole new screen): in the full-area pane and in an 81 x 20 pane (BENCH=81x20), whose odd
+# width starts every other row on a half word, the screen ends equal to the console, with 300 as the
 # last number and the cursor's colour in one cell only, the cursor's.
 set -eu
 
@@ -42,41 +41,29 @@ PACED_CLOCKS=100000000 # FLOOD 300 1: 300 frames, 80 M edges, and the prompt
 
 PANE=3 # the GUI's second console, after the rescue SHELL's console 2
 
-# pane_reads: queues glyph_read of the pane's 43 console rows in two halves, under the reply cap.
+# pane_reads: queues a text_read of the pane's 46 console rows and leaves it in $n.
 pane_reads() {
-    call glyph_read '{"x":0,"y":2,"w":128,"h":21}'
-    call glyph_read '{"x":0,"y":23,"w":128,"h":22}'
+    text_read 0 2 128 46
 }
 
-# glyphs N: the glyph map's lines of calls N and N + 1, a pane_reads pair, as one JSON array.
-glyphs() {
-    jq -c -s --argjson n "$1" '
-        (map(select(.id == 2000 + $n))[0].result.structuredContent.lines) +
-        (map(select(.id == 2001 + $n))[0].result.structuredContent.lines)
-    ' "$out"
+# lines N: the lines of text_read N as one JSON array.
+lines() {
+    result "$1" | jq -c .lines
 }
 
-# cells N: the cell words of calls N and N + 1 as one array of rows.
-cells() {
-    jq -c -s --argjson n "$1" '
-        (map(select(.id == 2000 + $n))[0].result.structuredContent.cells) +
-        (map(select(.id == 2001 + $n))[0].result.structuredContent.cells)
-    ' "$out"
-}
-
-# same N GLYPHS: console_cells call N's lines equal the glyph map's, GLYPHS from glyphs.
+# same N LINES: console_cells call N's lines equal the screen's, LINES from lines.
 same() {
-    result "$1" | jq -e --argjson glyphs "$2" '.lines == $glyphs' >/dev/null ||
-        fail "the pane's glyphs differ from the console: $2 vs $(result "$1" | jq -c .lines)"
+    result "$1" | jq -e --argjson shown "$2" '.lines == $shown' >/dev/null ||
+        fail "the pane differs from the console: $2 vs $(result "$1" | jq -c .lines)"
 }
 
-# the_pane N: console_list call N lists console 3 as a text console of 128 x 43 that the GUI, the
+# the_pane N: console_list call N lists console 3 as a text console of 128 x 46 that the GUI, the
 # owner of the rescue console 2, made.
 the_pane() {
     result "$1" | jq -e --argjson id "$PANE" '
         (.consoles | map(select(.id == 2))[0].owner) as $gui |
         .consoles | map(select(.id == $id))[0] |
-        .kind == "text" and .owner == $gui and .w == 128 and .h == 43
+        .kind == "text" and .owner == $gui and .w == 128 and .h == 46
     ' >/dev/null || fail "console_list has no GUI pane console $PANE: $(result "$1")"
 }
 
@@ -98,36 +85,35 @@ call console_list
 call console_send "{\"id\":$PANE,\"text\":\"/BIN/LS -1 /BIN\\n\"}"
 clocks "$STEP_CLOCKS"
 call console_cells "{\"id\":$PANE}"
-pane_reads
 call console_list
 call frame_read '{"x":0,"y":32,"w":8,"h":16}'
 call console_cells '{"id":1}'
-call glyph_read '{"x":0,"y":1,"w":128,"h":1}'
+pane_reads
+pane=$n
+text_read 0 1 120 1
+title=$n
 finish "$gui_img"
 
 the_pane 1
-has_line 8 "GUI open 0 $PANE /BIN/SHELL"
-result 9 | jq -e '.lines == [" /BIN/SHELL"]' >/dev/null ||
-    fail "pane title: $(result 9 | jq -c .lines)"
-same 3 "$(glyphs 4)"
+has_line 6 "GUI open 0 $PANE /BIN/SHELL"
+[ "$(lines "$title")" = '[" /BIN/SHELL"]' ] || fail "pane title: $(lines "$title")"
+same 3 "$(lines "$pane")"
 result 3 | jq -e '(.lines[0] | startswith("AEVUM shell")) and
     (.lines | index("/> /BIN/LS -1 /BIN") != null) and (.lines | index("GUI") != null)' >/dev/null ||
     fail "the pane's console shows no listing: $(result 3 | jq -c .lines)"
 # Friendly's textmap gives attribute 07 foreground 6 on background 1; the cursor cell is background
-# 8, the cursor role, with the cell's background, 1, as its ink.
-cursor=$(result 6 | jq -c --argjson id "$PANE" '
+# 8, the cursor role.
+cursor=$(result 4 | jq -c --argjson id "$PANE" '
     .consoles | map(select(.id == $id))[0] | [.cursor_x, .cursor_y]')
-cells 4 | jq -e --argjson at "$cursor" '
-    def fg: (. / 4096 | floor) % 256;
-    def bg: (. / 1048576 | floor) % 256;
-    . as $rows |
-    ($rows[$at[1]][$at[0]] | fg == 1 and bg == 8) and
-    all(range(0; length) as $y | range(0; 128) as $x | select([$x, $y] != $at) | $rows[$y][$x];
-        fg == 6 and bg == 1)
+result "$pane" | jq -e --argjson at "$cursor" '
+    . as $shown | .paper[$at[1]][$at[0]] == 8 and
+    all(range(0; 46) as $y | range(0; 128) as $x | select([$x, $y] != $at) |
+        [$shown.ink[$y][$x], $shown.paper[$y][$x]]; (.[0] == 6 or .[0] == null) and .[1] == 1)
 ' >/dev/null || fail "pane colours or the cursor at $cursor are wrong"
-glyph_bits 41 c2c3c7 1d2b53 | sed 's/^....../c2c3c7/' | jq -R -s -c 'split("\n") | map(select(. != ""))' >"$scratch/c.json"
-result 7 | jq -e --slurpfile want "$scratch/c.json" '.rows == $want[0]' >/dev/null ||
-    fail "the first cell is not the font's C: $(result 7 | jq -c .rows)"
+glyph_bits 41 c2c3c7 1d2b53 | sed 's/^....../c2c3c7/' |
+    jq -R -s -c 'split("\n") | map(select(. != ""))' >"$scratch/c.json"
+result 5 | jq -e --slurpfile want "$scratch/c.json" '.rows == $want[0]' >/dev/null ||
+    fail "the first cell is not the font's A: $(result 5 | jq -c .rows)"
 
 # Workstation: FLOOD for 300 frames. Midway the pane shows its numbers; at the end the pane and
 # the console agree and FLOOD's last number is the line before the prompt.
@@ -136,32 +122,33 @@ start work
 call console_send "{\"id\":$PANE,\"text\":\"/BIN/TST/FLOOD 300\\n\"}"
 clocks "$FLOOD_CLOCKS"
 pane_reads
+midway=$n
 clocks "$FLOOD_CLOCKS"
 clocks "$FLOOD_CLOCKS"
 call console_cells "{\"id\":$PANE}"
+console=$calls
 pane_reads
+pane=$n
 call console_list
 finish "$scratch/work.img"
 
-the_pane 7
-glyphs 2 | jq -e 'map(select(test("^[0-9]+$"))) | length > 20' >/dev/null ||
-    fail "midway through FLOOD the pane shows no numbers: $(glyphs 2)"
-same 4 "$(glyphs 5)"
-result 4 | jq -e '
+the_pane "$calls"
+lines "$midway" | jq -e 'map(select(test("^[0-9]+$"))) | length > 20' >/dev/null ||
+    fail "midway through FLOOD the pane shows no numbers: $(lines "$midway")"
+same "$console" "$(lines "$pane")"
+result "$console" | jq -e '
     (.lines | map(select(. != ""))) as $l |
-    ($l[-1] | startswith("/>")) and ($l[-2] | test("^[0-9]+$")) and ($l[-2] | tonumber) > 43
-' >/dev/null || fail "the pane does not end with FLOOD's last number: $(result 4 | jq -c .lines)"
+    ($l[-1] | startswith("/>")) and ($l[-2] | test("^[0-9]+$")) and ($l[-2] | tonumber) > 46
+' >/dev/null || fail "the pane does not end with FLOOD's last number: $(result "$console" | jq -c .lines)"
 # FLOOD's lines: attribute 01, foreground 15 on background 15 after Workstation's textmap, drawn
 # black, palette 0, on white, palette 15.
-cells 5 | jq -e --argjson lines "$(glyphs 5)" '
-    def fg: (. / 4096 | floor) % 256;
-    def bg: (. / 1048576 | floor) % 256;
-    . as $rows |
-    [range(0; length) | select($lines[.] | test("^[0-9]+$"))] as $numbers |
+result "$pane" | jq -e '
+    . as $shown | [range(0; .lines | length) | select($shown.lines[.] | test("^[0-9]+$"))] as $numbers |
     ($numbers | length) > 20 and
-    all($numbers[] as $y | $rows[$y][0]; fg == 0 and bg == 15)
+    all($numbers[] as $y | $shown.ink[$y][0], $shown.paper[$y][0] - 15; . == 0)
 ' >/dev/null || fail "FLOOD's lines are not black on white in Workstation"
-# paced_end N GLYPHS: console_cells call N, equal to GLYPHS, ends with 300 and the prompt.
+
+# paced_end N LINES: console_cells call N, equal to LINES, ends with 300 and the prompt.
 paced_end() {
     same "$1" "$2"
     result "$1" | jq -e '(.lines | map(select(. != ""))) as $l | $l[-2:] == ["300", "/>"]' \
@@ -169,21 +156,17 @@ paced_end() {
         fail "FLOOD 300 1 does not end with 300 and the prompt: $(result "$1" | jq -c .lines)"
 }
 
-# only_cursor CELLS CURSOR: in the rows of cell words CELLS, background 8, Friendly's cursor, is
-# in the cell at CURSOR ([x, y]) and in no other, and every other cell, the last column's
-# included, has background 1, Friendly's textmap for black. Scrolling must
-# remove bottom-edge transparency from cells carried up into the interior.
+# only_cursor N CURSOR W H: in the pane of W x H cells that text_read N holds, background 8,
+# Friendly's cursor, is in the cell at CURSOR ([x, y]) and in no other, and every other cell, the last
+# column's included, has background 1, Friendly's textmap for black. The border crosses only the edge
+# cells: scrolling must not carry it up into the interior.
 only_cursor() {
-    printf '%s' "$1" | jq -e --argjson at "$2" '
-        def bg: (. / 1048576 | floor) % 256;
-        def clear: (. / 268435456 | floor) % 2 == 1;
-        . as $rows | (length - 1) as $bottom | (.[0] | length - 1) as $right |
-        [to_entries[] | .key as $y | .value | to_entries[] | select(.value | bg == 8) |
-            [.key, $y]] == [$at] and all(.[][]; bg == 1 or bg == 8) and
-        all(range(0; length) as $y | range(0; $right + 1) as $x |
-            select([$x, $y] != $at) |
-            (($rows[$y][$x] | clear) == ($x == 0 or $x == $right or $y == $bottom)); .)
-    ' >/dev/null || fail "the cursor at $2, paper colour or pane edge transparency is wrong"
+    result "$1" | jq -e --argjson at "$2" --argjson w "$3" --argjson h "$4" '
+        . as $shown | [range(0; $h) as $y | range(0; $w) as $x | [$x, $y]] as $cells |
+        [$cells[] | select($shown.paper[.[1]][.[0]] == 8)] == [$at] and
+        all($cells[] | select(. != $at); $shown.paper[.[1]][.[0]] == 1) and
+        all($cells[] | select(.[0] > 0 and .[0] < $w - 1 and .[1] < $h - 1); $shown.edge[.[1]][.[0]] | not)
+    ' >/dev/null || fail "the cursor at $2, paper colour or the pane's edge is wrong"
 }
 
 # cursor_of N: console 3's cursor as [x, y] in console_list call N.
@@ -197,36 +180,37 @@ start paced
 call console_send "{\"id\":$PANE,\"text\":\"/BIN/TST/FLOOD 300 1\\n\"}"
 clocks "$PACED_CLOCKS"
 call console_cells "{\"id\":$PANE}"
-pane_reads
 call console_list
+pane_reads
 finish "$gui_img"
 
-paced_end 2 "$(glyphs 3)"
-only_cursor "$(cells 3)" "$(cursor_of 5)"
+paced_end 2 "$(lines "$n")"
+only_cursor "$n" "$(cursor_of 3)" 128 46
 
-# A line a frame in an 81 x 20 pane: its console is console 3 too, and its glyphs are the
-# rectangle of 81 columns from (0, 2).
+# A line a frame in an 81 x 20 pane: its console is console 3 too, and its cells are the rectangle of
+# 81 columns from (0, 2).
 gui_disk odd FRIENDLY 81x20
 start odd
 call console_send "{\"id\":$PANE,\"text\":\"/BIN/TST/FLOOD 300 1\\n\"}"
 clocks "$PACED_CLOCKS"
 call console_cells "{\"id\":$PANE}"
-call glyph_read '{"x":0,"y":2,"w":81,"h":20}'
 call console_list
-call glyph_read '{"x":81,"y":2,"w":1,"h":20}'
-call glyph_read '{"x":0,"y":1,"w":81,"h":1}'
+text_read 0 2 88 20
+pane=$n
+text_read 0 1 88 1
+title=$n
 finish "$scratch/odd.img"
 
 result 2 | jq -e '.w == 81 and .h == 20' >/dev/null ||
     fail "the odd pane's console: $(result 2 | jq -c '[.w, .h]')"
-paced_end 2 "$(result 3 | jq -c .lines)"
-only_cursor "$(result 3 | jq -c .cells)" "$(cursor_of 4)"
-# Column 81, beside the pane, is desktop: blank transparent cells the pane never wrote.
-result 5 | jq -e 'all(.cells[][]; . == 268435488)' >/dev/null ||
-    fail "the odd pane wrote past its 81 columns: $(result 5 | jq -c .cells)"
+paced_end 2 "$(lines "$pane")"
+only_cursor "$pane" "$(cursor_of 3)" 81 20
+# Columns 81 to 87, beside the pane, are blank desktop, index 5, which the pane never wrote.
+result "$pane" | jq -e 'all(.paper[][81:][]; . == 5) and all(.ink[][81:][]; . == null)' >/dev/null ||
+    fail "the odd pane wrote past its 81 columns: $(result "$pane" | jq -c '[.paper[][81:]]')"
 # BENCH forces several complete repaints. Keep the title and the live-end slider.
-result 6 | jq -e '.lines == [" /BIN/SHELL" + (" " * 57) + "<░░░░░░░|>"]' >/dev/null ||
-    fail "the odd pane lost its title on repaint: $(result 6 | jq -c .lines)"
+lines "$title" | jq -e '.[0] | startswith(" /BIN/SHELL" + (" " * 57) + "<░░░░░░░|> ")' >/dev/null ||
+    fail "the odd pane lost its title on repaint: $(lines "$title")"
 echo "gui text pane: LS in the pane, colours, the cursor, the font, FLOOD and a line a frame passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

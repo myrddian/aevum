@@ -6,10 +6,9 @@
 
 #include "probe.h"
 
-/* LIBG2's assets (spec/abi/libg2-v1.md#assets), as the boot session of a V2 machine with the
- * oracle sizes. The tests run in one session, each on an empty heap. The last, upload_and_read,
- * leaves aligned and packed uploads at 800000, which the host reads from VRAM in a snapshot
- * (libg2.sh), and the probe then parks: a second run would open no session. */
+/* LIBG2's assets (spec/abi/libg2-v1.md#assets), as the boot session of a V2 machine.
+ * The tests run in one session, each on an empty heap. The
+ * probe then parks: a second run would open no session. */
 
 #define UPLOAD_REFUSALS GFX_REGISTER(0x334u)
 #define UPLOAD_DEST GFX_REGISTER(0x340u)
@@ -41,7 +40,7 @@ static uint32_t page_stat(uint32_t which)
 
 static uint8_t image[CHUNKED_BYTES + 4u];
 
-/* Byte i of the image is 3 + 7 i + floor(i / 256), modulo 256, as libg2.sh computes it. */
+/* Byte i of the image is 3 + 7 i + floor(i / 256), modulo 256. */
 static void paint(uint32_t seed)
 {
     for (uint32_t i = 0; i < sizeof(image); i++) {
@@ -257,7 +256,7 @@ static int32_t upload_guard(void)
 }
 
 /* upload_and_read: 4,100 bytes in five chunks; bad offsets, lengths and ranges write nothing;
- * the lost mark clears at the next upload. The bytes stay for the host. */
+ * the lost mark clears at the next upload. */
 static int32_t upload_and_read(void)
 {
     uint32_t asset = 0, done = 0;

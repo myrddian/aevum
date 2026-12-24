@@ -115,7 +115,9 @@ AevumDeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms)
                 return status;
             }
         } else if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
-            return AEVUM_DEVICE_CONFLICT;
+            /* The device clears ONCE with a list error, which would pass for a lost display. */
+            return gfx2_list_error(*AEVUM_GFX2_STATUS, stamp) ? AEVUM_DEVICE_INVALID
+                                                              : AEVUM_DEVICE_CONFLICT;
         }
         uint32_t published = starting ? *AEVUM_GFX2_FRAME_PUBLISHED : 0;
         bool blocked = starting && gfx2_start_blocked(published);

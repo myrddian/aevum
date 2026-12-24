@@ -147,9 +147,24 @@ static AevumDeviceStatus glyph_column(uint32_t x, uint32_t y, uint32_t rows, uin
     return AEVUM_DEVICE_OK;
 }
 
+/* The calls below write the glyph map directly, so they check first that the device has one. */
+static AevumDeviceStatus plane_access(void)
+{
+    AevumDeviceStatus status = g2_access();
+
+    if (status == AEVUM_DEVICE_OK && g2_state.single_raster) {
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
+    }
+    return status;
+}
+
 AevumDeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,
                                         uint32_t stride, uint32_t count, uint32_t rows)
 {
+    AevumDeviceStatus plane = plane_access();
+    if (plane != AEVUM_DEVICE_OK) {
+        return plane;
+    }
     /* A short cursor update often lives in data-stack homes, which MOVEW
      * cannot read directly. Keep the scalar path for those callers. */
     if (!gfx2_upload_direct((const uint8_t *)cells, ((rows - 1) * stride + count) * 4)) {
@@ -184,6 +199,10 @@ AevumDeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *c
 AevumDeviceStatus g2_driver_glyph_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
                                         uint32_t cell, uint32_t edge)
 {
+    AevumDeviceStatus plane = plane_access();
+    if (plane != AEVUM_DEVICE_OK) {
+        return plane;
+    }
     volatile uint32_t *dst = AEVUM_GLYPH_MAP + y * AEVUM_GLYPH_COLUMNS + x;
     if (h > 1 && cell == edge && !g2_state.probe && !g2_state.probe_before &&
         program_limit() == 0xF0000000u) {
@@ -248,6 +267,10 @@ AevumDeviceStatus g2_driver_glyph_fill(uint32_t x, uint32_t y, uint32_t w, uint3
 AevumDeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy,
                                         uint32_t w, uint32_t h)
 {
+    AevumDeviceStatus plane = plane_access();
+    if (plane != AEVUM_DEVICE_OK) {
+        return plane;
+    }
     int32_t step = AEVUM_GLYPH_COLUMNS;
     if (dy > sy) {
         step = -step;

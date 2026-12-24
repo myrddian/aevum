@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: snd_seq.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND [trial]
+# Usage: snd_seq.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND
 set -eu
 
 mcp=$1
@@ -15,7 +15,6 @@ disk_tool=$5
 system_img=$6
 libc=$7
 libsnd=$8
-trial=${9:-}
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -32,17 +31,10 @@ cp "$system_img" "$scratch/snd.img"
 "$disk_tool" "$scratch/snd.img" put "$scratch/SNDSEQ" /BIN/SNDSEQ
 
 start sndseq
-command='run sndseq'
-if [ "$trial" = trial ]; then
-    command="$command trial"
-fi
-cmd "$command"
+cmd 'run sndseq'
 finish "$scratch/snd.img"
-expect 1 "/> $command" '
-    any(.[]; . == "exit 83") and
-    any(.[]; . == "snd-seq timed backend" or . == "snd-seq older backend")'
-jq -r -s 'map(select(.id == 1001))[0].result.structuredContent.lines[] |
-    select(startswith("snd-seq ") or . == "exit 83")' "$out"
+expect_lines 1 '/> run sndseq' '/>' 'snd-seq passed' 'exit 83'
+echo 'snd-seq: synth timetable, stealing and resident sample passed'
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

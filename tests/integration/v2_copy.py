@@ -93,12 +93,6 @@ def verify(folder):
         subprocess.run(["build/aevum-disk", disk, "get", "/SYS/LIB/" + guest + ".O", obj], check=True)
         assert obj.read_bytes() == Path("build/" + name + ".o").read_bytes(), guest
     subprocess.run(["build/aevum-disk", disk, "put", "build/v2-copy", "/BIN/COPYTEST"], check=True)
-    for legacy in ("emulator_1", "emulator_2"):
-        with run(disk, "--graphics", legacy) as m:
-            m.await_prompt("/>")
-            m.line("run copytest reject")
-            m.step(40_000_000)
-            assert m.console()[-3:] == ["V2 required", "exit 0", "/>"], m.console()
     with run(disk) as m:
         m.await_prompt("/>")
         copies(m, False)

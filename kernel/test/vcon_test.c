@@ -15,7 +15,6 @@
  * tests write below the PASS lines and blank what they wrote, so the next line covers it. */
 
 #define ATTR 0x07
-#define UNMAPPED 0x01000000u
 #define ROW_BYTES (AEVUM_TEXT_COLUMNS * VCON_CELL_BYTES)
 
 typedef void (*PutsFn)(const char *);

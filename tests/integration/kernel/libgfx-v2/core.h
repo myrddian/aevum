@@ -12,7 +12,7 @@
  * out here, so the checks do not depend on the driver's own device header. */
 #include "internal.h"
 
-#include "../libgfx/checkpoint.h"
+#include "../pause.h"
 
 #define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
@@ -40,8 +40,8 @@
 int32_t gfx2_stub_session(void);
 /* core_parts.c: the session, part contents, and bounded waits. */
 int32_t core_begin(void);
-void core_empty(uint32_t part);
-void core_fill(uint32_t part, uint32_t x, uint32_t color, uint32_t mode);
+void core_empty(void);
+void core_fill(uint32_t x, uint32_t color, uint32_t mode);
 int32_t core_settle(void);
 int32_t core_started(uint32_t stamp);
 void core_frames(uint32_t count);

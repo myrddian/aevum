@@ -61,7 +61,7 @@ build/term-flash: tests/integration/gui/term_flash.c system/drawlist/drawlist.h 
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
 
 .PHONY: test-term
-test: test-term
+test-suites: test-term
 test-term: build/kernel-supervisor.c32n build/term-same build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
            build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py

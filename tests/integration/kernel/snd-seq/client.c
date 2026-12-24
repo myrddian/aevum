@@ -7,15 +7,9 @@
 #include <aevum.h>
 #include <aevum_snd.h>
 #include <kernel.h>
-#include <string.h>
 
 #define CHECK(ok) do { if (!(ok)) { Print("snd-seq line %d\n", __LINE__); return false; } } while (0)
 #define OK AEVUM_DEVICE_OK
-
-static bool have_seq(void)
-{
-    return (*AEVUM_IRQ_ENABLE & (1u << 8)) != 0;
-}
 
 static void after(const SndEdge *origin, uint32_t delta, SndEdge *out)
 {
@@ -38,7 +32,7 @@ static bool timetabled_synth(void)
     CHECK(snd_update() == OK && *AEVUM_VOICE_FREQ(0) == 12000);
     after(&origin, steps[1].offset + 1000, &deadline);
     CHECK(snd_wait(&deadline) == OK);
-    CHECK(*AEVUM_VOICE_FREQ(0) == (have_seq() ? 35000u : 12000u));
+    CHECK(*AEVUM_VOICE_FREQ(0) == 12000);
     CHECK(snd_update() == OK && *AEVUM_VOICE_FREQ(0) == 35000);
 
     /* Make the scheduled voice the only lane a higher-priority start can steal. */
@@ -74,7 +68,7 @@ static bool cpu_synth_fallback(void)
     return true;
 }
 
-static bool resident_clip(bool trial)
+static bool resident_clip(void)
 {
     static uint8_t sample[1024];
     SndSamplePlay play = {0, 1, 511, 0, 0, 65536, 133, 80, 0};
@@ -95,26 +89,19 @@ static bool resident_clip(bool trial)
     CHECK(snd_wait(&origin) == OK && snd_update() == OK);
     after(&origin, 12000, &check);
     CHECK(snd_wait(&check) == OK);
-    if (trial) {
-        CHECK(*AEVUM_CHANNEL_CONTROL(0) == 0 && *(volatile uint32_t *)0xf005e00cu != 0);
-        CHECK(*(volatile uint32_t *)0xf005e014u == 0);
-    } else {
-        CHECK((*AEVUM_CHANNEL_CONTROL(0) & AEVUM_CHANNEL_PLAY) != 0);
-    }
+    CHECK((*AEVUM_CHANNEL_CONTROL(0) & AEVUM_CHANNEL_PLAY) != 0);
     after(&origin, 250000, &check);
     CHECK(snd_wait(&check) == OK && snd_sample_free(play.sample) == OK);
     return true;
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    bool trial = argc > 1 && strcmp(argv[1], "trial") == 0;
-
     if (snd_init() != OK || !timetabled_synth() || !cpu_synth_fallback() ||
-        snd_shutdown() != OK || snd_init() != OK || !resident_clip(trial) || snd_shutdown() != OK) {
+        snd_shutdown() != OK || snd_init() != OK || !resident_clip() || snd_shutdown() != OK) {
         return 1;
     }
-    Print(have_seq() ? "snd-seq timed backend\n" : "snd-seq older backend\n");
+    Print("snd-seq passed\n");
     return 83;
 }
 

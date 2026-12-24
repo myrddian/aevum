@@ -247,8 +247,7 @@ int rm_editor_edit(const char *message, int fault)
                 return RM_EDIT_CANCEL;
             }
             if ((uint32_t)event >> 24 == 2) {
-                pointer_x = event & 1023;
-                pointer_y = (event >> 10) & 1023;
+                rm_pointer((uint32_t)event, &pointer_x, &pointer_y);
                 continue;
             }
             redraw = true;

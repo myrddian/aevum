@@ -6,8 +6,6 @@
 
 #include "lend_fixture.h"
 
-#include "gfx2_fixture.h"
-
 #include "../gfx_device.h"
 #include "../graphics_lend.h"
 #include "../input.h"
@@ -73,28 +71,6 @@ void lend_fx_console_key(uint32_t scancode)
     kernel_unlock();
 }
 
-void lend_fx_hold_key(void)
-{
-    kernel_lock();
-    input_queue_put(KEY_PRESS | SCANCODE_LCTRL);
-    input_queue_put(KEY_PRESS | SCANCODE_LALT);
-    input_queue_put(KEY_PRESS | SCANCODE_F12);
-    input_queue_put(KEY_RELEASE | SCANCODE_F12);
-    input_queue_put(KEY_RELEASE | SCANCODE_LALT);
-    input_queue_put(KEY_RELEASE | SCANCODE_LCTRL);
-    kernel_unlock();
-}
-
-uint32_t lend_fx_pool_used(void)
-{
-    uint32_t used;
-
-    kernel_lock();
-    used = memory_pages_used();
-    kernel_unlock();
-    return used;
-}
-
 bool lend_fx_wait(volatile int32_t *flag, uint32_t ms)
 {
     for (uint32_t waited = 0; waited < ms && *flag == 0; waited += 10) {
@@ -107,40 +83,14 @@ void lend_fx_console_display(void)
 {
     *AEVUM_MODE = 1;
     *AEVUM_VIDEO_RASTER = 0;
-    *AEVUM_PRESENT_CONTROL = 0;
-    *AEVUM_GLYPH_CONTROL = 0;
 }
 
-/* The Blitter v2 registers the release keeps, back at their reset values for the next test, and
- * the system console shown. A V2 machine has none of them: its device is left quiet instead. */
+/* Leaves the graphics device quiet and shows the system console for the next test. */
 void lend_fx_tidy(void)
 {
-    if (gfx_device_v2) {
-        gfx_device_release();
-        gfx_device_settle_on();
-        ConShow(VCON_SYSTEM);
-        return;
-    }
-    *AEVUM_BLIT_MODE = 0;
-    *AEVUM_BLIT_END_XY = 0;
-    *AEVUM_BLIT_QUEUE_CONTROL = 0;
+    gfx_device_release();
+    gfx_device_settle_on();
     ConShow(VCON_SYSTEM);
-}
-
-/* Starts a fill of the whole 1024 x 768 window, about 50 ms of Blitter work. On a V2 machine,
- * the fixture frame of gfx2_fixture.c instead, run once: about 37 ms. */
-void lend_fx_long_fill(void)
-{
-    if (gfx_device_v2) {
-        gfx2_fill_commit(AEVUM_GFX2_ONCE);
-        return;
-    }
-    *AEVUM_BLIT_DST = (uint32_t)AEVUM_HIRES_FRAMEBUFFER;
-    *AEVUM_BLIT_DST_XY = 0;
-    *AEVUM_BLIT_DST_STRIDE = 0;
-    *AEVUM_BLIT_SIZE = AEVUM_PACK_XY(1024, 768);
-    *AEVUM_BLIT_COLOR = 0x21;
-    *AEVUM_BLIT_START = AEVUM_BLIT_FILL;
 }
 
 void lend_fx_acquire_exit(void)
@@ -159,34 +109,6 @@ void lend_fx_run(void (*fn)(void))
         TaskWait(id);
     }
     lend_fx_tidy();
-}
-
-/* Whether the caller owns graphics with the display hold_fx_start_filler gave it. */
-bool lend_fx_lender_display(void)
-{
-    return graphics_owner() == sched_current() && *AEVUM_PRESENT_KEY == LEND_FX_KEY &&
-           *AEVUM_VIDEO_RASTER == 1;
-}
-
-/* Waits, for at most 2 s, until child has no hold. Returns whether it has none. */
-bool lend_fx_no_hold(int32_t child)
-{
-    for (uint32_t polls = 0; polls < 200; polls++) {
-        if (hold_of(task_get((uint32_t)child)) == NULL) {
-            return true;
-        }
-        TaskSleep(10);
-    }
-    return false;
-}
-
-/* Waits, for at most 500 ms, until the save task has ended. Returns whether it has. */
-bool lend_fx_no_worker(void)
-{
-    for (uint32_t polls = 0; polls < 50 && hold_worker_task() != NULL; polls++) {
-        TaskSleep(10);
-    }
-    return hold_worker_task() == NULL;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

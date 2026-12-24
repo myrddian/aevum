@@ -13,7 +13,8 @@
 #include "../../../../system/libsnd/samples.c"
 #include "../../../../system/libsnd/sram.c"
 
-SndSession snd_session;
+/* The V2 machine: samples live in SDRAM behind the compact sound registers. */
+SndSession snd_session = { .compact = true };
 
 /* The monitor has no protected address space or device dispatcher. */
 int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint32_t c)

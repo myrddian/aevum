@@ -27,7 +27,7 @@ profile under `build/pgo/` until its inputs change. The guest clock stays at 16 
 The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a matching tool.
 [Measurements on M1 Max and M5 Max](../../archive/research/cpu-simulation-pgo-2026-12-01.md)
 
-`make test` runs the structure check and the per-commit suites. `make test-slow` runs the longer kernel shell, session boot, page pool and guest toolchain cases, plus the saved Lisp world tests. `make test-all` adds desktop and media checks to both suites and runs once before a branch is offered for merge. It runs four jobs at once whatever `-j` you give it, because each keeps about one core busy. Set `TEST_JOBS` to change that, as in `make test-all TEST_JOBS=8`. Run `make test-selfhost` only when asked.
+`make test` runs the structure check and the per-commit suites. `make test-slow` runs the longer kernel shell, session boot, page pool and guest toolchain cases, plus the saved Lisp world tests. `make test-all` adds desktop and media checks to both suites and runs once before a branch is offered for merge. `make test` and `make test-all` run four jobs at once whatever `-j` you give them, because each keeps about one core busy. Set `TEST_JOBS` to change that, as in `make test-all TEST_JOBS=8`. Run `make test-selfhost` only when asked.
 
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
