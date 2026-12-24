@@ -23,8 +23,7 @@ trap 'exit 1' HUP INT TERM
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"block-access","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
-# CHECK exercises partial writes to the original mailbox.
-GRAPHICS_ARGS='--graphics emulator_2'
+GRAPHICS_ARGS='--graphics v2'
 STEP_CLOCKS=10000000
 . "$here/session.sh"
 
@@ -73,7 +72,7 @@ done
 "$disk_tool" "$scratch/blocks.img" put "$scratch/CHECK" /BLOCK/CHECK
 "$disk_tool" "$scratch/blocks.img" put "$lisp" /BIN/LISP51
 
-# Only the probes of physical bus replies, IRQ_ACK and the mailbox
+# Only the probes of physical bus replies, IRQ_ACK and the upload window
 # need the supervisor fixture. The range tests run under the MMU.
 user_kernel=$kernel
 kernel=${10}

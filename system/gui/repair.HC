@@ -164,11 +164,11 @@ static U0 DamageVisible(class GuiState *g, I32 z, CoreRect r)
 
 static U0 RepairPage(class GuiState *g)
 {
-    class Damage *d = &pages[draw_page];
+    class Damage *d = &page_damage;
     if (g->raster_pages) {
         DeskBackground(&g->theme);
         CoreRect strip = {0, 16, RAIL_WIDTH, SKY_ROWS};
-        if ((CompactDisplay() || g->raster_pages == 2) && ScreenDraft()) {
+        if (ScreenDraft()) {
             failure = draw_copy(&draft, rail, 0, 0, back, strip, 0);
         }
         LookBar(g);

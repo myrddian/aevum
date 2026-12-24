@@ -94,7 +94,7 @@ static Bool RunPointer(class GuiState *g, U32 event)
 // reaches it (as MenuDropTouched).
 static Bool RunTouched(class GuiState *g)
 {
-    class Damage *d = &pages[draw_page];
+    class Damage *d = &page_damage;
     CoreRect r;
     CoreRect hit;
 

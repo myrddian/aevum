@@ -32,7 +32,7 @@ build/boot1.rom: build/native-stack-v6-mmu.c32u
 split-images: build/boot0.rom build/boot1.rom build/boot0.vhd build/system0.vhd build/user0.vhd
 
 .PHONY: test-volumes
-test: test-volumes
+test-suites: test-volumes
 test-volumes: build/aevum-mcp build/disk-loader.c32n build/aevum-disk build/shell.img \
               build/boot0.vhd build/user0.vhd build/kernel.o
 	sh tests/integration/kernel/volumes.sh $^

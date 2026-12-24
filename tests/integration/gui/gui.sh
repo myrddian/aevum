@@ -3,24 +3,23 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Sourced by the GUI tests: MCP sessions on tiled V1 and V2 images, whose /SYS/BOOT.CFG runs /BIN/GUI
+# Sourced by the GUI tests: MCP sessions on the tiled V2 image, whose /SYS/BOOT.CFG runs /BIN/GUI
 # (archive/plans G2). It builds on tests/integration/kernel/session.sh, whose start,
 # clocks, call and finish queue and send the requests. The caller sets mcp, kernel, disk_tool,
 # gui_img, scratch and INIT, and sources this file. A caller outside tests/integration/gui, such
 # as tests/gui/bench.sh, sets gui_tests to that directory first.
 
-# Boot, the mount, loading /BIN/GUI with LIBGFX, its first frames and the rescue SHELL on
+# The tests run on V2 hardware. Its tiled frame has the frame bar on row 0 and panes from row 1 to the
+# screen's foot: no command line, mouse-documentation or who line. The command line is the Run box
+# (system/gui/runbox.HC), and its messages show at the right end of the bar.
+GRAPHICS_ARGS=${GRAPHICS_ARGS:---graphics v2}
+
+# Boot, the mount, loading /BIN/GUI, its first frames and the rescue SHELL on
 # console 2.
 BOOT_CLOCKS=${BOOT_CLOCKS:-150000000}
 # Allow an independent ELF load, lazy faults and its first repaint.
 # The focused latency checks below use their own clock budgets.
 STEP_CLOCKS=${STEP_CLOCKS:-30000000}
-
-# The Friendly bar has 64 cells. It holds only the frame buttons: Logo's button has gone, and Logo
-# is a desktop object and the logo command.
-friendly_bar() {
-    printf '%s' "$1"
-}
 
 # shellcheck source=tests/integration/kernel/session.sh
 . "${gui_tests:-$(dirname "$0")}/../kernel/session.sh"
@@ -37,8 +36,28 @@ gui_disk() {
         fail "cannot write BOOT.CFG into $1.img"
 }
 
-# result N: tool call 2000 + N's structured content.
+# text_read X Y COLS ROWS: queues frame_read calls over the cells at X, Y and leaves CALL:COLS:ROWS in
+# $n, CALL the first one's number. COLS is a multiple of 8. result of that is what cell_text.py reads.
+text_read() {
+    n=$((calls + 1)):$3:$4
+    for text_y in $(seq "$2" 4 $(($2 + $4 - 1))); do
+        text_h=$(($2 + $4 - text_y))
+        [ "$text_h" -le 4 ] || text_h=4
+        for text_x in $(seq "$1" 8 $(($1 + $3 - 1))); do
+            text_at="\"x\":$((8 * text_x)),\"y\":$((16 * text_y)),\"w\":64,\"h\":$((16 * text_h))"
+            call frame_read "{$text_at,\"layer\":\"raster\"}"
+        done
+    done
+}
+
+# result N: tool call 2000 + N's structured content, or the text that a text_read left as N.
 result() {
+    case $1 in
+    *:*)
+        python3 -B "${gui_tests:-$(dirname "$0")}/cell_text.py" "$out" "$1"
+        return
+        ;;
+    esac
     jq -c -s "map(select(.id == 2000 + $1))[0].result.structuredContent" "$out"
 }
 
@@ -51,6 +70,12 @@ has_line() {
 # pixels N SIZE: call N's frame_read rows, split into pixels of SIZE hex digits, one a line.
 pixels() {
     result "$1" | jq -r --argjson n "$2" '.rows[] | . as $row | range(0; length; $n) | $row[.:. + $n]'
+}
+
+# bar_says N TEXT: text_read call N, of the whole bar, ends with TEXT, where the bar shows a message.
+bar_says() {
+    result "$1" | jq -e --arg text "  $2" '.lines[0] | endswith($text)' >/dev/null ||
+        fail "the bar should end with '$2': $(result "$1" | jq -c .lines)"
 }
 
 # only N SIZE VALUE...: every pixel of call N's frame_read is one of VALUE.
@@ -73,9 +98,8 @@ shows() {
     done
 }
 
-# chrome_reads: queues frame_read calls over the chrome, raster then composed, for the frame bar
-# (rows 0 to 15) and the three bottom lines (rows 720 to 767), the first 64 columns each, then the
-# desktop's raster at (480, 360).
+# chrome_reads: queues frame_read calls, raster then composed, for the frame bar (rows 0 to 15) and
+# the foot of the pane (rows 720 to 767), the first 64 columns each, then the raster at (480, 360).
 chrome_reads() {
     call frame_read '{"x":0,"y":0,"w":64,"h":16,"layer":"raster"}'
     call frame_read '{"x":0,"y":0,"w":64,"h":16}'

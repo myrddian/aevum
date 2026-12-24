@@ -37,13 +37,13 @@ for the complete working set. Never mix direct writes into a CORE session.
 ## Context and views
 
 - `core_open(mode, flags, &ctx)` acquires one task-owned V2 session. Pass
-  `CORE_640` with zero, `CORE_TEXT_OVERLAY` or `CORE_HIDDEN`, or
+  `CORE_640` with zero or `CORE_HIDDEN`, or
   `CORE_1024` with zero. [Managed session rules](libg2-driver-v1.md#ownership) apply. After
   `core_close`, the same task can start a fresh context in the same mode.
-  All previous handles remain invalid. A V1
-  device returns FAULT_UNAVAILABLE. Use `core_caps` to query the dimensions,
+  All previous handles remain invalid. Any display but V2
+  returns FAULT_UNAVAILABLE. Use `core_caps` to query the dimensions,
   graphics epoch, VRAM and TRAM byte counts. `core_palette` writes RGB
-  entries for raster (0) or scene (1). Palette changes are immediate.
+  entries of the raster palette (0). Palette changes are immediate.
 - `core_alloc` reserves bytes in CORE_VRAM, CORE_INPUT or CORE_MAP. Use
   zero flags or CORE_PAGE for a VRAM allocation on disjoint upload pages.
   Input and map allocations use aligned first fit. Retain the CoreResource
@@ -65,10 +65,9 @@ for the complete working set. Never mix direct writes into a CORE session.
   use. A view must fit through its last row. `core_view_info` returns its
   description. `core_subview` inherits stride, role and flags and requires
   a byte-aligned origin. Drop child views before dropping the parent.
-- `core_backbuffer` creates a display view. The four roles are
-  CORE_RASTER_BACK, CORE_SCENE_BACK, CORE_RASTER_FRONT and CORE_SCENE_FRONT.
-  Front views are read-only. A raster follows the selected mode. A scene
-  page uses a 640-byte stride and 480 rows. Display roles resolve at frame
+- `core_backbuffer` creates a display view. The two roles are
+  CORE_RASTER_BACK and CORE_RASTER_FRONT. The front view is read-only.
+  Both follow the selected mode. Display roles resolve at frame
   start. A write requests the corresponding flip at publication.
 - `core_release` retires an allocation and all its views. A live draft
   reference or outstanding use returns BUSY. A dropped or recycled handle
@@ -93,7 +92,6 @@ a valid `core_store` call returns `AEVUM_DEVICE_FAULT_UNAVAILABLE` without
 changing the draft, reserving descriptors or charging the frame. Invalid arguments
 still return INVALID. Keep data needed for later reuse in VRAM or main memory.
 `core_load` and the automatic output transfer at `core_end_bands` remain available.
-The obsolete `emulator_2` profile (once called full V2) retains explicit scratch readback.
 
 The following guest code draws a solid rectangle over an existing scene.
 The caller owns the context, the back view, the scene and presentation
@@ -148,35 +146,6 @@ expires its views, bindings, installed data and fences. After `core_restore`,
 recreate views of retained allocations, re-upload assets, reload resident
 data and rebind programs and scenes. CPU program words, scene edits and
 text content survive. Text rebuilds its views and atlas on demand.
-
-## Hardware glyph plane
-
-In `CORE_1024` the single-buffered glyph plane sits above the raster.
-These operations take effect immediately, independent of any frame draft.
-They return INVALID in `CORE_640`. For text drawn into a surface use
-[LIBTEXT](libtext-v1.md).
-
-- `core_glyphs(ctx, &cfg)` sets the plane enable (0 or 1), cell size
-  (`CORE_GLYPH_8X16`, `CORE_GLYPH_8X8` or `CORE_GLYPH_16X16`), font
-  (0–4095) and signed 16-bit pixel origin.
-- `core_glyph_rows(ctx, x, y, cells, stride, count, rows)` writes packed
-  glyph words from word-aligned RAM. Stride counts words and must be
-  between count and 65,536 inclusive. A single row uses stride equal to count.
-- `core_glyph_move(ctx, dx, dy, sx, sy, w, h)` copies a rectangle in
-  the glyph map. Vertical overlap scrolls safely in either direction.
-  On the same row, source and destination must coincide or be disjoint.
-- `core_glyph_fill(ctx, bounds, cell, edge)` fills a `CoreRect` measured
-  in glyph cells. The first and last columns receive the packed word
-  `edge`, including the single-column case. Interior columns receive
-  `cell`. Pass the same word twice for a uniform fill.
-- `core_glyph_load(ctx, first, bits, bytes)` uploads bytes into the 32 KiB
-  glyph RAM. The offset is first times the current glyph size in bytes,
-  initially 16. The start and the whole transfer must fit.
-
-All map rectangles must fit the 128 × 96 cell map, with origins inside
-it. Empty rectangles transfer nothing. A handover may interrupt a transfer
-after a prefix. Refresh the map and custom glyph data after restoring the
-context. See the [driver transfer rules](libg2-driver-v1.md#glyph-transfers).
 
 ## Display Copper
 
@@ -268,9 +237,8 @@ and 16 million device edges. Exhaustion returns NO_SPACE. CORE never
 silently drops a sprite or commits part of a draft.
 
 Run `make test-gfxcore` to boot the [mixed guest](../../tests/graphics/mixed.c)
-at both resolutions, verify installed objects, compare pixels and check
-the cost estimate against the device. The [lending test](../../tests/graphics/epoch.c)
-also exercises conflict, loss and restore. Use `make test-libpp`,
+at both resolutions, verify installed objects, and compare pixels.
+The [epoch test](../../tests/graphics/epoch.c) exercises a lost device and restore. Use `make test-libpp`,
 `make test-libdraw` and `make test-scene2` for focused comparisons.
 `make bench-scene2` times 120 frames per motion level for raw, standalone
 bulk, ordinary CORE and direct list submission. `make profile-scene2`

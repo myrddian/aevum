@@ -15,7 +15,7 @@
 # - dragging the divider from x = 512 to x = 640 resizes both consoles, and the EVENTS in each pane
 #   gets a type-8 event with its new width; close then ends pane 1's SHELL and its EVENTS (R2);
 # - frame TOOLS makes a second frame, F12 switches back, and the frame bar shows the shown frame
-#   highlighted; a name that is no command shows not found: NAME on the command line;
+#   highlighted; a name that is no command shows not found: NAME on the bar;
 # - repeated split stops with GUI split refused once a pane would be under 8 x 3 cells (Review
 #   Focus 2);
 # - close of a pane whose program has ended still ends the background task it started (R2a).
@@ -112,8 +112,8 @@ send 1 "$(motion 512 300)" "$LEFT_DOWN" "$(motion 576 300)" "$(motion 640 300)" 
 clocks "$STEP_CLOCKS"
 call console_list
 sizes=$calls
-call glyph_read '{"x":0,"y":1,"w":128,"h":1}'
-titles=$calls
+text_read 0 1 128 1
+titles=$n
 call console_send '{"id":3,"text":"xy"}'
 call console_send '{"id":4,"text":"xy"}'
 clocks "$STEP_CLOCKS"
@@ -132,12 +132,12 @@ cells 1
 log=$n
 finish "$gui_img"
 
-console_size "$sizes" 3 80 43
-console_size "$sizes" 4 48 43
-result "$titles" | jq -e '.lines[0] | test("^ /BIN/SHELL {70}/BIN/SHELL$")' >/dev/null ||
+console_size "$sizes" 3 80 46
+console_size "$sizes" 4 48 46
+result "$titles" | jq -e '.lines[0] | test("^ /BIN/SHELL .{68} /BIN/SHELL ")' >/dev/null ||
     fail "the titles are not at columns 0 and 80: $(result "$titles" | jq -c .lines)"
-has_line "$left" 'EVENTS 08002b50 07000078 00000079'
-has_line "$right" 'EVENTS 08002b30 07000078 00000079'
+has_line "$left" 'EVENTS 08002e50 07000078 00000079'
+has_line "$right" 'EVENTS 08002e30 07000078 00000079'
 has_line "$log" 'GUI close 1'
 result "$log" | jq -e '.lines | map(select(startswith("GUI focus")))[-1] == "GUI focus 0"' >/dev/null ||
     fail "the focus did not go back to pane 0: $(result "$log" | jq -c .lines)"
@@ -148,31 +148,30 @@ result "$tasks" | jq -e '[.. | objects | select(.name? // "" | test("EVENTS"))] 
 [ "$(result "$tasks" | jq '[.. | objects | select(.name? // "" | test("SHELL"))] | length')" -eq 2 ] ||
     fail "close should leave two SHELLs, the rescue and pane 0's: $(result "$tasks" | jq -c .)"
 
-# Frames: TOOLS made, then F12 back to MAIN. Friendly's frame bar is in 16 x 16 cells (Task 6),
-# its buttons an icon, " MAIN " from cell 1 and an icon, " TOOLS " from cell 9; the shown one is
-# the icon colour (Friendly 7, fff1e8) behind icon_back (2, 7e2553) text, the other the reverse.
-# The blank after each icon, cells 2 and 10, at pixels 32 and 160, is read.
+# Frames: TOOLS made, then F12 back to MAIN. The frame bar's buttons are at cell 1 and cell 8. The
+# shown one is pressed, its face workstation colour 75 (4b), and the other raised, colour 69 (45);
+# the blank before each name is read (system/gui/workstation.py).
 start frames
 cmdline "frame TOOLS"
-call glyph_read '{"x":0,"y":0,"w":128,"h":1}'
-bar=$calls
-call frame_read '{"x":32,"y":0,"w":8,"h":16}'
+text_read 0 0 16 1
+bar=$n
+call frame_read '{"x":10,"y":4,"w":4,"h":8,"layer":"raster"}'
 main_in_tools=$calls
-call frame_read '{"x":160,"y":0,"w":8,"h":16}'
+call frame_read '{"x":66,"y":4,"w":4,"h":8,"layer":"raster"}'
 tools_in_tools=$calls
 send 1 "$F12"
 clocks "$STEP_CLOCKS"
-call frame_read '{"x":32,"y":0,"w":8,"h":16}'
+call frame_read '{"x":10,"y":4,"w":4,"h":8,"layer":"raster"}'
 main_in_main=$calls
-call frame_read '{"x":160,"y":0,"w":8,"h":16}'
+call frame_read '{"x":66,"y":4,"w":4,"h":8,"layer":"raster"}'
 tools_in_main=$calls
 type_gui "ls /SYS"
 clocks "$STEP_CLOCKS"
 cells 3
 main=$n
 cmdline nosuch
-call glyph_read '{"x":0,"y":45,"w":128,"h":1}'
-missing=$calls
+text_read 0 0 128 1
+missing=$n
 cells 1
 log=$n
 finish "$gui_img"
@@ -181,17 +180,16 @@ result "$log" | jq -e '.lines | map(select(startswith("GUI frame"))) ==
     ["GUI frame MAIN", "GUI frame TOOLS", "GUI frame MAIN"]' >/dev/null ||
     fail "frame switches: $(result "$log" | jq -c .lines)"
 has_line "$log" 'GUI open 1 4 /BIN/SHELL'
-has_line "$bar" "$(friendly_bar '   MAIN    TOOLS')"
-only "$main_in_tools" 6 7e2553
-only "$tools_in_tools" 6 fff1e8
-only "$main_in_main" 6 fff1e8
-only "$tools_in_main" 6 7e2553
+has_line "$bar" '  MAIN   TOOLS' 
+only "$main_in_tools" 2 45
+only "$tools_in_tools" 2 4b
+only "$main_in_main" 2 4b
+only "$tools_in_main" 2 45
 has_line "$main" '/> ls /SYS'
-result "$missing" | jq -e '.lines == [" not found: nosuch"]' >/dev/null ||
-    fail "command line: $(result "$missing" | jq -c .lines)"
+bar_says "$missing" 'not found: nosuch'
 
-# Review Focus 2: split until a half would be under 8 x 3 cells. From 128 x 44 cells, the new
-# pane's sizes are 64 x 44, 64 x 22, 32 x 22, 32 x 11, 16 x 11, 16 x 6 and 8 x 6; an 8 x 6 pane
+# Review Focus 2: split until a half would be under 8 x 3 cells. From 128 x 47 cells, the new
+# pane's sizes are 64 x 47, 64 x 24, 32 x 24, 32 x 12, 16 x 12, 16 x 6 and 8 x 6; an 8 x 6 pane
 # would split into two of 8 x 3, whose consoles would be 8 x 2, so the eighth split is refused.
 start refuse
 for _ in 1 2 3 4 5 6 7 8; do
@@ -222,8 +220,8 @@ call task_list
 before=$calls
 call console_send "{\"id\":4,\"text\":\"kill $next_task\\n\"}"
 clocks 20000000
-call glyph_read '{"x":64,"y":1,"w":64,"h":1}'
-title=$calls
+text_read 64 1 64 1
+title=$n
 cmdline close
 call task_list
 after=$calls

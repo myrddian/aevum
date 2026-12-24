@@ -20,7 +20,7 @@
 #define NAME_40_UPPER "/v2/ABCDEFGHIJ0123456789ABCDEFGHIJ0123456789"
 #define NAME_41 "/V2/Abcdefghij0123456789Abcdefghij0123456789x"
 #define COUNTER_WORD 8u
-#define PAST_RAM ((KFileStat *)0x00FFFFFCu)
+#define PAST_RAM ((KFileStat *)(*AEVUM_RAM_SIZE - 4u))
 
 static Sector boot;
 static uint8_t data[16];

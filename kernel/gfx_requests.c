@@ -207,66 +207,6 @@ static int32_t route_current(uint32_t expected, uint32_t mode, uint32_t binding)
     return valid;
 }
 
-/* A single column is not contiguous in the map. Stage it once, then
- * check the epoch and claim again every eight writes. */
-static int32_t column(uint32_t pos, uint32_t src, uint32_t epoch, uint32_t op)
-{
-    uint32_t x = pos & 255u, y = (pos >> 8) & 255u, rows = (pos >> 16) & 255u;
-    uint32_t width = 1u + (pos >> 24);
-    uint32_t cells[96];
-
-    if (machine_compact || x + width > 128u || y >= 96u || !rows || rows > 96u - y ||
-        (width > 1u && op != GFX_REQUEST_GLYPH_PAINT)) {
-        return AEVUM_DEVICE_INVALID;
-    }
-    if (op == GFX_REQUEST_GLYPH_COLUMN && driver_caller.copy_in(cells, src, rows * 4u)) {
-        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
-    }
-    for (uint32_t i = 0; i < rows;) {
-        kernel_lock();
-        int32_t status = session(TaskId(), epoch, 1);
-        if (status) {
-            kernel_unlock();
-            return status;
-        }
-        uint32_t words = 0;
-        for (uint32_t n = 0; n < 8u && i < rows && words + width <= 256; n++, i++) {
-            words += width;
-            uint32_t index = (y + i) * 128u + x;
-            if (op == GFX_REQUEST_GLYPH_READ) {
-                cells[i] = AEVUM_GLYPH_MAP[index];
-            } else if (width > 1u) {
-                if (__builtin_fillw(AEVUM_GLYPH_MAP + index, src, width)) {
-                    kernel_unlock();
-                    return AEVUM_DEVICE_REFUSED;
-                }
-            } else {
-                AEVUM_GLYPH_MAP[index] = op == GFX_REQUEST_GLYPH_PAINT ? src : cells[i];
-            }
-        }
-        kernel_unlock();
-    }
-    if (op == GFX_REQUEST_GLYPH_READ && driver_caller.copy_out(src, cells, rows * 4u)) {
-        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
-    }
-    return AEVUM_DEVICE_OK;
-}
-
-static int32_t capture(uint32_t pos, uint32_t dst, uint32_t epoch)
-{
-    return column(pos, dst, epoch, GFX_REQUEST_GLYPH_READ);
-}
-
-static int32_t restore(uint32_t pos, uint32_t src, uint32_t epoch)
-{
-    return column(pos, src, epoch, GFX_REQUEST_GLYPH_COLUMN);
-}
-
-static int32_t paint(uint32_t pos, uint32_t value, uint32_t epoch)
-{
-    return column(pos, value, epoch, GFX_REQUEST_GLYPH_PAINT);
-}
-
 /* A pane can choose contrasting ink without gaining the right to
  * change the desktop palette or read any of the owner's registers. */
 static int32_t desktop_rgb(uint32_t index, uint32_t b, uint32_t c)
@@ -418,9 +358,9 @@ static const DriverOp ops[] = {
     &session,
     &patch,
     &route_current,
-    &restore,
-    &paint,
-    &capture,
+    NULL, /* 7 to 9 reached the glyph map, which V2 does not have */
+    NULL,
+    NULL,
     &desktop_rgb,
     &fence,
     &sprite,

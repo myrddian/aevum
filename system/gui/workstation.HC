@@ -14,7 +14,7 @@ static U8 art_data[GUI_WIDTH * 80];
 
 static Bool Workstation(class Theme *t)
 {
-    return CompactDisplay() && !strcmp(t->name, "FRIENDLY");
+    return !strcmp(t->name, "FRIENDLY");
 }
 
 static U0 ShadowPalette(class Theme *t);

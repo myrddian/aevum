@@ -201,7 +201,7 @@ fi
 
 tool console_read
 expect '.result.isError == true and (.result.content[0].text | contains("desktop is unavailable"))'
-start_desktop --graphics emulator_2 --ram-mib 32 --symbols "$kernel_object"
+start_desktop --graphics v2 --ram-mib 32 --symbols "$kernel_object"
 wait_console '.result.structuredContent.lines | any(. == "/>") and all(. != "/> ls -1")'
 tool task_list
 expect '.result.structuredContent.tasks | any(.name == "SHELL")'

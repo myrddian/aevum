@@ -11,7 +11,11 @@ import shutil
 import subprocess
 import tempfile
 
+from create_screen import motion
 from lisp_demos import Machine
+
+# In the swatch whose middle the pointer is at, clear of the arrow, which V2 draws in the raster.
+SWATCH = (572, 44)
 
 
 def lines(machine, number):
@@ -35,9 +39,6 @@ def shell_pane(machine):
         machine.tool("console_send", id=1, events=keys)
         machine.step(20_000_000)
 
-    def motion(x, y):
-        return 0x02000000 | (y << 10) | x
-
     def check(rows):
         panes = machine.tool("console_list")["consoles"]
         expect(machine, len(panes) == 4 and panes[-1]["id"] == 4)
@@ -46,17 +47,17 @@ def shell_pane(machine):
 
     # Launch from the live shared window. Its shell occupies the lower right.
     send("t")
-    check(21)
-    pixel(machine, 584, 56, "7e2553")
+    check(23)
+    pixel(machine, *SWATCH, "7e2553")
     send("run /BIN/TST/ARGV first\n")
     expect(machine, "ARGV 2 /BIN/TST/ARGV first" in lines(machine, 4))
     send("run /BIN/TST/ARGV par")
     down, up = 0x03010001, 0x03000001
-    send(events=[motion(640, 368), down, motion(640, 304), up])
-    check(25)
+    send(events=[motion(640, 384), down, motion(640, 320), up])
+    check(27)
     # Quit the launcher. The console takes its space, keeps focus and finishes the draft.
     send("q", [motion(642, 22), down, up])
-    check(43)
+    check(46)
     send("tial\n")
     expect(machine, "/> run /BIN/TST/ARGV partial" in lines(machine, 4))
     expect(machine, "ARGV 2 /BIN/TST/ARGV partial" in lines(machine, 4))
@@ -87,13 +88,13 @@ def run(machine):
     machine.step(35_000_000)
     current = machine.tool("console_list")["consoles"]
     expect(machine, [c["id"] for c in current] == [c["id"] for c in consoles])
-    # The second tile starts at (560, 32). Check composed RGB, including the glyph overlay.
+    # The second tile starts at (560, 32).
     pixel(machine, 584, 56, "1d2b53")
     pixel(machine, 563, 56, "000000")
-    machine.tool("console_send", id=1, events=[0x02000000 | (56 << 10) | 584, 0x07000020])
+    machine.tool("console_send", id=1, events=[motion(584, 56), 0x07000020])
     machine.step(10_000_000)
     pixel(machine, 563, 56, "fff1e8")
-    pixel(machine, 584, 56, "7e2553")
+    pixel(machine, *SWATCH, "7e2553")
     shell_pane(machine)
     expect(machine, lines(machine, 3).count("exit 0") == 2)
 
@@ -150,9 +151,6 @@ def kit_window(machine):
         machine.tool("console_send", id=1, events=events)
         machine.step(20_000_000)
 
-    def motion(x, y):
-        return 0x02000000 | (y << 10) | x
-
     def drag(start, end):
         gui([motion(*start), 0x03010001, motion(*end), 0x03000001])
 
@@ -185,7 +183,7 @@ def kit_window(machine):
         machine.step(5_000_000)
     pixel(machine, 1000, 650, "29adff")
     gui([motion(988, 24), 0x03010001, 0x03000001])
-    expect(machine, resizes()[2:] == ["RESIZE 1024 688 0", "RESIZE 320 208 0"])
+    expect(machine, resizes()[2:] == ["RESIZE 1024 720 0", "RESIZE 320 208 0"])
     # Two replacements in a row on MAIN, where no desktop frame runs between them, then one on
     # DESKTOP: the window must still hold a single texture, the old ones released.
     gui([F9])
@@ -246,7 +244,7 @@ def full_backlog(machine):
             break
     expect(machine, "STALL READY" in lines(machine, 3))
     closes = len([line for line in lines(machine, 1) if line.startswith("GUI close")])
-    press = [0x02000000 | (152 << 10) | 644, 0x03010001, 0x03000001]
+    press = [motion(644, 152), 0x03010001, 0x03000001]
     machine.tool("console_send", id=1, events=[0x07000000 | ord("x")] * 90 + press)
     machine.step(4_000_000)
     expect(machine, len([line for line in lines(machine, 1) if line.startswith("GUI close")]) == closes)
@@ -281,20 +279,17 @@ def draw_checks(machine):
 
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
-    for graphics in ("v1", "v2"):
-        shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
-        subprocess.run(["build/aevum-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
-        subprocess.run(["build/aevum-disk", image, "put", "build/wake-probe", "/WORK/WAKE"], check=True)
-        with Machine("build/aevum-mcp", "build/kernel.c32n", image,
-                     "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-volatile") as machine:
-            run(machine)
-            backlog(machine)
-            wake_checks(machine)
-            if graphics == "v2":
-                kit_window(machine)
-                full_backlog(machine)
-                draw_checks(machine)
-            print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
+    shutil.copyfile("build/gui-v2.img", image)
+    subprocess.run(["build/aevum-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
+    subprocess.run(["build/aevum-disk", image, "put", "build/wake-probe", "/WORK/WAKE"], check=True)
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as machine:
+        run(machine)
+        backlog(machine)
+        wake_checks(machine)
+        kit_window(machine)
+        full_backlog(machine)
+        draw_checks(machine)
+        print("LIBGUI shared pages, consoles, resize, input and cleanup passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

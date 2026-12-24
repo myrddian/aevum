@@ -6,10 +6,6 @@
 
 #include "../demo.h"
 
-#ifdef GFX_DEMO_FRAME
-#include "checkpoint.h"
-#endif
-
 #include <aevum_gfx.h>
 #include <kernel.h>
 #include <stdbool.h>
@@ -105,16 +101,6 @@ int main(void)
     uint32_t frame;
     /* V2 can take several blanks to draw the desktop. Publish it before the first scene. */
     bool ready = draw_desktop() && load_scene() && gfx_present(&frame) == AEVUM_DEVICE_OK;
-#ifdef GFX_DEMO_FRAME
-    /* The test build holds the same animation frame on both machines, regardless
-     * of how many blanks loading and rendering took. Only gfxdiff releases it. */
-    if (!ready || !draw_scene(GFX_DEMO_FRAME)) {
-        return 1;
-    }
-    (void)gfx_checkpoint(1);
-    gfx_checkpoints_end();
-    return 0;
-#else
     while (ready) {
         if (KeyAvail()) {
             int32_t key = GetChar();
@@ -126,7 +112,6 @@ int main(void)
         frame = *AEVUM_VIDEO_FRAME;
     }
     return 1;
-#endif
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -25,6 +25,7 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 BOOT_CLOCKS=60000000
 STEP_CLOCKS=50000000
+GRAPHICS_ARGS='--graphics v2'
 
 # shellcheck source=tests/integration/kernel/session.sh
 . "$(dirname "$0")/session.sh"

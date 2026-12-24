@@ -126,7 +126,6 @@ class Pane {
     I32 node;
     Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
-    Bool resize_deferred; // live resize to perform during raster publication
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith

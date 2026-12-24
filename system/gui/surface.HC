@@ -146,11 +146,7 @@ static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
 {
     Bool drawable = msg->type == GUI_OPEN_DRAWABLE;
 
-#ifdef GUI_V2
-    if (drawable && !CompactDisplay()) {
-        return KERR_INVALID;
-    }
-#else
+#ifndef GUI_V2
     if (drawable) {
         return KERR_INVALID;
     }

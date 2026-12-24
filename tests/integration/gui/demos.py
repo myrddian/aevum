@@ -8,9 +8,11 @@
 
 import subprocess
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 
 import desk_shell
+from cell_text import screen_line
 from lisp_demos import Machine
 
 
@@ -23,8 +25,8 @@ def boot_shell(machine):
 
 
 def until(machine, check, tries=12):
-    """Steps until check() holds: typing reaches the shell's TERM window through the GUI, which this
-    profile slows while it draws that window in software."""
+    """Steps until check() holds: typing reaches the shell's TERM window through the GUI, whose
+    drawing of that window can delay it."""
     for _ in range(tries):
         if check():
             return
@@ -42,7 +44,7 @@ def command(machine, text):
 
 def desktop(machine, tries=12):
     """The desktop is back: its bar, art and the shell window's title. The shell is a TERM window,
-    which this profile draws in software, so the desktop may take a few frames to come back whole."""
+    so the desktop may take a few frames to come back whole."""
     for _ in range(tries):
         try:
             return desktop_shown(machine)
@@ -54,55 +56,82 @@ def desktop(machine, tries=12):
 def desktop_shown(machine):
     assert machine.tool("video_inspect")["width"] == 1024, lines(machine, 1)
     # A stale 640-wide page can be scanned out at 1024 after graphics close.
-    for x, y, expected in ((0, 0, "ff004d"), (23, 170, "422969"), (0, 552, "12152e")):
+    for x, y, expected in ((0, 0, "aebbc9"), (23, 170, "422969"), (0, 552, "12152e")):
         pixel = machine.tool("frame_read", x=x, y=y, w=1, h=1)["rows"][0]
         assert pixel == expected, (x, y, pixel, lines(machine, 1))
-    title = machine.tool("glyph_read", x=18, y=6, w=20, h=1)["lines"][0]
-    assert title.strip().startswith("SHELL"), title
+    title = screen_line(machine.tool, 21, 6, 54)  # the shell window's title strip, up to its buttons
+    assert title.strip() == "SHELL", title
 
 
-def star_seeker(machine):
+def picture(machine):
+    """The SHA-256 of the 640 x 480 screen's colours, in blocks of 64 x 64."""
+    rgb = sha256()
+    for y in range(0, 480, 64):
+        for x in range(0, 640, 64):
+            rows = machine.tool("frame_read", x=x, y=y, w=64, h=min(64, 480 - y))["rows"]
+            rgb.update(bytes.fromhex("".join(rows)))
+    return rgb.hexdigest()
+
+
+def await_picture(machine, expected, what):
+    until(machine, lambda: machine.tool("video_inspect")["width"] == 640 and picture(machine) == expected, tries=30)
+    assert picture(machine) == expected, (what, picture(machine), lines(machine, SHELL))
+
+
+# The 3D maze's winning route as LIBGFX first drew it: before the first move, and after 32 moves and
+# after 4, which leave different markers on the double-buffered map.
+MAZE_START = "e65f01420a4c092fd44f01020833ee242ee91f672ba9359113cde7d41a061a2d"
+MAZE_ROUTES = (("32 moves", "3aecdd3b11b3bf1c48c32080b46d69c483fc372aadb2144d91f5c05000e2ec1f"),
+               ("4 moves", "a2473039bd0bd4795d1f693b01d2aa19c2c391aa3c52d899e54280cfb1108d07"))
+
+
+def listener(machine, tail):
+    """Waits until the shell window ends with these lines."""
+    until(machine, lambda: lines(machine, SHELL)[-len(tail):] == tail, tries=20)
+    assert lines(machine, SHELL)[-len(tail):] == tail, lines(machine, SHELL)
+
+
+def lisp_menu(machine, choice):
     command(machine, "run maze")
-    for _ in range(10):
-        machine.step(25_000_000)
-        if "Native Lisp demos" in lines(machine, SHELL):
-            break
-    assert "Native Lisp demos" in lines(machine, SHELL), lines(machine, SHELL)
-    machine.tool("input_push", word=0x07000033)
-    for _ in range(25):
-        machine.step(40_000_000)
-        row = machine.tool("frame_read", x=80, y=120, w=64, h=1)["rows"][0]
-        if "ffa2bd" in row:
-            break
-    else:
-        raise AssertionError(("Star Seeker robot missing", lines(machine, SHELL)))
-    machine.tool("input_push", word=0x07000020)
-    machine.step(32_000_000)
-    machine.tool("input_push", word=0x07000071)
-    for _ in range(12):
-        machine.step(15_000_000)
-        if lines(machine, SHELL)[-1:] == ["LISP>"]:
-            break
-    desktop(machine)
-    assert lines(machine, SHELL)[-1:] == ["LISP>"], lines(machine, SHELL)
-    command(machine, "(+ 20 22)")
-    machine.step(25_000_000)
-    until(machine, lambda: lines(machine, SHELL)[-2:] == ["42", "LISP>"])
-    assert lines(machine, SHELL)[-2:] == ["42", "LISP>"], lines(machine, SHELL)
-    command(machine, "(mz3-cute)")
-    machine.step(45_000_000)
-    until(machine, lambda: machine.tool("video_inspect")["width"] == 640)
-    assert machine.tool("video_inspect")["width"] == 640, lines(machine, SHELL)
-    machine.tool("input_push", word=0x0700001B)
-    machine.step(45_000_000)
-    desktop(machine)
-    until(machine, lambda: lines(machine, SHELL)[-1:] == ["LISP>"])
-    assert lines(machine, SHELL)[-1:] == ["LISP>"], lines(machine, SHELL)
+    until(machine, lambda: "Native Lisp demos" in lines(machine, SHELL)[-9:], tries=20)
+    assert "Native Lisp demos" in lines(machine, SHELL)[-9:], lines(machine, SHELL)
+    machine.tool("input_push", word=0x07000000 | ord(choice))
+
+
+def maze(machine):
+    lisp_menu(machine, "2")
+    for what, route in MAZE_ROUTES:
+        await_picture(machine, MAZE_START, "the maze before " + what)
+        machine.tool("input_push", word=0x07000020)
+        await_picture(machine, route, "the maze after " + what)
+        machine.tool("input_push", word=0x07000071)
+        machine.step(45_000_000)
+        desktop(machine)
+        listener(machine, ["LISP>"])
+        if what == "32 moves":
+            command(machine, "(+ 20 22)")
+            listener(machine, ["42", "LISP>"])
+            # The same listener takes the display again, with a stride of 8.
+            command(machine, "(mz3-winner 8)")
     command(machine, ":quit")
-    machine.step(30_000_000)
-    until(machine, lambda: lines(machine, SHELL)[-2:] == ["exit 0", "/>"])
-    assert lines(machine, SHELL)[-2:] == ["exit 0", "/>"], lines(machine, SHELL)
-    print("Star Seeker returned to a live desktop listener and shell")
+    listener(machine, ["exit 0", "/>"])
+    print("The 3D maze returned to a live desktop listener and shell")
+
+
+def workers(machine):
+    """The graphics and sound workers, from the desktop: sound plays, and av-stop closes both."""
+    lisp_menu(machine, "4")
+    until(machine, lambda: machine.tool("video_inspect")["width"] == 640, tries=20)
+    assert machine.tool("video_inspect")["width"] == 640, lines(machine, SHELL)
+    until(machine, lambda: machine.tool("sound_measure", clocks=1_600_000)["nonsilent_frames"] > 0)
+    assert machine.tool("sound_measure", clocks=1_600_000)["nonsilent_frames"] > 0
+    command(machine, "(av-stop)")
+    until(machine, lambda: "(:GRAPHICS-CLOSED :SOUND-CLOSED)" in lines(machine, SHELL), tries=20)
+    assert "(:GRAPHICS-CLOSED :SOUND-CLOSED)" in lines(machine, SHELL), lines(machine, SHELL)
+    desktop(machine)
+    command(machine, ":quit")
+    listener(machine, ["exit 0", "/>"])
+    print("The Lisp workers played, closed and returned to the desktop")
 
 
 def rotation(machine):
@@ -170,7 +199,7 @@ def help_page(name):
 
 def main():
     with Machine("build/aevum-mcp", "build/kernel.c32n", "build/default.img",
-                 "--graphics", "emulator_2", "--disk-volatile") as m:
+                 "--graphics", "v2", "--disk-volatile") as m:
         global SHELL
         for _ in range(3):
             m.step(50_000_000)
@@ -188,7 +217,8 @@ def main():
         for demo in ("liquid", "flux2", "tunnel", "duel", "afterglow", "copblit", "copblit2"):
             assert any(line.startswith("run " + demo + " ") for line in page), page
             show(m, demo)
-        star_seeker(m)
+        maze(m)
+        workers(m)
 
 
 if __name__ == "__main__":

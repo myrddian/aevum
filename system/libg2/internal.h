@@ -27,10 +27,8 @@ bool g2_interrupts_enabled(void);
 #define G2_TC_PAGE1 0x300000u
 void g2_tc_reset(void);
 #define G2_SETTLE_FRAMES 64u /* the most vertical blanks a wait for one frame takes */
-#define G2_DISPLAY_WORDS 7u
+#define G2_DISPLAY_WORDS 2u
 #define G2_SYSTEM_V2 0x8u /* SYSTEM_FEATURES bit 3: the machine has the V2 device */
-#define G2_PRESENT_WORDS 5u
-#define G2_GLYPH_WORDS 3u
 
 /* The kernel ABI v9 exports (design ruling V6), found with SymLookup at open, which refuses a
  * kernel without them: so a program built with the library still loads on an older kernel. */
@@ -54,7 +52,6 @@ typedef struct {
 
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
-    bool single_raster; /* the single-raster board has no presentation or glyph windows */
     bool truecolour; /* RASTER bit 1: XRGB raster pages, drawn only in raw mode (truecolour.c) */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
@@ -65,7 +62,7 @@ typedef struct {
     bool writable; /* a protected raw bank has settled since the last commit */
     bool raw; /* raw list mode (raw.c): the program owns the list bank and slots 1 to 254 */
     bool free_running; /* a raw list committed with REPEAT runs, with STOP and ONCE clear */
-    /* MODE, RASTER and the five presentation registers as the open found them. */
+    /* MODE and RASTER as the open found them. */
     uint32_t saved[G2_DISPLAY_WORDS];
     G2EpochFn graphics_epoch;
     G2OwnedFn graphics_owned;
@@ -79,11 +76,6 @@ typedef struct {
     bool submitting; /* inside g2_submit, whose parts add to `submit` */
     bool measuring; /* inside g2_list_measure: text commands take no place */
     bool task_known; /* inside g2_submit after its first test: the caller is the owner */
-    /* What the session last wrote to the presentation registers (control, origin, clip origin,
-     * clip size, key) and the glyph registers (control, font, origin), for g2_restore (design
-     * ruling V11). */
-    uint32_t present[G2_PRESENT_WORDS];
-    uint32_t glyph[G2_GLYPH_WORDS];
 } G2State;
 
 extern G2State g2_state;
@@ -113,11 +105,6 @@ AevumDeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t *
 const volatile uint8_t *g2_font_source(void);
 AevumDeviceStatus g2_copy_bytes(volatile uint8_t *to, const volatile uint8_t *from,
                                  uint32_t count);
-
-/* display.c: the region table as LIBGFX v1's open and close leave it, four regions (16 words)
- * a call, groups 0 to 3; the caller holds a guarded span. */
-#define G2_REGION_GROUPS 4u
-void g2_regions_reset(uint32_t group);
 
 /* commit.c. g2_commit is gfx2_commit_start in a guarded span, a yield or a poll through the copy
  * window, and gfx2_commit_settle in a guarded span: it never returns with the PENDING span

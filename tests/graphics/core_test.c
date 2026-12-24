@@ -20,15 +20,15 @@
 static int programs(CoreContext ctx, CoreProgram *code)
 {
     uint32_t words[34] = {0};
-    uint32_t counts[] = {1, 8, 9, 16};
-    for (uint32_t i = 0; i < 4; i++) {
+    uint32_t counts[] = {1, 8, 9, 16, 17};
+    for (uint32_t i = 0; i < 5; i++) {
         OK(core_program(ctx, CORE_PP_V1, words, counts[i], code));
         OK(core_drop_program(ctx, *code));
         INVALID(core_drop_program(ctx, *code));
     }
     *code = 123;
     INVALID(core_program(ctx, 2, words, 1, code));
-    CHECK(core_program(ctx, CORE_PP_V1, words, 17, code) == AEVUM_DEVICE_FAULT_UNAVAILABLE);
+    INVALID(core_program(ctx, CORE_PP_V1, words, 257, code));
     INVALID(core_program(ctx, CORE_PP_V1, words, 0, code));
     words[0] = 1;
     INVALID(core_program(ctx, CORE_PP_V1, words, 1, code));

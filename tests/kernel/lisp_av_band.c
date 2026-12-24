@@ -18,7 +18,7 @@
  * native code and literals. On warm boot it acquires fresh device sessions and
  * starts the same MOD used by the interactive demo. */
 static const char *const capture_calls[] = {
-    "(DEVICE-CALL :GFX-OPEN 2 1)",
+    "(DEVICE-CALL :GFX-OPEN 2 0)",
     "(DEVICE-CALL :GFX-PALETTE-SET 20 1583590)",
     "(DEVICE-CALL :GFX-FILL 24 176 176 64 20)",
     "(DEVICE-CALL :GFX-PRESENT)",

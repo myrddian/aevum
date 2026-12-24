@@ -23,13 +23,5 @@
             (snd-sample-event 75000000 :retrigger)
             (snd-sample-event 220000000 :stop))))
 
-; The native test helper stops this hardware job after the volume prefix.
-(defun media-clip-fault-arm (sample)
-  (snd-queue-sample-clip sample 8
-    (vector (snd-sample-event 45000000 :volume 201)
-            (snd-sample-event 90000000 :pan 231)
-            (snd-sample-event 220000000 :stop))
-    :rate 0))
-
 ; SPDX-FileCopyrightText: 2026 Enzo Reyes
 ; SPDX-License-Identifier: GPL-3.0-or-later

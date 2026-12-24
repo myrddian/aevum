@@ -20,7 +20,7 @@ trap 'rm -f "$log" "$text"' EXIT
 
 for ram in 16 32; do
     graphics=
-    [ "$ram" -eq 16 ] || graphics='--graphics emulator_1'
+    [ "$ram" -eq 16 ] || graphics='--graphics v2'
     # shellcheck disable=SC2086
     "$monitor" $graphics --ram-mib "$ram" --disk "$disk" --disk-volatile --native "$kernel" \
         --mmu "$handlers" --text "$text" >"$log" 2>&1 || true

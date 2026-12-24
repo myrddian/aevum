@@ -6,6 +6,8 @@
 
 #include "pane.h"
 
+#include "software_font.h"
+
 /* The pane test's scrolls, clipped draws and text paths (spec/abi/libgfx-v2.md). */
 
 /* Overlapping copies within the surface: rows 8 to 11 of columns 10 to 18 down by 2, in bands
@@ -38,10 +40,15 @@ int32_t pane_scrolls(void)
     return 0;
 }
 
+uint32_t pane_font_row(char character, uint32_t r)
+{
+    return software_font()[(uint32_t)(uint8_t)character * 16 + r];
+}
+
 /* The pixel of glyph text[i] at column x and row r of its cell: fg on a set bit, else bg. */
 static uint32_t ink(const char *text, uint32_t i, uint32_t x, uint32_t r, uint32_t fg, uint32_t bg)
 {
-    uint32_t bits = AEVUM_FONT_RAM[(uint32_t)(uint8_t)text[i] * 16 + r];
+    uint32_t bits = pane_font_row(text[i], r);
     return (bits >> (7u - x)) & 1u ? fg : bg;
 }
 

@@ -14,7 +14,6 @@
 #define CORE_VERSION 1u
 #define CORE_1024 0u
 #define CORE_640 1u
-#define CORE_TEXT_OVERLAY 1u
 #define CORE_HIDDEN 2u
 #define CORE_VRAM 0u
 #define CORE_INPUT 1u
@@ -24,9 +23,7 @@
 #define CORE_MANAGED 4u /* input or map view of a VRAM allocation */
 #define CORE_PAGE 4u
 #define CORE_RASTER_BACK 1u
-#define CORE_SCENE_BACK 2u
 #define CORE_RASTER_FRONT 3u
-#define CORE_SCENE_FRONT 4u
 #define CORE_LIST 1u
 #define CORE_DESCRIPTOR 2u
 #define CORE_SURFACE 3u
@@ -96,25 +93,6 @@ AevumDeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, uin
 AevumDeviceStatus core_copper_disable(CoreContext ctx);
 AevumDeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
                                 const uint32_t *rgb, uint32_t count);
-/* Immediate display plane operations in CORE_1024. Row strides count cells. */
-#define CORE_GLYPH_8X16 0u
-#define CORE_GLYPH_8X8 1u
-#define CORE_GLYPH_16X16 2u
-typedef struct {
-    uint32_t enabled, cell, font;
-    int32_t origin_x, origin_y;
-} CoreGlyphs;
-
-AevumDeviceStatus core_glyphs(CoreContext ctx, const CoreGlyphs *config);
-AevumDeviceStatus core_glyph_rows(CoreContext ctx, uint32_t x, uint32_t y, const uint32_t *cells,
-                                   uint32_t stride, uint32_t count, uint32_t rows);
-/* Repeat a packed glyph, using edge at the first and last columns of every row. */
-AevumDeviceStatus core_glyph_fill(CoreContext ctx, CoreRect bounds, uint32_t cell, uint32_t edge);
-AevumDeviceStatus core_glyph_move(CoreContext ctx, uint32_t dx, uint32_t dy, uint32_t sx,
-                                   uint32_t sy, uint32_t w, uint32_t h);
-AevumDeviceStatus core_glyph_load(CoreContext ctx, uint32_t first, const uint8_t *bits,
-                                   uint32_t bytes);
-
 AevumDeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
                               CoreResource *out);
 AevumDeviceStatus core_fits(CoreContext ctx, uint32_t bytes, const CoreResource *freed, uint32_t count);

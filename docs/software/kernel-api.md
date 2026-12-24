@@ -341,7 +341,7 @@ The sequencer calls hand a list of device jobs to the kernel, which copies and c
 
 | Driver | Operations |
 | --- | --- |
-| 1 Graphics | 0 `PROBE` (1 for a protected caller, 0 for a privileged one), 1 `UPLOAD`, 2 `RESULT`, 3 `DOWNLOAD`, 4 `SESSION`, 5 `PATCH`, 6 `ROUTE`, 7 to 9 glyph column, paint and read, 10 `DESKTOP_RGB`, 11 `FENCE`, 12 `SPRITE`, 13 `GATES`, 14 `PUSH`, 15 `POLL`, 16 `TAKE`, 17 `SUBMIT`, 18 `GLYPH_ROWS`, 19 `SETTLE`, 20 `RAW`, 21 `BANK`. All but `PROBE` and `DESKTOP_RGB` need the graphics claim |
+| 1 Graphics | 0 `PROBE` (1 for a protected caller, 0 for a privileged one), 1 `UPLOAD`, 2 `RESULT`, 3 `DOWNLOAD`, 4 `SESSION`, 5 `PATCH`, 6 `ROUTE`, 7 to 9 retired, 10 `DESKTOP_RGB`, 11 `FENCE`, 12 `SPRITE`, 13 `GATES`, 14 `PUSH`, 15 `POLL`, 16 `TAKE`, 17 `SUBMIT`, 18 retired, 19 `SETTLE`, 20 `RAW`, 21 `BANK`. All but `PROBE` and `DESKTOP_RGB` need the graphics claim |
 | 2 Sound | 0 `STEP`, a legacy synth voice's frequency, volume and gate; 1 `NOTE`, a whole voice set and gated in one critical section. Both need the sound claim |
 | 3 Sequencer | 0 `STATE`, a job's low status byte without consuming its events |
 | 4 Input | 0 `IDLE_EDGE`, a `TimeEdges` sample when the caller has no pending console input |

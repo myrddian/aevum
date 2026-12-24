@@ -9,7 +9,6 @@
 #define FILL_OPCODE 0x35000000u
 #define RASTER_BACK_SURFACE 0x80001003u /* VALID, role 1, VRAM, 8 bpp */
 #define OWNER_TRANSFER 192u
-#define SCENE_TRANSFER 166u
 #define WAIT_LIMIT 600u
 
 /* The claim and the stand-in session, then the raster back page as surface slot 1. */
@@ -23,30 +22,23 @@ int32_t core_begin(void)
     return 0;
 }
 
-static uint32_t first_word(uint32_t part)
+void core_empty(void)
 {
-    return part == GFX2_PART_SCENE ? 513u : 1u;
+    LIST[1] = JUMP_512;
 }
 
-void core_empty(uint32_t part)
+/* The list becomes one FILL of 8 pixels at (x, 0) of the raster back page. */
+void core_fill(uint32_t x, uint32_t color, uint32_t mode)
 {
-    LIST[first_word(part)] = part == GFX2_PART_SCENE ? JUMP_1023 : JUMP_512;
-}
-
-/* The part becomes one FILL of 8 pixels at (x, 0) of the raster back page. */
-void core_fill(uint32_t part, uint32_t x, uint32_t color, uint32_t mode)
-{
-    uint32_t slot = part == GFX2_PART_SCENE ? SCENE_TRANSFER : OWNER_TRANSFER;
     uint32_t transfer[16] = {0, 1, 0, 0, 0, 0, 0, 0, 0};
-    uint32_t first = first_word(part);
 
     transfer[3] = x;
     transfer[6] = (1u << 16) | 8u;
     transfer[7] = color;
     transfer[8] = mode;
-    gfx2_slot_write(slot, transfer);
-    LIST[first + 1u] = part == GFX2_PART_SCENE ? JUMP_1023 : JUMP_512;
-    LIST[first] = FILL_OPCODE | slot;
+    gfx2_slot_write(OWNER_TRANSFER, transfer);
+    LIST[2] = JUMP_512;
+    LIST[1] = FILL_OPCODE | OWNER_TRANSFER;
 }
 
 /* Runs the PENDING span once the copy window has ended. */

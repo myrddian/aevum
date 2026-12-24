@@ -8,12 +8,14 @@
 #define AEVUM_SND_MUSIC_FIXTURE_H
 
 #include <aevum.h>
+#include <aevum_compact.h>
 #include <aevum_snd.h>
 #include <kernel.h>
 
 #define OK AEVUM_DEVICE_OK
 #define BUSY AEVUM_DEVICE_BUSY
 #define PENDING AEVUM_DEVICE_PENDING
+#define LOOPING (AEVUM_CHANNEL_PLAY | AEVUM_COMPACT_LOOP) /* CONTROL of a looping sample */
 #define SCORE "/MUSIC/TEST.MOD"
 #define LARGE "/MUSIC/REPLACE.MOD"
 
@@ -28,7 +30,6 @@
 bool load_score(const char *path);
 bool check_load(void);
 bool check_transport(void);
-bool check_timed_fallback(void);
 
 #endif
 

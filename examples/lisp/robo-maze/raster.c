@@ -59,6 +59,17 @@ uint8_t rm_font_byte(uint32_t offset)
     return rm_compact ? font[offset / 16][offset % 16] : AEVUM_GLYPH_RAM[offset];
 }
 
+/* V2's mouse always reports 640 x 480 positions, so they are scaled to this 1024 x 768 raster. */
+void rm_pointer(uint32_t event, int *x, int *y)
+{
+    *x = event & 1023;
+    *y = (event >> 10) & 1023;
+    if (rm_compact) {
+        *x = (*x * 1023 + 319) / 639;
+        *y = (*y * 767 + 239) / 479;
+    }
+}
+
 static void dirty(uint32_t x, uint32_t y)
 {
     if (x < left[y]) {

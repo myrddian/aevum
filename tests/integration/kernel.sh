@@ -59,7 +59,7 @@ boot_session() {
 }
 
 # Session 1: the banner, the missing-disk messages and the info block, version 2 with the layout of
-# 16 MiB: the pool from 00004000 to the kernel, which starts on a page below the stack slots, and
+# 32 MiB: the pool from 00004000 to the kernel, which starts on a page below the stack slots, and
 # the shim block at 00002000.
 boot_session \
     '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"console_read"}}' \
@@ -71,11 +71,11 @@ jq -e -s '
     ($r["2"].result.isError == false) and
     ($r["3"].result.structuredContent.lines as $l |
         $l[0] == "boot: validating kernel image" and
-        ($l[1] | test("^boot: native ISA 7, 16 MiB RAM, kernel ELF [0-9]+ bytes$")) and
+        ($l[1] | test("^boot: native ISA 7, 32 MiB RAM, kernel ELF [0-9]+ bytes$")) and
         ($l[2] | test("^boot: relocating kernel to [0-9a-f]{8}$")) and
         $l[3] == "boot: transferring control to kernel" and
         ($l[4] | test("^AEVUM kernel [0-9]+[.][0-9]+[.][0-9]+[+][0-9]+$")) and
-        $l[5] == "boot: memory and tasks ready (16 MiB RAM)" and
+        $l[5] == "boot: memory and tasks ready (32 MiB RAM)" and
         ($l[6] | test("^boot: page pool [0-9]+ KiB, kernel heap [0-9]+ KiB$")) and
         ($l[7] | test("^boot: [0-9]+ kernel exports, debugger info and traps ready$")) and
         $l[8:15] == [
@@ -86,18 +86,18 @@ jq -e -s '
         "error: /BIN/SHELL did not start, error -8"]) and
     ($r["4"].result.structuredContent.values | .[0] == 1261581123 and .[1] == 2 and
         .[4] == 64 and .[8] == 0 and .[9] >= 1 and .[9] <= $max_ticks and .[10] == 16384 and
-        .[11] % 4096 == 0 and .[11] > 16384 and .[11] < 14680064 and .[12] == 16777216 and
+        .[11] % 4096 == 0 and .[11] > 16384 and .[11] < 31457280 and .[12] == 33554432 and
         .[13] == $shim)
 ' --argjson shim "$SHIM_BLOCK" --argjson max_ticks "$((BOOT_CLOCKS / 160000))" \
     "$scratch/boot.json" >/dev/null || fail "banner or info block wrong: $(cat "$scratch/boot.json")"
 
 # These sessions have no disk, so the kernel task finds no shell to run and ends. The timer
 # ticks every 160,000 edges and the idle task (id 0) runs. It left the default stacks at boot and
-# idles on slot 0: data stack 00E00000-00E04000, return stack 00F00000-00F04000.
+# idles on slot 0: data stack 01E00000-01E04000, return stack 01F00000-01F04000.
 jq -e -s '
     .[] | select(.id == 5) | .result.structuredContent.native |
-    .ds_limit == 14680064 and .ds_base == 14696448 and .dsp >= .ds_limit and .dsp <= .ds_base and
-    .rs_limit == 15728640 and .rs_base == 15745024 and .rsp >= .rs_limit and .rsp < .rs_base
+    .ds_limit == 31457280 and .ds_base == 31473664 and .dsp >= .ds_limit and .dsp <= .ds_base and
+    .rs_limit == 32505856 and .rs_base == 32522240 and .rsp >= .rs_limit and .rsp < .rs_base
 ' "$scratch/boot.json" >/dev/null || fail "kernel is not on slot 0: $(jq -s -c '.[] | select(.id == 5)' "$scratch/boot.json")"
 
 info=$(jq -s -c '.[] | select(.id == 4) | .result.structuredContent.values' "$scratch/boot.json")
@@ -148,25 +148,34 @@ jq -e -s '
 # The test kernel: every unit test passes and the kernel halts with 600D. The PASS lines of the
 # first tests scroll off the 30-line screen, so the verdict is the TOS and the summary line, whose
 # count must match the test table (kernel/test/main_test.c, one entry per line). The trap and load
-# tests run last, so their lines are on the final screen. The clock cap is a run-length budget,
-# widened to 1,200,000,000 when the screen-lending tests (GUI G1 Task 5) took it near 900,000,000;
-# with that task's second fix round the run takes about 945,000,000, and with Task 6's console
-# switching tests about 990,000,000; with the table-driven loader text check about 788,000,000.
+# tests run last, so their lines are on the final screen. The clock cap is a run-length budget: a
+# run takes about 420,000,000.
 want_tests=$(grep -c '^    { "' "$(dirname "$exports")/test/main_test.c")
 
 sh "$here/kernel/fat.sh" prepare "$disk_tool" "$system_img" "$scratch/disk.img"
-status=0
-"$monitor" --native "$test_kernel" --max-clocks 1200000000 --text "$scratch/screen.txt" \
-    --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img" \
-    >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
-[ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err")"
-grep -q '^Halted at ' "$scratch/run.out" || fail "test kernel did not halt: $(cat "$scratch/run.out")"
-if grep -q '^FAIL ' "$scratch/screen.txt"; then
-    fail "test kernel failures: $(cat "$scratch/screen.txt")"
-fi
-grep -q "^TESTS $want_tests FAILED 0 *\$" "$scratch/screen.txt" ||
-    fail "test kernel summary is not TESTS $want_tests FAILED 0: $(cat "$scratch/screen.txt")"
-grep -q ' TOS=0000600D$' "$scratch/run.out" || fail "test kernel did not halt with 600D: $(cat "$scratch/screen.txt")"
+
+# Runs the test kernel with the disk arguments given, and checks its verdict.
+run_tests() {
+    status=0
+    "$monitor" --native "$test_kernel" --max-clocks 1200000000 --text "$scratch/screen.txt" "$@" \
+        >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
+    [ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err")"
+    grep -q '^Halted at ' "$scratch/run.out" || fail "test kernel did not halt: $(cat "$scratch/run.out")"
+    if grep -q '^FAIL ' "$scratch/screen.txt"; then
+        fail "test kernel failures: $(cat "$scratch/screen.txt")"
+    fi
+    grep -q "^TESTS $want_tests FAILED 0 *\$" "$scratch/screen.txt" ||
+        fail "test kernel summary is not TESTS $want_tests FAILED 0: $(cat "$scratch/screen.txt")"
+    grep -q ' TOS=0000600D$' "$scratch/run.out" ||
+        fail "test kernel did not halt with 600D: $(cat "$scratch/screen.txt")"
+}
+
+# First with an empty boot disk and the system disk as target 1, then with the system disk alone,
+# whose image and final screen the checks below read. Target 1's image is written in place.
+"$disk_tool" "$scratch/boot.img" format
+cp "$scratch/disk.img" "$scratch/target1.img"
+run_tests --disk "$scratch/boot.img" --disk-volatile --disk "1=$scratch/target1.img"
+run_tests --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img"
 for name in trap_divide trap_console; do
     grep -q "^PASS $name *\$" "$scratch/screen.txt" || fail "test $name did not pass"
 done

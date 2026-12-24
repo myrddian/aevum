@@ -277,7 +277,7 @@ static U0 RoutePointer(class GuiState *g, U32 event)
     I32 vertical;
 #ifdef GUI_V2
     // A released capture can expose a title action without further motion.
-    if (CompactDisplay() && (capture_port || scroll_drag) && event == ((ROUTE_BUTTON << 24) | ROUTE_LEFT)) {
+    if ((capture_port || scroll_drag) && event == ((ROUTE_BUTTON << 24) | ROUTE_LEFT)) {
         compact_present = true;
     }
 #endif
@@ -332,7 +332,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
 #ifdef GUI_V2
     // The MiSTer mouse always reports 640 x 480 absolute positions.
     // Map the endpoints before either capture or ordinary hit testing.
-    if (CompactDisplay() && event >> 24 == ROUTE_MOTION) {
+    if (event >> 24 == ROUTE_MOTION) {
         U32 x = ((event & 1023) * 1023 + 319) / 639;
         U32 y = (((event >> 10) & 1023) * 767 + 239) / 479;
         event = (ROUTE_MOTION << 24) | (y << 10) | x;

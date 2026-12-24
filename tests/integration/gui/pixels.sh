@@ -5,19 +5,18 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: pixels.sh MCP KERNEL.c32n DISK-TOOL GUI-IMG
-# Pixel panes and scene panes (system/gui/pixel_pane.HC, scene_pane.HC, GUI plan G2 Task 5) on the
-# real kernel through MCP, in the Friendly theme. Each new pane is the right half of MAIN's, at
-# x 512, with its title strip on row 1, so its body starts at (512, 32):
+# Pixel panes (system/gui/pixel_pane.HC, GUI plan G2 Task 5) on the real kernel through MCP, in the
+# Friendly theme. Each new pane is the right half of MAIN's, at x 512, with its title strip on row 1,
+# so its body starts at (512, 32):
 # - pixels 128 64 /BIN/TST/PAINTER (tests/kernel/programs/painter.c) shows the painter's surface:
 #   frame_read's raster indices at 4 points are the bytes PAINTER's pattern puts there, and the
-#   composed colours are the palette entries 16 and above it set. A pointer motion over the pane
+#   displayed colours are the palette entries 16 and above it set. A pointer motion over the pane
 #   reaches PAINTER in pane-local pixels, which it marks with index 24; one over the text pane
 #   reaches no program (ruling: only pixel panes get pointer events);
 # - a program listed in /SYS/PIXELS.TXT gets a pixel pane of the listed size without pixels, and
 #   the pane's body beyond the surface is the theme's body colour;
-# - scene /BIN/TST/SCENEPANE pane leases the scene engine to the program, whose backdrop and sprite
-#   show in the pane at 4 points; close ends it and gives the lease back, so a second scene pane
-#   can lease it again.
+# - two pixel panes keep their own pictures, and closing one leaves the other's;
+# - scene /BIN/TST/SCENEPANE pane is refused without a new pane, as V2 has no scene engine.
 set -eu
 
 mcp=$1
@@ -70,7 +69,7 @@ pixel_console() {
 # A pixel pane: PAINTER's blocks at (5, 5), (123, 5), (5, 59) and (123, 59) are indices 16, 19, 20
 # and 23, which it sets to 102030, a0b0c0, 112244 and 99bbdd. A motion to (552, 52) is (40, 20) in
 # the pane, marked with index 24 at (552, 52); one to (100, 40), over pane 0, must not reach it, or
-# (612, 72) would be marked.
+# (612, 72) would be marked. It also takes the arrow, which V2 draws in the raster, off the mark.
 start pixel
 cmdline "pixels 128 64 /BIN/TST/PAINTER"
 clocks "$LOAD_CLOCKS"
@@ -84,7 +83,9 @@ for at in "517 37" "635 37" "517 91" "635 91"; do
     read_at $at
 done
 rgb=$((n - 3))
-send 1 "$(motion 100 40)" "$(motion 552 52)"
+send 1 "$(motion 552 52)"
+clocks "$STEP_CLOCKS"
+send 1 "$(motion 100 40)"
 clocks "$STEP_CLOCKS"
 read_at 552 52 raster
 marked=$n
@@ -131,98 +132,49 @@ is "$first" 10
 is $((first + 1)) 11
 is $((first + 2)) 01
 
-# V2 has no fixed scene lease. Verify the command refuses it without a new pane.
-if [ "${GRAPHICS_ARGS:-}" = "--graphics emulator_2" ]; then
-    # Both panes share one allocation. The second upload must complete before
-    # either copy pins it. Only the upper pane has a pointer mark at (40, 20).
-    start pair
-    cmdline "pixels 128 64 /BIN/TST/PAINTER"
-    clocks "$LOAD_CLOCKS"
-    send 1 "$(motion 552 52)"
-    clocks "$STEP_CLOCKS"
-    cmdline "pixels 128 64 /BIN/TST/PAINTER"
-    clocks "$LOAD_CLOCKS"
-    read_at 552 52 raster
-    upper=$n
-    read_at 552 404 raster
-    lower=$n
-    read_at 635 443 raster
-    corner=$n
-    cmdline "close"
-    clocks "$STEP_CLOCKS"
-    read_at 552 52 raster
-    restored=$n
-    cells 1
-    log=$n
-    finish "$gui_img"
-    lacks_line "$log" 'GUI look error'
-    is "$upper" 18
-    isnt "$lower" 18
-    is "$corner" 17
-    is "$restored" 18
-
-    start scene
-    cmdline "scene /BIN/TST/SCENEPANE pane"
-    cells 1
-    log=$n
-    finish "$gui_img"
-    has_line "$log" 'GUI scene not available'
-    lacks_line "$log" 'GUI open 1 4 /BIN/TST/SCENEPANE'
-    echo "gui pixels v2: damage, pointer events, two panes, /SYS/PIXELS.TXT and scene refusal passed"
-    exit 0
-fi
-
-# A scene pane: SCENEHW's scene is 320 x 240 of backdrop 00ff00 with a red ff0000 sprite of 8 x 8
-# at (16, 16). Outside the scene, (912, 332) is not the scene. After close, task_list has no
-# SCENEHW, and a second scene pane leases the scene engine again. close, then Up Up recalling
-# the scene command, in 11 events, which console_send delivers as one chunk of 16 and so the GUI
-# takes in one event drain: the third scene pane is not refused (ruling R21).
-start scene
-cmdline "scene /BIN/TST/SCENEHW pane"
+# Both panes share one allocation. The second upload must complete before
+# either copy pins it. Only the upper pane has a pointer mark at (40, 20).
+start pair
+cmdline "pixels 128 64 /BIN/TST/PAINTER"
 clocks "$LOAD_CLOCKS"
-for at in "612 132" "812 232" "531 51" "912 332"; do
-    # shellcheck disable=SC2086
-    read_at $at
-done
-scene=$((n - 3))
-call task_list
-running=$calls
-cmdline close
+send 1 "$(motion 552 52)"
 clocks "$STEP_CLOCKS"
-read_at 612 132
-closed=$n
-call task_list
-tasks=$calls
-cmdline "scene /BIN/TST/SCENEHW pane"
+send 1 "$(motion 100 40)"
+clocks "$STEP_CLOCKS"
+cmdline "pixels 128 64 /BIN/TST/PAINTER"
 clocks "$LOAD_CLOCKS"
-read_at 612 132
-again=$n
-up=$((0x01010052))
-call console_send "{\"id\":1,\"events\":[$F10,$(chars close),117440522,$F10,$up,$up,117440522]}"
-clocks "$LOAD_CLOCKS"
-read_at 612 132
-drained=$n
+read_at 552 52 raster
+upper=$n
+read_at 552 420 raster
+lower=$n
+read_at 635 459 raster
+corner=$n
+cmdline "close"
+clocks "$STEP_CLOCKS"
+read_at 552 52 raster
+restored=$n
 cells 1
 log=$n
 finish "$gui_img"
+lacks_line "$log" 'GUI look error'
+is "$upper" 18
+isnt "$lower" 18
+is "$corner" 17
+is "$restored" 18
 
-has_line "$log" 'GUI open 1 4 /BIN/TST/SCENEHW'
-is "$scene" 00ff00
-is $((scene + 1)) 00ff00
-is $((scene + 2)) ff0000
-isnt $((scene + 3)) 00ff00
-result "$running" | jq -e '.tasks | any(.name | test("SCENEHW"))' >/dev/null ||
-    fail "SCENEHW ended by itself, perhaps by the refused SUBMIT: $(result "$running" | jq -c .tasks)"
-has_line "$log" 'GUI close 1'
-isnt "$closed" 00ff00
-result "$tasks" | jq -e '[.tasks[] | select(.name | test("SCENEHW"))] == []' >/dev/null ||
-    fail "SCENEHW outlived close: $(result "$tasks" | jq -c .tasks)"
-[ "$(result "$log" | jq '.lines | map(select(test("^GUI scene [0-9]+ [0-9]+$"))) | length')" -eq 3 ] ||
-    fail "three scene panes should each lease the scene engine: $(result "$log" | jq -c .lines)"
-is "$again" 00ff00
-is "$drained" 00ff00
-
-echo "gui pixels: a pixel pane, pointer events, /SYS/PIXELS.TXT and a scene pane passed"
+start scene
+cmdline "scene /BIN/TST/SCENEPANE pane"
+clocks "$LOAD_CLOCKS"
+cells 1
+log=$n
+call task_list
+finish "$gui_img"
+has_line "$log" 'GUI scene not available'
+result "$log" | jq -e '.lines | map(select(test("^GUI (scene [0-9]|open 1 )"))) == []' >/dev/null ||
+    fail "a scene pane opened or leased: $(result "$log" | jq -c .lines)"
+result "$calls" | jq -e '[.tasks[] | select(.name | test("SCENEPANE"))] == []' >/dev/null ||
+    fail "SCENEPANE runs: $(result "$calls" | jq -c .tasks)"
+echo "gui pixels: a pixel pane, pointer events, /SYS/PIXELS.TXT, two panes and scene refusal passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

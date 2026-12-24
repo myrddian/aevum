@@ -8,7 +8,7 @@
 MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
 MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
 MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
-G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move g2_glyph_load \
+G2_DRIVER_NAMES = g2_driver_open \
                   g2_driver_job_start g2_driver_job_poll g2_driver_job_finish \
                   g2_driver_pp_check g2_driver_compute g2_driver_compute_times \
                   g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
@@ -24,7 +24,6 @@ G2_DRIVER_SOURCES = $(filter-out system/libg2/atlas_upload.c system/libg2/submit
                     $(patsubst build/libgfx-objs/%.o,system/libgfx/%.c,$(filter-out %/target.o,$(LIBG2_SHARED)))
 G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h kernel/include/*.h system/include/*.h)
 
-# Keep the two target policies separate while sharing the same analysed driver.
 build/libg2-driver-all.o: build/font8x16.h
 build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/aevumcc make/graphics-core.mk
 	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
@@ -32,14 +31,15 @@ build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_R
 build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/aevum-ld make/graphics-core.mk
 	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
-build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/aevum-ld \
-                            make/graphics-core.mk
+# For the benchmarks that read device cost, as build/cost/libg2.o in the Makefile.
+build/cost/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/aevum-ld \
+                           make/graphics-core.mk
 	mkdir -p $(@D)
 	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
 .PHONY: v2-graphics compat-graphics
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
-compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
+compat-graphics: build/compat/libgfx.o
 
 libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r pp_numeric pp_packed \
                 pp_begin pp_emit pp_load_le pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
@@ -50,8 +50,7 @@ libscene2_exports = scene_attach scene_rebind scene_set_scroll scene_set_sprite 
                     scene_render scene_detach
 libtext_exports = text_open text_reload text_reserve text_set text_measure text_revision \
                   text_draw text_mask text_release text_close
-libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move core_glyph_load \
-                     core_copper_commit core_copper_disable \
+libgfxcore_exports = core_copper_commit core_copper_disable \
                      core_open core_close core_restore core_caps core_status core_palette core_alloc \
                      core_fits core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
                      core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \
@@ -108,9 +107,6 @@ GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_devic
 build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
 
-build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
-
 build/ppcheck: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
 
@@ -125,7 +121,7 @@ build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o b
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
 .PHONY: test-v2-copy
-test: test-v2-copy
+test-suites: test-v2-copy
 test-v2-copy: build/v2-copy build/shell.img build/kernel.c32n build/aevum-mcp build/aevum-disk
 	python3 -B tests/integration/v2_copy.py
 
@@ -136,7 +132,7 @@ test-libdraw: build/draw-device build/libdraw.o
 test-libpp: build/pp-test build/libpp.o
 	build/pp-test
 
-test-gfxcore: build/managed-tests build/ppcheck.img build/kernel.c32n build/aevum-mcp build/aevum-disk
+test-gfxcore: build/ppcheck.img build/kernel.c32n build/kernel-supervisor.c32n build/aevum-mcp build/aevum-disk
 	PYTHONPATH=tests/integration python3 -B tests/graphics/run.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

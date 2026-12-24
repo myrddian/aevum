@@ -13,6 +13,12 @@ import tempfile
 from lisp_demos import Machine
 
 
+# The tests run on V2, which reports no device cost. The benchmarks read that cost on emulator_2,
+# with the builds that open there.
+BENCH = sys.argv[1:2] in (["bench-libscene"], ["bench-scene2"])
+GRAPHICS, PROGRAMS = ("emulator_2", "build/cost") if BENCH else ("v2", "build")
+
+
 def expected(width, height, phase, frames):
     """Reference RGB after each motion phase, independent of descriptor encoding."""
     colors = [bytes.fromhex(c) for c in "142437 213b50 36546a ff5b48 ffcc66 4cdbc1 f9fbff".split()]
@@ -52,7 +58,7 @@ def compare(machine, width, height, phase, frames):
 
 
 def run(image, args, width=0, height=0, verify_frames=0, program="sc"):
-    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", GRAPHICS) as m:
         m.await_prompt("/>")
         m.line(f"run {program} {args}")
         if args == "checks":
@@ -90,7 +96,7 @@ def measure(image, width, height, path, check, managed=False):
     costs = []
     for moving, frames, mean, peak, cost, blanks in samples:
         # STARTED can lead publication by one additional frame at either endpoint.
-        if frames != (4 if check else 120) or not 0 < mean <= peak or not cost:
+        if frames != (4 if check else 120) or not 0 < mean <= peak or bool(cost) != BENCH:
             raise RuntimeError(rows)
         if blanks + 1 < frames or (not managed and blanks > frames + 1):
             raise RuntimeError(rows)
@@ -109,9 +115,9 @@ def prepare_image(directory, managed):
     subprocess.run(disk + ["get", "/SYS/LIB/" + library.upper(), str(installed)], check=True)
     if installed.read_bytes() != (Path("build") / library).read_bytes():
         raise RuntimeError(f"{library} differs from build")
-    subprocess.run(disk + ["put", "build/scene-bench", "/BIN/SC"], check=True)
+    subprocess.run(disk + ["put", PROGRAMS + "/scene-bench", "/BIN/SC"], check=True)
     if managed:
-        subprocess.run(disk + ["put", "build/scene2-bench", "/BIN/SC2"], check=True)
+        subprocess.run(disk + ["put", PROGRAMS + "/scene2-bench", "/BIN/SC2"], check=True)
     return image
 
 
@@ -127,7 +133,7 @@ def main(directory, check, managed):
                 measure(image, width, height, path, check, True)
             original, recorded = measure(image, width, height, "core", check, True)
             replay, prepared = measure(image, width, height, "list", check, True)
-            if original != replay or prepared >= recorded:
+            if original != replay or (BENCH and prepared >= recorded):
                 raise RuntimeError(f"unexpected replay at {width}: {original, replay, recorded, prepared}")
             continue
         moving = {}
@@ -136,7 +142,7 @@ def main(directory, check, managed):
             costs, moving[path] = measure(image, width, height, path, check)
             if raw != costs:
                 raise RuntimeError(f"{path} device cost differs at {width}: {raw} vs {costs}")
-        if moving["bulk"] >= moving["scene"]:
+        if BENCH and moving["bulk"] >= moving["scene"]:
             raise RuntimeError(f"bulk moves did not reduce 16-sprite submission time: {moving}")
 
 

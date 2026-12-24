@@ -8,12 +8,10 @@
 #                 FONT CC MONITOR ASSETS RAW LIST PASSES PASSES-DEBUG RELEASE DEBUG-LIBRARY TEXT
 # LIBG2, the V2 graphics library (spec/abi/libg2-v1.md). LIBRARY is build/libg2.o, read with
 # SYMBOLS (build/ld-symbols) for its names. SESSION is the session probe
-# (tests/integration/kernel/libg2/session.c), run on a V1 machine and on a V2 machine with the
-# oracle sizes. BOTH is the program linked with both libraries, which only has to exist. FRAMES
+# (tests/integration/kernel/libg2/session.c), run in each of its modes. BOTH is the program linked with both libraries, which only has to exist. FRAMES
 # is the frames probe (tests/integration/kernel/libg2/frames.c), DISPLAY the palette and display
 # probe (libg2/display.c), FONT build/font8x16.bin and CC build/aevumcc. ASSETS is the asset
-# probe (libg2/assets.c), run as the boot session under MONITOR (build/aevum-monitor), which
-# saves a snapshot for its VRAM. RAW is the raw list mode probe (libg2/raw.c), run the same way
+# probe (libg2/assets.c), run as the boot session under MONITOR (build/aevum-monitor). RAW is the raw list mode probe (libg2/raw.c), run the same way
 # with the monitor's last frame for its picture, and so is LIST, the draw list probe
 # (libg2/list.c), linked with the debug build. PASSES is the passes and incremental writes probe
 # (libg2/passes.c), run as the boot session, and PASSES-DEBUG the same probe on the debug build.
@@ -65,8 +63,7 @@ for object in "$library" "$debug_library"; do
         tr '\n' ' ')
     [ -z "$others" ] || fail "$object exports names outside g2_: $others"
     for name in g2_open g2_close g2_caps g2_submit g2_list_init g2_list_measure g2_frame_wait \
-        g2_frame_status g2_palette_set g2_palette_get g2_present g2_region_set g2_glyphs \
-        g2_glyph_cells g2_glyph_rows g2_glyph_move g2_glyph_load g2_glyph_read g2_font_read \
+        g2_frame_status g2_palette_set g2_palette_get g2_font_read \
         g2_copper_commit g2_copper_disable g2_asset_alloc g2_asset_fits g2_asset_free g2_asset_info \
         g2_asset_upload g2_asset_surface g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_patch g2_raw_commit \
         g2_raw_result g2_raw_stop g2_raw_end g2_text_atlas g2_font_reload g2_restore; do
@@ -81,18 +78,8 @@ done
 [ -s "$both" ] || fail "the program linked with both libraries is missing"
 echo "libg2: the object exports only g2_ names and links beside LIBGFX"
 
-# v2_library_on_v1: on a V1 machine the open is refused and nothing is claimed or written.
-cp "$system_img" "$scratch/v1.img"
-"$disk_tool" "$scratch/v1.img" put "$session" /BIN/TST/G2SESS
-GRAPHICS_ARGS='--graphics emulator_1'
-start v1
-cmd 'run /BIN/TST/G2SESS' 100000000
-finish "$scratch/v1.img"
-expect_lines 1 '/> run /BIN/TST/G2SESS' '/>' 'LIBG2 session checks passed' 'exit 0'
-echo "libg2: the V2 library on a V1 machine passed"
-
-# The V2 machine with the oracle sizes. The default run is its first graphics program.
-GRAPHICS_ARGS='--graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64'
+# The default run is the machine's first graphics program.
+GRAPHICS_ARGS='--graphics v2'
 cp "$system_img" "$scratch/v2.img"
 "$disk_tool" "$scratch/v2.img" put "$session" /BIN/TST/G2SESS
 "$disk_tool" "$scratch/v2.img" put "$both" /BIN/TST/G2BOTH
@@ -100,15 +87,13 @@ start v2
 keys 'run /BIN/TST/G2SESS\n'
 clocks 100000000
 call video_inspect
-call mailbox_receive
-call mailbox_send '{"word":1196949505}'
+keys 'n'
 clocks 50000000
 screen
 keys 'run /BIN/TST/G2SESS 640\n'
 clocks 100000000
 call video_inspect
-call mailbox_receive
-call mailbox_send '{"word":1196949506}'
+keys 'n'
 clocks 50000000
 screen
 cmd 'run /BIN/TST/G2SESS irq' 100000000
@@ -123,25 +108,18 @@ page() {
     jq -r -s --argjson id "$1" 'map(select(.id == $id))[0].result.structuredContent |
         "\(.device) \(.v2.raster_page)"' "$out"
 }
-result() {
-    jq -cs --argjson id "$((2000 + $1))" 'map(select(.id == $id))[0].result.structuredContent' "$out"
-}
-# Drain the outbound slot before acknowledging. A full mailbox correctly
-# refuses the next user-mode checkpoint store.
-result 2 | jq -e '.present and .word == 1196949505' >/dev/null || fail "first checkpoint missing"
-result 5 | jq -e '.present and .word == 1196949506' >/dev/null || fail "second checkpoint missing"
 case $(page 2001) in
     "2 0" | "2 786432") ;;
     *) fail "open_close's display page: $(page 2001)" ;;
 esac
-case $(page 2004) in
+case $(page 2002) in
     "2 2228224" | "2 3014656") ;;
-    *) fail "open_640's display page: $(page 2004)" ;;
+    *) fail "open_640's display page: $(page 2002)" ;;
 esac
 echo "libg2: open_close, open_640 and close_irq_off passed"
 
-# The frames probe: one_frame, pipeline_60hz, pending_span_closed, status_words, wait_results,
-# slot_wait_busy and lease_refused in one session, which the release ends; then guard_refuses.
+# The frames probe: one_frame, pipeline_60hz, status_words, wait_results,
+# wait_busy and part_limits in one session, which the release ends; then guard_refuses.
 cp "$system_img" "$scratch/frames.img"
 "$disk_tool" "$scratch/frames.img" put "$frames" /BIN/TST/G2FRAME
 start frames
@@ -172,7 +150,7 @@ cmp -s "$scratch/aevum_gfx.values" "$values" ||
     fail "the two headers' values differ: $(cat "$scratch/aevum_gfx.values" "$values")"
 echo "libg2: values_header passed"
 
-# The palette and display calls: palette, present, region, glyphs, copper_latch, lent and reads.
+# The palette and display calls: palette, font and the Copper checks.
 cp "$system_img" "$scratch/display.img"
 "$disk_tool" "$scratch/display.img" put "$display" /BIN/TST/G2DISP
 "$disk_tool" "$scratch/display.img" write "$font" /BIN/TST/FONT.BIN
@@ -183,28 +161,17 @@ expect_lines 1 '/> run /BIN/TST/G2DISP' '/>' 'LIBG2 display checks passed' 'exit
 echo "libg2: palette and display calls passed"
 
 # The assets: asset_heap, asset_page, surface_rules, upload_lock with free_busy, upload_guard and
-# upload_and_read, as the boot session. The host reads both of upload_and_read's 4,100-byte transfers from
-# VRAM, the section of a snapshot before the adapter part (spec/snapshots/format-v21.md), at 800000.
-VRAM_BYTES=16777216
-ADAPTER_BYTES=1280 # the adapter part after VRAM (spec/snapshots/format-v21.md)
+# upload_and_read, as the boot session.
 cp "$system_img" "$scratch/assets.img"
 "$disk_tool" "$scratch/assets.img" put "$assets" /BIN/TST/G2ASSET
 printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/assets.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/assets.img" --disk-volatile --graphics emulator_2 \
-    --tram-input-kib 512 --tram-map-kib 64 --vblanks 300 --save "$scratch/assets.c32s" \
+"$monitor" --native "$kernel" --disk "$scratch/assets.img" --disk-volatile --graphics v2 \
+    --vblanks 300 \
     --text "$scratch/assets.txt" >"$scratch/assets.log" ||
     fail "aevum-monitor failed: $(cat "$scratch/assets.log")"
 grep -F -q 'LIBG2 asset checks passed' "$scratch/assets.txt" ||
     fail "the asset probe did not pass: $(grep -v '^ *$' "$scratch/assets.txt")"
-snapshot_bytes=$(wc -c <"$scratch/assets.c32s" | tr -d '[:space:]')
-read_vram=$(od -An -v -tx1 -j "$((snapshot_bytes - ADAPTER_BYTES - VRAM_BYTES + 0x800000))" -N 8200 \
-    "$scratch/assets.c32s" | tr -d '[:space:]')
-expected=$(awk 'BEGIN {
-    for (i = 0; i < 4100; i++) printf "%02x", (3 + 7 * i + int(i / 256)) % 256
-    for (i = 2; i < 4102; i++) printf "%02x", (9 + 7 * i + int(i / 256)) % 256
-}')
-[ "$read_vram" = "$expected" ] || fail "upload_and_read: the asset at 800000 differs"
 echo "libg2: asset heap, pages, surfaces, uploads, locks, guards and frees passed"
 
 # Raw list mode: raw_once, raw_repeat with raw_refused, the upload waits' bounds, raw_irq_off and
@@ -214,8 +181,8 @@ cp "$system_img" "$scratch/raw.img"
 "$disk_tool" "$scratch/raw.img" put "$raw" /BIN/TST/G2RAW
 printf 'SESSION=/BIN/TST/G2RAW\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/raw.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/raw.img" --disk-volatile --graphics emulator_2 \
-    --tram-input-kib 512 --tram-map-kib 64 --vblanks 600 --frame "$scratch/raw.ppm" \
+"$monitor" --native "$kernel" --disk "$scratch/raw.img" --disk-volatile --graphics v2 \
+    --vblanks 600 --frame "$scratch/raw.ppm" \
     --text "$scratch/raw.txt" >"$scratch/raw.log" ||
     fail "aevum-monitor failed: $(cat "$scratch/raw.log")"
 grep -F -q 'LIBG2 raw checks passed' "$scratch/raw.txt" ||
@@ -226,8 +193,8 @@ pixel() {
 [ "$(pixel 0 0)" = 12ab34 ] && [ "$(pixel 15 15)" = 12ab34 ] && [ "$(pixel 16 0)" != 12ab34 ] ||
     fail "raw_once: the fill is not on screen: $(pixel 0 0) $(pixel 15 15) $(pixel 16 0)"
 # The same client exercises the direct COMMIT window only under DI.
-"$monitor" --native "$supervisor" --disk "$scratch/raw.img" --disk-volatile --graphics emulator_2 \
-    --tram-input-kib 512 --tram-map-kib 64 --vblanks 600 --text "$scratch/irq.txt" >"$scratch/irq.log"
+"$monitor" --native "$supervisor" --disk "$scratch/raw.img" --disk-volatile --graphics v2 \
+    --vblanks 600 --text "$scratch/irq.txt" >"$scratch/irq.log"
 grep -F -q 'LIBG2 raw checks passed' "$scratch/irq.txt" ||
     fail "the supervisor raw probe did not pass: $(grep -v '^ *$' "$scratch/irq.txt")"
 echo "libg2: raw list mode passed"
@@ -240,8 +207,8 @@ cp "$system_img" "$scratch/list.img"
 "$disk_tool" "$scratch/list.img" put "$list" /BIN/TST/G2LIST
 printf 'SESSION=/BIN/TST/G2LIST\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/list.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/list.img" --disk-volatile --graphics emulator_2 \
-    --tram-input-kib 512 --tram-map-kib 64 --vblanks 900 --frame "$scratch/list.ppm" \
+"$monitor" --native "$kernel" --disk "$scratch/list.img" --disk-volatile --graphics v2 \
+    --vblanks 900 --frame "$scratch/list.ppm" \
     --text "$scratch/list.txt" >"$scratch/list.log" ||
     fail "aevum-monitor failed: $(cat "$scratch/list.log")"
 grep -F -q 'LIBG2 list checks passed' "$scratch/list.txt" ||
@@ -263,8 +230,8 @@ boot_probe() {
     "$disk_tool" "$scratch/$1.img" put "$2" /BIN/TST/G2PROBE
     printf 'SESSION=/BIN/TST/G2PROBE\n' >"$scratch/boot.cfg"
     "$disk_tool" "$scratch/$1.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-    "$monitor" --native "$kernel" --disk "$scratch/$1.img" --disk-volatile --graphics emulator_2 \
-        --tram-input-kib 512 --tram-map-kib 64 --vblanks "$4" \
+    "$monitor" --native "$kernel" --disk "$scratch/$1.img" --disk-volatile --graphics v2 \
+        --vblanks "$4" \
         --text "$scratch/$1.txt" >"$scratch/$1.log" ||
         fail "aevum-monitor failed: $(cat "$scratch/$1.log")"
     grep -F -q "$3" "$scratch/$1.txt" ||

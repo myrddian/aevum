@@ -132,6 +132,8 @@ def all_passed(probe, verb, count):
 
 def first_scan(m, probe):
     """Checked before anything else has scrolled the log away."""
+    # A command typed while the scan still logs would have its echo cut in two by a logged line.
+    m.await_state("the first scan's log", lambda _: ERRORS <= set(errors(m)))
     assert generation(probe, SHIPPED + 2, "Bad class file BAD.CLS") == 1
     log = errors(m)
     assert len(log) == len(ERRORS) and set(log) == ERRORS, m.console()

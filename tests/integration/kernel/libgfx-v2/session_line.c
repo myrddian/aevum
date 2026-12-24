@@ -35,12 +35,8 @@ int32_t session_line(void)
     }
     OK(gfx_clip(300, 300, 200, 180));
 
-    /* 180 runs do not fit after 100 transfers: the batch is flushed, the next cannot open before
-     * that frame starts, and nothing of the line is in the slot its first run would take. */
+    /* 180 runs do not fit after 100 transfers: the batch is flushed and the line begins the next. */
     uint32_t seq = *COMMIT_SEQ;
-    CHECK(diagonal(COLOR) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
-    CHECK(SLOT(69)[7] != COLOR && SLOT(192)[7] != COLOR);
-    /* The next pass settles validation and can use the slot as soon as it dispatches. */
     AevumGfxProgress next;
     __builtin_di();
     int32_t begun = gfx_line_begin(FAR_LOW, FAR_LOW, NEAR, NEAR, COLOR);

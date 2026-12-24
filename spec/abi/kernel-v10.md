@@ -171,7 +171,7 @@ of a mapping alone gives no permission to overwrite data still being read.
 
 ## Verification
 
-`make test-kernel test-kernel-v2` exercises [queue ordering, ownership,
+`make test-kernel` exercises [queue ordering, ownership,
 cancellation and task cleanup](../../kernel/test/ipc_test.c) and [shared
 memory bounds, reuse, interrupted allocation and lifetime across task
 exit](../../kernel/test/shared_memory_test.c).

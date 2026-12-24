@@ -11,7 +11,7 @@
 /* LIBG2's text commands and atlas (spec/abi/libg2-v1.md#text-commands), run as the boot session
  * against the debug build: atlas_limits, many_texts_one_surface, text_grows, two_copies,
  * untouched_glyphs_seen and text_irq_off. Uploads are read as the submit's text_bytes and the
- * device's UPLOAD_REFUSALS. The pixels are identity_text's (libg2-identity/text_g2.c). */
+ * device's UPLOAD_REFUSALS. */
 
 #define FOREVER 0xffffffffu
 #define UPLOAD_REFUSALS GFX_REGISTER(0x334u)

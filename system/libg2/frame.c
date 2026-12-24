@@ -93,7 +93,7 @@ AevumDeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout
     /* A compact list commonly starts before the first wait. The guarded
      * poll covers both claim and epoch. Read the display clocks and
      * publication latch only if a sleep might actually be needed. */
-    if (event == AEVUM_G2_STARTED && g2_state.single_raster && program_limit() == 0xF0000000u &&
+    if (event == AEVUM_G2_STARTED && program_limit() == 0xF0000000u &&
         !GFX2_REACHED(gfx2_state.base, fence)) {
         status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, fence, g2_state.epoch, 0);
         if (status != AEVUM_DEVICE_PENDING || timeout_ms == 0) {

@@ -69,7 +69,7 @@ static bool coordinate(int32_t value)
 static bool validate(const GcRectangle *r, CoreSurface *dst, CoreSurface *src)
 {
     if (!gc_view(r->dst, dst) || dst->space != CORE_VRAM || dst->bpp != 8 ||
-        (dst->flags & CORE_READ_ONLY) || dst->role > CORE_SCENE_BACK || !coordinate(r->x) ||
+        (dst->flags & CORE_READ_ONLY) || dst->role > CORE_RASTER_BACK || !coordinate(r->x) ||
         !coordinate(r->y) || !coordinate(r->rect.x) || !coordinate(r->rect.y) ||
         (uint32_t)r->rect.w > 65535 || (uint32_t)r->rect.h > 65535 || r->color > 255) {
         return false;
