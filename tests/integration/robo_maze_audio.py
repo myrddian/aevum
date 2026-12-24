@@ -49,16 +49,22 @@ class Mix(NamedTuple):
 
 
 def listen(machine, seconds):
-    """Sample each lane every 40 ms, including the two live bass envelopes."""
+    """Sample each lane every 40 ms, including the two live bass envelopes.
+
+    A kick starts at full volume for less than 10 ms before the player sets its level, so a level counts
+    only when two samples in a row show it.
+    """
     ensemble = False
+    level = None
     kicks, pitches, sweeps, lanes = set(), set(), set(), set()
     for _ in range(round(seconds / 0.04)):
         machine.step(640_000)
         state = machine.tool("sound_inspect")
         active = [n for n, channel in enumerate(state["channels"]) if channel["control"] & 1]
         lanes.update(active)
-        if 0 in active:
-            kicks.add(state["channels"][0]["volume"])
+        previous, level = level, state["channels"][0]["volume"] if 0 in active else None
+        if level is not None and level == previous:
+            kicks.add(level)
         acid, sub = state["voices"][6:8]
         # Register writes to the two hardware voices are separate bus transactions.
         # Compare note intervals only after both gates have opened on the new pluck.

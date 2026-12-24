@@ -86,7 +86,7 @@ static int32_t visit(const uint8_t *raw, void *context)
     DirEntry entry;
     uint8_t *out;
 
-    if (!dir_visit_other(raw, NULL)) {
+    if (!dir_listed(raw)) {
         return 0;
     }
     if (listing->skip != 0) {

@@ -5850,3 +5850,18 @@ What was changed on the way, measured by sampling the running task:
 - **Another disk.** The kernel keeps the allocation table of one disk and reads it anew at each turn to
   another. Copies go in blocks of 64 KB in place of 16, and 200 KB to another disk took 1.0 s in place of
   1.3 or more. The check visits each disk once.
+
+## Damaged names left out by the kernel
+
+2026-12-24, on d5ed6208. The kernel now checks each stored name before it lists it. `make bench-files` as
+above, one run for each kernel. As a kernel's layout alone moves these times, each was also built with 256
+bytes of padding, and the new one with 768.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Window opened, all sizes and tree marks shown | 62,800,000 to 63,600,000 | 66,400,000 |
+| `/DEMO` shown, 47 items with their kinds and sizes | 35,683,333 to 36,683,333 | 35,816,666 to 36,966,666 |
+
+The window is complete about 0.2 s later, 5 %, as it lists every folder in `/` for the tree marks and counts.
+`/DEMO` does not change beyond its spread. Looking at each name once in place of twice brought the opening
+from 66,400,000 to 67,200,000 cycles to 66,400,000.

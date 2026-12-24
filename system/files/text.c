@@ -76,7 +76,7 @@ const char *text_error(int32_t status)
     case KERR_BUSY:
         return "Another program is using it.";
     case KERR_CORRUPT:
-        return "A name in it is damaged.";
+        return "It holds a damaged name. Run fsck.";
     default:
         return "The disk reports an error.";
     }
