@@ -69,7 +69,7 @@ static void report_probes(void)
 static bool check_counters(void)
 {
     const PStats *stats = &protected_stats;
-    bool ok = expect(stats->terminated == 4, "four tasks terminated");
+    bool ok = expect(stats->terminated == 10, "ten tasks terminated");
 
     ok = expect(stats->interrupts > 0, "a user interrupt resumed") && ok;
     ok = expect(stats->unknown == 2 && stats->refused == 2, "unknown and refused counts") && ok;
@@ -100,6 +100,23 @@ static bool run_pairs(uint32_t *params)
     a = first < 0 ? first : TaskWait(first);
     b = second < 0 ? second : TaskWait(second);
     return expect(a == PTEST_PASS && b == PTEST_PASS, "independent pair heaps across yields");
+}
+
+/* Each access below gets a bus error inside the kernel's driver. It ends the program with -1, and
+ * the next program can still take the screen and the sound. */
+static bool run_absent(uint32_t *params)
+{
+    static const uint32_t addresses[] = {PTEST_GFX_ABSENT, PTEST_SOUND_ABSENT};
+    bool ok = true;
+
+    for (uint32_t i = 0; i < sizeof addresses / sizeof addresses[0]; i++) {
+        params[PTEST_ADDRESS] = addresses[i];
+        for (uint32_t mode = PTEST_ABSENT_STORE; mode <= PTEST_ABSENT_BYTE; mode++) {
+            params[PTEST_MODE] = mode;
+            ok = expect(run("PABSENT", params) == -1, "a register that does not exist ends with -1") && ok;
+        }
+    }
+    return ok;
 }
 
 static bool run_heap(void)
@@ -183,6 +200,7 @@ void KernelMain(void)
     params[PTEST_MODE] = PTEST_COMMIT;
     code = run("PCOMMIT", params);
     ok = expect(code == -1, "a store to COMMIT ends with -1") && ok;
+    ok = run_absent(params) && ok;
     params[PTEST_GRAPHICS] = gfx_device_v2 ? 1u : 0u;
     params[PTEST_MODE] = PTEST_FULL;
     params[PTEST_EVENT] = (7u << 24) | 'V'; /* a character event, INPUT_EVENT_CHARACTER */
