@@ -2224,7 +2224,8 @@ test-lisp-desktop-rebuild: test-lisp-compiler $(LISP_DESKTOP_DEPS)
 		build/native-stack-v6.c32u build/aevum-disk build/lisp-rebuilt.img
 endif
 
-test-desktop: build/aevum-desktop build/aevum-monitor build/aevum-mcp build/graphics-v2-fill.c32n build/kernel.c32n build/aevum-disk \
+test-desktop: build/aevum-desktop build/aevum-monitor build/aevum-mcp build/graphics-v2-fill.c32n build/graphics-demo.c32n \
+              build/kernel.c32n build/aevum-disk \
               build/devices-demo.c32n build/disk-read.c32n \
               test-gfx-demos build/kernel-sound-desktop.c32n build/shell.img \
               build/memory-demo.c32u build/pairs-demo.c32n $(DEBUGVIEW_FIXTURES) \
