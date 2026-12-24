@@ -86,6 +86,10 @@ int32_t gui_surface_free(GuiWindow *window, int32_t surface);
  * toolbar icons in rows of 16 x 16 (spec/abi/libgui-v1.md): icon i at (0, 16 i), and at (16, 16 i) as
  * it looks disabled in the current theme. key is the index to leave out. */
 #define GUI_STOCK_ICONS 0u
+/* The pictures the desktop shows its objects with, count of them side by side, each 56 x 48 with picture
+ * i at (56 i, 0), in the current theme. The names are DESKTOP_ICON_NAMES (system/gui/desktop_protocol.h).
+ * A desktop without objects has none: KERR_NOT_FOUND. */
+#define GUI_STOCK_OBJECTS 1u
 
 typedef struct GuiSurfaceInfo {
     int32_t surface;

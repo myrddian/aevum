@@ -41,6 +41,10 @@ typedef struct {
 
 bool kit_inside(KitRect area, int32_t x, int32_t y);
 
+/* kit_text, in the smooth font when smooth is set, as kit_text_styled draws it. */
+void kit_text_face(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role,
+                   bool smooth);
+
 /* Draws child with the clip narrowed to the child's area. */
 void kit_draw_child(KitObject *child, KitCanvas *canvas);
 

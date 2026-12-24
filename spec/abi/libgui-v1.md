@@ -245,7 +245,7 @@ icon. Removing one
 or keeping an empty folder is valid. Re-entering the frame or running
 `desktop` at F10 scans the whole DESKTOP tree and returns to its root.
 `desktop ID` also selects the containing folder and page and opens the
-inspector. The cache holds up to 128 entries across all folders. Each
+object's Properties window. The cache holds up to 128 entries across all folders. Each
 page shows eight siblings in disk order. Click Next to cycle pages.
 Absolute entry paths must fit in 127 bytes. An unreadable directory,
 an overlong path or a tree over capacity shows a diagnostic and no
@@ -301,17 +301,38 @@ returns. The GUI does not drag ordinary files or directories.
 
 Click to open. A click within 500 ms of the last click that opened an
 object, or of a click ignored this way, opens nothing, so a double click
-opens once. Right-click an exposed object to inspect it. The modal
-inspector consumes input until an action or Escape. Choose Open (`o` or
-Return), Make shadow (`s`) in the current folder or Lisp Listener (`l`).
-In a subfolder Pin to desktop (`p`) creates a shadow at the root and
-switches to its page. A shadow has a `>`
+opens once. Right-click an exposed object for its menu:
+
+| Item | Effect |
+| --- | --- |
+| Open | As a click |
+| Make Shadow | Creates a shadow in the current folder |
+| Pin to Desktop | In a subfolder only: creates a shadow at the root and switches to its page |
+| Lisp Listener | Opens a Listener with the object selected |
+| Properties... | Opens the object's Properties window |
+
+A left click on an item chooses it, as do Up, Down and Return. Escape
+or a press elsewhere closes the menu and does nothing else, and a right
+press on another object opens that object's menu. The menu also closes
+when the objects are scanned again or the theme changes. On V2 it is an
+image with an icon for each item, kept above the taskbar and inside the
+screen. A display without the compact desktop shows it as text cells.
+
+The Properties window is a program, `/BIN/PROPS PATH`, that the desktop
+starts with the absolute path of the object's file. The desktop keeps
+one window for each object and raises it when it is asked for again. The
+window shows the picture, name, class, target, ID and file. For a valid
+descriptor it can change NAME and ICON. The other fields keep their
+values, and no other kind of entry can be changed.
+
+A shadow has a `>`
 badge and a separate `LINKn.OBJ` entry with a new ID and the resolved
 target's ID, name and icon. Name and icon are snapshots. Malformed entries,
-duplicate IDs, missing references and cycles have a `!` badge and offer
-inspection and Listener access only. Launch checks the target path again.
+duplicate IDs, missing references and cycles have a `!` badge. Their
+menus offer Properties and the Listener only, and a click opens
+Properties, which shows the reason. Launch checks the target path again.
 
-The inspector's Listener opens a fresh native Lisp console. The GUI
+The menu's Listener opens a fresh native Lisp console. The GUI
 queues a quoted list of strings as `*object*` in that new console only.
 The elements are the selected ID, class and absolute **entry** path.
 A shadow supplies its own metadata. A malformed descriptor supplies
@@ -325,7 +346,8 @@ without an initial selection.
 The V2 GUI owns `desktop.v1`, separate from the LIBGUI window port.
 It accepts one synchronous request per frame. The caller creates a fresh
 shared [DesktopRecord](../../system/gui/desktop_protocol.h), zeroes it,
-fills the inputs and sends the four-byte handle. It keeps the mapping
+fills the inputs and sends the four-byte handle. Requests 8 to 10 take a
+`DesktopEntry` from the same header in its place. It keeps the mapping
 unchanged until the reply. The GUI snapshots inputs, rejects handles
 retained for clipboard or windows and closes its mapping before replying.
 The reply type is a signed kernel-style result, zero on success, with no
@@ -335,19 +357,35 @@ Release the caller's shared handle on every path.
 | Request | Input | Result |
 | --- | --- | --- |
 | 1 Find | ID | Object snapshot |
-| 2 Inspect | ID | Select the containing page and open the inspector |
+| 2 Inspect | ID | Select the containing page and open the Properties window |
 | 3 Open | ID | Built-in action of the resolved target |
 | 4 Shadow | ID and folder | New shadow snapshot |
 | 5 Event | Entry change stamp | Current snapshot of the clicked target if the revision still matches |
 | 6 Edit | ID | Built-in document or sprite editor |
 | 7 Add sprite | ID and absolute .SPR or .PX path | New root sprite descriptor and snapshot |
+| 8 Read | Path | The entry of the object with that file, broken or not |
+| 9 Change | Path, stamp, name and icon | Descriptor rewritten with the new NAME and ICON, and its entry |
+| 10 Activate | Path and stamp | The object opened as by a click, and its entry |
 
 The record has two 128-byte strings for ID and folder, a 32-bit stamp,
 then class, path, target, label and resolved ID in arrays of 16, 128,
 128, 41 and 128 bytes. Strings are NUL terminated. Requests use the
 [existing kernel primitives](kernel-v10.md). The GUI accepts actions on the
-active desktop and defers to pointer capture, modal inspection and display
-loans by returning busy where appropriate.
+active desktop and defers to pointer capture and display loans by
+returning busy where appropriate.
+
+A `DesktopEntry` holds the absolute path of the object's file in 128
+bytes, the 32-bit change stamp, a 32-bit flag that is set when Change can
+be used, then name, icon, ID, class, target, the name of a shadow's
+object and the reason it is broken in arrays of 41, 16, 128, 16, 128, 41
+and 24 bytes. A path finds an object that no ID can, such as a broken one.
+The path must be that of an object the desktop has scanned, or the result
+is `KERR_NOT_FOUND`. Change and Activate return `KERR_EXISTS` when the
+file is not the version that the stamp names. If the file changed since
+the scan, the desktop scans again first, so the next Read is current.
+Change returns `KERR_INVALID` for an entry that cannot be changed and for
+a name or icon that is empty, too long or not printable ASCII, and
+`KERR_NO_SPACE` for a full disk, which leaves the file as it was.
 
 Interactive opens resolve shadows before checking for a named port
 `desk.<class>` in lower case. A live handler gets a one-way type 5 post
@@ -1010,7 +1048,8 @@ after a resize, or a list or present that the GUI had to run in its stale copy,
 it also posts the event word `GUI_EVENT_EXPOSE` (0x0F000000) to the window. A
 client that draws with lists must redraw the whole window on every expose. The
 event can come at any time, and more than once. A full event queue
-does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
+does not lose it: the GUI posts it again each turn until it is delivered. While a full-screen
+program has the display the GUI posts none and keeps it for the return. Until then it keeps the
 window's lists off the GPU path (running them in its stale copy) until then.
 
 Status get (type 18, `GUI_STATUS_GET`) needs no window. Its reply is a
@@ -1083,7 +1122,7 @@ each `width` bytes filled up to a multiple of 4, from offset 0. Sides are 1 to 1
 pixels before it replies and lets go of the range, so the client then frees both, and a loaded surface
 holds none of the kernel's shared blocks. The reply is the handle, above 0. Another kind, a bad size, a
 range of another length or the handle of a window, launch record or clipboard item is `KERR_INVALID`. A
-window may hold 8 surfaces with at most 1 MiB of rows between them, and the GUI 31 in all: past either,
+window may hold 8 surfaces with at most 1 MiB of rows between them, and the GUI 30 in all: past either,
 or without memory, the reply is `KERR_NO_SPACE`. An unknown window is `KERR_NOT_FOUND`, and another
 task's is `KERR_INVALID`.
 
@@ -1098,11 +1137,13 @@ the programs' surfaces leave video memory before any picture does, and the log s
 A surface that has no room is drawn from RAM. That is slower and looks the same.
 
 Surface stock (type 24) gives a surface that every window may draw and none can free. Its reply is five
-words: the handle, width, height, the index to leave out (key) and a count. The one stock surface is
-`GUI_STOCK_ICONS` (0), the [toolbar icons](#theme-roles-and-toolbar-icons): 32 pixels wide and 16 high for
+words: the handle, width, height, the index to leave out (key) and a count. There are two.
+`GUI_STOCK_ICONS` (0) has the [toolbar icons](#theme-roles-and-toolbar-icons): 32 pixels wide and 16 high for
 each icon, with icon i at (0, 16 i) and, at (16, 16 i), the same icon disabled: every second pixel, in
 the theme's dark role. A theme change redraws the disabled ones, and the handle stays. The GUI reads the
-atlas at the first request. Without one the reply is `KERR_NOT_FOUND`, and any other number is
+atlas at the first request. Without one the reply is `KERR_NOT_FOUND`. `GUI_STOCK_OBJECTS` (1) has the
+desktop's eight object pictures side by side, 56 pixels wide and 48 high each, in the order of
+`DESKTOP_ICON_NAMES` in [desktop_protocol.h](../../system/gui/desktop_protocol.h). Any other number is
 `KERR_INVALID`. A GUI without types 22 to 24 answers them with `KERR_INVALID`.
 
 ### Theme roles and toolbar icons

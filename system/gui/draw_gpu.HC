@@ -43,13 +43,15 @@ class GpuRun {
 
 // Tells the client its window must be drawn again, and starts the pane's next list from its copy.
 // An expose a full queue held back is posted again each turn (SurfaceFlush), and until it is the
-// pane stays off the GPU path, whose first list would show the stale copy.
+// pane stays off the GPU path, whose first list would show the stale copy. So is one that comes when
+// a full-screen program has just taken the display, as when the loan loses a frame with lists in it:
+// the client could not draw yet, and TERM takes any word for the loan's end (system/term/wait.c).
 static U0 DrawExpose(class Pane *p)
 {
     p->draw_gpu = false;
     p->draw_open = false;
     p->draw_late = false;
-    p->expose_pending = !PostOrdered(p, GUI_EVENT_EXPOSE);
+    p->expose_pending = !GraphicsOwned() || !PostOrdered(p, GUI_EVENT_EXPOSE);
 }
 
 // After a loan, or a lost draft that held a list: every window that draws with lists redraws.
@@ -241,9 +243,11 @@ static Bool DrawDesk(class GuiState *g)
 }
 
 // The smooth text pool pairs an open window's texture may show (smooth_text.HC).
+static U32 PopupPairs(); // popup.HC
+
 static U32 SmoothShown()
 {
-    U32 shown = 0;
+    U32 shown = PopupPairs();
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         if (gui.panes[i].used) {
             shown |= gui.panes[i].smooth_pairs;

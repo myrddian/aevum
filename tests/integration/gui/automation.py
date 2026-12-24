@@ -41,9 +41,7 @@ def run(machine):
     evaluate('(sprite-p *sprite*)', "T")
     evaluate('(desktop-target *sprite*)', '"/DEMO/HERO.PX"')
     evaluate('(desktop-inspect *sprite*)', "T")
-    d.expect(17, "sprite")
-    d.expect(24, "/DEMO/HERO.PX")
-    d.dismiss()
+    d.shown(Kind="Sprite", Opens="/DEMO/HERO.PX")
     evaluate('(desktop-invoke *sprite* :edit)', "T")
     editor()
     d.send(0x01010043, text="desktop mkdir Games\n")
@@ -78,7 +76,7 @@ def run(machine):
 
 with boot(IMAGE, "--disk-volatile") as guest:
     run(guest)
-print("Desktop Lisp: live methods, shadows, inspection, editor, queue and cleanup passed")
+print("Desktop Lisp: live methods, shadows, Properties, editor, queue and cleanup passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

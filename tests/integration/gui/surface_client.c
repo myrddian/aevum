@@ -137,6 +137,11 @@ static int32_t refusals(void)
         gui_surface_free(&window, STALE) != KERR_NOT_FOUND || gui_surface_free(&window, 0) != KERR_NOT_FOUND) {
         return 4;
     }
+    if (gui_surface_stock(&window, GUI_STOCK_OBJECTS, &info) || info.width != 448 || info.height != 48 ||
+        info.key != 255 || info.count != 8 || info.surface == icons.surface ||
+        gui_surface_free(&window, info.surface) != KERR_NOT_FOUND) {
+        return 6;
+    }
     if (gui_surface_file(&window, "/SYS/ICONS/NONE", 0, 16, 16) >= 0 ||
         gui_surface_file(&window, "/SYS/ICONS/TOOLBAR.ICN", 0xfffffff0u, 16, 16) != KERR_INVALID ||
         gui_surface_file(&window, "/SYS/ICONS/TOOLBAR.ICN", 4, 16, 1024) != KERR_INVALID) {

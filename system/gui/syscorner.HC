@@ -12,7 +12,7 @@
 // minimised one marked with a -, then About AEVUM. Choosing a theme switches to it, and a window
 // raises and focuses it, showing it again when it was hidden, as its taskbar button does
 // (desktop.HC); the tree is built as it opens, so the corner lists them whichever window's menus the
-// bar shows. About shows the About window (about_open.HC).
+// bar shows. About shows the About window (single_window.HC).
 
 #define SYS_ICON 16
 #define SYS_ICON_BYTES (SYS_ICON * SYS_ICON)

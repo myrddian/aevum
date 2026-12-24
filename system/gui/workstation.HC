@@ -53,14 +53,13 @@ static U0 ArtOpen(class Theme *t)
 
 static U0 ArtObject(U8 *icon, I32 top)
 {
-    // Slot 6, the blank page, stands for every other name.
-    U8 *names[8] = {"shell", "files", "paint", "music", "settings", "lisp", "", "logo"};
+    U8 *names[DESKTOP_ICONS] = DESKTOP_ICON_NAMES;
     I32 i = 0;
-    while (i < 8 && strcmp(names[i], icon)) {
+    while (i < DESKTOP_ICONS && strcmp(names[i], icon)) {
         i++;
     }
-    if (i == 8) {
-        i = 6;
+    if (i == DESKTOP_ICONS) {
+        i = DESKTOP_ICON_BLANK;
     }
     CoreRect src = {i * 56, 32, 56, 48};
     if (ScreenDraft()) {
