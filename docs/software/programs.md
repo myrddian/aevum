@@ -202,7 +202,7 @@ It reads and changes the object through requests 8 to 10 of the [desktop port](.
 - **Copies and moves** run on a second thread and can be stopped. A copy that fails or is stopped is removed. One that replaces a file is made beside it as `NEW.TMP`, and the old file stays until the new one is whole. A move to another disk deletes the original only after the whole copy is there.
 - **The Trash** is the folder `/HOME/<user>/TRASH`. Its hidden file `FROM.LST` has a line for each item with the path it came from. The Trash is on the system disk, so what is on another disk can only be deleted for good.
 - **Protected** are `/BIN`, `/SYS`, the folders of other disks, and the user's home folder, `DESKTOP` and `TRASH`. This guards against slips. The shell can still change them.
-- **Damaged names.** A disk made elsewhere can hold a name such as `../X`, which would lead out of its folder. Files leaves such an entry out of the list but counts it, as in `5 of 6 items`, and a copy or deletion that meets one stops and says so. Where a Trash item came from is also checked before it is put back.
+- **Damaged names.** The kernel lists no entry with a damaged name, so Files neither shows nor copies it. The folder it is in cannot be deleted, and Files says to run `fsck`. Where a Trash item came from is checked before it is put back.
 - **Changes by other programs** show within about a second. The kernel keeps the allocation table of one disk at a time, so each check visits each disk once.
 - **Limits.** A list shows the first 1,024 entries of a folder and says how many there are. One item is chosen at a time.
 

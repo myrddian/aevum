@@ -54,7 +54,10 @@ The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export
 `SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
 released when the task ends. An access no driver
 owns, an access without the claim and a register's refusal all end the task with -1 and a
-`TRAP task` line, as any unrepaired fault does. Each emulated access costs a full user exit
+`TRAP task` line, as any unrepaired fault does. One refusal does not: a V1 scene
+[SUBMIT](../devices/mmio-v4.md#video-registers) (`F005C004`) that finds the renderer or the Blitter busy, which
+another task can make so at any time. That store is dropped and the task reads the refusal from STATUS and
+PUBLISHED. Each emulated access costs a full user exit
 and service, so a driver suits register traffic, not sample streams; a later release can add
 a staging buffer and a doorbell for those.
 

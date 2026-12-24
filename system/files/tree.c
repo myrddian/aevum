@@ -91,7 +91,7 @@ static int32_t folders_of(const Tree *t, int32_t node)
     for (char *line = listing; *line;) {
         char *end = strchr(line, '\n');
         size_t length = (size_t)(end - line);
-        if (length > 1 && end[-1] == '/' && name_sound(line, length - 1)) {
+        if (length > 1 && length <= NAME_MAX && end[-1] == '/') {
             memmove(out, line, length - 1);
             out[length - 1] = '\0';
             if (!path_join(inside, path, out) || !path_same(inside, path_trash)) {

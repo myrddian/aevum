@@ -327,7 +327,8 @@ static int32_t owner(void)
 }
 
 /* A game in a GUI scene pane: the GUI leases it the scene and places the scene in the pane. It
- * draws the scene once and then waits frame after frame until the GUI's close ends it. */
+ * draws the scene once and then waits frame after frame until the GUI's close ends it. The second
+ * SUBMIT finds the first one's frame unpublished, and that refusal must not end a protected task. */
 static int32_t pane(void)
 {
     int32_t opened;
@@ -341,6 +342,8 @@ static int32_t pane(void)
     opened = gfx_open(AEVUM_GFX_DEFAULT, 0);
     moved = upload_tile();
     drawn = draw_scene();
+    *AEVUM_VIDEO_SUBMIT = 1;
+    *AEVUM_VIDEO_SUBMIT = 1;
     aevum_print("SCENEHW pane open %d mover %d scene %d\n", opened, moved, drawn);
     for (;;) {
         gfx_wait_frame(NULL);

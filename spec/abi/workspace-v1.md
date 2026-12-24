@@ -60,7 +60,8 @@ For filesystem operations the kernel resolves the path under the filesystem lock
 `WORK` using FAT's case rule. List and stat can name `/WORK` itself. Reads and writes name a file
 below it, and mkdir names a directory below it.
 
-List returns up to 16 live entries in directory order, excluding `.` and `..`. Each 52-byte result
+List returns up to 16 live entries in directory order, excluding `.` and `..`
+and entries with a [damaged name](../disk/fat-v2.md#names-and-paths). Each 52-byte result
 record consists of a 40-byte NUL-padded name, a directory flag, a size and a version. Mutations
 between separate list requests can shift the offsets. Each read returns at most 2,048 bytes from
 one version of the file. A conditional read or write returns `KERR_BUSY` if the stamp differs. For

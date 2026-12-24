@@ -185,6 +185,8 @@ for at in "612 132" "812 232" "531 51" "912 332"; do
     read_at $at
 done
 scene=$((n - 3))
+call task_list
+running=$calls
 cmdline close
 clocks "$STEP_CLOCKS"
 read_at 612 132
@@ -209,6 +211,8 @@ is "$scene" 00ff00
 is $((scene + 1)) 00ff00
 is $((scene + 2)) ff0000
 isnt $((scene + 3)) 00ff00
+result "$running" | jq -e '.tasks | any(.name | test("SCENEHW"))' >/dev/null ||
+    fail "SCENEHW ended by itself, perhaps by the refused SUBMIT: $(result "$running" | jq -c .tasks)"
 has_line "$log" 'GUI close 1'
 isnt "$closed" 00ff00
 result "$tasks" | jq -e '[.tasks[] | select(.name | test("SCENEHW"))] == []' >/dev/null ||

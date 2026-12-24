@@ -87,9 +87,7 @@ static int32_t each(char *path)
         char *end = strchr(line, '\n');
         size_t length = (size_t)(end - line);
         length -= length && end[-1] == '/' ? 1 : 0;
-        if (!name_sound(line, length)) {
-            status = KERR_CORRUPT;
-        } else if (path) {
+        if (path) {
             int32_t old = step_in(path, line, length);
             status = old < 0 ? KERR_INVALID : delete_tree(path);
             path[old < 0 ? strlen(path) : (size_t)old] = '\0';
@@ -145,6 +143,9 @@ static int32_t delete_tree(char *path)
     if (status == 0) {
         status = FileDelete(path);
         work.files += status == 0;
+        if (status == KERR_INVALID && stat.is_dir) {
+            status = KERR_CORRUPT; /* all it listed is gone, so it holds an entry that the kernel leaves out */
+        }
     }
     return status;
 }

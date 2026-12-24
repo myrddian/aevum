@@ -130,7 +130,9 @@ static bool let_go(int32_t handle, int32_t milliseconds)
 }
 
 /* The desktop was refreshed while there was no server. The port is full for some of its turns, so it
- * has to post the rescan and the watch request again. Then the port closes with that request open. */
+ * has to post the rescan and the watch request again. Then the port closes with that request open. A
+ * turn that comes while the port is still being filled finds room, so the check says EARLY and has to be
+ * made again. */
 static void late(void)
 {
     ObjClassWatch watch = {0};
@@ -140,7 +142,11 @@ static void late(void)
     int32_t port = PortCreate(OBJ_SERVICE);
 
     for (int32_t i = 0; i < (int32_t)PORT_DEPTH; i++) {
-        post(port, 1, "", 0);
+        if (post(port, 1, "", 0) != 0 && port > 0) {
+            PortClose(port);
+            Print("EARLY\n");
+            return;
+        }
     }
     TaskSleep(2500);
     for (int32_t i = 0; i < (int32_t)PORT_DEPTH; i++) {
