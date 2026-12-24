@@ -48,6 +48,13 @@ bool gfx2_sync_pending(GfxBox *box)
     return gfx_state.route == 0 && !gfx_empty(box);
 }
 
+/* Whether a frame without a flip has drawn on the back page since the last flip: a full batch, or
+ * the one that a bitmap's upload or free sends off. */
+bool gfx2_sync_unshown(void)
+{
+    return !gfx_empty(&pages.drawn);
+}
+
 /* A committed part has applied the pending copy. A frame that flips leaves its drawing on the
  * new front page only. One that does not (ruling F8) keeps drawing the same back page, so its
  * boxes stay for the frame that does flip. */
