@@ -122,6 +122,6 @@ static int32_t button_set(KitObject *self, uint32_t property, const KitValue *va
     return 0;
 }
 
-const KitClassTable kit_button_class = {KIT_OBJECT_V1, "Button",    sizeof(KitButton), button_init, 0,
+const KitClassTable kit_button_class = {KIT_OBJECT_V2, "Button",    sizeof(KitButton), button_init, 0,
                                         button_measure, 0,          button_draw,       button_event, button_get,
                                         button_set};

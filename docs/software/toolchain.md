@@ -64,6 +64,7 @@ The top-level `Makefile` holds the core recipes and includes one fragment per la
 | [volumes.mk](../../make/volumes.mk) | The disk loader and the split images: `boot0.rom`, `boot1.rom`, `boot0.vhd`, `system0.vhd`, `user0.vhd` |
 | [graphics-core.mk](../../make/graphics-core.mk), [libmath.mk](../../make/libmath.mk) | The V2 graphics libraries (CORE, the scene builder, drawing, text, pixel programs) and the lookup tables |
 | [gui.mk](../../make/gui.mk), [kit.mk](../../make/kit.mk), [term.mk](../../make/term.mk) | The GUI session program, LIBGUI, the draw lists, the LIBKIT toolkit, TERM and the `run-*` targets |
+| [objserv.mk](../../make/objserv.mk) | The object server, LIBOBJ, the class files and their tests |
 | [logo.mk](../../make/logo.mk), [dsp.mk](../../make/dsp.mk) | Logo and the synth DSP tools and instruments |
 | [afterglow.mk](../../make/afterglow.mk), [liquid.mk](../../make/liquid.mk), [gravitas.mk](../../make/gravitas.mk), [overtone.mk](../../make/overtone.mk), [patchbay.mk](../../make/patchbay.mk) | The bundled demos and their data |
 | [managed-bench.mk](../../make/managed-bench.mk) | Graphics benches |

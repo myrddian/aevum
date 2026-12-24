@@ -232,6 +232,6 @@ static int32_t scroll_set(KitObject *self, uint32_t property, const KitValue *va
     return 0;
 }
 
-const KitClassTable kit_scrollbar_class = {KIT_OBJECT_V1, "ScrollBar",    sizeof(KitScroll), scroll_init, 0,
+const KitClassTable kit_scrollbar_class = {KIT_OBJECT_V2, "ScrollBar",    sizeof(KitScroll), scroll_init, 0,
                                            scroll_measure, 0,             scroll_draw,       scroll_event, scroll_get,
                                            scroll_set};

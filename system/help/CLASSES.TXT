@@ -1,0 +1,15 @@
+usage: classes [NAME | --rescan]
+
+Show the classes of object that OBJSERV, the object server, knows.
+
+  classes           list every class: its name, the server that runs its
+                    code and the code's path, or - for none
+  classes NAME      show one class as the lines of its class file
+  classes --rescan  have the server read /SYS/CLASSES again
+
+The list and --rescan end with the number of classes. NAME is matched
+with its case. A file with a mistake gives no class, and OBJSERV names it
+on console 1; help objserv describes the files.
+
+Without an object server, classes prints "classes: no object server".
+Exits 0 on success or 1 on any error.

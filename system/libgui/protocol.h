@@ -84,20 +84,6 @@ typedef struct {
     KSharedRange tree;
 } GuiMenuSet;
 
-/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
- * classes it knows and zeroes after them. The reply's type is the count filled. */
-#define GUI_CLASSES 16u
-#define GUI_CLASS_MAX 32
-#define GUI_CLASS_NAME 16
-#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
-
-/* One class: its zero-terminated name, its object table version and where its code runs. */
-typedef struct {
-    char name[GUI_CLASS_NAME];
-    uint32_t version;
-    uint32_t where;
-} GuiClass;
-
 /* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
  * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
 #define GUI_DRAW 17u
@@ -128,8 +114,11 @@ typedef struct GuiDraw {
     uint32_t flags;
 } GuiDraw;
 
+/* Type 16, a list of class names, is retired. Types 19 to 21 are unused: the class registry they were
+ * kept for has its own server (spec/abi/objects-v1.md). */
+
 /* Surfaces: images the desktop holds for a window, which its draw lists name (DL_SURFACE) and which
- * go with the window. Types 19 to 21 are kept for the class registry's next version.
+ * go with the window.
  *
  * GUI_SURFACE_LOAD carries a GuiSurfaceLoad. The desktop copies the pixels before it replies, so the
  * client may then free them. The reply's type is the surface's handle, above 0, or a negative KERR. */
@@ -219,6 +208,10 @@ typedef struct GuiImages {
     int32_t width;
     int32_t height;
 } GuiImages;
+
+/* LIBGUI's own (exchange.c), not exported: sends msg to the GUI and reads the reply into it. Returns
+ * the reply's type, or the error of finding the service or sending. */
+int32_t libgui_exchange(KMessage *msg);
 
 /* ask.c: MsgSend, trying again for about a second while the desktop's queue is full. */
 #define GUI_ASK_TRIES 100

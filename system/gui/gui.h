@@ -326,12 +326,15 @@ static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC, menu_service.HC, registry.HC and draw_service.HC
+// surface.HC, menu_service.HC and draw_service.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
 static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
-static I32 ClassesQuery(class GuiState *g, KMessage *msg);
+
+// registry.HC
+static U0 RegistryEvent(class GuiState *g, KMessage *msg);
+static U0 RegistryRefresh();
 
 // pixmap.HC
 static I32 PixmapRequest(class GuiState *g, KMessage *msg);
@@ -388,6 +391,11 @@ static U0 FrameNext(class GuiState *g);
 static U0 FocusSet(class GuiState *g, I32 pane);
 static U0 RouteEvent(class GuiState *g, U32 event);
 static U0 RouteFrame(class GuiState *g);
+
+// ranges.HC
+static Bool SessionHolds(I32 handle);
+static Bool PaneHolds(class GuiState *g, I32 handle);
+static Bool RangeHeld(class GuiState *g, I32 handle);
 
 // cmdline.HC
 static U0 CmdlineChar(class GuiState *g, U32 c);

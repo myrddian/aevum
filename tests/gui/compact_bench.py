@@ -72,9 +72,11 @@ def settle(m, seconds=2):
 
 
 def shell_ready(m, console=4):
-    """Waits for the prompt: a shell drops what is typed before it has started."""
+    """Waits for the prompt: a shell drops what is typed before it has started. Its console may still be
+    to come."""
     for _ in range(20):
-        if [line for line in m.tool("console_cells", id=console)["lines"] if line][-1:] == ["/>"]:
+        made = any(c["id"] == console for c in m.tool("console_list")["consoles"])
+        if made and [line for line in m.tool("console_cells", id=console)["lines"] if line][-1:] == ["/>"]:
             return
         settle(m, 1)
     raise AssertionError("the shell did not start")

@@ -5,6 +5,7 @@
  */
 
 #include <aevum.h>
+#include <aevum_object.h>
 #include <string.h>
 
 #include "kit.h"
@@ -14,17 +15,18 @@
  * application Probe, with File and Edit menus. It prints MENU and the command of each menu event,
  * CHAR and the code of each character, and KEY, the code and 1 or 0 for each key press or release,
  * that reach its root. Characters typed on its console drive it: n sends a second tree, e enables
- * the disabled item, c asks the class registry (GUI_CLASSES) for its list, printing on one line
- * CLASS, each name, version, where and PASS or FAIL as kit_create makes that class or not, then
- * CLASSES and the count, t opens a text pane running SHELL, a window with no menus, and q quits. First it sends malformed trees
- * straight to the desktop, a registry request in a short range and a status request with a payload,
- * each of which must be refused with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
- * (tests/integration/gui/term_tile.py). Started with now it ends at once, with exit after 0.5 s and
- * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. Started
- * with smooth it draws "AAAA" white on black in the smooth font at (8, 40), and draws it again every
- * 50 turns, 5 times, so that lists come after the desktop has given its window a texture; then it
- * prints SMOOTH DONE. Started with bare it sends no tree, so the bar shows the Desktop menu over its
- * window, and it keeps its window through the close request, printing CLOSE ASKED, until q. */
+ * the disabled item, c lists the class registry, printing for each class that runs in the
+ * program a line of CLASS, its name, version, server and PASS or FAIL as kit_create makes it or not,
+ * then CLASSES and the number of all classes, t opens a text pane running SHELL, a window with no
+ * menus, and q quits. First it sends malformed trees straight to the desktop, and a status request
+ * with a payload, each of which must be refused with KERR_INVALID. Each placement of its root prints
+ * PLACE and the window's width and height (tests/integration/gui/term_tile.py). Started with now it
+ * ends at once, with exit after 0.5 s and with late after 30 s, opening no window; now and exit
+ * print NOWINDOW and the mode first. Started with smooth it draws "AAAA" white on black in the smooth
+ * font at (8, 40), and draws it again every 50 turns, 5 times, so that lists come after the desktop
+ * has given its window a texture; then it prints SMOOTH DONE. Started with bare it sends no tree, so
+ * the bar shows the Desktop menu over its window, and it keeps its window through the close request,
+ * printing CLOSE ASKED, until q. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -68,7 +70,7 @@ static void logger_place(KitObject *self, KitRect area)
     Print("PLACE %d %d\n", area.w, area.h);
 }
 
-static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place,
+static const KitClassTable logger_class = {KIT_OBJECT_V2, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place,
                                            logger_draw, logger_event, 0, 0};
 
 /* Tree 1 has New, Save and Quit in File. Tree 2 has Open and Revert where New and Save were. */
@@ -175,45 +177,23 @@ static void check_invalid(KitWindow *kw)
     }
 }
 
-/* Asks for the class registry in a range of size bytes. Returns the reply's count or error. */
-static int32_t ask_classes(KitWindow *kw, uint32_t size, bool print)
+/* Lists the class registry, and makes each class that runs in this program. */
+static void ask_classes(void)
 {
-    GuiWindow *w = kit_window_gui(kw);
-    uint32_t bytes = GUI_CLASS_MAX * sizeof(GuiClass);
-    int32_t handle = ShmCreate(bytes);
-    GuiClass *list = handle > 0 ? ShmMap(handle, 0, bytes) : 0;
-    KSharedRange range;
-    KMessage msg;
-    int32_t result;
+    static ObjClassInfo list[OBJ_CLASSES_MAX];
+    int32_t count = obj_class_list(list, OBJ_CLASSES_MAX);
 
-    if (!list) {
-        return -1;
-    }
-    range.handle = handle;
-    range.offset = 0;
-    range.size = size;
-    memset(&msg, 0, sizeof msg);
-    msg.type = GUI_CLASSES;
-    msg.size = sizeof range;
-    memcpy(msg.data, &range, sizeof range);
-    result = MsgSend(w->service, &msg, &msg);
-    result = result < 0 ? result : (int32_t)msg.type;
-    for (int32_t i = 0; print && i < result && i < GUI_CLASS_MAX; i++) {
+    for (int32_t i = 0; i < count; i++) {
+        if (list[i].server != OBJ_SERVER_APP) {
+            continue;
+        }
         KitObject *made = kit_create(list[i].name, 0, 0, 0);
-        Print("CLASS %s %u %u %s\n", list[i].name, list[i].version, list[i].where, made ? "PASS" : "FAIL");
+        Print("CLASS %s %u %u %s\n", list[i].name, list[i].version, list[i].server, made ? "PASS" : "FAIL");
         if (made) {
             kit_destroy(made);
         }
     }
-    ShmClose(handle);
-    return result;
-}
-
-static void check_classes(KitWindow *kw)
-{
-    int32_t short_range = ask_classes(kw, sizeof(GuiClass), false);
-
-    Print("%s classes_short %d\n", short_range == KERR_INVALID ? "PASS" : "FAIL", short_range);
+    Print("CLASSES %d\n", count);
 }
 
 /* The desktop's status takes no payload, and answers one that has none. */
@@ -262,7 +242,6 @@ int main(int argc, char **argv)
     kit_window_root(kw, kit_create("MenuLogger", 0, 0, 0));
     if (!bare) {
         check_invalid(kw);
-        check_classes(kw);
         check_status(kw);
         send_tree(kw, 1);
     }
@@ -279,7 +258,7 @@ int main(int argc, char **argv)
             if (c == 'n') {
                 send_tree(kw, 2);
             } else if (c == 'c') {
-                Print("CLASSES %d\n", ask_classes(kw, GUI_CLASS_MAX * sizeof(GuiClass), true));
+                ask_classes();
             } else if (c == 'e') {
                 kit_menu_enable(kw, CMD_LOCKED, true);
                 Print("ENABLED\n");

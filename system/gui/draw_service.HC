@@ -40,7 +40,7 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 #endif
         return 0;
     }
-    if (handle <= 0 || handle == clipboard.handle) {
+    if (handle <= 0 || SessionHolds(handle)) {
         return KERR_INVALID;
     }
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {

@@ -59,12 +59,14 @@ def wait(machine, shell, text):
     raise RuntimeError((text, lines(machine, 1)[-4:], lines(machine, shell)[-4:]))
 
 
-def soon(machine, shell, text):
-    """As wait, in steps short enough to look before the desktop's hold on an open step runs out."""
+def soon(machine, shell, text, words):
+    """As wait, for a line of so many words, as a short step can end inside it. The steps are short enough
+    to look before the desktop's hold on an open step runs out."""
     for _ in range(400):
         machine.step(200_000)
-        if any(line.startswith(text) for line in lines(machine, shell)):
-            return next(line for line in lines(machine, shell) if line.startswith(text))
+        for line in lines(machine, shell):
+            if line.startswith(text) and len(line.split()) == words:
+                return line
     raise RuntimeError((text, lines(machine, 1)[-4:], lines(machine, shell)[-4:]))
 
 
@@ -112,7 +114,7 @@ def held(machine, desk, shell, window, moves):
     """The step held open, the step's last list, then a list just before the window closes. On
     DESKTOP the window is moved while the step is open, which composes it from its texture."""
     machine.tool("console_send", id=shell, text="n")
-    opened = soon(machine, shell, "DRAW OPEN")
+    opened = soon(machine, shell, "DRAW OPEN", 4)
     moved = move(machine, desk, window) if moves else window
     shown = colours(desk, window) | colours(desk, moved)
     if opened != "DRAW OPEN 0 0" or 31 in shown:

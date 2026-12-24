@@ -20,23 +20,6 @@
 // which run in its texture and nowhere else (DrawableRun), and its GUI_IMAGES names only a size
 // (DrawableSize) unless it brings a range of images, after which it is as any other.
 
-// Whether handle names a range the session already holds.
-static Bool SurfaceInUse(class GuiState *g, I32 handle)
-{
-    I32 i;
-
-    if (handle == clipboard.handle) {
-        return true;
-    }
-    for (i = 0; i < GUI_PANES_MAX; i++) {
-        class Pane *p = &g->panes[i];
-        if (p->used && (p->shared_id == handle || p->control == handle || p->draw_handle == handle)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static Bool SurfaceSize(I32 w, I32 h)
 {
     return PixelsSize(w, h) && h <= GUI_KIT_H_MAX;
@@ -258,7 +241,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         return DrawableSize(g, slot, &s);
     }
 #endif
-    if (SurfaceInUse(g, s.new_handle)) {
+    if (RangeHeld(g, s.new_handle)) {
         return KERR_INVALID;
     }
     base = ShareMap(s.new_handle, GUI_HEADER_BYTES + 2 * s.width * s.height);

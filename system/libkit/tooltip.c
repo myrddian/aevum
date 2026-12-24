@@ -61,6 +61,6 @@ static int32_t tooltip_set(KitObject *self, uint32_t property, const KitValue *v
     return 0;
 }
 
-const KitClassTable kit_tooltip_class = {KIT_OBJECT_V1, "Tooltip",    sizeof(KitTooltip), 0,           0,
+const KitClassTable kit_tooltip_class = {KIT_OBJECT_V2, "Tooltip",    sizeof(KitTooltip), 0,           0,
                                          tooltip_measure, 0,          tooltip_draw,       0,           tooltip_get,
                                          tooltip_set};

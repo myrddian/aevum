@@ -69,8 +69,8 @@ static bool view_event(KitObject *self, const KitEvent *e)
     return kit_event(v->column, e);
 }
 
-static const KitClassTable view_class = {KIT_OBJECT_V1, "AboutView", sizeof(AboutView), 0, view_destroy, 0,
-                                         view_place,    view_draw,   view_event,        0, 0};
+static const KitClassTable view_class = {KIT_OBJECT_V2, "AboutView", sizeof(AboutView), 0, view_destroy, 0,
+                                         view_place,    view_draw,   view_event,        0, 0,            0};
 
 static void ok_clicked(KitObject *button, uint32_t what, int32_t command, void *owner)
 {

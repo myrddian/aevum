@@ -28,7 +28,6 @@ static Bool pixmaps_gone;                 // a freed one still has its video mem
 
 static I32 StockGet(class GuiState *g, KMessage *msg);
 static I32 SurfaceFind(class GuiState *g, I32 handle);
-static Bool SurfaceInUse(class GuiState *g, I32 handle);
 
 static U0 PixmapSet(I32 i, I32 owner, U8 *image, I32 w, I32 h)
 {
@@ -115,7 +114,7 @@ static I32 PixmapLoad(class GuiState *g, KMessage *msg)
     }
     if (req.kind != GUI_KIND_PIXMAP || req.width < 1 || req.width > GUI_SURFACE_SIDE || req.height < 1 ||
         req.height > GUI_SURFACE_SIDE || req.pixels.handle <= 0 || req.pixels.offset ||
-        SurfaceInUse(g, req.pixels.handle)) {
+        RangeHeld(g, req.pixels.handle)) {
         return KERR_INVALID;
     }
     I32 bytes = ((req.width + 3) & ~3) * req.height;

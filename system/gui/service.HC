@@ -46,24 +46,23 @@ static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
 {
     class Pane *p;
 
-    if (req->handle == clipboard.handle || !PixelsSize(req->width, req->height) ||
+    if (SessionHolds(req->handle) || !PixelsSize(req->width, req->height) ||
         !req->title[0] || req->title[GUI_TITLE_BYTES - 1] ||
         req->events <= 0 || ClientPort(sender) != req->events) {
         return KERR_INVALID;
     }
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         p = &g->panes[i];
-        if (p->used && (p->events == req->events || p->shared_id == req->handle ||
-                        p->control == req->handle || p->draw_handle == req->handle)) {
+        if (p->used && p->events == req->events) {
             return KERR_EXISTS;
         }
     }
-    return 0;
+    return PaneHolds(g, req->handle) ? KERR_EXISTS : 0;
 }
 
 // Maps bytes of a client's shared range: its base, or NULL with nothing held. A map that fails for
 // want of memory can keep the hold it took, which would keep the client's range after it ended. The
-// GUI holds none of these ranges before it maps them (SurfaceInUse, ClientValid, DrawBind).
+// GUI holds none of these ranges before it maps them (ranges.HC).
 static U8 *ShareMap(I32 handle, U32 bytes)
 {
     U8 *base = ShmMap(handle, 0, bytes);
@@ -318,7 +317,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 }
 
 // Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
-// buffer handoff.
+// buffer handoff: the only ones with a meaning are the object server's (registry.HC).
 // Serves the requests waiting at the service port. Returns how many.
 static I32 ServiceDrain(class GuiState *g)
 {
@@ -354,8 +353,6 @@ static I32 ServiceDrain(class GuiState *g)
                 msg.size = 0;
             } else if (msg.type >= GUI_SURFACE_LOAD && msg.type <= GUI_SURFACE_STOCK) {
                 result = PixmapRequest(g, &msg);
-            } else if (msg.type == GUI_CLASSES) {
-                result = ClassesQuery(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;
@@ -365,6 +362,8 @@ static I32 ServiceDrain(class GuiState *g)
             }
             msg.type = result;
             MsgReply(msg.token, &msg);
+        } else {
+            RegistryEvent(g, &msg);
         }
     }
     SurfaceFlush(g);

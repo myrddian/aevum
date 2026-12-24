@@ -6,7 +6,7 @@
 # LIBKIT: the GUI object toolkit. Its probe draws on an in-memory canvas with no desktop, then runs
 # again as a desktop client for the theme-changed event.
 
-LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set \
+LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set kit_query \
                kit_notify kit_fill kit_fill_color kit_bevel kit_text kit_icon kit_canvas_pixels kit_line kit_shape \
                kit_triangle kit_surface kit_decode kit_theme_load kit_theme_parse kit_text_styled \
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
@@ -39,7 +39,7 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
 	build/aevum-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
 KIT_PROBE_PARTS = containers controls views routing window damage scroll record styled lists dialogs edges resize sizing \
-                  expose
+                  expose query
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/aevumcc
@@ -55,10 +55,10 @@ build/kit-probe: tests/integration/gui/kit_probe.c tests/integration/gui/kit_pro
 
 # The global menu bar's probe (tests/integration/gui/menus.py): a toolkit window that sends menus
 # and prints the commands and characters it gets.
-build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/libkit.o build/libgui.o build/libc.o \
-                  build/aevumcc build/aevum-ld
+build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/libkit.o build/libgui.o build/libobj.o \
+                  build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libkit -I system/libgui -o $@.o tests/integration/gui/menu_probe.c
-	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libkit.o build/libgui.o
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libkit.o build/libgui.o build/libobj.o
 
 .PHONY: test-libkit
 test-libkit: build/kit-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img build/gui-v2.img

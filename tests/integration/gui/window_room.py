@@ -9,7 +9,10 @@ full-screen program come and go, a window grows and shrinks, and every window is
 uncovered while another is dragged is drawn before that is let go. A program that finds no port left for
 its window is reported in the bar, whichever it is and whatever the bar shows."""
 
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
@@ -22,6 +25,7 @@ from window_limit import (STRIP, TITLE_Y, W, alive, fill, note, pictures, starve
                           tapped, terms)
 
 BUILD = Path("build")
+GUI_PORTS = 2  # gui.v1 and the desktop's
 NO_ROOM = "No room for another window. Close one first"
 # The left edge of DESKTOP's boot shell, 560 x 352, where the tests move it: a part shows right of the large windows.
 SHELL_X = 464
@@ -29,8 +33,6 @@ SMALL_CLOSE = (692, 248)  # the close box of a shell opened over the full deskto
 PIXEL_ICON, MUSIC_ICON = (60, 228), (60, 308)
 KEY_Q = 0x14
 OTHER = "not found: nothing"
-# The console windows that leave one of the kernel's 16 ports free, with the desktop's own two.
-TERMS_BUT_ONE = 13
 
 
 def screen(m):
@@ -155,10 +157,21 @@ def tasks(m):
     return [t["name"] for t in m.tool("task_list")["tasks"]]
 
 
+def one_port_left(m, console):
+    """Leaves one kernel port, the rest held by a program, as the desktop runs out of windows before the
+    ports do. The program gets every port that is not known to be in use, so one that leaked is noticed."""
+    m.tool("console_send", id=console, text="/WORK/PORTS &\n")
+    settle(m, 3)
+    held = [line for line in m.tool("console_cells", id=console)["lines"] if "HELD" in line]
+    words = held[0][held[0].index("HELD"):].split()
+    used = GUI_PORTS + tasks(m).count("OBJSERV") + terms(m)
+    assert int(words[1]) == int(words[3]) - used - 1, (held, used, tasks(m))
+
+
 def ports(m):
-    """Consoles in two tiled frames and on DESKTOP take every port but one. MUSIC needs two, and Pixel
+    """Consoles in two tiled frames and a program take every port but one. MUSIC needs two, and Pixel
     takes the last. Each program after that is reported, though the bar shows something else."""
-    boot_shell(m.tool, lambda: settle(m, 1))
+    console = boot_shell(m.tool, lambda: settle(m, 1))
     send(m, *tap(F9))
     settle(m, 2)
     for line in ("split", "split", "split", "frame TWO", "split", "split", "split"):
@@ -166,9 +179,7 @@ def ports(m):
         settle(m, 3)
     send(m, *tap(F9))
     settle(m, 2)
-    while terms(m) < TERMS_BUT_ONE:
-        command(m, "shell")
-        settle(m, 3)
+    one_port_left(m, console)
     for icon, message in ((MUSIC_ICON, NO_ROOM), (PIXEL_ICON, None), (PIXEL_ICON, NO_ROOM)):
         command(m, "nothing")
         note(m, OTHER)
@@ -184,15 +195,23 @@ def ports(m):
     note(m, NO_ROOM)
 
 
-def main():
+def run(disk):
     for check in (small_below, frames, resized, uncovered, ports):
         if len(sys.argv) > 1 and check.__name__ not in sys.argv[1:]:
             continue
-        with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", Path(IMAGE), "--disk-volatile",
+        with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, "--disk-volatile",
                      "--graphics", "v2") as m:
             settle(m, 8)
             check(m)
         print("PASS", check.__name__)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        disk = Path(tmp) / "room.img"
+        shutil.copyfile(IMAGE, disk)
+        subprocess.run([BUILD / "aevum-disk", disk, "put", BUILD / "port-probe", "/WORK/PORTS"], check=True)
+        run(disk)
 
 
 if __name__ == "__main__":

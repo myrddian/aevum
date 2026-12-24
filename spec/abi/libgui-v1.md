@@ -51,10 +51,11 @@ between it and a tiled frame. The GUI starts on MAIN unless booted with
 16 pane slots and allows up to twelve floating windows, including minimised
 windows. A thirteenth open returns `KERR_NO_SPACE`, and the bar shows
 `Close a window first`. The limit leaves tiled frames four slots, a readable
-taskbar button for each window and, with MAIN as it starts, a kernel port to
-spare. Each window takes one of the kernel's 16 ports, and so does each TERM in
-a tiled frame, while MUSIC takes two, so consoles in tiled frames can use the
-ports up before twelve windows are open.
+taskbar button for each window and, with MAIN as it starts, kernel ports to
+spare. Each window takes one of the kernel's 20 ports, and so does each TERM in
+a tiled frame, while MUSIC takes two, the GUI two and the object server one.
+Other programs with ports of their own can use the rest up before twelve windows
+are open.
 
 A program the desktop started, from an object, the menus or the Run box, that
 ends without a window is reported in the bar, whatever the bar shows. When no
@@ -862,13 +863,38 @@ caller can retry. Allocation and transport errors propagate.
   inbox depth per frame and continues serving requests while the screen
   is on loan. Its input posts never wait on a client.
 
+## Class registry
+
+The object server holds the class registry, for programs with or without a desktop
+([objects-v1](objects-v1.md)). The desktop keeps a copy of its list as a [watcher](objects-v1.md#protocol) whose
+events come to `gui.v1`. It only posts to the server and never waits for it.
+
+- It asks for the list at start, when a new server appears and when the list has changed. It looks once a
+  second, also while a full-screen program has the screen. `desktop` in the Run box, unless it is
+  `desktop mkdir`, posts a rescan. One that finds no server, or a full port, is posted once it can be.
+- One request is open at a time. The desktop closes its range when the list comes, when the server's port has
+  gone or after 5 seconds without an answer, and asks again after the last two.
+- It takes a list only for its open request and with a generation above 0 and at most 64 classes. It ends
+  every string itself. Each new list logs `GUI classes COUNT generation N` on console 1.
+- The bar shows the list's problem. After 5 seconds without a server, or without a list from the server
+  there is, it shows `Object server not running` when the server's port is missing and `Object server not
+  answering` when it is there, one of them once until the next list, and only if `/SYS/BOOT.CFG` has a
+  `SERVICE=` line. Any of these waits while another message shows, the Run box is open or a full-screen program has
+  the screen.
+- The desktop starts and works without the server, and keeps its last list when the server ends.
+
+Types 19 to 21 of this protocol were its requests while the desktop held it.
+They were never released, so the numbers are free. Type 16, an earlier request for a fixed list of class
+names, is retired. All four reply `KERR_INVALID`. The desktop's own object classes do not come from the list yet.
+
 ## Protocol
 
 The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list, theme get, status get and surface stock also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get, status get and surface stock also return data. One-way requests
+have no effect, except the object server's [events](objects-v1.md#protocol). Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -888,7 +914,7 @@ other direction as a one-way post with the event word in `type`.
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
 | 14, replace images | Current handle, fresh shared handle or 0, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
-| 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
+| 16, retired | None: the reply is `KERR_INVALID` |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
 | 18, status get | Empty |
 | 22, surface load | Current handle, kind, `KSharedRange` of the pixels, width, height |
@@ -896,7 +922,16 @@ other direction as a one-way post with the event word in `type`.
 | 24, surface stock | Which stock surface |
 | 25, open without images | As type 13 |
 
-Types 19 to 21 are kept for the class registry.
+Types 19 to 21 are unused, and the reply to them is `KERR_INVALID`. They were kept for the class registry, which the
+[object server](objects-v1.md) now has on a port of its own.
+
+A task holds a shared range once, however often it maps it, so the GUI refuses
+a range that it already holds for something else: a window's images or command
+allocation, the clipboard item, or the range it has sent the
+[object server](objects-v1.md) to fill. A console's launch record is refused
+too. The reply is `KERR_INVALID`, or `KERR_EXISTS` when an open request names a
+window's range or a launch record, and draw has its own rule for a buffer that
+another window bound. The requests of `desktop.v1` follow the same rule.
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -947,19 +982,6 @@ that handle for both the window and the list, whose offset counts from the
 range's start, and gives `page` 0. Presents are `KERR_INVALID`. The GUI posts no
 `GUI_EVENT_EXPOSE` for the image it makes before the first list since the open
 or a resize, as the program is about to send that.
-
-Classes (type 16, `GUI_CLASSES`) asks the class registry which object
-classes the desktop knows. The range must be exactly `GUI_CLASS_MAX` (32)
-24-byte `GuiClass` records: a 16-byte zero-terminated name, a 32-bit object
-table version and a 32-bit `where`. A handle that is a window, launch record
-or clipboard item, or any other size, is `KERR_INVALID`. The GUI fills the
-records in registry order, zeroes the rest, releases its mapping and replies
-with the count. This version lists LIBKIT's built-in classes, each at
-version 1 with `where` `GUI_CLASS_IN_APP` (1), meaning its code is linked
-into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
-`IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
-`TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
-desktop serves from another process, with another `where`.
 
 Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
 [drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
@@ -1201,7 +1223,7 @@ Tab, recalls the history with Up and Down, runs a command and a program and clos
 the bar, and MAIN's pane must reach the screen's last row. On DESKTOP the taskbar must show its switch
 and the probe's button on that row in FRIENDLY and in WORK, the button's light must turn from mint to
 amber as the probe minimises, a click on it must restore the probe, and a zoomed probe must stop above
-the taskbar. It also checks the class registry's list,
+the taskbar. It also makes each class that the [object server](objects-v1.md) lists as an application's own,
 the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
@@ -1216,6 +1238,12 @@ box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give
 object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
 figure, and the window must open with no toolbar atlas.
 
+Run `make test-gui-v2-classes`, part of `make test-gui`, for the desktop's [copy of the class
+list](../../tests/integration/gui/classes.py): the lists it logs and the bar's messages at start, after a
+rescan and after the server ends, the five seconds before it is called missing, a server with no place free,
+a full or closed server port, an image whose service is missing, one that names none, and a probe that serves
+false lists. It also checks that types 16 and 19 to 21 are refused.
+
 Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
 [window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
 one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
@@ -1226,8 +1254,9 @@ window still live, and come back as it was once another closes. The
 goes on while short: a small window under the one that
 goes without must keep its picture, the windows must be as they were after MAIN, after a full-screen program and
 after one grew and shrank, and
-one uncovered in a drag must be drawn before the release. With the kernel's ports used up by consoles, MUSIC, Pixel
-and About must each be reported in place of the message the bar shows.
+one uncovered in a drag must be drawn before the release.
+With the kernel's ports used up by consoles and a program that holds the rest, MUSIC, Pixel and
+About must each be reported in place of the message the bar shows.
 
 Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
 [window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one

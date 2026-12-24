@@ -52,11 +52,12 @@ main :: proc() {
 		fmt.eprintln(USAGE)
 		os.exit(2)
 	}
-	pair: Pair
-	if !start_pair(&pair, options) {
+	pair := new(Pair) // two machines are too large for the stack
+	defer free(pair)
+	if !start_pair(pair, options) {
 		os.exit(2)
 	}
-	defer stop_pair(&pair)
+	defer stop_pair(pair)
 	if options.profile != "" && !machine.gfx_profile_start(&pair.second) {
 		fmt.eprintln("Could not start Graphics V2 profile")
 		os.exit(2)
@@ -66,7 +67,7 @@ main :: proc() {
 		os.exit(2)
 	}
 	defer machine.tram_trace_stop(&pair.second, trace)
-	if !run_checkpoints(&pair, options.count) {
+	if !run_checkpoints(pair, options.count) {
 		os.exit(1)
 	}
 	if options.profile != "" && !machine.gfx_profile_export(&pair.second, options.profile) {

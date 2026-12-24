@@ -354,7 +354,7 @@ static void view_destroy(KitObject *self)
     kit_destroy(v->save);
 }
 
-static const KitClassTable view_class = {KIT_OBJECT_V1, "PropsView", sizeof(PropsView), 0, view_destroy, 0,
+static const KitClassTable view_class = {KIT_OBJECT_V2, "PropsView", sizeof(PropsView), 0, view_destroy, 0,
                                          view_place,    view_draw,   view_event,        0, 0};
 
 static void notified(KitObject *object, uint32_t what, int32_t command, void *owner)

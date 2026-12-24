@@ -138,15 +138,8 @@ static I32 DesktopRequest(class GuiState *g, KMessage *msg)
         return KERR_INVALID;
     }
     memcpy(&handle, msg->data, sizeof(handle));
-    // ShmClose must never drop an existing pane or clipboard reference.
-    if (handle <= 0 || handle == clipboard.handle) {
+    if (handle <= 0 || RangeHeld(g, handle)) {
         return KERR_INVALID;
-    }
-    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        class Pane *p = &g->panes[i];
-        if (p->used && (handle == p->shared_id || handle == p->control)) {
-            return KERR_INVALID;
-        }
     }
     DesktopRecord *shared = ShmMap(handle, 0, entry ? sizeof(DesktopEntry) : sizeof(DesktopRecord));
     if (!shared) {

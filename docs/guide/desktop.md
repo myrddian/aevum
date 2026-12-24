@@ -58,6 +58,13 @@ Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
 at **F10** to refresh. Click the file to edit it in EMACS.
 
+**Object classes.** `desktop` at **F10** also has the class files in `/SYS/CLASSES`
+read again. If one has a mistake the bar names it, as in `Bad class file NAME.CLS`,
+and the other classes still work. `Object server not running` means that the
+program named by `SERVICE=` in `/SYS/BOOT.CFG` has been missing for 5 seconds, and
+`Object server not answering` that it runs but has given the desktop no class list. The
+desktop works without it, so you can open that file and repair it.
+
 Choose **New folder**, type `Projects` and press Return. Drag the Pixel
 icon onto Projects. Right-click Pixel inside that folder and choose
 **Pin to Desktop**. The new shadow follows Pixel across folders. Click
@@ -109,6 +116,8 @@ Run `make test-gui-v2` for both profiles. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](../../archive/research/gui-drag.md).
+`make bench-classes` times the object server's first scan of the class files, a rescan and one lookup, with 21 and
+64 classes, and the desktop's start and memory with and without the server.
 The obsolete `emulator_1` desktop remains available with `make run-gui-v1`.
 
 ## Application windows

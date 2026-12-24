@@ -18,8 +18,8 @@
 # - a held GFXPANEL killed before the End/Keep answer: the prompt gives way to ended: T and typing
 #   reaches the panes again;
 # - a divider drag whose release came while lent does not stick after the screen comes back.
-# Task ids are handed out in turn: GUI 2, the rescue SHELL 3, MAIN's SHELL 4, HOLD 5, so GFXPANEL
-# is 6, which GUI lent 6 confirms.
+# Task ids are handed out in turn, so GFXPANEL is the next task after boot (task_ids), which the first
+# GUI lent line confirms.
 set -eu
 
 mcp=$1
@@ -80,6 +80,8 @@ says() {
 }
 
 # Lend, hold, keep, resume and end.
+task_ids "$gui_img"
+panel_task=$next_task
 start lend
 cmdline gfxpanel
 clocks "$LEND_CLOCKS"
@@ -98,7 +100,7 @@ cmdline_row
 held=$n
 call task_list
 tasks=$calls
-cmdline "resume 6"
+cmdline "resume $panel_task"
 clocks "$RESUME_CLOCKS"
 panel
 resumed=$n
@@ -112,8 +114,9 @@ cells 1
 log=$n
 finish "$gui_img"
 
-result "$log" | jq -e '.lines | map(select(test("^GUI (lent|held|resume|returned) "))) ==
-    ["GUI lent 6", "GUI held 6", "GUI resume 6", "GUI lent 6", "GUI returned 6"]' >/dev/null ||
+result "$log" | jq -e --arg task "$panel_task" '
+    (.lines | map(select(test("^GUI (lent|held|resume|returned) ")))) ==
+    (["GUI lent ", "GUI held ", "GUI resume ", "GUI lent ", "GUI returned "] | map(. + $task))' >/dev/null ||
     fail "lend, hold, resume and end: $(result "$log" | jq -c .lines)"
 is_panel() {
     [ "$(result "$1" | jq -r '.rows[0]')" = "$PANEL" ] || fail "$2: $(result "$1" | jq -c .rows)"
@@ -123,11 +126,11 @@ not_panel() {
 }
 is_panel "$lent" "GFXPANEL's panel is not on the screen once lent"
 not_panel "$back" "the hold key did not bring the GUI back"
-says "$prompt" " held 6: e ends it, k keeps it"
-says "$held" " held: 6 GFXPANEL"
-result "$tasks" | jq -e '.tasks | map(select(.id == 6))[0].state == "held"' >/dev/null ||
+says "$prompt" " held $panel_task: e ends it, k keeps it"
+says "$held" " held: $panel_task GFXPANEL"
+result "$tasks" | jq -e --argjson task "$panel_task" '.tasks | map(select(.id == $task))[0].state == "held"' >/dev/null ||
     fail "GFXPANEL is not held: $(result "$tasks" | jq -c .tasks)"
-is_panel "$resumed" "resume 6 did not give GFXPANEL the screen"
+is_panel "$resumed" "resume did not give GFXPANEL the screen"
 not_panel "$ended" "GFXPANEL's end did not bring the GUI back"
 result "$titles" | jq -e '.lines[0] | test("^ /BIN/SHELL +/DEMO/GFXPANEL  DONE 0 *$")' >/dev/null ||
     fail "the panes were not redrawn: $(result "$titles" | jq -c .lines)"
@@ -150,12 +153,12 @@ cells 1
 log=$n
 finish "$gui_img"
 
-result "$tasks" | jq -e '.tasks | map(select(.id == 6)) == []' >/dev/null ||
+result "$tasks" | jq -e --argjson task "$panel_task" '.tasks | map(select(.id == $task)) == []' >/dev/null ||
     fail "e did not end GFXPANEL: $(result "$tasks" | jq -c .tasks)"
-says "$ended" " ended 6"
+says "$ended" " ended $panel_task"
 result "$title" | jq -e '.lines[0] | test("DONE")' >/dev/null ||
     fail "GFXPANEL's pane does not show it ended: $(result "$title" | jq -c .lines)"
-lacks_line "$log" 'GUI held 6'
+lacks_line "$log" "GUI held $panel_task"
 
 # Review Focus 5: keep GFXPANEL held, kill it from the rescue SHELL, then held and resume.
 start rescue
@@ -166,7 +169,7 @@ clocks "$HOLD_CLOCKS"
 send 1 "$(chars k)"
 clocks "$STEP_CLOCKS"
 console_key "$F2"
-keys 'kill 6\n'
+keys "kill $panel_task\\n"
 clocks "$STEP_CLOCKS"
 console_key "$F12"
 clocks "$STEP_CLOCKS"
@@ -175,7 +178,7 @@ rescue=$n
 cmdline held
 cmdline_row
 held=$n
-cmdline "resume 6"
+cmdline "resume $panel_task"
 cmdline_row
 resume=$n
 call task_list
@@ -184,16 +187,16 @@ cells 1
 log=$n
 finish "$gui_img"
 
-has_line "$log" 'GUI held 6'
-has_line "$rescue" '/> kill 6'
-result "$tasks" | jq -e '.tasks | map(select(.id == 6)) == []' >/dev/null ||
+has_line "$log" "GUI held $panel_task"
+has_line "$rescue" "/> kill $panel_task"
+result "$tasks" | jq -e --argjson task "$panel_task" '.tasks | map(select(.id == $task)) == []' >/dev/null ||
     fail "the rescue SHELL did not end GFXPANEL: $(result "$tasks" | jq -c .tasks)"
 says "$held" " held: none"
-says "$resume" " not held: 6"
-lacks_line "$log" 'GUI resume 6'
+says "$resume" " not held: $panel_task"
+lacks_line "$log" "GUI resume $panel_task"
 
 # Killed before the answer: hold GFXPANEL, kill it from the rescue SHELL without answering, and come
-# back. Once a second the GUI drops the question, saying ended: 6, and F11 then typing into pane 0
+# back. Once a second the GUI drops the question, saying that it ended, and F11 then typing into pane 0
 # reaches its SHELL rather than the question.
 start asked
 cmdline gfxpanel
@@ -201,7 +204,7 @@ clocks "$LEND_CLOCKS"
 console_key "$F12"
 clocks "$HOLD_CLOCKS"
 console_key "$F2"
-keys 'kill 6\n'
+keys "kill $panel_task\\n"
 clocks "$STEP_CLOCKS"
 console_key "$F12"
 clocks 20000000
@@ -214,7 +217,7 @@ cells 3
 typed=$n
 finish "$gui_img"
 
-says "$dropped" " ended: 6"
+says "$dropped" " ended: $panel_task"
 has_line "$typed" '/> ls /SYS'
 
 # A drag across a lend. split makes the divider at x = 512; a left press on it starts a drag, and
@@ -237,7 +240,7 @@ cells 1
 log=$n
 finish "$gui_img"
 
-has_line "$log" 'GUI returned 7'
+has_line "$log" "GUI returned $((panel_task + 1))"
 columns() {
     result "$1" | jq -c '.consoles | map(select(.id == 3))[0] | [.w, .h]'
 }

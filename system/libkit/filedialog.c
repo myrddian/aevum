@@ -257,7 +257,7 @@ static int32_t picker_set(KitObject *self, uint32_t property, const KitValue *va
     return 0;
 }
 
-const KitClassTable kit_filepicker_class = {KIT_OBJECT_V1, "FileDialog", sizeof(Picker), picker_init,
+const KitClassTable kit_filepicker_class = {KIT_OBJECT_V2, "FileDialog", sizeof(Picker), picker_init,
                                             picker_destroy, picker_measure, picker_place,   picker_draw,
                                             picker_event,   picker_get,     picker_set};
 
