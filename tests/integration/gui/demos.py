@@ -118,6 +118,30 @@ def maze(machine):
     print("The 3D maze returned to a live desktop listener and shell")
 
 
+def pixel(machine, x, y):
+    return machine.tool("frame_read", x=x, y=y, w=1, h=1)["rows"][0]
+
+
+def star(machine):
+    """Star Seeker and GFXDESK, whose scenes are drawn into the one raster, give the desktop back."""
+    lisp_menu(machine, "3")
+    until(machine, lambda: machine.tool("video_inspect")["width"] == 640 and
+          pixel(machine, 96, 122) == "80eed0", tries=30)
+    assert pixel(machine, 96, 122) == "80eed0", lines(machine, SHELL)
+    machine.tool("input_push", word=0x07000071)
+    desktop(machine)
+    listener(machine, ["LISP>"])
+    command(machine, ":quit")
+    listener(machine, ["exit 0", "/>"])
+    command(machine, "run gfxdesk")
+    until(machine, lambda: pixel(machine, 900, 600) == "9191aa")
+    assert (pixel(machine, 900, 600), pixel(machine, 424, 352)) == ("9191aa", "f0d040"), lines(machine, SHELL)
+    machine.tool("input_push", word=0x07000071)
+    desktop(machine)
+    listener(machine, ["exit 0", "/>"])
+    print("Star Seeker and GFXDESK returned to the desktop")
+
+
 def workers(machine):
     """The graphics and sound workers, from the desktop: sound plays, and av-stop closes both."""
     lisp_menu(machine, "4")
@@ -218,6 +242,7 @@ def main():
             assert any(line.startswith("run " + demo + " ") for line in page), page
             show(m, demo)
         maze(m)
+        star(m)
         workers(m)
 
 
