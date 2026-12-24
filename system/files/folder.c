@@ -64,11 +64,11 @@ int32_t folder_read(Folder *f, const char *path)
         if (folder) {
             line[--length] = '\0';
         }
-        if (length == 0 || length >= NAME_MAX || hidden(f, line)) {
+        if (hidden(f, line)) {
             line = end + 1;
             continue;
         }
-        if (f->count == ENTRIES_MAX) {
+        if (f->count == ENTRIES_MAX || !name_sound(line, length)) {
             f->left_out++;
         } else {
             strcpy(e->name, line);

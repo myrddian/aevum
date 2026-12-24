@@ -63,7 +63,11 @@ bool trash_origin(const char *name, char *out)
     }
     memcpy(out, from, length);
     out[length] = '\0';
-    return true;
+    if (out[0] != '/') {
+        return false;
+    }
+    path_clean(out); /* anything can write the list, and what is protected is told by a clean path */
+    return name_sound(path_name(out), strlen(path_name(out)));
 }
 
 void trash_forget(const char *name)

@@ -20,7 +20,7 @@ build/programs/FILES: $(FILES_OBJS) build/libkit.o build/libgui.o build/libobj.o
 FILES_TESTS = $(addprefix test-gui-v2-files-,browse keys typed sorting outside many opening properties full_desktop \
                 commands themes)
 FILES_CHANGE_TESTS = $(addprefix test-gui-v2-files-change-,folders renaming copying moving protected full other_disk stopping)
-FILES_BIN_TESTS = $(addprefix test-gui-v2-files-bin-,trashing emptying fast user dragging)
+FILES_BIN_TESTS = $(addprefix test-gui-v2-files-bin-,trashing emptying fast user dragging crafted)
 FILES_ALL_TESTS = $(FILES_TESTS) $(FILES_CHANGE_TESTS) $(FILES_BIN_TESTS)
 .PHONY: test-gui-v2-files $(FILES_ALL_TESTS)
 test-gui-v2: test-gui-v2-files
