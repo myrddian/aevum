@@ -44,10 +44,13 @@ static Bool ModPath(char *path)
     return true;
 }
 
-I32 main()
+I32 main(I32 argc, U8 **argv)
 {
     char path[PATH_BYTES];
 
+    if (argc == 2) {
+        return ModPlayFile(argv[1]);
+    }
     return ModPath(path) ? ModPlayFile(path) : 0;
 }
 

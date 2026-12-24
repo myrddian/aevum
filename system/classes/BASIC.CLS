@@ -1,0 +1,8 @@
+CLASS=basic
+VERSION=1
+NAME=BASIC program
+ICON=settings
+SERVER=program
+RUN=console
+CODE=/BIN/BASIC
+FILES=.BAS

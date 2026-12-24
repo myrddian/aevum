@@ -54,6 +54,7 @@
 #define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
 #define GUI_ABOUT "/BIN/ABOUT" // the LIBKIT program behind the System corner's About item (single_window.HC)
 #define GUI_PROPS "/BIN/PROPS" // a desktop object's Properties window (single_window.HC)
+#define GUI_FILES "/BIN/FILES" // the file explorer (files_ipc.HC)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -305,6 +306,9 @@ static U0 DeskFocus(class GuiState *g, I32 slot);
 static U0 DeskRaise(class GuiState *g, I32 slot);
 static U0 DeskToggle(class GuiState *g);
 static I32 AboutOpen(class GuiState *g);
+static I32 SingleOpen(class GuiState *g, U8 *path, U8 *entry);
+static Bool SingleOwns(U8 *path, I32 task);
+static I32 FilesOpen(class GuiState *g, U8 *folder);
 static U0 DeskCancel();
 static I32 DeskHit(class GuiState *g);
 static Bool DeskPointer(class GuiState *g, U32 event);

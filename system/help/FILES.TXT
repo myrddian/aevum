@@ -1,0 +1,27 @@
+usage: files [FOLDER]   GUI
+
+FILES  Browse and look after files and folders
+Opens the Files window at FOLDER, or at the top of the disk. Click the
+Files icon, or type files or files FOLDER in the Run box (F10). There is one
+Files window: opening another folder shows it there.
+
+The folders are on the left and what the chosen one holds is on the right.
+A double click or Return opens a folder, a program or a file. A file that
+no program is known for opens in EMACS if it is text. The field at the top
+takes a path. A click on Name, Kind or Size sorts, and a second one turns
+the order round. Right-click an item, or beside the items, for its menu.
+
+  arrows     choose            F2       rename
+  Return     open              Delete   move to the Trash
+  Backspace  the folder above  Ctrl+C   copy     Ctrl+X  cut
+  Tab        next part         Ctrl+V   paste    Escape  stop
+
+Drag an item onto a folder to move it there, or onto the Trash. Escape
+stops a drag, and a copy too, which then leaves nothing behind.
+
+The Trash is the folder TRASH in your home folder. Put Back returns an item
+to where it was. Delete for Good and Empty Trash cannot be undone, and ask
+first. What is on another disk can only be deleted for good.
+
+/BIN and /SYS can be looked at and copied from, but not changed. Your home
+folder, its DESKTOP and the Trash stay where they are.

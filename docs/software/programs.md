@@ -142,6 +142,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `gui` | The GUI session program | [GUI.TXT](../../system/help/GUI.TXT) |
 | `term [--classic] [--size WxH] [--type TEXT] [PROGRAM]` | A terminal window on the desktop, running SHELL by default | [TERM.TXT](../../system/help/TERM.TXT) |
 | `about` | The desktop's About window | [ABOUT.TXT](../../system/help/ABOUT.TXT) |
+| `files` | The file explorer | [FILES.TXT](../../system/help/FILES.TXT) |
 | `shell` | The console shell | [SHELL.TXT](../../system/help/SHELL.TXT) |
 
 `help demos` prints [DEMOS.TXT](../../system/help/DEMOS.TXT), and `help` alone prints [INDEX.TXT](../../system/help/INDEX.TXT).
@@ -185,6 +186,24 @@ The GUI keeps one About window ([single_window.HC](../../system/gui/single_windo
 `/BIN/PROPS PATH` ([system/props](../../system/props/)) is the Properties window of one desktop object, a LIBKIT program that the desktop starts from the object's right-click menu, from `desktop ID` in the Run box and from Lisp. [props.c](../../system/props/props.c) is the program, [view.c](../../system/props/view.c) draws the window and [entry.c](../../system/props/entry.c) asks the desktop.
 
 It reads and changes the object through requests 8 to 10 of the [desktop port](../../spec/abi/libgui-v1.md#desktop-automation-port), so the desktop stays the only writer of descriptors. Once a second it reads the object again. If another program changed it, the window shows the new details, or refuses **Save** when something was edited here too. If the object is gone, only **Cancel** works. A full disk leaves the object as it was. The desktop keeps one window for each object, as it does for About. If `/BIN/PROPS` is missing, the bar shows `could not start: /BIN/PROPS`.
+
+### Files
+
+`/BIN/FILES [FOLDER]` ([system/files](../../system/files/), [FILES.TXT](../../system/help/FILES.TXT)) is the file explorer, a LIBKIT program with one window. The Files icon, any desktop object of class `folder` and `files FOLDER` in the Run box open it, or show the folder in the window that is already open. How to use it is in the [desktop guide](../guide/desktop.md).
+
+| Part | Files |
+| --- | --- |
+| The disk: listing a folder, the tree, the Trash, copying | [folder.c](../../system/files/folder.c), [tree.c](../../system/files/tree.c), [trash.c](../../system/files/trash.c), [work.c](../../system/files/work.c), [path.c](../../system/files/path.c) |
+| The window and its two tables | [view.c](../../system/files/view.c), [rows.c](../../system/files/rows.c), [menus.c](../../system/files/menus.c), [ask.c](../../system/files/ask.c), [drag.c](../../system/files/drag.c) |
+| What the commands do | [command.c](../../system/files/command.c), [browse.c](../../system/files/browse.c), [edit.c](../../system/files/edit.c), [bin.c](../../system/files/bin.c) |
+| Requests to the desktop, which starts the programs | [desk.c](../../system/files/desk.c) |
+
+- **Opening.** A file opens by its class, whose `FILES=` in `/SYS/CLASSES` lists suffixes. If no class has it and it is text, it opens in EMACS. A `.OBJ` file on the desktop opens as its icon does.
+- **Copies and moves** run on a second thread and can be stopped. A copy that fails or is stopped is removed. One that replaces a file is made beside it as `NEW.TMP`, and the old file stays until the new one is whole. A move to another disk deletes the original only after the whole copy is there.
+- **The Trash** is the folder `/HOME/<user>/TRASH`. Its hidden file `FROM.LST` has a line for each item with the path it came from. The Trash is on the system disk, so what is on another disk can only be deleted for good.
+- **Protected** are `/BIN`, `/SYS`, the folders of other disks, and the user's home folder, `DESKTOP` and `TRASH`. This guards against slips. The shell can still change them.
+- **Changes by other programs** show within about a second. The kernel keeps the allocation table of one disk at a time, so each check visits each disk once.
+- **Limits.** A list shows the first 1,024 entries of a folder and says how many there are. One item is chosen at a time.
 
 ### EMACS and VI
 
@@ -251,7 +270,7 @@ The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar
 - **Bar messages.** The desktop's own messages, such as `not found: NAME` or `could not start: /BIN/TERM`, show at the right of the top bar, before the gear, for five seconds. A program the desktop starts that ends without a window is always reported there ([starts.HC](../../system/gui/starts.HC)). While the Run box is open they show inside it. Only the GUI posts them. The first fault of the class files, such as `Bad class file NAME.CLS`, and `Object server not running` or `Object server not answering` wait until no other message shows and the Run box is closed.
 - **The taskbar** is DESKTOP's last row: a MAIN button, a DESKTOP button, then one button per window. Clicking MAIN shows the MAIN frame. Clicking a window's button focuses it or brings it back from minimised, and minimises it if it already has the focus. FRIENDLY marks the active task in mint and minimised tasks in amber. The buttons narrow when more than six windows are open.
 - **Desktop objects** are files in `/HOME/<user>/DESKTOP`. A `.OBJ` descriptor names an `ID`, a `CLASS` (`program`, `console`, `listener`, `folder`, `document`, `sprite` or `shadow`), a `NAME`, an `ICON` and a `TARGET`. A new desktop gets seven: Shell, Files, Pixel, Music, Create, Listener and Logo. Click opens an object. Right-click opens its menu ([object_menu.HC](../../system/gui/object_menu.HC)), whose **Properties...** opens the [Properties window](#properties). A shadow is a link to another object. A Lisp Listener can take over the open action for a class through the `desktop.v1` automation port ([V2 desktop objects](../../spec/abi/libgui-v1.md#v2-desktop-objects)).
-- **The Run box** is the command line. F10, or Run... in the Desktop menu, opens it as a card in the middle of the screen; Return runs the line and Escape closes it ([runbox.HC](../../system/gui/runbox.HC)). It takes `split`, `close`, `frame NAME`, `save NAME`, `forget NAME`, `pixels W H CMD`, `scene CMD`, `theme NAME`, `desktop`, `held` and `resume ID`. Any other name runs a saved command from `/HOME/<user>/COMMANDS.TXT`, then a program: a name with `/` is a path, and a bare name is tried in `/BIN`, `/DEMO` and `/HOME/<user>/BIN`. The program opens in a new pane, in TERM when `TERM=ON`. Tab completes, and history keeps 100 commands in `HISTORY.TXT`.
+- **The Run box** is the command line. F10, or Run... in the Desktop menu, opens it as a card in the middle of the screen; Return runs the line and Escape closes it ([runbox.HC](../../system/gui/runbox.HC)). It takes `split`, `close`, `files [FOLDER]`, `frame NAME`, `save NAME`, `forget NAME`, `pixels W H CMD`, `scene CMD`, `theme NAME`, `desktop`, `held` and `resume ID`. Any other name runs a saved command from `/HOME/<user>/COMMANDS.TXT`, then a program: a name with `/` is a path, and a bare name is tried in `/BIN`, `/DEMO` and `/HOME/<user>/BIN`. The program opens in a new pane, in TERM when `TERM=ON`. Tab completes, and history keeps 100 commands in `HISTORY.TXT`.
 
 ### Themes
 
@@ -259,7 +278,7 @@ A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palett
 
 ### Writing a GUI program
 
-Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE, TERM and ABOUT use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
+Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE, TERM, ABOUT, PROPS and FILES use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
 
 ## Demos and examples
 
@@ -296,7 +315,7 @@ The sound demos share one sound-device claim, which the kernel releases when the
 | Tasks | 64 |
 | Shell line, history | 512 characters, 32 commands |
 | Pipeline | 8 programs |
-| GUI panes, floating windows | 16 slots, 6 windows on DESKTOP |
+| GUI panes, floating windows | 16 slots, 12 windows on DESKTOP |
 | Desktop objects | 128 cached entries, 8 per page, paths up to 127 bytes |
 | Pixel window | Width a multiple of 4 up to 1024, height up to 768; a resizable window's body up to 1024 × 736, or 1024 × 720 on DESKTOP |
 | Clipboard | One item, up to 4 formats, 2 MiB in total |

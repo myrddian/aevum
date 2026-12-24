@@ -217,6 +217,16 @@ def close():
     return icon
 
 
+def trash():
+    icon = Icon()
+    icon.frame(6, 1, 4, 3, SILVER)
+    icon.frame(3, 4, 10, 11, SILVER)
+    icon.frame(2, 3, 12, 3, MIST)
+    for x in (5, 7, 10):
+        icon.box(x, 7, 1, 6, SLATE)
+    return icon
+
+
 def tree(shut):
     def draw():
         icon = Icon()
@@ -228,11 +238,11 @@ def tree(shut):
     return draw
 
 
-# In KIT_ICON_* order: NEW 0 to TREE_SHUT 20.
+# In KIT_ICON_* order: NEW 0 to TRASH 21.
 ICONS = [new, open_, save, cut, copy, paste, undo, find, build, run, split, folder, file,
          arrow(((8, 3), (14, 12), (2, 12))), arrow(((2, 4), (14, 4), (8, 13))),
          arrow(((3, 8), (12, 2), (12, 14))), arrow(((4, 2), (13, 8), (4, 14))),
-         gear, close, tree(False), tree(True)]
+         gear, close, tree(False), tree(True), trash]
 
 
 def main():

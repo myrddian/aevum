@@ -141,6 +141,12 @@ static I32 DesktopRequest(class GuiState *g, KMessage *msg)
     if (handle <= 0 || RangeHeld(g, handle)) {
         return KERR_INVALID;
     }
+    if (msg->type == DESKTOP_LAUNCH || msg->type == DESKTOP_WHERE) {
+        DesktopFile *file = ShmMap(handle, 0, sizeof(DesktopFile));
+        I32 result = file ? FilesRequest(g, msg->type, file, msg->sender) : KERR_INVALID;
+        ShmClose(handle);
+        return result;
+    }
     DesktopRecord *shared = ShmMap(handle, 0, entry ? sizeof(DesktopEntry) : sizeof(DesktopRecord));
     if (!shared) {
         return KERR_INVALID;

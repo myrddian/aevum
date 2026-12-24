@@ -5818,3 +5818,35 @@ There were three causes:
 `make bench-compact-music`, one run each: first sound 1 frame before and 2 after, LIVE button and first
 step 6 and 7, second bar 138 and 138, longest step gap 18 and 18. A change of bar still takes about 18
 frames, longer than two steps, because of its upload. That was not changed.
+
+## The file explorer
+
+2026-12-24, on 1559bc00 with `/BIN/FILES`. `make bench-files` on `build/default.img` with `--graphics v2`
+and an empty second disk. A time runs from the input to the last change in the window.
+
+| | Cycles | Time at 16 MHz |
+| --- | ---: | ---: |
+| Window opened, all sizes and tree marks shown | 63,600,000 | 4.0 s |
+| `/DEMO` shown, 47 items with their kinds and sizes | 36,683,333 | 2.3 s |
+| The next row chosen | 2,550,000 | 0.16 s |
+| A page further | 6,350,000 | 0.40 s |
+| 2 MB copied on the same disk | | 1.1 s |
+| 2 MB copied to another disk | | 2.8 s |
+
+RAM in use rises from 3,240 to 3,876 KiB with the window. With one disk the window is complete after
+2.9 s. The names are there after 1.55 s, of which about 0.6 s pass before the program runs, while the
+desktop starts it. PIXEL, with 62 KB in place of 220, takes 0.2 s there.
+
+What was changed on the way, measured by sampling the running task:
+
+- **One row, not the list.** Each kind and size found redrew the whole list. The first 21 rows of `/DEMO`
+  took over 3 s, and 1.75 s with only the row redrawn.
+- **The check once a second.** Files used 26 % of the processor at rest in `/` and 17 % in `/DEMO`. It now
+  counts again only for about 8 ms, as a folder must be listed to be counted, and works out the menus and
+  the status line only after something happened: 9 % and 8 %.
+- **One pass for a key.** The row, the buttons and the status line are drawn together, and a changed menu
+  goes to the desktop when the keys pause. In `/`, where each row changes the menus, a key took 300 to
+  370 ms to show in full and now takes 200 to 235.
+- **Another disk.** The kernel keeps the allocation table of one disk and reads it anew at each turn to
+  another. Copies go in blocks of 64 KB in place of 16, and 200 KB to another disk took 1.0 s in place of
+  1.3 or more. The check visits each disk once.

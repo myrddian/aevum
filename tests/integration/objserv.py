@@ -26,7 +26,7 @@ from machine_slots import slot
 
 BUILD = Path("build")
 CLOCK = 16_000_000
-SHIPPED = 21
+SHIPPED = 25
 LOG = "OBJSERV class error"
 
 
@@ -112,8 +112,9 @@ def rows(probe):
 
 
 def errors(m):
-    """The registry's lines on console 1, which can follow the shell's prompt."""
-    return [line[line.index(LOG):] for line in m.console() if LOG in line]
+    """The registry's lines on console 1, which can follow the shell's prompt or have its greeting inside."""
+    log = "\n".join(m.console()).replace("AEVUM shell. Type help for the commands.\n/> ", "")
+    return [line[line.index(LOG):] for line in log.split("\n") if LOG in line]
 
 
 def generation(probe, count, problem):

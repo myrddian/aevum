@@ -114,7 +114,7 @@ def surfaces(m):
     console = boot_shell(m.tool, lambda: settle(m, 1))
     m.tool("console_send", id=console, text="/WORK/SURF\n")
     said(m, console, "SURF REF")
-    assert said(m, console, "SURF CHECKS") == "SURF CHECKS 0 21 1 0 0", output(m, console)
+    assert said(m, console, "SURF CHECKS") == "SURF CHECKS 0 22 1 0 0", output(m, console)
     at = body(m)
     want = picture(m, at)
     dark = drawn(m, console, at, want, "drawn")

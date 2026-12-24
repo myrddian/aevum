@@ -54,6 +54,27 @@ click a picture and choose **Save**. **Cancel**, Escape and the close box
 drop the changes. Ordinary files and folders show their details there but
 cannot be changed.
 
+**Files.** Click the **Files** icon to browse the disk. The folders are on the left,
+and the chosen folder's contents are on the right. Double-click a folder or a file
+to open it. Right-click an item for its menu, or the empty part of the list to make
+a folder or paste. To move something, drag it onto a folder on either side.
+
+![The Files window with a file's menu open](../screenshots/files.png)
+
+| Key | Does |
+| --- | --- |
+| Return, Backspace | Open; go to the folder above |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
+| F2 | Rename |
+| Delete | Move to the Trash. Inside the Trash: delete for good, after asking |
+| Escape | Stop a drag or a copy |
+
+A paste onto a name that is taken asks before anything is replaced. To undo a
+deletion, choose **Trash**, right-click the item and choose **Put Back**. **Empty
+Trash** cannot be undone. `/BIN`, `/SYS` and your own `DESKTOP` folder are
+protected, so use a shell to change those. To go straight to a folder, enter
+`files /DEMO` at **F10** or type a path in the window's own field.
+
 Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects)
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
 at **F10** to refresh. Click the file to edit it in EMACS.

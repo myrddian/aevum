@@ -89,7 +89,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="676" y="244" class="sub">1024 × 768; draw lists on the GPU</text>
   <rect x="660" y="275" width="360" height="70" rx="10" class="out"/>
   <text x="676" y="303" class="med">Window manager</text>
-  <text x="676" y="329" class="sub">stack, focus, 6 windows, 16 panes</text>
+  <text x="676" y="329" class="sub">stack, focus, 12 windows, 16 panes</text>
   <rect x="660" y="360" width="360" height="70" rx="10" class="out"/>
   <text x="676" y="388" class="med">Menu bar, settings corner</text>
   <text x="676" y="414" class="sub">window menus, themes, window list</text>

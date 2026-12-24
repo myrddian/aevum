@@ -414,9 +414,9 @@ def zoom_above_taskbar(m):
 def classes_query(m):
     m.tool("console_send", id=SHELL, text="c")
     wait_for(m, "CLASSES ")
-    # Each of the 14 classes the registry says run in the program is one kit_create makes, version 1.
+    # Each of the 16 classes the registry says run in the program is one kit_create makes, version 1.
     found = [line.split() for line in lines(m) if line.startswith("CLASS ")]
-    assert len(found) == 14, lines(m)
+    assert len(found) == 16, lines(m)
     assert all(f[2:] == ["1", "1", "PASS"] for f in found), found
 
 
