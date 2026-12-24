@@ -275,14 +275,14 @@ back to the initial of NAME. TARGET holds up to 127 bytes.
 | `program` | Absolute executable path | Start a client that manages its own windows |
 | `console` | Absolute executable path | Launch in a new pane through the GUI program opener |
 | `listener` | `/BIN/LISP` | Start a fresh native REPL |
-| `folder` | Absolute directory path | List its entries in a console with LS |
+| `folder` | Absolute directory path | Show it in the [file explorer](#file-explorer), or, when it is in the desktop tree, in the desktop icon column |
 | `document` | Absolute file path | Open in EMACS |
 | `sprite` | Absolute sprite path | Start Pixel with the path as one packed argument |
 | `shadow` | Object ID | Follow references to the final object's action |
 
 Ordinary `.SPR` and `.PX` files are sprites. Other ordinary files are documents.
 Physical subdirectories open in the desktop icon column. A folder
-descriptor such as Files still lists its target in LS. The desktop never
+descriptor such as Files opens the file explorer. In a new folder its target is `/`. The desktop never
 follows descriptors during enumeration. Click Up to return to the parent.
 New folder fills an empty command line with `desktop mkdir ` and opens
 the Run box on V2. Type one valid name and press Return to create it in
@@ -347,7 +347,7 @@ The V2 GUI owns `desktop.v1`, separate from the LIBGUI window port.
 It accepts one synchronous request per frame. The caller creates a fresh
 shared [DesktopRecord](../../system/gui/desktop_protocol.h), zeroes it,
 fills the inputs and sends the four-byte handle. Requests 8 to 10 take a
-`DesktopEntry` from the same header in its place. It keeps the mapping
+`DesktopEntry` from the same header in its place, and 11 and 12 a `DesktopFile`. It keeps the mapping
 unchanged until the reply. The GUI snapshots inputs, rejects handles
 retained for clipboard or windows and closes its mapping before replying.
 The reply type is a signed kernel-style result, zero on success, with no
@@ -366,6 +366,8 @@ Release the caller's shared handle on every path.
 | 8 Read | Path | The entry of the object with that file, broken or not |
 | 9 Change | Path, stamp, name and icon | Descriptor rewritten with the new NAME and ICON, and its entry |
 | 10 Activate | Path and stamp | The object opened as by a click, and its entry |
+| 11 Launch | Path and how | The file opened |
+| 12 Where | None | The folder the explorer should show, the user's home folder and a number |
 
 The record has two 128-byte strings for ID and folder, a 32-bit stamp,
 then class, path, target, label and resolved ID in arrays of 16, 128,
@@ -386,6 +388,23 @@ the scan, the desktop scans again first, so the next Read is current.
 Change returns `KERR_INVALID` for an entry that cannot be changed and for
 a name or icon that is empty, too long or not printable ASCII, and
 `KERR_NO_SPACE` for a full disk, which leaves the file as it was.
+
+A `DesktopFile` holds an absolute path in 256 bytes, the home folder in 64
+and a 32-bit word. For Launch the word says how: 1 by the class whose
+`FILES=` has the suffix, 2 in EMACS, 3 as a
+program from the Run box, 4 as the icon of the desktop object with that
+file, and 5 in that object's Properties window. The result is
+`KERR_NOT_PROGRAM` for 1 when no class has the suffix, `KERR_NO_SPACE`
+when no window is left, and `KERR_NOT_FOUND` for 4 and 5
+when the desktop has no such object.
+
+#### File explorer
+
+The desktop keeps one window of `/BIN/FILES` and brings it back when a
+folder is opened. It then posts the menu command `FFFF01h` to it. The
+program asks Where for the folder, both then and when it starts. The word
+Where returns changes with each folder the desktop asks for. A program
+that the desktop did not start is told `/` and 0.
 
 Interactive opens resolve shadows before checking for a named port
 `desk.<class>` in lower case. A live handler gets a one-way type 5 post
@@ -1187,7 +1206,7 @@ then 256 bytes per icon: 16 rows of 16 palette indices, top row first. Index
 0 is transparent. The icons use the workstation colours. They are numbered by
 `KIT_ICON_*`: new 0, open 1, save 2, cut 3, copy 4, paste 5, undo 6, find 7,
 build 8, run 9, split 10, folder 11, file 12, arrows up 13, down 14, left 15
-and right 16, gear 17, close 18, tree open 19 and tree shut 20.
+and right 16, gear 17, close 18, tree open 19, tree shut 20 and trash 21.
 `kit_theme_load` asks for the stock [surface](#surfaces) of them on its first call with a window, and LIBKIT
 then records an icon as one `SURFACE`. Only a program that draws an icon into pixels, or whose desktop has
 no stock surface, reads the atlas itself.

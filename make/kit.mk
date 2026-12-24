@@ -12,6 +12,7 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
+               kit_table_rows kit_table_columns kit_table_sorted kit_table_mark kit_table_row_at kit_table_row_area kit_popup_open \
                kit_window_open kit_window_open_status kit_window_root kit_window_step kit_window_owed \
                kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_resizer kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
@@ -19,7 +20,7 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_window_scroll kit_scroll kit_window_draw_mode kit_window_drawer \
                kit_menu_begin kit_menu_title kit_menu_item kit_menu_separator kit_menu_send kit_menu_enable
 
-LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/kit_internal.h system/libkit/window_state.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/kit_internal.h system/libkit/window_state.h system/libkit/table_state.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
 build/libkit-canvas.o: system/libkit/canvas.c $(LIBKIT_HEADERS) system/include/software_font.h build/font8x16.h build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@ $<
@@ -33,12 +34,13 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-stack.o build/libkit-split.o build/libkit-tabs.o build/libkit-label.o build/libkit-button.o \
                 build/libkit-iconbar.o build/libkit-tooltip.o build/libkit-scrollbar.o build/libkit-status.o \
                 build/libkit-rows.o build/libkit-tree.o build/libkit-list.o build/libkit-textfield.o \
+                build/libkit-table.o build/libkit-table_draw.o build/libkit-popup.o \
                 build/libkit-dialog.o build/libkit-folderlist.o build/libkit-filedialog.o \
                 build/libkit-window.o build/libkit-paint.o build/libkit-damage.o build/libkit-menu.o \
                 build/libkit-record.o build/libkit-shapes.o build/drawlist.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
-KIT_PROBE_PARTS = containers controls views routing window damage scroll record styled lists dialogs edges resize sizing \
+KIT_PROBE_PARTS = containers controls views table routing window damage scroll record styled lists dialogs edges resize sizing \
                   expose query
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 

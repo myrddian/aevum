@@ -141,6 +141,10 @@ typedef struct {
 #define KIT_CHANGED 3
 #define KIT_ACTIVATED 4
 #define KIT_CLOSED 5
+#define KIT_TOGGLED 6
+#define KIT_HEADING 7
+#define KIT_CONTEXT 8
+#define KIT_DRAGGED 9
 
 typedef void (*KitNotify)(KitObject *object, uint32_t what, int32_t command, void *owner);
 
@@ -282,6 +286,46 @@ void kit_tree_expand(KitObject *tree, int32_t node, bool open);
 void kit_list_clear(KitObject *list);
 int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
 
+/* Table, also built in: rows of 18 pixels that the owner keeps, so there may be any number, each an icon
+ * and a text for every column, in the smooth font. The table asks its owner's source for a row when it
+ * draws or handles it; the texts need last only until the next call. depth indents a row by icons and
+ * twist gives it an open or shut icon, or room for one with tree, so that a table is also a tree whose
+ * rows the owner adds and takes away. kit_table_rows gives the source and the number of rows, keeps the
+ * selection where it can, and is called again when they change. Without kit_table_columns there is one
+ * column and no headings; a column of width 0 takes what the others leave. kit_table_sorted puts an arrow
+ * beside a heading, and kit_table_mark, with a row or -1, shows where a drag would drop.
+ * KIT_PROP_SELECTED is the row or -1, and KIT_PROP_ENABLED whether the table has the keys, which its
+ * selection's colour shows. It notifies, with the row as the command, KIT_SELECTED, KIT_ACTIVATED (a
+ * double click or Enter), KIT_TOGGLED for a press on the open or shut icon, KIT_CONTEXT for a right
+ * press, which selects first and has -1 beside the rows, and KIT_DRAGGED once when the pointer moves
+ * with the left button down: the owner then follows the pointer itself, with kit_table_row_at, which is
+ * -1 beside the rows. KIT_HEADING has the column. */
+#define KIT_TABLE_COLUMNS 4
+#define KIT_ICON_NONE 0xFFFFFFFFu
+enum { KIT_TWIST_NONE = 0, KIT_TWIST_SHUT = 1, KIT_TWIST_OPEN = 2 };
+
+typedef struct {
+    const char *cell[KIT_TABLE_COLUMNS];
+    uint32_t icon;
+    int32_t depth, twist;
+    bool tree, dim;
+} KitTableRow;
+
+typedef struct {
+    const char *title;
+    int32_t width;
+    bool right; /* the cells' text ends at the column's right edge */
+} KitTableColumn;
+
+typedef void (*KitTableSource)(void *owner, int32_t row, KitTableRow *out);
+void kit_table_rows(KitObject *table, KitTableSource source, int32_t count);
+void kit_table_columns(KitObject *table, const KitTableColumn *columns, int32_t count);
+void kit_table_sorted(KitObject *table, int32_t column, bool descending);
+void kit_table_mark(KitObject *table, int32_t row);
+int32_t kit_table_row_at(KitObject *table, int32_t x, int32_t y);
+/* Where the table shows row, or an empty area: what to damage when only that row changed. */
+KitRect kit_table_row_area(KitObject *table, int32_t row);
+
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 /* As kit_fill, in a palette index rather than a role: for content with colours of its own. */
@@ -339,7 +383,8 @@ enum {
     KIT_ICON_CLOSE = 18,
     KIT_ICON_TREE_OPEN = 19,
     KIT_ICON_TREE_SHUT = 20,
-    KIT_ICONS = 21
+    KIT_ICON_TRASH = 21,
+    KIT_ICONS = 22
 };
 
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);

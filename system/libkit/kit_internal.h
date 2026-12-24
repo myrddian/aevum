@@ -26,6 +26,8 @@ extern const KitClassTable kit_status_class;
 extern const KitClassTable kit_tree_class;
 extern const KitClassTable kit_list_class;
 extern const KitClassTable kit_textfield_class;
+extern const KitClassTable kit_table_class;
+extern const KitClassTable kit_popup_class;
 extern const KitClassTable kit_dialog_class;
 extern const KitClassTable kit_filepicker_class;
 

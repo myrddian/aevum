@@ -309,6 +309,7 @@ int check_window(void)
     check_window_expose();
     check_damage();
     check_scroll();
+    check_popup();
     check_record();
     check_lists();
     Print("WINDOW DONE\n");
