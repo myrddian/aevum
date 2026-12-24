@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "core.h"
+#include "long_frame.h"
 
 #define FOREVER 0xffffffffu
 
@@ -31,35 +31,20 @@ static int32_t arguments(uint32_t fence)
     return 0;
 }
 
-/* Keep the renderer occupied while the next submission validates. */
-static int32_t start_long(uint32_t *stamp)
-{
-    core_fill(GFX2_PART_OWNER, 0, 1, MODE_REPLACE);
-    SLOT(192)[6] = (768u << 16) | 1024u;
-    OK(gfx2_commit(GFX2_PART_OWNER, 0, stamp));
-    OK(core_started(*stamp));
-    core_empty(GFX2_PART_OWNER);
-    return 0;
-}
-
-/* A commit left PENDING with STOP set does not start, so a wait on it times out. */
+/* A wait for a frame that draws for longer than the time given is PENDING after that time. */
 static int32_t timeout(void)
 {
     uint32_t fence = 0;
 
-    OK(start_long(&fence));
-    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
-    *GFX_CONTROL = 3u;
+    OK(long_frame(&fence));
     uint32_t frame = *AEVUM_VIDEO_FRAME;
-    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 50) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 50) == AEVUM_DEVICE_PENDING);
     uint32_t waited = *AEVUM_VIDEO_FRAME - frame;
     CHECK(waited >= 3u && waited <= 4u);
-    *GFX_CONTROL = 2u;
-    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 1000));
     return gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER);
 }
 
-/* B can start before A publishes. */
+/* B starts once A has been drawn, whether or not A is on the screen yet. */
 static int32_t consecutive(void)
 {
     AevumGfxFrame frame;
@@ -68,11 +53,8 @@ static int32_t consecutive(void)
     WaitFrame();
     OK(gfx_flush(AEVUM_GFX_FLIP, &a));
     OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_STARTED, FOREVER));
-    uint32_t started = *FRAME_STARTED;
-    OK(gfx_flush(AEVUM_GFX_FLIP, &b));
-    OK(gfx_frame_wait(b, AEVUM_GFX_FRAME_STARTED, FOREVER));
-    CHECK(*FRAME_PUBLISHED + 1u == started && *FRAME_COMMIT == b);
-    CHECK(gfx_frame_wait(a, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
+    OK(long_frame(&b));
+    CHECK(*FRAME_COMMIT == b);
     OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
     OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_PUBLISHED, 0));
     CHECK(gfx_frame_wait(b, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
@@ -81,46 +63,24 @@ static int32_t consecutive(void)
     return gfx_frame_wait(b, AEVUM_GFX_FRAME_PUBLISHED, FOREVER);
 }
 
-/* A occupies the latch and B has finished. C can start as soon as A publishes. */
-static int32_t full_latch(void)
-{
-    uint32_t a, b, c;
-
-    WaitFrame();
-    uint32_t published = *FRAME_PUBLISHED;
-    OK(gfx_flush(AEVUM_GFX_FLIP, &a));
-    OK(gfx_frame_wait(a, AEVUM_GFX_FRAME_STARTED, FOREVER));
-    OK(gfx_flush(AEVUM_GFX_FLIP, &b));
-    OK(gfx_frame_wait(b, AEVUM_GFX_FRAME_STARTED, FOREVER));
-    OK(gfx_flush(AEVUM_GFX_FLIP, &c));
-    CHECK(*FRAME_STARTED - published == 2u && *FRAME_PUBLISHED == published);
-    CHECK(gfx_frame_wait(c, AEVUM_GFX_FRAME_STARTED, 0) == AEVUM_DEVICE_PENDING);
-    __builtin_di();
-    AevumDeviceStatus masked = gfx_frame_wait(c, AEVUM_GFX_FRAME_STARTED, FOREVER);
-    __builtin_ei();
-    CHECK(masked == AEVUM_DEVICE_PENDING && *FRAME_PUBLISHED == published);
-    OK(gfx_frame_wait(c, AEVUM_GFX_FRAME_STARTED, 1u));
-    CHECK(*FRAME_COMMIT == c && *FRAME_PUBLISHED == published + 1u);
-    CHECK(gfx_frame_wait(b, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_PENDING);
-    return gfx_frame_wait(c, AEVUM_GFX_FRAME_PUBLISHED, FOREVER);
-}
-
-/* GRAPHICS_RELEASE before the start discards the commit: the fence can no longer happen. */
+/* GRAPHICS_RELEASE does not cancel the frame that is drawing. The session has lost the display, so
+ * its wait is a conflict, but the frame is published and nothing starts after it. */
 static int32_t released(void)
 {
     AevumGfxFrame frame;
-    uint32_t fence = 0, last = 0;
+    uint32_t fence = 0;
 
-    OK(start_long(&last));
-    uint32_t started = *FRAME_STARTED;
-    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
+    OK(long_frame(&fence));
+    uint32_t started = *FRAME_STARTED, published = *FRAME_PUBLISHED;
     *GRAPHICS_RELEASE = 1u;
-    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, FOREVER) == AEVUM_DEVICE_CONFLICT);
-    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0) == AEVUM_DEVICE_CONFLICT);
+    CHECK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER) == AEVUM_DEVICE_CONFLICT);
+    for (uint32_t i = 0; i < 600u && *FRAME_PUBLISHED == published; i++) {
+        WaitFrame();
+    }
     core_frames(5);
-    CHECK(*FRAME_STARTED == started && *GFX_CONTROL == 1u);
+    CHECK(*FRAME_PUBLISHED == published + 1u && *FRAME_STARTED == started && *GFX_CONTROL == 1u);
     OK(gfx_frame_status(&frame));
-    CHECK(frame.issued == fence && frame.started == last && frame.published == last);
+    CHECK(frame.issued == fence && frame.started == fence && frame.published == fence);
     return 0;
 }
 
@@ -130,23 +90,19 @@ int32_t core_frame_calls(void)
 
     OK(gfx2_idle());
     WaitFrame();
-    uint32_t started = *FRAME_STARTED;
+    uint32_t started = *FRAME_STARTED, published = *FRAME_PUBLISHED;
     OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
     CHECK(fence == *COMMIT_SEQ && *GFX_CONTROL == 3u);
-    CHECK(*FRAME_PUBLISHED == started);
     OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0));
     CHECK(*FRAME_STARTED == started + 1u);
     OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
-    CHECK(*FRAME_PUBLISHED == started + 1u);
+    CHECK(*FRAME_PUBLISHED == published + 1u);
     OK(gfx2_idle());
     CHECK((*GFX_STATUS & 3u) == 0);
 
     int32_t result = arguments(fence);
     if (result == 0) {
         result = consecutive();
-    }
-    if (result == 0) {
-        result = full_latch();
     }
     if (result == 0) {
         result = timeout();

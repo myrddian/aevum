@@ -27,16 +27,16 @@ static bool check_arena(void)
     uint32_t unused = 91;
     uint32_t slots[64];
 
-    CHECK(snd_sample_begin(SND_SAMPLE_BYTES - 4u, SND_SAMPLE_S8, &head) == OK);
+    CHECK(snd_sample_begin(AEVUM_COMPACT_SAMPLE_BYTES - 4u, SND_SAMPLE_S8, &head) == OK);
     CHECK(snd_sample_begin(4, SND_SAMPLE_S16, &tail) == OK);
     CHECK(snd_sample_begin(1, SND_SAMPLE_S8, &unused) == FULL && unused == 91);
     CHECK(snd_sample_commit(tail) == BAD);
     CHECK(snd_sample_write(tail, 0, data + 1, 4) == OK);
-    CHECK(sample_word(SND_SAMPLE_BYTES - 4u) == 0x78563412u);
+    CHECK(sample_word(AEVUM_COMPACT_SAMPLE_BYTES - 4u) == 0x78563412u);
     CHECK(*AEVUM_SOUND_SRAM_ADDR == 0);
     CHECK(snd_sample_commit(tail) == OK);
     CHECK(snd_sample_free(tail) == OK && snd_sample_free(head) == OK);
-    CHECK(snd_sample_begin(SND_SAMPLE_BYTES, SND_SAMPLE_S8, &head) == OK);
+    CHECK(snd_sample_begin(AEVUM_COMPACT_SAMPLE_BYTES, SND_SAMPLE_S8, &head) == OK);
     CHECK(snd_sample_free(head) == OK);
 
     for (uint32_t index = 0; index < 64; index++) {
@@ -138,7 +138,7 @@ static bool check_music(uint32_t first, uint32_t second, uint32_t future)
     CHECK(snd_sample_play(&play, 1, &marker) == BUSY && marker == 91);
     CHECK(*AEVUM_CHANNEL_VOLUME(0) == 97);
     CHECK(snd_music_stop(0) == OK && snd_music_release() == OK);
-    CHECK(*AEVUM_CHANNEL_CONTROL(0) == 0 && *AEVUM_CHANNEL_CONTROL(4) == 1);
+    CHECK(*AEVUM_CHANNEL_CONTROL(0) == 0 && *AEVUM_CHANNEL_CONTROL(4) == LOOPING);
     for (uint32_t index = 0; index < 4; index++) {
         CHECK(snd_sample_stop(effects[index]) == OK);
     }
@@ -157,7 +157,7 @@ static bool check_one_shot(void)
     play.loop_length = 0;
     CHECK(snd_sample_play(&play, 0, &handle) == OK);
     TaskSleep(10);
-    CHECK(*AEVUM_CHANNEL_POSITION(0) == 5);
+    CHECK(*AEVUM_CHANNEL_POSITION(0) == 4); /* the last point of five: END is inclusive */
     CHECK((*AEVUM_SOUND_STATUS & 1u) != 0);
     CHECK(snd_sample_free(play.sample) == OK);
     CHECK(snd_sample_stop(handle) == BAD);

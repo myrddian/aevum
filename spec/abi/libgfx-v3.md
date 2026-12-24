@@ -586,20 +586,12 @@ stepped program can call `gfx_wait_frame` once to do this. Recovery can take sev
 
 ## Verification
 
-`make test-libgfx-hold` holds a borrower with Ctrl+Alt+F12, overwrites its data from the lender
-and checks the composed picture after `GraphicsResume`. It also exercises direct-mode
-compaction, nonblocking admission, exhausted storage and reopening.
-
-`make test-scene-lease` and `make test-scene-lease-v2` exercise a leased scene in a pane
-on V1 and V2. `make test-libgfx-identity` compares the composed frames of separate owner and
-lessee programs after release and reopen, a merged frame, a lease return and a task kill.
-
-`make test` runs `test-libgfx`, `test-libgfx-video`, `test-gfx-demos` and their `-v2`
-counterparts. Monitor and SDL captures of the HolyC32 viewer and panel agree. The desktop
-demo posts a checkpoint after publishing a fixed animation frame. Both V2 hosts must match
-the V1 export byte for byte. The identity harness compares composed frames at each checkpoint
-on the oracle machine and repeats the cases that fit on the minimum machine.
-Fixtures that access retired addresses directly remain on V1 until the cut-over.
+`make test-libgfx` draws every primitive on V2 and compares the published pixels with the picture
+the test script works out itself. It also checks uploads, sessions and their refusals, batches,
+raw lists, pane sessions and recovery from a failed frame. `make test-libgfx-video` compares
+monitor and SDL captures of the HolyC32 viewer, and `make test-gfx-demos` those of the desktop
+demo. The compact display has no scene engine, glyph plane or regions, so the tests check only
+that their calls are refused there.
 
 `make bench-libgfx-scenes` reports guest submission and publication times, device frame costs
 and upload rates. See the [measurements](../../archive/research/perf-log.md#stage-7-libgfx-on-both-devices).

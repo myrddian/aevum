@@ -33,10 +33,6 @@ int main(void)
     if (snd_init() != OK) {
         return 1;
     }
-    if (argc == 2 && strcmp(argv[1], "cancel") == 0) {
-        return load_score(SCORE) && check_timed_fallback() && snd_mod_unload() == OK &&
-               snd_shutdown() == OK ? 81 : 1;
-    }
     result = argc == 2 && strcmp(argv[1], "load") == 0 ? check_load() : check_transport();
     return result && snd_shutdown() == OK ? 81 : 1;
 }

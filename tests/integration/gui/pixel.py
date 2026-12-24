@@ -11,11 +11,14 @@ import shutil
 import subprocess
 import tempfile
 
+from create_screen import motion as to
 from lisp_demos import Machine
+
+PARK = to(200, 600)  # over the shell, so that the arrow, which V2 draws in the raster, hides no pixel read
 
 
 def motion(x, y):
-    return 0x02000000 | ((80 + 16 * y) << 10) | (532 + 16 * x)
+    return to(532 + 16 * x, 80 + 16 * y)
 
 
 def run(m):
@@ -31,6 +34,7 @@ def run(m):
         return [line for line in m.tool("console_cells", id=3)["lines"] if line]
 
     def check(x, y, colour):
+        send(events=[PARK])
         for attempt in range(9):
             if attempt:
                 m.step(10_000_000)
@@ -48,7 +52,7 @@ def run(m):
     # A burst longer than the mailbox, followed by a release outside the pane.
     down, up = 0x03010001, 0x03000001
     drag = [motion(2, 2), down] + [motion(x, 2) for x in range(3, 15)]
-    send(events=drag + [0x02010010, up])
+    send(events=drag + [PARK, up])
     send(events=[motion(3, 3)])
     check(3, 3, 0)
     check(3, 2, 9)
@@ -107,19 +111,17 @@ def run(m):
 
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
-    for graphics in ("v1", "v2"):
-        shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
-        subprocess.run(["build/aevum-disk", image, "put", "build/clip-probe", "/WORK/CLIP"], check=True)
-        saved = str(Path(directory) / f"{graphics}.img")
-        sprite = Path(directory) / f"{graphics}.px"
-        with Machine("build/aevum-mcp", "build/kernel.c32n", image,
-                     "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-out", saved) as machine:
-            run(machine)
-        subprocess.run(["build/aevum-disk", saved, "get", "/WORK/B.PX", str(sprite)], check=True)
-        rows = ["0" * 16] * 16
-        rows[6] = "0000000099990000"
-        assert sprite.read_bytes() == ("\n".join(rows) + "\n").encode("ascii")
-        print(f"PIXEL {graphics} typed clipboard, cross-task paste, editing and persistence passed")
+    shutil.copyfile("build/gui-v2.img", image)
+    subprocess.run(["build/aevum-disk", image, "put", "build/clip-probe", "/WORK/CLIP"], check=True)
+    saved = str(Path(directory) / "saved.img")
+    sprite = Path(directory) / "b.px"
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-out", saved) as machine:
+        run(machine)
+    subprocess.run(["build/aevum-disk", saved, "get", "/WORK/B.PX", str(sprite)], check=True)
+    rows = ["0" * 16] * 16
+    rows[6] = "0000000099990000"
+    assert sprite.read_bytes() == ("\n".join(rows) + "\n").encode("ascii")
+    print("PIXEL typed clipboard, cross-task paste, editing and persistence passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

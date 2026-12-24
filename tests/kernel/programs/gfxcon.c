@@ -13,12 +13,9 @@
 /* GFXCON, for tests/integration/kernel/console_switch.sh: a graphics program that the console
  * keys (spec/abi/kernel-v6.md#console-switching) switch away from and back to. Run from SHELL in
  * the background, it makes a console and starts a thread there, gfxcon, which takes raster 1 with
- * its own theme palette, the glyph plane on, a raster region and a presentation key, and then
- * waits for frames for ever. Each time it finds raster 0 shown, a text console, it says so on its
+ * its own theme palette, and then waits for frames for ever. Each time it finds raster 0 shown, a text console, it says so on its
  * console, and each time raster 1 is back it checks that every one of those values is its own
  * again. The main task waits for the thread, which SHELL's kill ends. */
-
-#define PRESENT_KEY 77u
 
 static uint32_t theme(int32_t i)
 {
@@ -32,12 +29,6 @@ static void take_display(void)
     for (int32_t i = 0; i < 16; i++) {
         PaletteSet(i, theme(i));
     }
-    *AEVUM_GLYPH_FONT = 7u;
-    *AEVUM_GLYPH_ORIGIN = AEVUM_PACK_XY(3, 4);
-    *AEVUM_GLYPH_CONTROL = 1u;
-    *AEVUM_REGION(3, 0) = AEVUM_PACK_XY(10, 20);
-    *AEVUM_REGION(3, 3) = AEVUM_PACK_XY(5, 6);
-    *AEVUM_PRESENT_KEY = PRESENT_KEY;
 }
 
 static bool display_holds(void)
@@ -47,10 +38,7 @@ static bool display_holds(void)
     for (int32_t i = 0; i < 16; i++) {
         same = same && AEVUM_PALETTE[i] == theme(i);
     }
-    return same && *AEVUM_GLYPH_CONTROL == 1u && *AEVUM_GLYPH_FONT == 7u &&
-           *AEVUM_GLYPH_ORIGIN == AEVUM_PACK_XY(3, 4) &&
-           *AEVUM_REGION(3, 0) == AEVUM_PACK_XY(10, 20) &&
-           *AEVUM_REGION(3, 3) == AEVUM_PACK_XY(5, 6) && *AEVUM_PRESENT_KEY == PRESENT_KEY;
+    return same;
 }
 
 /* The thread: it counts the frames it waits for while a text console is shown, so "ran 1" means

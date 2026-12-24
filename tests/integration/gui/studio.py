@@ -11,11 +11,14 @@ import struct
 import subprocess
 import tempfile
 
+from create_screen import motion as to
 from lisp_demos import Machine
+
+PARK = to(200, 600)  # over the shell, so that the arrow, which V2 draws in the raster, hides no pixel read
 
 
 def point(x, y):
-    return 0x02000000 | ((32 + y) << 10) | (512 + x)
+    return 512 + x, 32 + y
 
 
 def cell(x, y, size=16):
@@ -29,7 +32,7 @@ def run(m):
         m.step(clocks)
 
     def click(pos, end=None):
-        send(events=[pos, 0x03010001, end or pos, 0x03000001])
+        send(events=[to(*pos), 0x03010001, to(*(end or pos)), 0x03000001, PARK])
 
     def shell():
         return [line for line in m.tool("console_cells", id=3)["lines"] if line][-5:]
@@ -50,7 +53,7 @@ def run(m):
         for attempt in range(9):
             if attempt:
                 m.step(10_000_000)
-            actual = read(pos & 1023, (pos >> 10) & 1023)
+            actual = read(*pos)
             if actual == f"{colour:02x}":
                 break
         assert actual == f"{colour:02x}", (x, y, actual, colour, shell())
@@ -140,14 +143,12 @@ def verify(disk, root):
 
 
 with tempfile.TemporaryDirectory() as directory:
-    for graphics in ("v1", "v2"):
-        image = str(Path(directory) / f"{graphics}.img")
-        disk = "build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img"
-        with Machine("build/aevum-mcp", "build/kernel.c32n", disk,
-                     "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-out", image) as machine:
-            run(machine)
-        verify(image, Path(directory))
-        print(f"Sprite Studio {graphics} frames, layers, timing, export and game playback passed")
+    image = str(Path(directory) / "studio.img")
+    with Machine("build/aevum-mcp", "build/kernel.c32n", "build/gui-v2.img", "--graphics", "v2",
+                 "--disk-out", image) as machine:
+        run(machine)
+    verify(image, Path(directory))
+    print("Sprite Studio frames, layers, timing, export and game playback passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

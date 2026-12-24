@@ -101,28 +101,6 @@ def title_sections(machine):
     stereo(machine)
 
 
-def simultaneous_lists(machine):
-    # SAMPLE_BATCH increments progress on each completed tracker group. The SID
-    # list uses ordinary MOVEs, for which the architectural progress is the PC.
-    sample, synth = 0x00FF0001, 0x0000C001
-    observed = {sample: {}, synth: {}}
-    for _ in range(60):
-        machine.step(720_000)
-        channels = machine.tool("sequencer_state")["channels"]
-        active = {c["authority"]: c for c in channels if 1 <= c["state"] <= 8}
-        assert all(not c["error"] for c in channels), channels
-        if sample not in active or synth not in active:
-            continue
-        for authority in (sample, synth):
-            c = active[authority]
-            progress = c["progress"] if authority == sample else c["pc"]
-            observed[authority].setdefault((c["channel"], c["generation"]), set()).add(progress)
-        if all(any(len(marks) >= 2 and max(marks) > 0 for marks in jobs.values())
-               for jobs in observed.values()):
-            return
-    raise AssertionError(f"Concurrent sample and SID lists failed to advance: {observed}")
-
-
 def busy_score(machine, key, label):
     machine.key(key)
     expect(machine, NOTICE, label, clocks=400_000)
@@ -175,7 +153,6 @@ def drive(machine):
 def check(machine):
     launch(machine)
     title_sections(machine)
-    simultaneous_lists(machine)
     pick_mode(machine, "NEW GAME")
     enter_slot(machine, 1)
     expect(machine, TRACK, "Clockwork Courier")
@@ -209,7 +186,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         disk = Path(scratch) / "audio.img"
         shutil.copyfile(system, disk)
-        with Machine(mcp, kernel, disk) as guest:
+        with Machine(mcp, kernel, disk, "--graphics", "v2") as guest:
             check(guest)
     print("Robo Maze audio passed: title loop, drop, three floors, tracker, SID bass, FX and mute")
 

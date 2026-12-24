@@ -5,6 +5,7 @@
  */
 
 #include <aevum.h>
+#include <aevum_gfx2.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -32,6 +33,15 @@ static uint32_t record_count(uint32_t n)
     return n;
 }
 
+/* An upload of one word takes the first of three and refuses the second. */
+static uint32_t partial_out(void)
+{
+    *AEVUM_GFX2_UPLOAD_DEST = 0x600000u; /* VRAM no display page uses */
+    *AEVUM_GFX2_UPLOAD_LENGTH = 4;
+    *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_OPEN;
+    return __builtin_outw(AEVUM_GFX2_UPLOAD_WINDOW, words, 3);
+}
+
 static int blocks(void)
 {
     CHECK(__builtin_fillw(words, 0x12345678u, 64) == 0);
@@ -44,7 +54,7 @@ static int blocks(void)
     CHECK(__builtin_movew(output + 1, output, record_count(0x80000001u)) == 0x80000001u);
     CHECK(order == 1233 && output[1] == 0x12345678u);
     CHECK(__builtin_movew(output, AEVUM_IRQ_ACK, 3) == 3 && output[0] == 0x12345678u);
-    CHECK(__builtin_outw(AEVUM_MAILBOX_SEND, words, 3) == 2);
+    CHECK(partial_out() == 2);
     return 0;
 }
 

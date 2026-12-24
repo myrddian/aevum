@@ -14,7 +14,6 @@
 
 #define FAST_PERIOD 16000u /* edges per tick while EXPORT and USE sleep */
 #define ARGS_PASSED 77
-#define UNMAPPED (*AEVUM_RAM_SIZE)
 #define REASON_BUS_ERROR 12u
 
 /* Crash record word indexes (spec/abi/kernel-v1.md#crash-record). */

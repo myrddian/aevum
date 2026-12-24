@@ -74,13 +74,13 @@ The top-level `Makefile` holds the core recipes and includes one fragment per la
 
 | Target | When | What it runs |
 | --- | --- | --- |
-| `make test` | Before every commit | `make check`, then every suite that finishes in under 60 seconds: component tests of the C model, the tools, the compiler, the kernel, the libraries, MCP and headless guest sessions. These include `test-mmu-model` (the MMU guests on the reference model), `test-mmu-kernel-model` (the protected test kernel's system calls, faults and drivers) and `test-volumes` (the disk loader, three targets, the `/KERNEL.OLD` fallback and per-volume writes) |
+| `make test` | Before every commit | `make check`, then every suite that finishes in under 60 seconds: component tests of the C model, the tools, the compiler, the kernel, the libraries, MCP and headless guest sessions. It runs `TEST_JOBS` (4) at a time whatever `-j` says. These include `test-mmu-model` (the MMU guests on the reference model), `test-mmu-kernel-model` (the protected test kernel's system calls, faults and drivers) and `test-volumes` (the disk loader, three targets, the `/KERNEL.OLD` fallback and per-volume writes) |
 | `make test-desktop` | When desktop code changed | Desktop attach and workspace tests with dummy SDL drivers |
 | `make test-slow` | Through `test-all` | The longer kernel shell, game and saved Lisp world suites |
-| `make test-all` | Once before a branch is offered for merge | `test`, `test-slow`, `test-desktop` and the desktop media checks, `TEST_JOBS` (4) at a time whatever `-j` says |
+| `make test-all` | Once before a branch is offered for merge | `test`, `test-slow`, `test-desktop` and the desktop media checks, also `TEST_JOBS` at a time |
 | `make test-selfhost` | Only when asked | Builds the compiler on the guest from `selfhost.img` in the monitor and checks that its objects match the host build byte for byte. It takes about 14 minutes |
 
-Every suite belongs to exactly one of `test` and `test-slow`. Most integration tests are shell or Python scripts in [tests/integration/](../../tests/integration/) that boot the real kernel in `aevum-mcp` or the monitor, type at the console and compare what comes back.
+Every suite belongs to exactly one of `test` and `test-slow`. All of them run the `v2` display, the one that the FPGA has. The obsolete `emulator_1` and `emulator_2` profiles have no tests; only some benches and demos still use them. Most integration tests are shell or Python scripts in [tests/integration/](../../tests/integration/) that boot the real kernel in `aevum-mcp` or the monitor, type at the console and compare what comes back.
 
 **Benches** (`make bench-*`, the programs in `tools/*bench/`) are measurement tools, not tests: they report clocks, frame rates and costs and do not pass or fail. Record their results in [archive/research/perf-log.md](../../archive/research/perf-log.md).
 
@@ -146,7 +146,7 @@ aevum-disk IMAGE put|write|append HOSTFILE PATH | get PATH HOSTFILE
 | `aevum-fontgen [--bin]` | [tools/fontgen/](../../tools/fontgen/) | Turn [assets/font8x16.txt](../../assets/font8x16.txt) into the boot font header and binary |
 | `aevum-lispcache` | [tools/lispcache/](../../tools/lispcache/) | Run the Lisp compiler on the host to prebuild native Lisp modules and bands for the disk |
 | `aevum-modgen` | [tools/modgen/](../../tools/modgen/) | Generate the test tracker module `test.mod` |
-| `aevum-gfxdiff` | [tools/gfxdiff/](../../tools/gfxdiff/) | Boot one disk on two graphics profiles and compare frames at guest checkpoints |
+| `aevum-gfxdiff` | [tools/gfxdiff/](../../tools/gfxdiff/) | Boot one disk on two graphics profiles and compare frames at guest checkpoints. Only the opt-in `compare-*` and `bench-pp-v2` targets use it |
 
 ## The simulator
 

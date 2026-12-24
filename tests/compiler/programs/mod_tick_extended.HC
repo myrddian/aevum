@@ -12,6 +12,9 @@
 // with: ../../../system/libsnd/mod_channels.c
 // with: units/mod_device_fixture.c
 #include "mod_replay_fixture.h"
+#include <aevum_compact.h>
+
+#define LOOPING (AEVUM_CHANNEL_PLAY | AEVUM_COMPACT_LOOP)
 
 static U8 Data[1084 + 1024 + 64];
 static ModSong Song;
@@ -41,7 +44,7 @@ static Bool DelayedNoteAndCut()
         return false;
     }
     ModTick(&Song);
-    if (*AEVUM_CHANNEL_CONTROL(0) != 1 ||
+    if (*AEVUM_COMPACT_CONTROL(0) != LOOPING ||
         *AEVUM_CHANNEL_RATE(0) != 12315 || *AEVUM_CHANNEL_VOLUME(0) != 191) {
         return false;
     }
@@ -56,7 +59,7 @@ static Bool DelayedNoteAndCut()
         return false;
     }
     ModTick(&Song);
-    return *AEVUM_CHANNEL_CONTROL(0) == 1 && *AEVUM_CHANNEL_VOLUME(0) == 0;
+    return *AEVUM_COMPACT_CONTROL(0) == LOOPING && *AEVUM_CHANNEL_VOLUME(0) == 0;
 }
 
 I32 main()

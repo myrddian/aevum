@@ -5,7 +5,7 @@
 
 ; Leave a recognizable buffered frame visible until the caller closes the session.
 (defun media-gfx-draw ()
-  (gfx-open :buffered-640 :text-overlay)
+  (gfx-open :buffered-640)
   (gfx-palette-set 40 16711680)
   (gfx-palette-set 41 65280)
   (gfx-palette-set 42 255)
@@ -37,7 +37,7 @@
   (handler-case
       (gfx-with-session
         (lambda () (error (make-condition 'control-error :report "Close graphics")))
-        :buffered-640 :text-overlay)
+        :buffered-640)
     (control-error () 42)))
 
 (defun media-gfx-reopen ()
@@ -53,7 +53,7 @@
       (gfx-present)
       (gfx-wait-frame)
       42)
-    :buffered-640 :text-overlay))
+    :buffered-640))
 
 (defun media-gfx-bad-upload ()
   (gfx-with-session
@@ -65,7 +65,7 @@
                 (gfx-upload-bitmap bitmap bytes 2 1 4)
               (type-error () :bad-slice)))
           (lambda () (gfx-free-bitmap bitmap)))))
-    :buffered-640 :text-overlay))
+    :buffered-640))
 
 ; SPDX-FileCopyrightText: 2026 Enzo Reyes
 ; SPDX-License-Identifier: GPL-3.0-or-later

@@ -9,8 +9,11 @@
 
 #include <stdbool.h>
 #include <aevum.h>
+#include <aevum_compact.h>
 #include <aevum_snd.h>
 #include <kernel.h>
+
+#define LOOPING (AEVUM_CHANNEL_PLAY | AEVUM_COMPACT_LOOP) /* CONTROL of a looping sample */
 
 #define CHECK(expression) do { \
     if (!(expression)) { \

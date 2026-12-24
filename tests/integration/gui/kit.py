@@ -81,7 +81,7 @@ def theme_run(directory):
     shutil.copyfile("build/gui-v2.img", image)
     subprocess.run(["build/aevum-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
     install_fixtures(image, directory)
-    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2",
                  "--disk-volatile") as machine:
         for _ in range(3):
             machine.step(50_000_000)

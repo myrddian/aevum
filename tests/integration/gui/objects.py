@@ -9,11 +9,15 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from cell_text import screen_line
+from create_screen import motion
 from lisp_demos import Machine
 
 
 DESK = "/HOME/USER/DESKTOP/"
 IMAGE = "build/desktop-v2.img"
+
+PARK = motion(967, 666)  # the arrow, which V2 draws in the raster, off the text read
 
 
 def disk(image, *args):
@@ -27,14 +31,13 @@ def write(image, path, data):
 
 
 def boot(image, *options):
-    return Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2", *options)
+    return Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2", *options)
 
 
 class Desktop:
     def __init__(self, machine):
         self.m = machine
-        # The boot shells are TERM windows (TERM=ON), which this obsolete emulator_2 profile draws in
-        # software: the GUI is busy with their first frames for about 300M clocks.
+        # The boot shells are TERM windows (TERM=ON), whose first frames take the GUI a while.
         for _ in range(7):
             machine.step(50_000_000)
 
@@ -44,14 +47,13 @@ class Desktop:
         self.m.step(clocks)
 
     def click(self, x, y, button=1):
-        self.send(0x02000000 | (y << 10) | x, 0x03010000 | button, 0x03000000 | button)
+        self.send(motion(x, y), 0x03010000 | button, 0x03000000 | button, PARK)
 
     def drag(self, start, end):
-        self.send(0x02000000 | (start << 10) | 60, 0x03010001,
-                  0x02000000 | (end << 10) | 60, 0x03000001)
+        self.send(motion(60, start), 0x03010001, motion(60, end), 0x03000001, PARK)
 
     def expect(self, row, text):
-        line = self.m.tool("glyph_read", x=0, y=row, w=128, h=1)["lines"][0]
+        line = screen_line(self.m.tool, 0, row, 128)
         assert text in line, (text, line, self.lines(1))
 
     def lines(self, number):
@@ -80,7 +82,7 @@ def logo_object():
     # Logo's way in on the desktop, now that the bar's right end is the System Settings corner.
     with boot(IMAGE, "--disk-volatile") as machine:
         d = Desktop(machine)
-        d.expect(36, "LOGO")
+        d.expect(36, "Logo")
         d.inspect(6, "program")
         d.expect(24, "/BIN/LOGO")
         d.dismiss()
@@ -88,14 +90,14 @@ def logo_object():
         for _ in range(4):
             machine.step(50_000_000)
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
-        d.expect(9, "LOGO")
+        d.expect(9, "Logo")
 
 
 def double_click():
     # A double click opens an object once; a click after the double-click time opens it again.
     with boot(IMAGE, "--disk-volatile") as machine:
         d = Desktop(machine)
-        press = [0x02000000 | (228 << 10) | 60, 0x03010001, 0x03000001]
+        press = [motion(60, 228), 0x03010001, 0x03000001]
         d.send(*press, *press)
         for _ in range(3):
             machine.step(50_000_000)
@@ -116,7 +118,7 @@ def create(image):
         d.expect(19, DESK[:-1])
         d.expect(24, "/BIN/PIXEL")
         d.click(320, 440)
-        d.expect(41, "PIXEL")
+        d.expect(41, "Pixel")
         d.inspect(7, "shadow")
         d.expect(18, "LINK1")
         d.expect(22, "pixel")
@@ -124,7 +126,7 @@ def create(image):
         for _ in range(3):
             machine.step(50_000_000)
         d.until(5, '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")')
-        d.expect(9, "LISP LISTENER")
+        d.expect(9, "Lisp Listener")
         d.send(text="(read-text-file (car (cdr (cdr *object*))))\n", clocks=40_000_000)
         assert "TARGET=pixel" in d.lines(5), d.lines(5)
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/TEST FILE.TXT" "hello from Lisp")\n', clocks=40_000_000)
@@ -143,7 +145,7 @@ def rename(image):
         d = Desktop(machine)
         # FAT moves a renamed entry to the next free slot, the first on the second page.
         d.click(48, 696)
-        d.expect(6, "BRUSH")
+        d.expect(6, "Brush")
         d.click(48, 696)
         d.send(0x01010043, text="desktop link1\n")
         d.expect(17, "shadow")
@@ -152,7 +154,7 @@ def rename(image):
         d.dismiss()
         d.click(60, 548)
         machine.step(40_000_000)
-        d.expect(9, "PIXEL")
+        d.expect(9, "Pixel")
         assert machine.tool("frame_read", x=272, y=180, w=1, h=1)["rows"] == ["ffec27"]
 
 
@@ -179,7 +181,7 @@ def invalid(image):
             d.expect(23, "Shadow cycle" if i < 2 else "Duplicate ID")
             d.dismiss()
         d.click(48, 696)
-        d.expect(6, "SHELL")
+        d.expect(6, "Shell")
         assert not any("TRAP" in s or "open 2 " in s for s in d.lines(1)), d.lines(1)
 
 
@@ -212,13 +214,13 @@ def folders(image):
     with boot(IMAGE, "--disk-out", image) as machine:
         d = Desktop(machine)
         d.click(60, 712)
-        d.expect(45, "desktop mkdir")
+        d.expect(23, "> desktop mkdir")  # the Run box
         d.send(text="Projects\n")
-        d.expect(41, "PROJECTS")
-        d.send(0x02000000 | (228 << 10) | 60, 0x03010001, 0x02000000 | (628 << 10) | 60)
-        d.expect(45, "Release to move into   Projects")
+        d.expect(41, "Projects")
+        d.send(motion(60, 228), 0x03010001, motion(60, 628))
+        d.expect(0, "Release to move into   Projects")
         d.send(0x03000001)
-        d.expect(1, "[Up] PROJECTS")
+        d.expect(1, "[Up] Projects")
         d.inspect(0, "program")
         d.expect(19, DESK + "Projects")
         d.click(620, 440)
@@ -227,11 +229,11 @@ def folders(image):
         d.dismiss()
         d.click(60, 628)
         d.send(0x01010043, text="desktop mkdir Art Files\n")
-        d.expect(11, "ART FILES")
+        d.expect(11, "Art Files")
         d.drag(68, 148)
-        d.expect(1, "[Up] ART FILE")
+        d.expect(1, "[Up] Art File")
         d.click(24, 24)
-        d.expect(1, "[Up] PROJECTS")
+        d.expect(1, "[Up] Projects")
         d.click(24, 24)
         d.inspect(2, "shadow")
         d.expect(21, DESK + "Projects/Art Files")
@@ -241,22 +243,22 @@ def folders(image):
         d = Desktop(machine)
         d.click(60, 228)
         machine.step(40_000_000)
-        d.expect(9, "PIXEL")
+        d.expect(9, "Pixel")
         d.click(732, 152)
         d.send(0x01010043, text="desktop pixel\n")
         d.expect(19, DESK + "Projects/Art Files")
         d.dismiss()
         d.drag(68, 24)
-        d.expect(1, "[Up] PROJECTS")
+        d.expect(1, "[Up] Projects")
         d.send(0x01010043, text="desktop link1\n")
         d.expect(21, DESK + "Projects")
         d.dismiss()
         d.click(60, 628)
         # Moving Pixel up reuses the first vacant slot in Projects.
-        d.expect(6, "PIXEL")
-        d.expect(11, "ART FILES")
+        d.expect(6, "Pixel")
+        d.expect(11, "Art Files")
         d.click(60, 148)
-        d.expect(1, "[Up] ART FILE")
+        d.expect(1, "[Up] Art File")
         d.expect(44, "[New folder]")
 
         # Lisp changes a descriptor while the GUI still holds its old revision.
@@ -266,7 +268,7 @@ def folders(image):
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/MUSIC.OBJ" "changed")\n', clocks=40_000_000)
         d.until(5, "0")
         d.drag(308, 628)
-        d.expect(45, "Desktop changed")
+        d.expect(0, "Desktop changed")
         d.send(0x01010043, text="desktop\n")
         d.click(60, 308)
         d.expect(23, "Malformed object")
@@ -281,7 +283,7 @@ def folders(image):
         d.send(0x01010043, text="desktop pixel\n")
         d.dismiss()
         d.drag(68, 24)
-        d.expect(45, "Cannot move PIXEL.OBJ")
+        d.expect(0, "Cannot move PIXEL.OBJ")
         d.send(0x01010043, text="desktop other\n")
         d.expect(16, "Other")
         d.expect(19, DESK + "Projects")
@@ -299,7 +301,7 @@ def folders(image):
         d.expect(23, "Duplicate ID")
         d.dismiss()
         d.send(0x01010043, text="desktop pixel\n")
-        d.expect(45, "Duplicate ID pixel")
+        d.expect(0, "Duplicate ID pixel")
 
 
 if __name__ == "__main__":

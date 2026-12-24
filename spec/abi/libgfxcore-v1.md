@@ -268,9 +268,8 @@ and 16 million device edges. Exhaustion returns NO_SPACE. CORE never
 silently drops a sprite or commits part of a draft.
 
 Run `make test-gfxcore` to boot the [mixed guest](../../tests/graphics/mixed.c)
-at both resolutions, verify installed objects, compare pixels and check
-the cost estimate against the device. The [lending test](../../tests/graphics/epoch.c)
-also exercises conflict, loss and restore. Use `make test-libpp`,
+at both resolutions, verify installed objects, and compare pixels.
+The [epoch test](../../tests/graphics/epoch.c) exercises a lost device and restore. Use `make test-libpp`,
 `make test-libdraw` and `make test-scene2` for focused comparisons.
 `make bench-scene2` times 120 frames per motion level for raw, standalone
 bulk, ordinary CORE and direct list submission. `make profile-scene2`

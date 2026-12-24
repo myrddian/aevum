@@ -6,24 +6,9 @@
 
 #include <aevum_affine.h>
 
-static void affine_sprite(uint32_t index, uint32_t tile, uint32_t position,
-                          uint32_t width, uint32_t height)
-{
-    volatile uint32_t *sprite = AEVUM_SPRITE(index);
-
-    sprite[0] = AEVUM_PACK_XY(position, position);
-    sprite[1] = 0;
-    sprite[2] = AEVUM_SPRITE_SIZE(tile, 1, 1);
-    sprite[3] = AEVUM_SPRITE_CTRL(1, 1, 0, 0, 0, 3);
-    sprite[4] = 65536;
-    sprite[5] = 0;
-    sprite[6] = 0;
-    sprite[7] = 65536;
-    sprite[8] = 0;
-    sprite[9] = AEVUM_BOX_SIZE(width, height);
-}
-
-static int affine_box_checks(void)
+/* Returns 0, or the number of the first wrong bounding box from the affine sprite arithmetic
+ * that LIBGFX uses. */
+int main(void)
 {
     uint32_t words[2];
     int32_t identity[4] = {65536, 0, 0, 65536};
@@ -61,39 +46,6 @@ static int affine_box_checks(void)
         return 6;
     }
     return 0;
-}
-
-int main(void)
-{
-    volatile uint32_t *tiles = (volatile uint32_t *)AEVUM_TILE_RAM;
-    volatile uint32_t *plain = AEVUM_SPRITE(2);
-
-    int box_failure = affine_box_checks();
-    if (box_failure != 0) {
-        return box_failure << 4;
-    }
-
-    *AEVUM_MODE = 0;
-    *AEVUM_VIDEO_RASTER = 0;
-    *AEVUM_VIDEO_BACKDROP = 0;
-    *AEVUM_PRESENT_CONTROL = 1;
-    *AEVUM_PRESENT_KEY = 0;
-    for (uint32_t i = 0; i < 8; ++i) {
-        tiles[8 + i] = 0x44444444u;
-        tiles[16 + i] = 0x55555555u;
-    }
-    affine_sprite(0, 1, 0, 640, 480);
-    affine_sprite(1, 2, 2, 336, 256);
-    plain[2] = AEVUM_SPRITE_SIZE(1, 1, 1);
-    plain[3] = AEVUM_SPRITE_CTRL(1, 0, 0, 0, 0, 3);
-
-    *AEVUM_VIDEO_SUBMIT = 1;
-    while (*AEVUM_VIDEO_PUBLISHED != 1) {
-    }
-    return (*AEVUM_VIDEO_SPRITE_SAMPLES == 393216) |
-           ((*AEVUM_VIDEO_SPRITE_RESULT == 0x00010002) << 1) |
-           ((*AEVUM_VIDEO_RENDER_EDGES == 98816) << 2) |
-           ((*AEVUM_VIDEO_STATUS == 4) << 3);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

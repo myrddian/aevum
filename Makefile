@@ -42,14 +42,14 @@ MACHINE_SOURCES = $(MICROCODE_SOURCES) $(NATIVE_SOURCES) build/native-stack-v6.c
         check test test-core test-microcode test-memory test-native test-disk test-mcp test-devices \
         test-workspace test-workspace-desktop test-guest-run test-developer-workbench \
         test-console test-compiler test-compiler-loop-cache test-compiler-loop-cache-runtime \
-        test-compiler-loop-stack test-compiler-ssa test-compiler-packed test-sound test-graphics test-graphics-v2-hosts test-copper-blitter \
-        compiler-selfcheck test-runtime test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing test-ld ld-selfcheck \
+        test-compiler-loop-stack test-compiler-ssa test-compiler-packed test-sound test-graphics test-graphics-v2-hosts \
+        compiler-selfcheck test-runtime test-kernel test-kernel-profile test-kernel-timing test-ld ld-selfcheck \
         test-make make-selfcheck test-selfhost test-kernel-tools test-kernel-make \
-        test-vcon test-pixels test-scene-lease test-scene-lease-v2 test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 test-copblit-v2 test-consoles-mcp test-tools test-tools-text \
+        test-vcon test-pixels test-surface-pane test-system-v2 test-copblit-v2 test-consoles-mcp test-tools test-tools-text \
         test-project-workbench \
         test-emacs test-emacs-editing bench-emacs test-tools-more test-tools-vi test-tools-vi-edit test-tools-vi-undo \
-        test-tools-help test-tools-fsck test-device-abi test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity \
-        test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
+        test-tools-help test-tools-fsck test-device-abi test-libgfx test-graphics-claim-v2 \
+        test-libgfx-video test-gfx-demos \
         test-libg2 libgfx-baseline libgfx-unchanged \
         test-libsnd test-block-access test-block-lisp-ranges test-device-profile bench-libc-profile bench-native-profile \
         test-kernel-slow test-slow test-all test-sound-software test-lisp test-lisp-bootstrap \
@@ -58,7 +58,7 @@ MACHINE_SOURCES = $(MICROCODE_SOURCES) $(NATIVE_SOURCES) build/native-stack-v6.c
         test-lisp-devices test-lisp-device-band test-lisp-av test-lisp-av-desktop test-lisp-media test-lisp-media-native test-lisp-packed-module demo-lisp-av \
         test-desktop test-attach test-lisp-desktop test-lisp-desktop-rebuild bench-video bench-gfx-text bench-console bench-loader bench-blocks bench-xch bench-stacks test-elf-text clean \
         test-debugview test-debugui demo-graphics export-graphics force-graphics-export demo-copper-steps \
-        demo-synth demo-copper-blitter play-railball run-gui test-gui bench-gui test-railball test-robo-soccer test-emulator-performance bench-bus-idle bench-emulator-v2 test-emulatorbench-env
+        demo-synth demo-copper-blitter play-railball run-gui test-gui bench-gui test-robo-soccer test-emulator-performance bench-bus-idle bench-emulator-v2 test-emulatorbench-env
 
 # One desktop image with two compatibility filenames. Explicit shell
 # sessions remain available for guest automation and console development.
@@ -270,14 +270,14 @@ demo-phase3: build/aevum-monitor build/pairs-demo.c32n
 	build/aevum-monitor --native build/pairs-demo.c32n
 
 demo-phase4: build/aevum-monitor build/devices-demo.c32n
-	build/aevum-monitor --graphics emulator_1 --native build/devices-demo.c32n --frame build/devices.ppm \
+	build/aevum-monitor --native build/devices-demo.c32n --frame build/devices.ppm \
 		--wav build/devices.wav --disk-out build/devices.img
 
 demo-phase5a: build/aevum-desktop build/console-echo.c32n
 	build/aevum-desktop build/console-echo.c32n
 
 play-phase4: build/aevum-desktop build/display-demo.c32n
-	build/aevum-desktop --graphics emulator_1 build/display-demo.c32n
+	build/aevum-desktop build/display-demo.c32n
 
 NATIVE_MICROCODE_SOURCES = $(wildcard microcode/native/*.uasm)
 
@@ -324,10 +324,10 @@ test-core: build/component-tests build/aevum-monitor build/aevum-native build/me
 build/disk-read.c32n: tests/integration/disk-read.s32 build/aevum-native
 	build/aevum-native asm $< > $@.tmp && mv $@.tmp $@
 
-test-mcp: build/aevum-mcp-v1 build/aevum-disk build/memory-demo.c32u build/display-demo.c32n \
+test-mcp: build/aevum-mcp-16m build/aevum-disk build/memory-demo.c32u build/display-demo.c32n \
           build/disk-read.c32n build/pairs-demo.c32n build/aevum-native
 	$(ODIN) test mcp $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/mcp-test
-	sh tests/integration/mcp.sh build/aevum-mcp-v1 build/memory-demo.c32u build/display-demo.c32n \
+	sh tests/integration/mcp.sh build/aevum-mcp-16m build/memory-demo.c32u build/display-demo.c32n \
 		build/disk-read.c32n build/aevum-disk build/aevum-native
 
 test-workspace: build/aevum-mcp build/kernel.c32n build/shell.img build/aevum-disk build/aevumcc
@@ -365,14 +365,14 @@ test-mmu-kernel-model: build/aevum-monitor build/native-stack-v6-mmu.c32u build/
 	sh tests/integration/mmu-kernel-model.sh build/aevum-monitor build/native-stack-v6-mmu.c32u \
 	    build/kernel-protected-test.c32n build/shell.img
 
-test-native: build/aevum-monitor-v1 build/pairs-demo.c32n build/aevum-mcp-v1 build/font8x16.bin \
+test-native: build/aevum-monitor-16m build/pairs-demo.c32n build/aevum-mcp-16m build/font8x16.bin \
              build/font8x16_smooth.bin build/font8x16_smooth.h
 	$(ODIN) test native $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/native-test
 	sh tests/integration/fontbin.sh build/aevum-fontgen assets/font8x16.txt build/font8x16.bin \
 		assets/font8x16-smooth.txt build/font8x16_smooth.bin build/font8x16_smooth.h
-	sh tests/integration/native.sh build/aevum-native build/aevum-monitor-v1 build/pairs-demo.c32n build/aevum-mcp-v1
-	sh tests/integration/native-pairs.sh build/aevum-native build/aevum-monitor-v1 build/aevum-mcp-v1
-	sh tests/integration/native-blocks.sh build/aevum-native build/aevum-monitor-v1
+	sh tests/integration/native.sh build/aevum-native build/aevum-monitor-16m build/pairs-demo.c32n build/aevum-mcp-16m
+	sh tests/integration/native-pairs.sh build/aevum-native build/aevum-monitor-16m build/aevum-mcp-16m
+	sh tests/integration/native-blocks.sh build/aevum-native build/aevum-monitor-16m
 
 build/aevum-disk: $(wildcard toolchain/disk/*.odin) | build
 	$(ODIN) build toolchain/disk $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
@@ -387,12 +387,12 @@ build/gfx2-tests: $(GFX2_TEST_SOURCES) $(wildcard tests/components/gfx2_*.h) bui
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) $(GFX2_TEST_SOURCES) build/libaevum.a -o $@
 
 test-devices: build/device-tests build/sound-tests build/video-tests build/gfx2-tests \
-              build/aevum-monitor-v1 build/aevum-mcp-v1 build/devices-demo.c32n
+              build/aevum-monitor-16m build/aevum-mcp-16m build/devices-demo.c32n
 	build/device-tests
 	build/gfx2-tests
 	build/sound-tests
 	build/video-tests
-	sh tests/integration/devices.sh build/aevum-monitor-v1 build/aevum-mcp-v1 build/devices-demo.c32n
+	sh tests/integration/devices.sh build/aevum-monitor-16m build/aevum-mcp-16m build/devices-demo.c32n
 
 test-console: build/aevum-monitor build/aevum-mcp $(CONSOLE_PROGRAMS)
 	sh tests/integration/console.sh build/aevum-monitor build/aevum-mcp $(CONSOLE_PROGRAMS)
@@ -471,8 +471,8 @@ COMPILER_RUNTIME = $(wildcard compiler/runtime/*.c compiler/runtime/*.h compiler
 build/sound-channel.c32n: tests/compiler/programs/sound_channel.c build/aevumcc $(COMPILER_RUNTIME)
 	build/aevumcc --compile-all $< -o $@
 
-test-sound: build/aevum-monitor-v1 build/sound-channel.c32n build/display-demo.c32n
-	sh tests/integration/sound.sh build/aevum-monitor-v1 build/sound-channel.c32n build/display-demo.c32n
+test-sound: build/aevum-monitor build/sound-channel.c32n build/display-demo.c32n
+	sh tests/integration/sound.sh build/aevum-monitor build/sound-channel.c32n build/display-demo.c32n
 
 build/profile-mix.c32n: tests/benchmarks/mix.c build/aevumcc $(COMPILER_RUNTIME)
 	build/aevumcc --compile-all $< -o $@
@@ -492,8 +492,7 @@ build/graphics-v2-fill.c32n: tests/integration/graphics/v2_fill.c build/aevumcc 
 	build/aevumcc --compile-all $< -o $@
 
 GRAPHICS_DEMO_SOURCES = $(filter-out examples/graphics/demo-copper-blitter.c,$(wildcard examples/graphics/*.c))
-GRAPHICS_VBLANKS = 180
-GRAPHICS_GUEST_VBLANKS = 692
+GRAPHICS_GUEST_VBLANKS = 300
 GRAPHICS_GUEST_SOURCES = examples/graphics/guest/desktop.c examples/graphics/scenery.c \
                         examples/graphics/emblem.c
 GRAPHICS_GUEST_PROGRAMS = build/programs/GFXDESK build/programs/GFXPANEL
@@ -503,7 +502,7 @@ build/graphics-demo.c32n: $(GRAPHICS_DEMO_SOURCES) examples/graphics/demo.h buil
 
 build/graphics-demo.img: build/shell.img
 	cp $< $@.tmp
-	printf 'SESSION=/DEMO/GFXDESK\n' > $@.cfg
+	printf 'SESSION=/DEMO/GFXPANEL\n' > $@.cfg
 	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
@@ -513,58 +512,23 @@ demo-graphics: build/aevum-desktop build/kernel.c32n build/graphics-demo.img
 
 export-graphics: build/graphics-export.ppm
 
-# GRAPHICS_VBLANKS can change between invocations while the output path stays fixed.
+# GRAPHICS_GUEST_VBLANKS can change between invocations while the output path stays fixed.
 force-graphics-export:
 
 build/graphics-export.ppm: build/aevum-monitor build/kernel.c32n build/graphics-demo.img \
                            Makefile force-graphics-export
-	build/aevum-monitor --graphics emulator_1 --native build/kernel.c32n --disk build/graphics-demo.img \
+	build/aevum-monitor --native build/kernel.c32n --disk build/graphics-demo.img \
 	    --vblanks $(GRAPHICS_GUEST_VBLANKS) --frame $@
 
-test-graphics: build/aevum-monitor-v1 build/graphics-fixture.c32n build/graphics-demo.c32n build/aevum-videobench
-	sh tests/integration/graphics.sh build/aevum-monitor-v1 build/graphics-fixture.c32n \
-	    build/graphics-demo.c32n $(GRAPHICS_VBLANKS) build/aevum-videobench
+test-graphics: build/aevum-monitor build/graphics-fixture.c32n
+	sh tests/integration/graphics.sh build/aevum-monitor build/graphics-fixture.c32n
 
 test-graphics-v2-hosts: build/aevum-monitor build/aevum-mcp build/graphics-v2-fill.c32n
 	sh tests/integration/graphics-v2-hosts.sh build/aevum-monitor build/graphics-v2-fill.c32n build/aevum-mcp
 
-# Use the same animation index on all capture hosts. The shipped demo
-# runs freely, so also check that it is still animating after startup.
-build/graphics-check.ppm: build/aevum-monitor-v1 build/kernel.c32n build/graphics-check.img
-	build/aevum-monitor-v1 --native build/kernel.c32n --disk build/graphics-check.img \
-	    --vblanks $(GRAPHICS_GUEST_VBLANKS) --frame $@
-
-test-gfx-demos: build/aevum-monitor-v1 build/aevum-desktop-v1 build/graphics-demo.c32n \
-                build/kernel.c32n build/graphics-export.ppm build/graphics-check.ppm build/graphics-demo.img
-	build/aevum-monitor-v1 --native build/kernel.c32n --disk build/graphics-demo.img \
-	    --vblanks $$(( $(GRAPHICS_GUEST_VBLANKS) + 7 )) --frame build/graphics-next.ppm
-	cmp -s build/graphics-export.ppm build/graphics-next.ppm && exit 1 || test $$? = 1
-	sh tests/integration/graphics-guest.sh build/aevum-monitor-v1 build/aevum-desktop-v1 \
-	    build/kernel.c32n build/aevum-disk build/graphics-demo.c32n build/graphics-check.img \
-	    build/graphics-check.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS)
-
-# At blank N the raw V1 demo has published animation frame N - 1. The guest demo's
-# animation repeats after 512 frames. Let gfxdiff rendezvous on that exact picture.
-build/graphics-check.img: build/shell.img $(GRAPHICS_GUEST_SOURCES) \
-                          tests/integration/kernel/libgfx/checkpoint.h force-graphics-export
-	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I examples/graphics/guest \
-	    -I tests/integration/kernel/libgfx -o $@.o $@.c $(filter-out %/desktop.c,$(GRAPHICS_GUEST_SOURCES))
-	build/aevum-ld --libc build/libc.o -o $@.bin $@.o build/compat/libgfx.o
-	cp $< $@.tmp
-	build/aevum-disk $@.tmp put $@.bin /DEMO/GFXCHECK
-	printf 'SESSION=/DEMO/GFXCHECK\n' > $@.cfg
-	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
-	mv $@.tmp $@
-
-test-gfx-demos-v2: build/aevum-monitor build/aevum-desktop build/aevum-gfxdiff \
-                   build/kernel.c32n build/graphics-check.ppm build/graphics-check.img
-	sh tests/integration/graphics-guest.sh build/aevum-monitor build/aevum-desktop \
-	    build/kernel.c32n build/aevum-disk build/aevum-gfxdiff build/graphics-check.img \
-	    build/graphics-check.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS) $(GFX_ORACLE)
-
-test-copper-blitter: build/aevum-monitor build/demo-copper-blitter.c32n build/shell.img
-	sh tests/integration/copper-blitter.sh build/aevum-monitor build/demo-copper-blitter.c32n build/shell.img
+test-gfx-demos: build/aevum-monitor build/aevum-desktop build/kernel.c32n build/graphics-demo.img
+	sh tests/integration/graphics-guest.sh build/aevum-monitor build/aevum-desktop build/kernel.c32n \
+	    build/graphics-demo.img $(GRAPHICS_GUEST_VBLANKS)
 
 build/aevumcc-self.c32n: build/aevumcc $(COMPILER_SELF_SOURCES) $(COMPILER_HEADERS) $(COMPILER_RUNTIME)
 	build/aevumcc --compile-all -std=c -I compiler -I compiler/runtime/include $(COMPILER_SELF_SOURCES) -o $@
@@ -656,6 +620,7 @@ build/compat/libgfx.o: $(LIBGFX_COMPAT) build/aevum-ld
 LIBGFX_CORE_NAMES = gfx2_set_init gfx2_slot_write gfx2_commit gfx2_commit_start gfx2_commit_settle \
                     gfx2_started gfx2_published gfx2_wait gfx2_idle gfx2_stub_session \
                     gfx2_reserve gfx2_record gfx2_surface gfx2_window gfx2_cost gfx2_flush_full \
+                    gfx2_flush_step \
                     gfx2_upload gfx2_upload_step gfx2_uploads_drained gfx2_stage gfx2_pages_probe
 
 build/libgfx-objs/stub_session.o: tests/integration/kernel/libgfx-v2/stub_session.c \
@@ -664,9 +629,9 @@ build/libgfx-objs/stub_session.o: tests/integration/kernel/libgfx-v2/stub_sessio
 	mkdir -p $(@D)
 	build/aevumcc --isa=7 -I kernel/include -I system/include -I system/libgfx -o $@ $<
 
-build/libgfx-core.o: $(LIBGFX_COMPAT) build/libgfx-objs/stub_session.o build/aevum-ld
+build/libgfx-core.o: $(LIBGFX_OBJECTS) build/libgfx-objs/stub_session.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGFX_NAMES) $(LIBGFX_CORE_NAMES)) -o $@ \
-	    $(LIBGFX_COMPAT) build/libgfx-objs/stub_session.o
+	    $(LIBGFX_OBJECTS) build/libgfx-objs/stub_session.o
 
 # The V2 library tasks leave build/libgfx.o byte-identical (plan ruling N13). libgfx-baseline
 # keeps the object a task starts from. libgfx-unchanged builds LIBGFX twice more from scratch,
@@ -742,20 +707,20 @@ build/compat/libg2.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/ae
 	mkdir -p $(@D)
 	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(filter %.o,$^)
 
-build/libg2-core.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT) \
+build/libg2-core.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED) \
                     build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES) $(LIBG2_CORE_NAMES)) -o $@ \
-	    $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT)
+	    $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED)
 
-build/libg2-core-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT) \
+build/libg2-core-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED) \
                           build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBG2_NAMES) $(LIBG2_CORE_NAMES)) -o $@ \
-	    $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT)
+	    $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED)
 
-LIBG2_SESSION_SOURCES = tests/integration/kernel/libg2/session.c tests/integration/kernel/libg2/v1.c
+LIBG2_SESSION_SOURCES = tests/integration/kernel/libg2/session.c
 
 build/libg2-session.o: $(LIBG2_SESSION_SOURCES) tests/integration/kernel/libg2/probe.h \
-                      tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
+                      tests/integration/kernel/pause.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                       build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_SESSION_SOURCES)
 
@@ -763,7 +728,7 @@ build/libg2-session: build/libg2-session.o build/libg2-core.o build/libc.o build
 	build/aevum-ld --libc build/libc.o -o $@ build/libg2-session.o build/libg2-core.o
 
 build/libg2-frames: tests/integration/kernel/libg2/frames.c tests/integration/kernel/libg2/probe.h \
-                    tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
+                    tests/integration/kernel/pause.h build/libg2-core.o build/libc.o \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
@@ -772,7 +737,7 @@ LIBG2_DISPLAY_SOURCES = tests/integration/kernel/libg2/display.c \
                         tests/integration/kernel/libg2/display_copper.c
 
 build/libg2-display.o: $(LIBG2_DISPLAY_SOURCES) tests/integration/kernel/libg2/probe.h \
-                      tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
+                      tests/integration/kernel/pause.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                       build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_DISPLAY_SOURCES)
 
@@ -780,7 +745,7 @@ build/libg2-display: build/libg2-display.o build/libg2-core.o build/libc.o build
 	build/aevum-ld --libc build/libc.o -o $@ build/libg2-display.o build/libg2-core.o
 
 build/libg2-assets: tests/integration/kernel/libg2/assets.c tests/integration/kernel/libg2/probe.h \
-                    tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
+                    tests/integration/kernel/pause.h build/libg2-core.o build/libc.o \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
@@ -788,7 +753,7 @@ build/libg2-assets: tests/integration/kernel/libg2/assets.c tests/integration/ke
 LIBG2_RAW_SOURCES = tests/integration/kernel/libg2/raw.c tests/integration/kernel/libg2/raw_named.c
 
 build/libg2-raw.o: $(LIBG2_RAW_SOURCES) tests/integration/kernel/libg2/probe.h \
-                  tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
+                  tests/integration/kernel/pause.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                   build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_RAW_SOURCES)
 
@@ -796,19 +761,19 @@ build/libg2-raw: build/libg2-raw.o build/libg2-core.o build/libc.o build/aevum-l
 	build/aevum-ld --libc build/libc.o -o $@ build/libg2-raw.o build/libg2-core.o
 
 build/libg2-list: tests/integration/kernel/libg2/list.c tests/integration/kernel/libg2/probe.h \
-                  tests/integration/kernel/libgfx/checkpoint.h build/libg2-core-debug.o build/libc.o \
+                  tests/integration/kernel/pause.h build/libg2-core-debug.o build/libc.o \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libg2-core-debug.o
 
 build/libg2-text: tests/integration/kernel/libg2/text.c tests/integration/kernel/libg2/probe.h \
-                  tests/integration/kernel/libgfx/checkpoint.h build/libg2-core-debug.o build/libc.o \
+                  tests/integration/kernel/pause.h build/libg2-core-debug.o build/libc.o \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libg2-core-debug.o
 
 build/libg2-release: tests/integration/kernel/libg2/release.c tests/integration/kernel/libg2/probe.h \
-                     tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
+                     tests/integration/kernel/pause.h build/libg2-core.o build/libc.o \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
@@ -817,7 +782,7 @@ LIBG2_PASSES_SOURCES = tests/integration/kernel/libg2/passes.c \
                        tests/integration/kernel/libg2/incremental.c
 
 build/libg2-passes.o: $(LIBG2_PASSES_SOURCES) tests/integration/kernel/libg2/passes.h \
-                     tests/integration/kernel/libg2/probe.h tests/integration/kernel/libgfx/checkpoint.h \
+                     tests/integration/kernel/libg2/probe.h tests/integration/kernel/pause.h \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_PASSES_SOURCES)
 
@@ -969,122 +934,52 @@ test-libg2: build/kernel-supervisor.c32n build/aevum-mcp build/kernel.c32n build
 	    build/aevum-monitor build/libg2-assets build/libg2-raw build/libg2-list build/libg2-passes \
 	    build/libg2-passes-debug build/libg2-release build/libg2-debug.o build/libg2-text build/kernel-supervisor.c32n
 
-LIBG2_EPOCH_SOURCES = tests/integration/kernel/libg2/epoch.c tests/integration/kernel/libg2/epoch_race.c \
-                      tests/integration/kernel/libg2/epoch_hold.c tests/integration/kernel/libg2/epoch_lost.c
-
-build/libg2-epoch.o: $(LIBG2_EPOCH_SOURCES) tests/integration/kernel/libg2/probe.h \
-                     tests/integration/kernel/libg2/epoch.h tests/integration/kernel/libgfx/checkpoint.h \
-                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_EPOCH_SOURCES)
-
-build/libg2-epoch: build/libg2-epoch.o build/libg2-core.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/libg2-epoch.o build/libg2-core.o
-
-# COPBLIT1: the V1 demo's frame code, measured against COPBLIT2 by copblit_v2.sh.
-COPBLIT1_SOURCES = tests/integration/kernel/libg2/demo.c system/graphics/logo.c system/graphics/copper.c \
-                   system/graphics/vector.c system/graphics/logo_art.c system/graphics/mesh.c \
-                   system/graphics/display_moves.c
-
-build/copblit1.o: $(COPBLIT1_SOURCES) $(wildcard system/graphics/*.h) $(KERNEL_HEADERS) \
-                  build/aevumcc $(COMPILER_RUNTIME)
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(COPBLIT1_SOURCES)
-
-build/copblit1: build/copblit1.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
-
-# COPBLIT2 on a V2 machine: 120 frames at 60 Hz, a golden last frame, and the measurements.
+# COPBLIT2 on a V2 machine: 120 frames at 60 Hz, and a golden last frame.
 test-copblit-v2: build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img \
-                 build/system-v2.img build/copblit1
+                 build/system-v2.img
 	sh tests/integration/kernel/copblit_v2.sh build/aevum-mcp build/kernel.c32n build/aevum-disk \
-	    build/shell.img build/system-v2.img build/copblit1
+	    build/shell.img build/system-v2.img
 
-# The system on a Graphics V2 machine: consoles, the native CORE GUI, a scene pane not
-# available, and the GUI lending to a LIBG2 program, holding and resuming it.
-test-system-v2: build/aevum-mcp build/kernel.c32n build/aevum-disk build/system-v2.img
+# The system on a Graphics V2 machine: consoles, the native CORE GUI, and the GUI lending its screen
+# to a LIBG2 program.
+test-system-v2: build/aevum-mcp build/kernel.c32n build/aevum-disk build/system-v2.img build/font8x16.bin
 	sh tests/integration/graphics-v2-system.sh build/aevum-mcp build/kernel.c32n build/aevum-disk \
 	    build/system-v2.img build/programs/GUI2
-
-# handover_race before every guarded span of the lender's work, 264 handovers in four sessions:
-# about 46 seconds, so it is in make test (plan ruling N12).
-test-libg2-lend-all: build/kernel-supervisor.c32n \
-    build/aevum-mcp build/kernel.c32n build/aevum-disk build/system-v2.img \
-                     build/libg2-epoch
-	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/kernel/libg2_lend.sh build/aevum-mcp \
-	    build/kernel.c32n build/aevum-disk \
-	    build/system-v2.img build/libg2-epoch all
-
-# LIBG2 on the kernel's services: lending, CONFLICT, LOST and g2_restore on a V2 machine.
-test-libg2-lend: build/kernel-supervisor.c32n build/aevum-mcp build/kernel.c32n build/aevum-disk build/system-v2.img \
-                 build/libg2-epoch
-	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/kernel/libg2_lend.sh build/aevum-mcp \
-	    build/kernel.c32n build/aevum-disk \
-	    build/system-v2.img build/libg2-epoch
 
 LIBGFX_PROBE_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx/*.c))
 
 build/libgfx-probe.o: $(LIBGFX_PROBE_SOURCES) tests/integration/kernel/libgfx/probe.h \
+                     tests/integration/kernel/pause.h \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBGFX_PROBE_SOURCES)
 
-build/libgfx-probe: build/libgfx-probe.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-probe.o build/compat/libgfx.o
-
-GLYPHS_TEST_SOURCES = tests/integration/graphics/glyphs.c tests/integration/graphics/blit_wait.c \
-                      tests/integration/graphics/queue.c tests/integration/graphics/rubber_band.c
-
-build/gfx-glyphs.o: $(GLYPHS_TEST_SOURCES) tests/integration/graphics/glyphs.h \
-                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(GLYPHS_TEST_SOURCES)
-
-build/gfx-glyphs: build/gfx-glyphs.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/gfx-glyphs.o build/compat/libgfx.o
-
-build/gfx-prepared.o: examples/graphics/guest/prepared.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --isa=7 -I kernel/include -o $@ $<
-
-build/gfx-prepared: build/gfx-prepared.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/gfx-prepared.o build/compat/libgfx.o
-
-build/gfx-prepared-lease.o: tests/integration/graphics/prepared_lease.c kernel/seq_abi.h \
-                            $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --isa=7 -I kernel/include -o $@ $<
-
-build/gfx-prepared-lease: build/gfx-prepared-lease.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/gfx-prepared-lease.o build/compat/libgfx.o
+build/libgfx-probe: build/libgfx-probe.o build/libgfx.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-probe.o build/libgfx.o
 
 PANE_TEST_SOURCES = tests/integration/graphics/pane.c tests/integration/graphics/pane_clipped.c
 
 build/gfx-pane.o: $(PANE_TEST_SOURCES) tests/integration/graphics/pane.h $(KERNEL_HEADERS) \
                  $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(PANE_TEST_SOURCES)
+	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I system/include -o $@ $(PANE_TEST_SOURCES)
 
-build/gfx-pane: build/gfx-pane.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/gfx-pane.o build/compat/libgfx.o
+build/gfx-pane: build/gfx-pane.o build/libgfx.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ build/gfx-pane.o build/libgfx.o
 
-test-libgfx: build/kernel-supervisor.c32n \
-    build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk build/shell.img build/libgfx-probe \
-             build/gfx-glyphs build/gfx-pane build/gfx-prepared build/gfx-prepared-lease
-	# The complete probe includes DI, interrupt-state assertions and physical timing.
-	sh tests/integration/kernel/libgfx.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n build/aevum-disk \
-	    build/shell.img build/libgfx.o build/libgfx-probe
-	LIBGFX_PROBES="fills lines blits text" sh tests/integration/kernel/libgfx.sh \
-	    build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk build/shell.img build/libgfx.o build/libgfx-probe
-	sh tests/integration/kernel/libgfx_glyphs.sh build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk \
-	    build/shell.img build/gfx-glyphs
-	sh tests/integration/kernel/libgfx_pane.sh build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk \
+# The library's public calls, its pane backend, and the V2 driver's sessions and core, whose
+# probes are linked with build/libgfx-core.o for the gfx2_* names.
+test-libgfx: build/kernel-supervisor.c32n build/aevum-mcp build/kernel.c32n build/aevum-disk \
+             build/shell.img build/libgfx.o build/libgfx-probe build/gfx-pane \
+             build/libgfx-v2-session build/libgfx-v2-core build/libgfx-v2-upload
+	sh tests/integration/kernel/libgfx.sh build/aevum-mcp build/kernel.c32n \
+	    build/kernel-supervisor.c32n build/aevum-disk build/shell.img build/libgfx.o \
+	    build/libgfx-probe build/libgfx-v2-upload
+	sh tests/integration/kernel/libgfx_pane.sh build/aevum-mcp build/kernel.c32n build/aevum-disk \
 	    build/shell.img build/gfx-pane
-	# This diagnostic reads all four physical DMA generation counters.
-	sh tests/integration/kernel/gfx_seq.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n build/aevumcc \
-	    build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/compat/libgfx.o
-	sh tests/integration/kernel/libgfx-prepared.sh build/aevum-mcp-v1 build/kernel.c32n \
-	    build/aevum-disk build/shell.img build/libgfx.o build/gfx-prepared build/gfx-prepared-lease
+	sh tests/integration/kernel/libgfx-v2.sh build/aevum-mcp build/kernel-supervisor.c32n \
+	    build/aevum-disk build/shell.img build/libgfx-v2-session build/libgfx-v2-core
 
-# LIBGFX v3 on a Graphics V2 machine (spec/abi/libgfx-v3.md): the V2 driver's sessions, batch
-# and filled drawing, its core below a session, the V1 suite's probes for the calls the driver
-# has (tests/integration/kernel/libgfx.sh with the V2 options) and the pane suite, which binds
-# no driver. The session and core probes are linked with build/libgfx-core.o for the gfx2_* names.
 LIBGFX_V2_HEADERS = $(wildcard tests/integration/kernel/libgfx-v2/*.h) \
-                    tests/integration/kernel/libgfx/checkpoint.h \
+                    tests/integration/kernel/pause.h \
                     $(wildcard system/libgfx/*.h) $(wildcard system/include/*.h) \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 LIBGFX_V2_SESSION_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/session*.c))
@@ -1112,130 +1007,42 @@ build/libgfx-v2-upload.o: tests/integration/kernel/libgfx-v2/upload.c $(LIBGFX_V
 build/libgfx-v2-upload: build/libgfx-v2-upload.o build/libgfx-core.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-v2-upload.o build/libgfx-core.o
 
-# The scene probe uses the public calls alone, so it is linked with LIBGFX's own object and
-# runs on a V1 machine too.
-LIBGFX_V2_SCENE_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/scene*.c))
-
-build/libgfx-v2-scene.o: $(LIBGFX_V2_SCENE_SOURCES) $(LIBGFX_V2_HEADERS) build/aevumcc
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I system/include \
-	    -o $@ $(LIBGFX_V2_SCENE_SOURCES)
-
-build/libgfx-v2-scene: build/libgfx-v2-scene.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-v2-scene.o build/compat/libgfx.o
-
-# The residency probe is the scene probe's kind, for a V2 machine with the minimum sizes.
-LIBGFX_V2_RESIDENCY_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/residency*.c))
-
-build/libgfx-v2-residency.o: $(LIBGFX_V2_RESIDENCY_SOURCES) $(LIBGFX_V2_HEADERS) build/aevumcc
-	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I system/include \
-	    -o $@ $(LIBGFX_V2_RESIDENCY_SOURCES)
-
-build/libgfx-v2-residency: build/libgfx-v2-residency.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-v2-residency.o build/compat/libgfx.o
-
-build/libgfx-v2-tile-write: tests/integration/kernel/libgfx-v2/tile_write.c $(KERNEL_HEADERS) \
-                            $(wildcard system/include/*.h) $(COMPILER_RUNTIME) build/aevumcc \
-                            build/libc.o build/aevum-ld
-	build/aevumcc --isa=7 -I kernel/include -I system/include -o $@.o $<
-	build/aevum-ld --libc build/libc.o -o $@ $@.o
-
-test-libgfx-v2: build/kernel-supervisor.c32n build/aevum-mcp build/aevum-monitor build/kernel.c32n build/aevum-disk \
-                build/shell.img build/libgfx-v2-session build/libgfx-v2-core \
-                build/libgfx-v2-upload build/libgfx-v2-scene build/libgfx-v2-tile-write \
-                build/libgfx-v2-residency \
-                build/gfx-pane build/libgfx.o build/libgfx-probe
-	# The raw V2 probes require IRQ masking. Also run the shared drawing probes under protection.
-	sh tests/integration/kernel/libgfx-v2.sh build/aevum-mcp build/kernel-supervisor.c32n build/aevum-disk \
-	    build/shell.img build/libgfx-v2-session build/libgfx-v2-core build/gfx-pane \
-	    build/libgfx.o build/libgfx-probe build/kernel.c32n
-	sh tests/integration/kernel/libgfx-v2-upload.sh build/aevum-monitor build/kernel-supervisor.c32n \
-	    build/aevum-disk build/shell.img build/libgfx-v2-upload
-	sh tests/integration/kernel/libgfx-v2-scene.sh build/aevum-monitor build/kernel-supervisor.c32n \
-	    build/aevum-disk build/shell.img build/libgfx-v2-scene build/libgfx-v2-tile-write \
-	    build/libgfx-v2-residency
-
-# The LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule). aevum-gfxdiff boots one
-# disk on a V1 and a V2 machine and compares the composed frames at guest checkpoints. Each
-# program in libgfx-identity/ is a session; the harness's own tests build variants of shared.c
-# from a generated file that defines GFXID_SKEW, GFXID_FAIL, GFXID_BLANK, GFXID_EARLY,
-# GFXID_UNIFORM or GFXID_RANGE, as aevumcc has no -D.
+# aevum-gfxdiff boots one disk on two machines and compares the composed frames at guest
+# checkpoints. The opt-in compare-* and bench-pp-v2 targets use it with these programs.
 build/aevum-gfxdiff: $(MACHINE_SOURCES) $(wildcard tools/gfxdiff/*.odin) build/libaevum.a
 	$(ODIN) build tools/gfxdiff $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
 
-GFXID_HEADERS = tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
-
-GFXID_HEADERS += tests/integration/kernel/libgfx-identity/identity.h
-GFXID_HEADERS += tests/integration/kernel/libgfx-identity/scene_assets.h
-GFXID_SESSIONS = shared drawing batch transfers lines raster_copy text queue scene scene_small \
-                 copper lease lessee surface hold
-
-build/gfxid/lease.o build/gfxid/lessee.o: tests/integration/kernel/libgfx-identity/lease.h
-
-$(GFXID_SESSIONS:%=build/gfxid/%.o): build/gfxid/%.o: \
-        tests/integration/kernel/libgfx-identity/%.c $(GFXID_HEADERS) build/aevumcc
+build/gfxid/scene.o build/gfxid/scene_small.o: build/gfxid/%.o: \
+        tests/integration/kernel/libgfx-identity/%.c tests/integration/kernel/libgfx/checkpoint.h \
+        $(wildcard tests/integration/kernel/libgfx-identity/*.h) $(KERNEL_HEADERS) \
+        $(COMPILER_RUNTIME) build/aevumcc
 	mkdir -p $(@D)
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-GFXID_VARIANTS = skew fail blank early uniform range
-
-$(GFXID_VARIANTS:%=build/gfxid/%.c): Makefile
-	mkdir -p $(@D)
-	printf '#define GFXID_%s 1\n#include "shared.c"\n' \
-	    "$$(echo $(basename $(@F)) | tr a-z A-Z)" >$@
-
-$(GFXID_VARIANTS:%=build/gfxid/%.o): build/gfxid/%.o: build/gfxid/%.c \
-                                       tests/integration/kernel/libgfx-identity/shared.c \
-                                       $(GFXID_HEADERS) build/aevumcc
-	build/aevumcc --isa=7 -I kernel/include -I tests/integration/kernel/libgfx-identity -o $@ $<
-
-GFXID_PROGRAMS = $(GFXID_SESSIONS:%=build/gfxid/%) $(GFXID_VARIANTS:%=build/gfxid/%)
-
-$(GFXID_PROGRAMS): build/gfxid/%: build/gfxid/%.o build/compat/libgfx.o build/libc.o build/aevum-ld
+build/gfxid/scene build/gfxid/scene_small: build/gfxid/%: build/gfxid/%.o build/compat/libgfx.o \
+                                           build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
-# The twins of plan ruling N4: launch runs display_g1, built on LIBGFX, on a V1 machine and
-# display_g2, built on LIBG2, on a V2 machine.
-G2ID_DIR = tests/integration/kernel/libg2-identity
-G2ID_HEADERS = $(G2ID_DIR)/display.h $(G2ID_DIR)/drawing.h $(G2ID_DIR)/text.h \
-               tests/integration/kernel/libgfx/checkpoint.h \
-               $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
-G2ID_PROGRAMS = build/gfxid/display_g1 build/gfxid/display_g2 build/gfxid/drawing_g1 \
-                build/gfxid/drawing_g2 build/gfxid/text_g1 build/gfxid/text_g2 build/gfxid/launch
-
-$(G2ID_PROGRAMS:%=%.o): build/gfxid/%.o: $(G2ID_DIR)/%.c $(G2ID_HEADERS) build/aevumcc
+# Runs the first or the second of two programs, by the machine's profile.
+build/gfxid/launch.o: tests/integration/kernel/libg2-identity/launch.c $(KERNEL_HEADERS) \
+                      $(COMPILER_RUNTIME) build/aevumcc
 	mkdir -p $(@D)
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
-
-build/gfxid/display_g1 build/gfxid/drawing_g1 build/gfxid/text_g1: build/gfxid/%: build/gfxid/%.o \
-                                                build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
-
-build/gfxid/display_g2 build/gfxid/drawing_g2 build/gfxid/text_g2: build/gfxid/%: build/gfxid/%.o \
-                                                build/compat/libg2.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
 
 build/gfxid/launch: build/gfxid/launch.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $<
-
-test-libgfx-identity: build/kernel-supervisor.c32n build/aevum-gfxdiff build/aevum-mcp build/kernel.c32n build/aevum-disk \
-                      build/shell.img $(GFXID_PROGRAMS) $(G2ID_PROGRAMS) build/gfx-pane
-	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/kernel/libgfx_identity.sh \
-	    build/aevum-gfxdiff build/aevum-mcp \
-	    build/kernel.c32n build/aevum-disk build/shell.img build/gfxid build/gfx-pane
 
 build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
                     $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgfx-view: build/libgfx-view.o build/compat/libgfx.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-view.o build/compat/libgfx.o
+build/libgfx-view: build/libgfx-view.o build/libgfx.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ build/libgfx-view.o build/libgfx.o
 
-test-libgfx-video: graphics = --graphics emulator_1
-test-libgfx-video-v2: graphics = $(GFX_ORACLE)
-test-libgfx-video test-libgfx-video-v2: build/aevum-monitor build/aevum-desktop build/kernel.c32n \
+test-libgfx-video: build/aevum-monitor build/aevum-desktop build/kernel.c32n \
                   build/aevum-disk build/shell.img build/libgfx-view
 	sh tests/integration/kernel/libgfx_video.sh build/aevum-monitor build/aevum-desktop \
-	    build/kernel.c32n build/aevum-disk build/shell.img build/libgfx-view $(graphics)
+	    build/kernel.c32n build/aevum-disk build/shell.img build/libgfx-view --graphics v2
 
 # The guest sound library uses the ordinary explicit library-object convention.
 LIBSND_SOURCES = $(wildcard system/libsnd/*.c)
@@ -1537,10 +1344,11 @@ include make/logo.mk
 include make/dsp.mk
 include make/objserv.mk
 
-# Old register, bus and snapshot fixtures take an executable path and no extra options.
-# Keep their reference machine explicit even when they spawn another copy of the host.
-build/aevum-monitor-v1 build/aevum-mcp-v1 build/aevum-desktop-v1: build/%-v1: build/% Makefile
-	printf '%s\n' '#!/bin/sh' 'exec "$$(dirname "$$0")/$*" --graphics emulator_1 "$$@"' > $@.tmp
+# The CPU and bus fixtures hold addresses of a 16 MiB machine, and their scripts take an executable
+# path and no options. A script that gives its own --ram-mib gets that size.
+build/aevum-monitor-16m build/aevum-mcp-16m: build/%-16m: build/% Makefile
+	printf '%s\n' '#!/bin/sh' 'case " $$* " in *" --ram-mib "*) ;; *) set -- --ram-mib 16 "$$@" ;; esac' \
+	    'exec "$$(dirname "$$0")/$*" --graphics v2 "$$@"' > $@.tmp
 	chmod +x $@.tmp
 	mv $@.tmp $@
 
@@ -1626,11 +1434,9 @@ TST_LD_FLAGS_xlib = --libc build/libc.o --export XGrow --export XDrop
 TST_LD_FLAGS_pairlib = --libc build/libc.o --export PairForeign
 TST_LD_FLAGS_trapguard = --libc build/libc.o --export GuardFault --export GuardForeign
 TST_LD_FLAGS_nolibc = --nostdlib
-TST_LD_FLAGS_scenehw = --libc build/libc.o build/compat/libgfx.o
 PANE_LIBS = build/libdraw.o build/libgfxcore.o build/libg2-driver.o
 TST_LD_FLAGS_scenepane = --libc build/libc.o $(PANE_LIBS)
 TST_LD_FLAGS_painter = --libc build/libc.o build/compat/libgfx.o
-TST_LD_FLAGS_gfxlend = --libc build/libc.o build/compat/libgfx.o
 # The tools (ADR 0015) are one HolyC32 program each, system/tools/NAME.HC including tool.HC, built
 # as build/programs/NAME in uppercase and put on the disk as /BIN/NAME in the order listed. VI,
 # the editor, is several files in system/tools/vi that vi.HC includes, and is installed last.
@@ -1692,9 +1498,7 @@ build/tst/%: build/tst-objs/%.o build/libc.o build/aevum-ld
 	mkdir -p $(@D)
 	build/aevum-ld $(or $(TST_LD_FLAGS_$*),--libc build/libc.o) -o $@ $<
 
-build/tst/scenehw: build/compat/libgfx.o
 build/tst/scenepane: $(PANE_LIBS)
-build/tst/gfxlend: build/compat/libgfx.o
 build/tst/painter: build/compat/libgfx.o
 
 build/tst/library: build/tst-objs/library.o
@@ -1991,9 +1795,6 @@ test-compact-games: $(COMPACT_GUEST) build/font8x16.bin
 	python3 -B tests/integration/robo_soccer_compact.py $(COMPACT_GUEST)
 	python3 -B tests/integration/robo_maze_compact.py $(COMPACT_GUEST)
 
-test-railball: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	python3 -B tests/integration/railball.py build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
                   system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
@@ -2109,7 +1910,7 @@ build/lisp-av-demo.lsp: examples/lisp/avdemo.lsp | build
 	mv $@.tmp $@
 
 demo-lisp-av: build/aevum-desktop build/kernel.c32n build/kernel.o build/shell.img
-	build/aevum-desktop --graphics emulator_1 --disk build/shell.img --disk-out build/lisp-av-session.img \
+	build/aevum-desktop --graphics v2 --disk build/shell.img --disk-out build/lisp-av-session.img \
 	    --symbols build/kernel.o build/kernel.c32n
 
 build/device-profile.o: tests/integration/kernel/device-profile.c $(KERNEL_HEADERS) \
@@ -2120,9 +1921,9 @@ build/device-profile: build/device-profile.o build/libc.o build/compat/libgfx.o 
                       build/libsnd.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/libsnd.o
 
-test-device-profile: build/kernel-supervisor.c32n build/aevum-mcp-v1 build/kernel.c32n build/shell.img build/device-profile
+test-device-profile: build/kernel-supervisor.c32n build/aevum-mcp build/kernel.c32n build/shell.img build/device-profile
 	for kernel in build/kernel.c32n build/kernel-supervisor.c32n; do \
-	    sh tests/integration/kernel/device_profile.sh build/aevum-mcp-v1 $$kernel \
+	    sh tests/integration/kernel/device_profile.sh build/aevum-mcp $$kernel \
 	    build/aevum-disk build/shell.img build/device-profile build/libc.o \
 	    build/libgfx.o build/libsnd.o build/programs/LISP || exit 1; \
 	done
@@ -2139,27 +1940,16 @@ build/lisp-packed-module.c32n: tests/lisp/packed_module.c $(LISP_PACKED_MODULE_S
 test-lisp-packed-module: build/lisp-packed-module.c32n build/aevum-monitor
 	build/aevum-monitor --native $< --max-clocks 2000000 | grep -q ' TOS=0000002A$$'
 
-build/lisp-media-sample-fault.o: tests/integration/lisp/media-sample-fault.c \
-                                 $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
-	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+test-lisp-media: build/aevum-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp_media.sh build/aevum-mcp build/kernel.c32n \
+	    build/aevum-disk build/shell.img seed
 
-build/lisp-media-sample-fault: build/lisp-media-sample-fault.o build/libc.o build/aevum-ld
-	build/aevum-ld --libc build/libc.o -o $@ $<
+test-lisp-media-native: build/aevum-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp_media.sh build/aevum-mcp build/kernel.c32n \
+	    build/aevum-disk build/shell.img native
 
-test-lisp-media: build/aevum-mcp-v1 build/kernel.c32n build/shell.img build/lisp-media-sample-fault build/kernel-supervisor.c32n
-	sh tests/integration/lisp_media.sh build/aevum-mcp-v1 build/kernel.c32n \
-	    build/aevum-disk build/shell.img seed sequencer
-	sh tests/integration/lisp_media.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n \
-	    build/aevum-disk build/shell.img seed sequencer build/lisp-media-sample-fault
-
-test-lisp-media-native: build/aevum-mcp-v1 build/kernel.c32n build/shell.img build/lisp-media-sample-fault build/kernel-supervisor.c32n
-	sh tests/integration/lisp_media.sh build/aevum-mcp-v1 build/kernel.c32n \
-	    build/aevum-disk build/shell.img native sequencer
-	sh tests/integration/lisp_media.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n \
-	    build/aevum-disk build/shell.img native sequencer build/lisp-media-sample-fault
-
-test-lisp-av: test-device-profile build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	sh tests/integration/lisp_av.sh build/aevum-mcp-v1 build/kernel.c32n \
+test-lisp-av: test-device-profile build/aevum-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp_av.sh build/aevum-mcp build/kernel.c32n \
 	    build/aevum-disk build/shell.img
 
 build/lisp-av-band.o: tests/kernel/lisp_av_band.c tests/kernel/lispband_module.c \
@@ -2171,13 +1961,13 @@ build/lisp-av-band.o: tests/kernel/lisp_av_band.c tests/kernel/lispband_module.c
 build/lisp-av-band: build/lisp-av-band.o build/libc.o build/aevum-ld
 	build/aevum-ld --libc build/libc.o -o $@ $<
 
-build/lisp-av-capture.img: test-lisp-band build/aevum-mcp-v1 build/kernel.c32n \
+build/lisp-av-capture.img: test-lisp-band build/aevum-mcp build/kernel.c32n \
                             build/shell.img build/lisp-av-band
-	sh tests/integration/lisp_av.sh build/aevum-mcp-v1 build/kernel.c32n \
+	sh tests/integration/lisp_av.sh build/aevum-mcp build/kernel.c32n \
 	    build/aevum-disk build/shell.img $@ build/lisp-band.img build/lisp-av-band
 
-test-lisp-av-desktop: build/aevum-monitor-v1 build/aevum-desktop-v1 build/lisp-av-capture.img
-	sh tests/integration/lisp_av_frames.sh build/aevum-monitor-v1 build/aevum-desktop-v1 \
+test-lisp-av-desktop: build/aevum-monitor build/aevum-desktop build/lisp-av-capture.img
+	sh tests/integration/lisp_av_frames.sh build/aevum-monitor build/aevum-desktop \
 	    build/kernel.c32n build/lisp-av-capture.img
 
 build/selfhost/MAKEFILE: tests/selfhost/makefile.sh Makefile $(AEVUM_CC_SOURCES) $(COMPILER_HEADERS)
@@ -2205,22 +1995,12 @@ build/ipc-bench: tests/benchmarks/ipc/main.c $(KERNEL_HEADERS) $(COMPILER_RUNTIM
 bench-ipc: build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img build/ipc-bench
 	PYTHONPATH=tests/integration python3 -B tests/benchmarks/ipc/run.py
 
-test-kernel: build/aevum-mcp-v1 build/aevum-monitor-v1 build/aevumcc build/kernel.c32n build/kernel-test.c32n \
+test-kernel: build/aevum-mcp build/aevum-monitor build/aevumcc build/kernel.c32n build/kernel-test.c32n \
 		build/aevum-disk build/shell.img build/aevum-ld build/aevum-make build/kernel-panic.c32n \
 		build/kernel.o $(BOOT_SOURCES)
-	sh tests/integration/kernel.sh build/aevum-mcp-v1 build/aevum-monitor-v1 build/aevumcc build/kernel.c32n \
+	sh tests/integration/kernel.sh build/aevum-mcp build/aevum-monitor build/aevumcc build/kernel.c32n \
 		build/kernel-test.c32n kernel/exports.c build/aevum-disk build/shell.img build/aevum-ld \
 		build/aevum-make build/kernel-panic.c32n build/kernel.o
-
-# The test kernel's suite on a Graphics V2 machine: V1-only tests report `skipped on V2`.
-test-kernel-v2: build/aevum-monitor build/kernel-test.c32n build/aevum-disk build/shell.img
-	sh tests/integration/kernel_v2.sh build/aevum-monitor build/kernel-test.c32n build/aevum-disk \
-	    build/shell.img kernel/test/main_test.c
-
-# The test kernel's checkpoint run, split from test-kernel to keep each under 60 seconds.
-test-kernel-checkpoint: build/aevum-monitor-v1 build/kernel-test.c32n build/aevum-disk build/shell.img
-	sh tests/integration/kernel_checkpoint.sh build/aevum-monitor-v1 build/kernel-test.c32n build/aevum-disk \
-		build/shell.img
 
 # The kernel scripts that drive the real kernel through MCP, each target under 60 seconds.
 KERNEL_DEPS = build/aevum-mcp build/aevum-monitor build/aevumcc build/kernel.c32n build/aevum-disk \
@@ -2240,9 +2020,9 @@ test-kernel-timing: build/kernel-timing-test.c32n build/kernel-timing-upper-test
                     build/memory-demo.c32u build/pairs-demo.c32n build/graphics-v2-fill.c32n
 	$(ODIN) test tests/timing $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/timing-test
 
-test-kernel-profile: build/aevum-mcp-v1 build/kernel-supervisor.c32n build/aevum-disk build/shell.img \
+test-kernel-profile: build/aevum-mcp build/kernel-supervisor.c32n build/aevum-disk build/shell.img \
                   build/kernel-profile-task
-	sh tests/integration/kernel/profile.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n \
+	sh tests/integration/kernel/profile.sh build/aevum-mcp build/kernel-supervisor.c32n \
 	    build/aevum-disk build/shell.img build/kernel-profile-task
 
 test-block-access: build/kernel-supervisor.c32n build/aevum-mcp build/kernel.c32n build/aevumcc build/aevum-ld \
@@ -2282,53 +2062,22 @@ test-vcon: build/aevum-mcp build/kernel.c32n build/shell.img
 test-pixels: build/aevum-mcp build/kernel.c32n build/shell.img
 	sh tests/integration/kernel/pixels.sh build/aevum-mcp build/kernel.c32n build/shell.img
 
-# Screen lending, the hold key and GraphicsResume on the real kernel, from the shell. Its last line
-# reports the measured save and restore edges; bench-lend measures both page cases (ADR 0028 A3).
-test-lend: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	sh tests/integration/kernel/lend.sh build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-
-# The graphics claim's end, a borrow, a return and the hold key on a Graphics V2 machine, which
-# must write no retired V1 register.
+# The end of a graphics claim, which must write no retired V1 register, and the refused lend.
 test-graphics-claim-v2: build/aevum-mcp build/kernel.c32n build/shell.img
 	sh tests/integration/kernel/graphics_claim_v2.sh build/aevum-mcp build/kernel.c32n \
 	    build/shell.img
-
-# A LIBGFX lender on a Graphics V2 machine draws again after its borrower returns (kernel v9).
-test-gfx-lend-v2: build/aevum-mcp build/kernel.c32n build/shell.img
-	sh tests/integration/kernel/gfx_lend_v2.sh build/aevum-mcp build/kernel.c32n build/shell.img
 
 # Text consoles and the graphics console (Ctrl+Alt+F1 to F9 and F12) on the real kernel, from the
 # shell, over a graphics program that keeps running.
 test-console-switch: build/aevum-mcp build/kernel.c32n build/shell.img
 	sh tests/integration/kernel/console_switch.sh build/aevum-mcp build/kernel.c32n build/shell.img
 
-# The same on a Graphics V2 machine (kernel v9 §Console switching).
-test-console-switch-v2: build/aevum-mcp build/kernel.c32n build/shell.img
-	sh tests/integration/kernel/console_switch.sh build/aevum-mcp build/kernel.c32n build/shell.img v2
+# A program's pixel console in a pane of another program's raster, from the shell.
+test-surface-pane: build/aevum-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/surface_pane.sh build/aevum-mcp build/kernel.c32n build/shell.img
 
-# The scene lease, a game in a pane, on the real kernel, from the shell (ADR 0028 A4).
-test-scene-lease: build/aevum-mcp-v1 build/kernel-supervisor.c32n build/shell.img
-	sh tests/integration/kernel/scene_lease.sh build/aevum-mcp-v1 build/kernel-supervisor.c32n build/shell.img
-
-test-libgfx-hold: build/kernel-supervisor.c32n \
-    build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img build/gfxid/hold
-	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/kernel/libgfx_hold.sh build/aevum-mcp \
-	    build/kernel.c32n build/aevum-disk \
-	    build/shell.img build/gfxid/hold
-
-test-scene-lease-v2: build/aevum-mcp build/kernel.c32n build/kernel-supervisor.c32n build/shell.img
-	GRAPHICS_ARGS='--graphics v2' SURFACE=1 sh tests/integration/kernel/scene_lease.sh \
-	    build/aevum-mcp build/kernel.c32n build/shell.img
-	GRAPHICS_ARGS='--graphics emulator_2' sh tests/integration/kernel/scene_lease.sh \
-	    build/aevum-mcp build/kernel-supervisor.c32n build/shell.img
-
-bench-lend: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	sh tests/integration/kernel/lend.sh build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	sh tests/integration/kernel/lend.sh build/aevum-mcp-v1 build/kernel.c32n build/shell.img direct
-
-test-consoles-mcp: build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk build/shell.img build/gfx-glyphs
-	sh tests/integration/kernel/consoles_mcp.sh build/aevum-mcp-v1 build/kernel.c32n build/aevum-disk \
-	    build/shell.img build/gfx-glyphs
+test-consoles-mcp: build/aevum-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/consoles_mcp.sh build/aevum-mcp build/kernel.c32n build/shell.img
 
 # The text tools in /BIN, run from the shell.
 test-tools-text: build/aevum-mcp build/kernel.c32n build/aevum-disk build/shell.img
@@ -2405,20 +2154,19 @@ build/snd-clock-fixture: tests/integration/kernel/snd-music/clock_fixture.c syst
 	$(CC) $(CFLAGS) $(C17_FLAGS) -I kernel/include -idirafter compiler/runtime/include \
 		-o $@ $(filter %.c,$(filter-out $(COMPILER_RUNTIME),$^))
 
-# These clients inspect legacy channel layouts and the timed sound sequencer.
-test-libsnd: export GRAPHICS_ARGS = --graphics emulator_2
+test-libsnd: export GRAPHICS_ARGS = --graphics v2
 test-libsnd: build/kernel-supervisor.c32n $(KERNEL_DEPS) build/libc.o build/libsnd.o build/snd-clock-fixture
 	build/snd-clock-fixture
 	sh tests/integration/kernel/snd_core.sh build/aevum-mcp build/kernel.c32n build/aevumcc \
 		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o build/kernel-supervisor.c32n
 	sh tests/integration/kernel/snd_music.sh build/aevum-mcp build/kernel.c32n build/aevumcc \
-		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o build/kernel-supervisor.c32n
+		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_seq.sh build/aevum-mcp build/kernel.c32n build/aevumcc \
 		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_clip.sh build/aevum-mcp build/kernel.c32n build/aevumcc \
-		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o build/kernel-supervisor.c32n
+		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_sample_clip.sh build/aevum-mcp build/kernel.c32n build/aevumcc \
-		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o build/kernel-supervisor.c32n
+		build/aevum-ld build/aevum-disk build/shell.img build/libc.o build/libsnd.o
 
 # The debug view's tests run the fixtures in tests/debugview and boot the kernel from the system disk.
 DEBUGVIEW_FIXTURES = $(patsubst tests/debugview/%.s32,build/debugview/%.c32n,$(wildcard tests/debugview/*.s32))
@@ -2462,21 +2210,19 @@ test-lisp-desktop-rebuild: test-lisp-compiler $(LISP_DESKTOP_DEPS)
 		build/native-stack-v6.c32u build/aevum-disk build/lisp-rebuilt.img
 endif
 
-test-desktop: build/aevum-desktop-v1 build/aevum-desktop build/aevum-monitor build/aevum-mcp build/graphics-v2-fill.c32n build/kernel.c32n build/aevum-disk \
+test-desktop: build/aevum-desktop build/aevum-monitor build/aevum-mcp build/graphics-v2-fill.c32n build/kernel.c32n build/aevum-disk \
               build/devices-demo.c32n build/disk-read.c32n \
               test-gfx-demos build/kernel-sound-desktop.c32n build/shell.img \
               build/memory-demo.c32u build/pairs-demo.c32n $(DEBUGVIEW_FIXTURES) \
-              build/kernel.o build/demo-copper-blitter.c32n
+              build/kernel.o
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 	    $(ODIN) test simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet $(SDL2_LINK) -out:build/desktop-test
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/aevum-desktop --graphics emulator_1 --once build/devices-demo.c32n
+	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/aevum-desktop --graphics v2 --once build/devices-demo.c32n
 	sh tests/integration/graphics-v2-hosts.sh build/aevum-monitor build/graphics-v2-fill.c32n build/aevum-mcp \
 	    build/aevum-desktop
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/hotspots.sh build
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/desktop.sh \
-		build/aevum-desktop-v1 build/aevum-disk build/disk-read.c32n build/devices-demo.c32n build/kernel.o
-	sh tests/integration/copper-blitter.sh build/aevum-monitor build/demo-copper-blitter.c32n \
-	    build/shell.img build/aevum-desktop
+		build/aevum-desktop build/aevum-disk build/disk-read.c32n build/devices-demo.c32n build/kernel.o
 	sh tests/integration/sound/desktop.sh build/aevum-desktop build/aevum-disk \
 	    build/kernel-sound-desktop.c32n build/shell.img
 
@@ -2505,11 +2251,11 @@ build/robo-maze-rules: tests/integration/robo-maze.c $(ROBO_MAZE)/factory.c $(RO
 test-robo-maze: build/robo-maze-rules
 	$<
 
-test-robo-maze-audio: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	python3 -B tests/integration/robo_maze_audio.py build/aevum-mcp-v1 build/kernel.c32n build/shell.img
+test-robo-maze-audio: build/aevum-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/robo_maze_audio.py build/aevum-mcp build/kernel.c32n build/shell.img
 
-test-robo-maze-guest: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
-	python3 -B tests/integration/robo_maze.py build/aevum-mcp-v1 build/kernel.c32n build/shell.img
+test-robo-maze-guest: build/aevum-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/robo_maze.py build/aevum-mcp build/kernel.c32n build/shell.img
 
 test-robo-soccer: build/robo-soccer-rules
 	build/robo-soccer-rules
@@ -2665,7 +2411,7 @@ bench-gui-v2: build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.im
 # bench-video-v2 pairs V1 Blitter timings with LIBG2 transfers and the PP band timeline.
 # bench-upload-v2 times aligned, unaligned and locked uploads through the V2 window.
 # bench-gfx-text-v2 compares V1 raster text with unchanged and edited LIBG2 TEXT.
-# bench-lend-v2 times borrow, hold, resume, restore and redraw (compare bench-lend).
+# bench-lend-v2 times borrow, hold, resume, restore and redraw.
 GRAPHICS_BENCH = bench-libgfx bench-libgfx-scenes bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
 .PHONY: $(GRAPHICS_BENCH)
 bench-libgfx: workload = pair
@@ -2793,22 +2539,36 @@ check:
 	python3 scripts/check-docs.py
 
 # make test is the per-commit suite: check and every suite under 60 seconds on the owner's Mac.
-# make test-slow holds the rest, and make test-all runs test, test-slow and test-desktop before a
-# branch is offered for merge. Every suite is in exactly one of test and test-slow.
-test: check test-core test-mcp test-workspace test-guest-run test-developer-workbench test-shell-workbench \
-      test-microcode test-memory test-native test-mmu-model test-mmu-kernel-model test-disk bench-ipc \
+# make test-slow holds the rest, and make test-all runs both and test-desktop before a branch is
+# offered for merge. Every suite is in exactly one of test-suites and test-slow. The suites run on
+# the V2 display, the one that the FPGA has. Measurements are bench-* targets and never run here.
+#
+# Each job keeps about one core busy, so make test and make test-all run TEST_JOBS of them at once
+# whatever -j they are given. The suites that start several machines themselves share as many
+# places among them.
+TEST_JOBS ?= 4
+
+.PHONY: test-suites test-all-suites
+test:
+	AEVUM_TEST_MACHINES=$(TEST_JOBS) $(MAKE) -j$(TEST_JOBS) test-suites
+
+test-all:
+	AEVUM_TEST_MACHINES=$(TEST_JOBS) $(MAKE) -j$(TEST_JOBS) test-all-suites
+
+test-suites: check test-core test-mcp test-workspace test-guest-run test-developer-workbench test-shell-workbench \
+      test-microcode test-memory test-native test-mmu-model test-mmu-kernel-model test-disk \
       test-devices test-console test-elf-text \
-      test-compiler test-sound test-graphics test-graphics-v2-hosts test-copper-blitter compiler-selfcheck test-runtime test-ld \
-      ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \
-      test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
-      test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
+      test-compiler test-sound test-graphics test-graphics-v2-hosts compiler-selfcheck test-runtime test-ld \
+      ld-selfcheck test-make make-selfcheck test-kernel test-kernel-profile test-kernel-timing \
+      test-kernel-tools test-kernel-make test-vcon test-pixels test-console-switch test-surface-pane test-consoles-mcp \
+      test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
       test-gui test-libgui test-libkit test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
-      test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
-      test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity test-libg2 test-libsnd \
-      test-sound-software test-debugview test-debugui test-railball test-robo-soccer test-robo-maze test-emulator-performance \
+      test-libgfx-video test-gfx-demos \
+      test-libgfx test-graphics-claim-v2 test-libg2 test-libsnd \
+      test-sound-software test-debugview test-debugui test-robo-soccer test-robo-maze \
       test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
       test-lisp-media test-lisp-packed-module test-lisp-workbench test-lisp-repl-loops
 
@@ -2861,22 +2621,14 @@ test-lisp-band: build/kernel-supervisor.c32n build/aevum-monitor build/aevum-mcp
 	    build/aevum-monitor build/aevum-mcp build/kernel.c32n \
 	    build/aevum-disk build/shell.img build/lisp-band.img
 
-# Each job keeps about one core busy, so make test-all runs TEST_JOBS of them at once whatever -j it is
-# given. The suites that start several machines themselves share as many places among them.
-TEST_JOBS ?= 4
-
-.PHONY: test-all test-all-suites
-test-all:
-	AEVUM_TEST_MACHINES=$(TEST_JOBS) $(MAKE) -j$(TEST_JOBS) test-all-suites
-
-test-all-suites: test test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop \
+test-all-suites: test-suites test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop \
                  test-lisp-media-native
 
 clean:
 	rm -rf build
 
 .PHONY: test-disk-irq
-test: test-disk-irq
+test-suites: test-disk-irq
 test-disk-irq: build/aevum-disk-irq-test build/kernel.c32n build/shell.img
 	build/aevum-disk-irq-test build/kernel.c32n build/shell.img
 
@@ -2889,7 +2641,7 @@ build/aevum-disk-irq-test: $(MACHINE_SOURCES) tests/integration/disk_irq/main.od
 # Kernel sequencer jobs on the compact DMA banks (ADR 0075), on the compact machine model.
 $(eval $(call kernel_image,kernel-compact-seq-test,$(KERNEL_CORE_SOURCES) tests/kernel/compact_seq/main.c))
 .PHONY: test-compact-seq
-test: test-compact-seq
+test-suites: test-compact-seq
 test-compact-seq: build/aevum-monitor build/kernel-compact-seq-test.c32n build/shell.img
 	build/aevum-monitor --graphics v2 --native build/kernel-compact-seq-test.c32n --disk build/shell.img \
 	    --disk-volatile --max-clocks 200000000 --text build/compact-seq.txt >build/compact-seq.log 2>&1 || true

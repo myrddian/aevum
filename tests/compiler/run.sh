@@ -85,7 +85,7 @@ failed=0
 
 # Prints " SP=X RP=Y " of a fresh machine of graphics profile $1 (empty: the monitor default),
 # the stack tops a balanced run halts at. They follow the profile's RAM size
-# (spec/isa/native-v4.md): 32 MiB on v2, 16 MiB on emulator_2.
+# (spec/isa/native-v4.md): 32 MiB on v2.
 reset_stacks() {
     printf '.version 7\nHALT\n' > "$scratch/halt.s32"
     "$native" asm "$scratch/halt.s32" > "$scratch/halt.c32n" &&
@@ -94,8 +94,7 @@ reset_stacks() {
 }
 default_stacks=$(reset_stacks)
 v2_stacks=$(reset_stacks v2)
-emulator_2_stacks=$(reset_stacks emulator_2)
-if [ -z "$default_stacks" ] || [ -z "$v2_stacks" ] || [ -z "$emulator_2_stacks" ]; then
+if [ -z "$default_stacks" ] || [ -z "$v2_stacks" ]; then
     echo "FAIL harness: could not read the reset stack tops" >&2
     exit 1
 fi

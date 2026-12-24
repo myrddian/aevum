@@ -15,8 +15,8 @@ def run(machine):
     d.until(5, "LISP>")
 
     def tail(count, expected, what, tries=12):
-        """Steps until the Listener's last lines are expected: TERM draws them in software on this
-        profile, so the GUI may take longer than a text pane to pass on the next keys."""
+        """Steps until the Listener's last lines are expected: they are in a TERM window, so the
+        GUI may take longer than with a text pane to pass on the next keys."""
         for _ in range(tries):
             if d.lines(5)[-count:] == expected:
                 return
@@ -29,7 +29,7 @@ def run(machine):
 
     def editor():
         machine.step(50_000_000)
-        d.expect(12, "PIXEL   SPRITE STUDIO")
+        d.expect(12, "Pixel   Sprite Studio")
         # Blue eye at column 5, row 8 of the supplied 16 by 16 Hero.
         rgb = machine.tool("frame_read", x=468, y=384, w=1, h=1)["rows"]
         assert rgb == ["29adff"], (rgb, d.lines(5))
@@ -48,7 +48,7 @@ def run(machine):
     editor()
     d.send(0x01010043, text="desktop mkdir Games\n")
     evaluate('(desktop-id (desktop-make-shadow *sprite* "Games"))', '"LINK1"')
-    d.expect(1, "[Up] GAMES")
+    d.expect(1, "[Up] Games")
     evaluate('(desktop-id (desktop-resolve (desktop-find "LINK1")))', '"hero"')
 
     # The shadow must dispatch the target's method, even for an interactive

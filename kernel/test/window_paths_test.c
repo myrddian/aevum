@@ -10,8 +10,8 @@
 #include "../vcon.h"
 
 /* The other windowed paths (spec/abi/kernel-v6.md#interrupt-windows), each driven with
- * kernel_window_hook (window_fx_run): a task's making, ConFree of a console a task is on, a held
- * borrower's kill, whose hold is dropped in steps, and a trap inside a window. */
+ * kernel_window_hook (window_fx_run): a task's making, ConFree of a console a task is on and
+ * a trap inside a window. */
 
 static volatile int32_t settled;
 static int32_t made;
@@ -65,45 +65,6 @@ bool test_window_con_free(void)
     ok = ok && TaskKill(made) == 0 && TaskWait(made) == -1;
     settled = 0;
     return ok && memory_pages_used() == used;
-}
-
-static volatile int32_t drop_ok;
-static int32_t held_child;
-
-static bool kill_held(void)
-{
-    return TaskKill(held_child) == 0;
-}
-
-/* The lender kills its held borrower with the hook in place: the hold's tasks go back and its
- * runs are freed a step at a time, and no window sees a held task off the held state. */
-static void drop_lender(void)
-{
-    uint32_t before;
-
-    held_child = hold_fx_start_filler();
-    before = lend_fx_pool_used();
-    lend_fx_hold_key();
-    if (lend_fx_event(3000) == LEND_EVENT(LEND_HELD, held_child) && lend_fx_pool_used() > before) {
-        drop_ok = window_fx_run(&kill_held, task_get((uint32_t)held_child), 6) &&
-                  TaskWait(held_child) == -1 && lend_fx_pool_used() == before - 1u;
-    }
-    TaskExit(0);
-}
-
-bool test_window_hold_drop(void)
-{
-    int32_t id;
-
-    drop_ok = 0;
-    hold_fx_reset(false);
-    lend_fx_console_display();
-    id = TaskSpawnFn(&drop_lender, "lender", TASK_INTERACTIVE, 1);
-    if (id <= 0 || TaskWait(id) != 0) {
-        return false;
-    }
-    lend_fx_tidy();
-    return drop_ok && graphics_owner() == NULL;
 }
 
 /* Traps inside a window's stand-in interrupt, once. */

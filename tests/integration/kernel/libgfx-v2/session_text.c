@@ -4,11 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "long_frame.h"
 #include "session.h"
 
 /* Raster text under the V2 driver (Graphics V2 Stage 7, Task 6): what a call records in the
  * working set, the step form, a step that finds the upload window busy, and where its image is
- * staged. The identity program text.c compares the pixels. A FILL is command 35 and an EXPAND
+ * staged. libgfx_pixels.py compares the pixels. A FILL is command 35 and an EXPAND
  * 36; the owner's transfers take slots from 192 (C0) and its surfaces slots from 3. */
 
 #define UPLOAD_REFUSALS GFX_REGISTER(0x334u)
@@ -106,10 +107,10 @@ static int32_t steps(void)
     OK(gfx_pixel(1, 0, 2));
     CHECK(LIST[2] == 0x350000C1u && SLOT(193)[7] == 2u);
 
-    OK(gfx_fill(0, 0, 640, 480, 1));
     OK(gfx_flush(0, &fence));
+    OK(long_frame(&fence));
     OK(gfx_pixel(2, 0, 3));
-    OK(gfx_flush(0, &fence));
+    OK(gfx2_flush_step(0, &fence));
     uint32_t seq = *COMMIT_SEQ;
     CHECK(gfx_text_begin(8, 8, 2, 5, 6) == AEVUM_DEVICE_PENDING);
     CHECK(gfx_step(glyphs, 1, NULL) == AEVUM_DEVICE_PENDING);
@@ -167,14 +168,17 @@ static int32_t busy_window(void)
  * frame runs is uploaded without a refusal. */
 static int32_t staging(void)
 {
+    AevumGfxBlit copy = {0, 0, 0, 0, 0, 240, 640, 240, 0};
     uint32_t fence = 0;
 
     OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     uint32_t refusals = *UPLOAD_REFUSALS;
     OK(gfx_text(0, 0, line, 128, 1, 2));
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING);
-    /* Keep the first run in flight regardless of refresh phase. */
-    OK(gfx_fill(0, 0, 640, 480, 1));
+    /* Copies within the raster are the slowest transfers, so they keep the first run in flight. */
+    for (uint32_t i = 0; i < 12u; i++) {
+        OK(gfx_blit(&copy));
+    }
     OK(gfx_flush(0, &fence));
     OK(gfx_text(0, 16, line, 128, 1, 2));
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING + 0x10000u);
@@ -193,8 +197,8 @@ int32_t session_text(void)
     for (uint32_t i = 0; i < sizeof(line); i++) {
         line[i] = (uint8_t)(33u + i % 90u);
     }
-    CHECK(records() == 0);
-    CHECK(steps() == 0);
+    RUN(records());
+    RUN(steps());
     int32_t result = busy_window();
     return result != 0 ? result : staging();
 }

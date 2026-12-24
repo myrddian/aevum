@@ -22,6 +22,8 @@
 
 extern uint8_t *surface;
 
+/* Row r of a character in the font that the libraries draw with. */
+uint32_t pane_font_row(char character, uint32_t r);
 int32_t pane_scrolls(void);
 int32_t pane_clipped(void);
 

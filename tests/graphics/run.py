@@ -27,9 +27,9 @@ def color(x, y):
 
 
 def check(image, width, height):
-    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
         m.await_prompt("/>")
-        m.line(f"run gc {width}")
+        m.line(f"run ppcheck {width}")
         # The v7 test image also loads the numerical workloads. Wait through
         # all three mixed submissions before reading the published pixels.
         m.await_line("graphics published")
@@ -58,7 +58,7 @@ def run(directory):
         subprocess.run(disk + ["get", f"/SYS/LIB/{guest}.O", str(obj)], check=True)
         if obj.read_bytes() != Path(f"build/{name}.o").read_bytes():
             raise RuntimeError(f"stale {name} in system image")
-    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image)) as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
         m.await_prompt("/>")
         m.line("run ppcheck compute")
         m.await_prompt("/>")
@@ -89,12 +89,16 @@ def run(directory):
             for row in rows:
                 if "checked PP" in row or "VTAB setup" in row or row == expected:
                     print(row, flush=True)
-    subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)
-    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    # The test raises LOST with a register that a protected program may not write.
+    with Machine("build/aevum-mcp", "build/kernel-supervisor.c32n", str(image), "--graphics", "v2") as m:
         m.await_prompt("/>")
-        m.line("run gc refusal")
+        m.line("run ppcheck epoch")
+        m.await_line("exit 0")
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
+        m.await_prompt("/>")
+        m.line("run ppcheck refusal")
         m.await_line("exit 0", 6)
         if m.tool("video_inspect")["v2"]["commit_refusals"] != 1:
             raise RuntimeError("expected a single refused patch commit")

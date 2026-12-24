@@ -53,7 +53,7 @@ static int32_t refusals(void)
     return 0;
 }
 
-/* The fill, a pixel, the line, the glyph A from Font RAM, then XOR. */
+/* The fill, a pixel, the line, the glyph A, then XOR. */
 static int32_t drawing(void)
 {
     OK(gfx_fill(0, 0, W, H, 5));
@@ -69,7 +69,7 @@ static int32_t drawing(void)
     CHECK(AT(63, 0) == 5 && AT(30, 31) == 5 && AT(3, 4) == 9);
     CHECK(AT(0, 0) == 7 && AT(63, 31) == 7 && AT(61, 30) == 7 && AT(62, 31) == 7);
     for (uint32_t row = 0; row < 16; ++row) {
-        uint32_t bits = AEVUM_FONT_RAM['A' * 16 + row];
+        uint32_t bits = pane_font_row('A', row);
         for (uint32_t x = 0; x < 8; ++x) {
             CHECK(AT(x, 16 + row) == ((bits >> (7u - x)) & 1u ? 2 : 5));
         }

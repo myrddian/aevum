@@ -3,23 +3,11 @@
 ; Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
-; Paint a horizontal band, then change its palette entry on keyboard events.
+; Colour the screen and change the colour on keyboard events. Before the first published frame
+; the screen shows palette entry 0.
     LIT 0x0049ced3
-    LIT 0xf0050004
+    LIT 0xf0050000
     STORE
-    LIT 0xf0023000
-draw:
-    DUP
-    LIT 0x01010101
-    SWAP
-    STORE
-    LIT 4
-    ADD
-    DUP
-    LIT 0xf0028000
-    EQ
-    JZ draw
-    DROP
 ; Set up a 330 Hz pulse voice. The keyboard controls its envelope gate.
     LIT 125544
     LIT 0xf005b400
@@ -52,7 +40,7 @@ poll:
     AND
     JZ release
     LIT 0x00f9a35c
-    LIT 0xf0050004
+    LIT 0xf0050000
     STORE
     LIT 0x41
     LIT 0xf005b408
@@ -60,7 +48,7 @@ poll:
     JMP poll
 release:
     LIT 0x0049ced3
-    LIT 0xf0050004
+    LIT 0xf0050000
     STORE
     LIT 0x40
     LIT 0xf005b408
