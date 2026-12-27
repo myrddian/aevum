@@ -154,6 +154,10 @@ Swatches and press **Q** to quit. The new shell stays open.
 `make test-libgui` exercises the session on V2.
 [LIBKIT](../../spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
 icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
+To build a LIBKIT program on the machine, open a shell on the desktop and enter
+`cd /SRC/KIT`, `make`, then `./NOTES`. Type a note and press Enter or **Add**. Escape quits
+and prints the notes in the shell. Copy the folder to `/HOME` to start your own program from
+[its source](../../examples/gui/notes/notes.c).
 
 ## Applications
 

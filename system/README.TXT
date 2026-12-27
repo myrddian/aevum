@@ -8,6 +8,7 @@ Type a program name directly. Bare names search /BIN, /DEMO, then here.
 /BIN/CC compiles, /BIN/LD links and /BIN/MAKE builds programs on the machine.
 CC finds the system headers in /SYS/INCLUDE. /SRC/T is a project to try:
 cd /SRC/T, then make, then ./HELLO.
+/SRC/KIT is a desktop program with buttons and lists: make, then ./NOTES.
 File tools: ls -l, cp SRC DST, mv SRC DST, rm -r, mkdir -p.
 cat "Build Notes.TXT" | grep 'needs review' > REVIEW.LOG
 
