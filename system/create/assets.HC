@@ -137,6 +137,7 @@ static U0 Import(I32 kind, const U8 *path)
             notice = "NEED 8X8 SPR OR TIL THAT FITS";
             return;
         }
+        SheetDrop(SHEET_TILES);
         notice = "TILES LOADED";
     } else if (kind == 1) {
         if (!ReadSprite(path)) {
@@ -148,6 +149,7 @@ static U0 Import(I32 kind, const U8 *path)
             return;
         }
         world.art[bank] = imported;
+        SheetDrop(SHEET_SPRITES + bank);
         notice = "SPRITE LOADED";
     } else if (kind == 2) {
         if (!score_load(&score, path)) {

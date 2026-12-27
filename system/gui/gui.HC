@@ -13,14 +13,13 @@
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
 #include "../include/aevum_block.h"
-static Bool glyph_activity;
 #ifdef GUI_V2
 #include "display_v2.HC"
 #else
 #include "display_v1.HC"
 #endif
 
-// The compact rasterizer and both glyph-plane backends share this cell format.
+// The software rasterizer and the V1 glyph plane share this cell format.
 static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 {
     return (glyph & 4095) | (fg & 255) << 12 | (bg & 255) << 20 | (transparent != 0) << 28;
@@ -48,6 +47,7 @@ static class GuiState gui;
 static U0 ResetCapture(class GuiState *g);
 #include "fullscreen.HC"
 #include "layout.HC"
+#include "starts.HC"
 #include "term_wait.HC"
 #include "term_open.HC"
 #include "frame.HC"
@@ -59,9 +59,14 @@ static U0 ResetCapture(class GuiState *g);
 #include "saved.HC"
 #include "commands.HC"
 #include "clipboard.HC"
+#include "status.HC"
 #include "console_service.HC"
 #include "service.HC"
+#include "registry.HC"
+#include "ranges.HC"
 #include "menu_tree.HC"
+#include "pixmap.HC"
+#include "stock.HC"
 #ifdef GUI_V2
 #include "damage.HC"
 #include "windows.HC"
@@ -69,11 +74,14 @@ static U0 ResetCapture(class GuiState *g);
 #include "objects.HC"
 #include "folders.HC"
 #include "object_actions.HC"
-#include "inspector.HC"
+#include "entry_ipc.HC"
+#include "files_ipc.HC"
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"
 #include "runbox.HC"
+#include "single_window.HC"
+#include "object_menu.HC"
 #include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
@@ -85,12 +93,9 @@ static U0 ResetCapture(class GuiState *g);
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
-#include "registry.HC"
 #include "draw_service.HC"
 #include "launcher.HC"
 #include "session.HC"
-
-#define GUI_SECOND_MS 1000
 
 // Console 1's events, routed as they come (route.HC), so a key reaches the focused pane's console
 // in the frame the GUI takes it; then a dragged divider moves.
@@ -101,7 +106,7 @@ static U0 EventsDrain(class GuiState *g)
     while (EventAvail()) {
         U32 event = GetEvent();
 #ifdef GUI_V2
-        if (CompactDisplay() && event >> 24 == ROUTE_MOTION) {
+        if (event >> 24 == ROUTE_MOTION) {
             pointer_seen = true;
             compact_present = true;
         }
@@ -122,35 +127,6 @@ static U0 EventsDrain(class GuiState *g)
     RouteFrame(g);
 }
 
-// Once a second: the frame rate over that second and the free disk, redrawn when they change.
-// Only the who line shows them, so without it they are not measured. Returns whether the second
-// ended.
-static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
-{
-    U32 now = TimeMs();
-    U32 free_kib;
-
-    if (now - *since < GUI_SECOND_MS) {
-        return false;
-    }
-    if (rows_gone) {
-        *since = now;
-        *frames = 0;
-        return true;
-    }
-    free_kib = DiskFree() * 512 / 1024;
-    U32 elapsed = now - *since;
-    U32 rate = (*frames * GUI_SECOND_MS + elapsed / 2) / elapsed;
-    if (rate != g->fps || free_kib != g->free_kib) {
-        g->fps = rate;
-        g->free_kib = free_kib;
-        g->dirty |= GUI_DIRTY_WHO;
-    }
-    *since = now;
-    *frames = 0;
-    return true;
-}
-
 static U0 GuiStart(class GuiState *g)
 {
     U8 theme[GUI_NAME_MAX + 1];
@@ -158,7 +134,7 @@ static U0 GuiStart(class GuiState *g)
 
     memset(g, 0, sizeof(*g));
 #ifdef GUI_V2
-    rows_gone = CompactDisplay();
+    rows_gone = true;
 #endif
     ConfigRead(g->user, theme, bench);
     BenchConfig(g, bench);
@@ -185,7 +161,7 @@ static U0 GuiStart(class GuiState *g)
     if (rows_gone) {
         desk_bottom = TaskRow() * GUI_CELL_H; // above the taskbar on the screen's last row
     }
-    shadows = CompactDisplay() && !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
+    shadows = !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
     live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
     live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");
     if (!g->bench && ConfigValue(gui_config, "DESKTOP=", mode, 3) && !strcmp(mode, "ON")) {
@@ -273,8 +249,8 @@ static Bool Draw(class GuiState *g)
     return drew;
 }
 
-// Once a second: notes ended pane programs, which the who line follows, and drops ended held
-// programs.
+// Once a second: notes ended pane programs, which the who line follows, drops ended held programs
+// and keeps the class list up to date.
 static U0 SecondChecks(class GuiState *g)
 {
     I32 i;
@@ -298,13 +274,13 @@ static U0 SecondChecks(class GuiState *g)
     RunLapse(g);
     CompactCatchUp();
 #endif
+    RegistryTurn(g); // after RunLapse, which can make room for its message
 }
 
-// A compact frame counts only after its fence publishes. On glyph
-// hardware a map write is visible without a raster flip.
+// A V2 frame counts only after its fence publishes. On the V1 glyph
+// plane a map write is visible without a raster flip.
 static Bool DrawActive(class GuiState *g)
 {
-    glyph_activity = false;
 #ifdef GUI_V2
     if (run_shown != g->cmdline_focus) {
         RunCheck(g);
@@ -315,11 +291,10 @@ static Bool DrawActive(class GuiState *g)
         BenchEnd(drew);
     }
 #ifdef GUI_V2
-    if (CompactDisplay()) {
-        return g->presented && compact_activity;
-    }
-#endif
+    return g->presented && compact_activity;
+#else
     return g->presented || glyph_activity;
+#endif
 }
 
 // The main loop. Each turn waits for a frame, unless the last draw presented, which waited for
@@ -332,10 +307,6 @@ I32 main()
     U32 frames = 0;
     Bool second;
 
-#ifdef GUI_V2
-    // The desktop sizes its initial console before opening the display.
-    compact_display = (*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
-#endif
     // The service port comes first: the boot shell's TERM opens its window through it.
     ServiceStart();
     GuiStart(&gui);
@@ -350,14 +321,6 @@ I32 main()
     while (true) {
         if (gui.lent) {
             TaskSleep(125);
-#ifdef GUI_V2
-        } else if (!gui.presented && held_window >= 0 && !CompactDisplay() &&
-                   !(sizing ? live_size : live_move)) {
-            // The outline lives on the independent glyph plane. Waiting
-            // a whole blank after a motion can leave no time to restore
-            // the previous outline and capture the next one.
-            TaskSleep(10);
-#endif
         } else if (!gui.presented) {
             ScreenWait();
         }
@@ -368,8 +331,10 @@ I32 main()
         ServiceDrain(&gui);
 #ifdef GUI_V2
         DesktopDrain(&gui);
+        SingleCheck(&gui);
 #endif
         LogoCheck(&gui);
+        StartCheck(&gui);
         second = StatusTick(&gui, &since, &frames);
         if (second) {
             SecondChecks(&gui);

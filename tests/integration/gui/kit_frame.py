@@ -174,7 +174,7 @@ def main():
                                                        broken_image(Path(tmp)), "--graphics", "v2",
                                                        "--disk-volatile") as m:
         desk = Desk(m)
-        desk.step(8)
+        desk.boot()
         arrange(desk)
         for name in ("FRIENDLY", "WORK"):
             check(desk, name)

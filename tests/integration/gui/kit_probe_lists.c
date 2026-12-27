@@ -47,7 +47,7 @@ static void rows_draw(KitObject *self, KitCanvas *canvas)
     }
 }
 
-static const KitClassTable rows_class = {KIT_OBJECT_V1, "ProbeRows", sizeof(Rows), 0, 0, 0, 0, rows_draw, 0, 0, 0};
+static const KitClassTable rows_class = {KIT_OBJECT_V2, "ProbeRows", sizeof(Rows), 0, 0, 0, 0, rows_draw, 0, 0, 0};
 
 /* The fake desktop: fails while fails is above 0, with answer, and otherwise runs the list. */
 static uint8_t *target;

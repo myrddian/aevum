@@ -112,12 +112,12 @@ When a medium is swapped, the adapter reports UNIT ATTENTION. The kernel marks t
 
 ### BOOT.CFG and the session
 
-Task 1 runs `kernel_run_session` (`kernel/session.c`). It reads the first 512 bytes of `/SYS/BOOT.CFG`, a text file of `KEY=VALUE` lines. The kernel reads only the first line that begins `SESSION=`. Other keys belong to the session program; the GUI, for example, reads `USER=`, `THEME=`, `DESKTOP=` and `TERM=` ([GUI.TXT](../../system/help/GUI.TXT)).
+Task 1 runs `kernel_run_session` (`kernel/session.c`). It reads the first 512 bytes of `/SYS/BOOT.CFG`, a text file of `KEY=VALUE` lines. The kernel reads only the first line that begins `SESSION=` and the first that begins `SERVICE=`. Other keys belong to the session program; the GUI, for example, reads `USER=`, `THEME=`, `DESKTOP=` and `TERM=` ([GUI.TXT](../../system/help/GUI.TXT)).
 
 | Disk image | `BOOT.CFG` | Session |
 | --- | --- | --- |
-| `build/shell.img` | `SESSION=/BIN/SHELL`, `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` | The command shell on the system console; `gui` starts the desktop with the other keys |
-| `build/desktop-v2.img`, `build/default.img` | `SESSION=/BIN/GUI`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON`, `TERM=ON` | The V2 object desktop |
+| `build/shell.img` | `SESSION=/BIN/SHELL`, `SERVICE=/BIN/OBJSERV`, `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` | The command shell on the system console; `gui` starts the desktop with the other keys |
+| `build/desktop-v2.img`, `build/default.img` | `SESSION=/BIN/GUI`, `SERVICE=/BIN/OBJSERV`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON`, `TERM=ON` | The V2 object desktop |
 
 The kernel task then **supervises** the session program (`kernel/shell.c`):
 
@@ -126,6 +126,15 @@ The kernel task then **supervises** the session program (`kernel/shell.c`):
 - A run that fails because 64 tasks exist (-7) or the pool is full (-3) is retried every second.
 
 If `BOOT.CFG` is missing, names nothing, or the named session cannot start or keeps failing, one line says why and `/BIN/SHELL` runs instead. SHELL is the lowest point of access. If even SHELL cannot run, the kernel prints the reason and leaves the machine to the idle task. `SessionPath()` tells a program which session was booted. See [Sessions and SHELL](../decisions.md#sessions-and-shell).
+
+A `SERVICE=` line names a **service**, a program that runs beside the session. The shell and desktop images name `/BIN/OBJSERV`, the [object server](programs.md#the-object-server). Images that boot straight into a demo name none. Just before the session starts, the kernel task spawns a second system-priority task, `service`, which supervises that program by the same rules. The kernel task cannot watch both, because it blocks while it waits for the session.
+
+- The session does not wait for the service, and the service's lines can appear anywhere in the session's output.
+- The service never gets console input from the supervisor, so every key goes to the session.
+- A service that is missing, cannot start or keeps failing gets one line that begins `service:`. Nothing runs in its place.
+- `TaskKill` refuses the `service` task. The service itself can be killed, and is run again.
+
+The exact messages are in [kernel v1](../../spec/abi/kernel-v1.md#session).
 
 ## Protected processes
 
@@ -205,8 +214,8 @@ Ids are handed out in turn, so a waiter that arrives after a task ended still fi
 
 | Priority | Value | Used by |
 | --- | --- | --- |
-| `TASK_SYSTEM` | 0 | The kernel task and kernel workers |
-| `TASK_INTERACTIVE` | 1 | The session program and what it starts |
+| `TASK_SYSTEM` | 0 | The kernel task, the service's supervisor and kernel workers |
+| `TASK_INTERACTIVE` | 1 | The session program, the service and what they start |
 | `TASK_BACKGROUND` | 2 | Work that should run only when nothing else wants the CPU |
 
 There is one first-in, first-out ready queue per priority. The scheduler always runs the first task of the highest non-empty queue. Within a priority, tasks take turns: Timer 0 ticks every 10 ms, and each tick ends the running task's one-tick slice. Priorities are strict, so a ready task of a higher priority always runs first and a lower one can starve. When no queue holds a task, the idle task runs. The tick also advances `TimeMs` by 10 ([devices.md](../hardware/devices.md#timers-and-the-scheduling-tick)). A protected program can start programs and threads only at priorities 1 and 2.
@@ -223,7 +232,7 @@ There is one first-in, first-out ready queue per priority. The scheduler always 
 | `TaskYield()` | Go to the back of the caller's ready queue |
 | `TaskSleep(ms)` | Sleep for at least `ms`, rounded up to whole 10 ms ticks |
 
-A new task starts in its parent's current directory, writes to its parent's console, and is ready at once. If it outranks its creator it runs immediately. The idle task, the kernel task and the graphics save worker cannot be killed (-4). A kill aimed at a task inside a file call is deferred until the call completes, so a kill never leaves the disk half changed.
+A new task starts in its parent's current directory, writes to its parent's console, and is ready at once. If it outranks its creator it runs immediately. The idle task, the kernel task, the service's supervisor, the worker that runs programs for MCP and the graphics save worker cannot be killed (-4). A kill aimed at a task inside a file call is deferred until the call completes, so a kill never leaves the disk half changed.
 
 When a task ends, however it ends, the kernel releases everything it held, in steps with interrupt windows between them: it leaves the scheduler and every wait list, gives up sound, graphics, pipes, ports and shared memory, unmaps its views and frees its stacks and its pair page. When a program's leader ends, the kernel also ends the program's threads and frees the process's frames and page tables. It then frees the consoles the task made, gives back the console foreground, frees its table entry and wakes the tasks waiting for it.
 
@@ -300,7 +309,7 @@ Every task writes text to a **virtual console**, a kernel-owned grid of cells (a
 - **Console keys.** Ctrl+Alt+F1 to F9 show text consoles 1 to 9 full screen, over any graphics. Ctrl+Alt+F12 returns to the graphics owner. A hung GUI can therefore always be escaped to the system console.
 - **GUI panes and terminals.** The desktop and TERM make a console per window with `ConCreate` (or `ConCreatePixels` for an 8-bit pixel surface), size it with `ConResize`, copy only the rows that changed with `ConRows`, and feed it input with `ConPush`. A pixel console's surface is mapped into a protected task's space at `34000000` and up, and a console's scrollback at `38000000` and up, read-only.
 
-A **session** is the program the kernel task supervises: the shell on `shell.img`, the object desktop on the standard image. The session runs at interactive priority as the home task of console 1's input. The shell starts programs as child tasks and waits for them; the desktop starts each application as a task with a console of its own. See [programs.md](programs.md) for the shell, the desktop and the Lisp shell.
+A **session** is the program the kernel task supervises and gives console input: the shell on `shell.img`, the object desktop on the standard image. The session runs at interactive priority as the home task of console 1's input. The shell starts programs as child tasks and waits for them; the desktop starts each application as a task with a console of its own. See [programs.md](programs.md) for the shell, the desktop and the Lisp shell.
 
 ## The file system as the kernel sees it
 
@@ -387,7 +396,7 @@ The libraries that drive the devices once they are owned are described in [libra
 | Symbol table | 1,024 entries; 130 are kernel exports |
 | Service numbers | 256 slots with stubs; 130 are kernel exports |
 | Consoles | 64, each up to 128 × 64 cells |
-| Message ports | 16, each a queue of 8 messages of 48 bytes |
+| Message ports | 20, each a queue of 8 messages of 48 bytes |
 | Shared buffers | 32, each up to 2 MiB |
 | Path | 255 bytes and a NUL; names 1 to 40 bytes |
 | Volumes | 10 adapter targets, each FAT v3 of at most 65,536 sectors |

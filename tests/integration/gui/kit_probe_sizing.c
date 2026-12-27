@@ -33,7 +33,7 @@ static bool counter_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable counter_class = {KIT_OBJECT_V1, "SizeCounter", sizeof(KitObject), 0, 0, 0, 0,
+static const KitClassTable counter_class = {KIT_OBJECT_V2, "SizeCounter", sizeof(KitObject), 0, 0, 0, 0,
                                             counter_draw,  counter_event,  0,                0};
 
 static uint32_t resize_word(int32_t w, int32_t h)

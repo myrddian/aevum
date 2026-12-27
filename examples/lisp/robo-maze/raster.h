@@ -17,6 +17,9 @@ uint8_t rm_font_byte(uint32_t offset);
 AevumDeviceStatus rm_font_load(uint32_t first, const uint8_t *data, uint32_t bytes);
 AevumDeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count);
 
+/* The raster position of a pointer-move event. */
+void rm_pointer(uint32_t event, int *x, int *y);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -30,7 +30,7 @@ static void probe_destroy(KitObject *self)
     destroys++;
 }
 
-static const KitClassTable probe_class = {KIT_OBJECT_V1, "Probe", 64, probe_init, probe_destroy, 0, 0, 0, 0, 0, 0};
+static const KitClassTable probe_class = {KIT_OBJECT_V2, "Probe", 64, probe_init, probe_destroy, 0, 0, 0, 0, 0, 0};
 
 void report(const char *name, bool ok, const char *detail)
 {
@@ -241,7 +241,7 @@ static int check_theme_event(void)
         return 1;
     }
     bool ok = kit_theme_load(&w, &before) == 0 && before.role[KIT_ROLE_FACE] == 75 &&
-              before.role[KIT_ROLE_INK] == 64 && before.icons && before.icon_count == 21 &&
+              before.role[KIT_ROLE_INK] == 64 && before.icon_surface > 0 && before.icon_count == KIT_ICONS &&
               before.has_text;
     report("theme_load", ok, "Friendly roles or toolbar icons");
     Print("READY\n");
@@ -277,6 +277,7 @@ int main(int argc, char **argv)
     }
     check_create_unknown();
     check_register_create();
+    check_query();
     check_fill_clips();
     check_bevel_edges();
     check_text_clips();
@@ -288,6 +289,7 @@ int main(int argc, char **argv)
     check_containers();
     check_controls();
     check_views();
+    check_table();
     check_routing();
     check_tiny_place();
     check_styled();

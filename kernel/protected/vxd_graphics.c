@@ -103,7 +103,12 @@ static bool graphics_store(PProcess *process, uint32_t va, uint32_t value)
     if (!owner(process) && !legacy_scene(va)) {
         return true; /* dropped */
     }
-    return __builtin_mmio_write32((volatile uint32_t *)va, value) == 0;
+    if (__builtin_mmio_write32((volatile uint32_t *)va, value) == 0) {
+        return true;
+    }
+    /* V1 refuses SUBMIT while it renders or the Blitter runs, which another task can start at any time.
+     * That changes nothing, and LIBGFX reads the refusal from STATUS and tries again. */
+    return !gfx_device_v2 && va == (uint32_t)AEVUM_VIDEO_SUBMIT;
 }
 
 /* Historical emulator graphics memory. The scratch window overlaps the

@@ -174,8 +174,9 @@ static bool browse(void)
         }
         int type = event >> 24, key = event & 0xffff;
         if (type == 2) {
-            col = (event & 1023) / 8;
-            y = ((event >> 10) & 1023) / 16;
+            rm_pointer((uint32_t)event, &col, &y);
+            col /= 8;
+            y /= 16;
         } else if (event == 0x03010001 && !pointer(col, y, &done)) {
             return false;
         } else if (type == 1 && (event & 0x10000)) {

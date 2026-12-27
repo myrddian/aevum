@@ -26,6 +26,7 @@
 #define ROUTE_F11 68u
 #define ROUTE_F12 69u
 #define ROUTE_LEFT 1u
+#define ROUTE_RIGHT 3u
 #define ROUTE_GRAB 4 // a press this many pixels either side of a divider takes it
 
 #include "client_input.HC"
@@ -276,7 +277,7 @@ static U0 RoutePointer(class GuiState *g, U32 event)
     I32 vertical;
 #ifdef GUI_V2
     // A released capture can expose a title action without further motion.
-    if (CompactDisplay() && (capture_port || scroll_drag) && event == ((ROUTE_BUTTON << 24) | ROUTE_LEFT)) {
+    if ((capture_port || scroll_drag) && event == ((ROUTE_BUTTON << 24) | ROUTE_LEFT)) {
         compact_present = true;
     }
 #endif
@@ -331,7 +332,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
 #ifdef GUI_V2
     // The MiSTer mouse always reports 640 x 480 absolute positions.
     // Map the endpoints before either capture or ordinary hit testing.
-    if (CompactDisplay() && event >> 24 == ROUTE_MOTION) {
+    if (event >> 24 == ROUTE_MOTION) {
         U32 x = ((event & 1023) * 1023 + 319) / 639;
         U32 y = (((event >> 10) & 1023) * 767 + 239) / 479;
         event = (ROUTE_MOTION << 24) | (y << 10) | x;
@@ -343,7 +344,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
         return;
 #ifdef GUI_V2
     } else if (MenuEvent(g, event) || RunPointer(g, event) ||
-               (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event)))) {
+               (ON_DESK(g) && DragEscape(g, event))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {

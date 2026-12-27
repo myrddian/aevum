@@ -65,16 +65,13 @@ static void quiet(void)
     gfx_device_settle_on();
 }
 
-/* Another task's set, pending, holds its pages against this task's OPEN: no OPEN is written,
- * and the device, asked in shadow mode, agrees. A free page opens. Released, the set holds
- * nothing. */
+/* Another task's set, pending, holds its pages against this task's OPEN: no OPEN is written. The
+ * device checks no pages itself, so the kernel refuses shadow mode, which would ask it. A free
+ * page opens. Released, the set holds nothing. */
 bool test_graphics_locks_tasks(void)
 {
     uint32_t before[AEVUM_LOCKS_STATS], after[AEVUM_LOCKS_STATS];
 
-    if (!gfx_device_v2) {
-        return true;
-    }
     committed = 0;
     int32_t task = TaskSpawnFn(&committer, "committer", TASK_INTERACTIVE, 1);
     bool ran = task > 0 && TaskWait(task) == 0 && committed == 1;
@@ -82,14 +79,13 @@ bool test_graphics_locks_tasks(void)
     *AEVUM_GFX2_UPLOAD_DEST = 0;
     bool held = open_once(LOCKED_PAGE) == OPEN_LOCKED && *AEVUM_GFX2_UPLOAD_DEST == 0;
     bool free = open_once(FREE_PAGE) == 0;
-    (void)GraphicsLocks(1, NULL);
-    bool agreed = open_once(LOCKED_PAGE) == OPEN_LOCKED;
+    bool no_shadow = GraphicsLocks(1, NULL) == KERR_REFUSED;
+    bool again = open_once(LOCKED_PAGE) == OPEN_LOCKED && *AEVUM_GFX2_UPLOAD_DEST == FREE_PAGE;
     stats(after);
     quiet();
     bool released = open_once(LOCKED_PAGE) == 0;
-    return ran && held && free && agreed && released &&
-           after[AEVUM_LOCKS_SKIPPED] == before[AEVUM_LOCKS_SKIPPED] + 1u &&
-           after[AEVUM_LOCKS_CONFIRMED] == before[AEVUM_LOCKS_CONFIRMED] + 1u &&
+    return ran && held && free && no_shadow && again && released &&
+           after[AEVUM_LOCKS_SKIPPED] == before[AEVUM_LOCKS_SKIPPED] + 2u &&
            after[AEVUM_LOCKS_MISSED] == before[AEVUM_LOCKS_MISSED] &&
            after[AEVUM_LOCKS_UNKNOWN] == before[AEVUM_LOCKS_UNKNOWN];
 }
@@ -101,9 +97,6 @@ bool test_graphics_lost_v2(void)
 {
     uint32_t before[AEVUM_LOCKS_STATS], after[AEVUM_LOCKS_STATS];
 
-    if (!gfx_device_v2) {
-        return true;
-    }
     bool pending = commit_pending() && open_once(LOCKED_PAGE) == OPEN_LOCKED;
     uint32_t epoch = GraphicsEpoch();
     stats(before);

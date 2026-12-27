@@ -87,7 +87,8 @@ int32_t bench_wait(uint32_t fence, bool publish)
     if (!publish) {
         CoreStatus status;
         OK(core_status(ctx, &status));
-        REQUIRE(status.cost == *AEVUM_GFX2_COMMIT_COST);
+        uint32_t cost = *AEVUM_GFX2_COMMIT_COST; /* always 0 on V2 */
+        REQUIRE(cost == 0 || status.cost == cost);
     }
     return 0;
 }

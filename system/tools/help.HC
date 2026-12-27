@@ -54,7 +54,7 @@ I32 main(I32 argc, U8 **argv)
         "error: no help for '%s'\n", name;
         return 1;
     }
-    "%s", text;
+    aevum_puts(text); // a "%s" takes less than a page of memory, and some help is longer
     free(text);
     return 0;
 }

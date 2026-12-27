@@ -59,9 +59,13 @@ enum {
 
 uint32_t kernel_crash_record[CRASH_RECORD_WORDS];
 
-static uint32_t trap_frame[FRAME_WORDS];
+uint32_t trap_frame[FRAME_WORDS];
 static uint32_t trap_data_stack[TRAP_DATA_WORDS];
 static uint32_t trap_return_stack[TRAP_RETURN_WORDS];
+
+#define REASON_BUS_ERROR 12u
+
+void (*trap_bus_error)(void);
 
 /* Fills the frame's trap stack and installs KernelTrap. */
 void trap_init(void)
@@ -234,6 +238,9 @@ void KernelTrap(void)
     Task *task = sched_current();
     uint32_t id = task->entry->id;
 
+    if (trap_frame[FRAME_REASON] == REASON_BUS_ERROR && trap_bus_error != NULL) {
+        trap_bus_error();
+    }
     task_prepare_trapped();
     if (can_recover(task)) {
         recover(task);

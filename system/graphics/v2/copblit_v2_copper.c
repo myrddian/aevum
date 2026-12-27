@@ -14,13 +14,10 @@
 /* The display Copper list, committed once with g2_copper_commit. It is the V1 demo's
  * (display_moves.c) with the scene's moves turned into the raster's: the logo's colours are
  * raster entries LOGO_INDEX + 1 to + 3, and the scene's backdrop and its presentation control
- * have no counterpart, since the logo is keyed into the raster. The logo's wobble, the scene
- * Copper's BG0 scroll on each logo row on V1, is region 1's scroll once a frame here: a commit of
- * the whole list with a move for each logo row costs more than a frame of CPU edges, about
- * 150,000 to write plus the wait for its latch, so the V2 demo sways the logo as one. */
+ * have no counterpart, since the logo is keyed into the raster. V1 also sways the logo with the
+ * scene's scroll, which V2 does not have, so here it stands still. */
 
 #define MOVES_MAX 1023u
-#define LOGO_REGION 1u
 
 static uint32_t moves[2u * MOVES_MAX];
 static uint32_t count;
@@ -71,17 +68,6 @@ AevumDeviceStatus demo2_copper(void)
         return AEVUM_DEVICE_INVALID;
     }
     return g2_copper_commit(moves, count);
-}
-
-/* Region 1 over the logo, its scroll frame `frame`'s offset of the V1 wobble's top row, rotated
- * into the region's width, so the logo sways. */
-AevumDeviceStatus demo2_wobble(uint32_t frame)
-{
-    int32_t offset = demo_sine(7 * frame) / 32;
-    AevumG2Region r = {LOGO_X, LOGO_Y, LOGO_WIDTH, LOGO_HEIGHT, LOGO_X, LOGO_Y, 0, 0};
-
-    r.scroll_x = (uint32_t)((LOGO_WIDTH - offset) % LOGO_WIDTH);
-    return g2_region_set(LOGO_REGION, &r);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

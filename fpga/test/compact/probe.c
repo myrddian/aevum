@@ -73,15 +73,14 @@ static int check_profile(void)
     CHECK((*AEVUM_SYSTEM_FEATURES & 8u) != 0);
     CHECK((*AEVUM_GFX2_STATUS & AEVUM_GFX2_INLINE_CP) != 0);
     CHECK(*AEVUM_GFX2_TRAM_INPUT_SIZE == 65536u && *AEVUM_GFX2_VRAM_SIZE == 16777216u);
-    CHECK(g2_open(AEVUM_G2_640, AEVUM_G2_TEXT_OVERLAY) == UNAVAILABLE);
+    CHECK(g2_open(AEVUM_G2_640, 1) == AEVUM_DEVICE_INVALID);
     CHECK(g2_open(AEVUM_G2_640, 0) == AEVUM_DEVICE_OK);
     CHECK(GraphicsLend(1) < 0);
     CHECK((AEVUM_GFX2_SLOT(0)[5] & 3u) == 1u);
     CHECK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, 231, &rgb, 1) == AEVUM_DEVICE_OK);
     CHECK(g2_palette_get(AEVUM_G2_PALETTE_RASTER, 231, &readback, 1) == AEVUM_DEVICE_OK);
     CHECK(readback == rgb);
-    CHECK(g2_palette_get(AEVUM_G2_PALETTE_SCENE, 0, &readback, 1) == UNAVAILABLE);
-    CHECK(g2_glyphs(NULL) == UNAVAILABLE && g2_region_set(0, NULL) == UNAVAILABLE);
+    CHECK(g2_palette_get(1, 0, &readback, 1) == AEVUM_DEVICE_INVALID);
     CHECK(g2_close() == AEVUM_DEVICE_OK);
 
     CHECK(gfx_open(AEVUM_GFX_DIRECT_640, AEVUM_GFX_TEXT_OVERLAY) == UNAVAILABLE);

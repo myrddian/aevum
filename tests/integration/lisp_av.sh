@@ -21,6 +21,7 @@ trap 'exit 1' HUP INT TERM
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"lisp-av-profile","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 STEP_CLOCKS=10000000
+GRAPHICS_ARGS='--graphics v2'
 . "$(dirname "$0")/kernel/session.sh"
 
 form() {
@@ -70,14 +71,13 @@ test_live() {
     expect_lines 8 'LISP> :quit' '/>' 'exit 0'
     jq -e -s '
         def result($id): .[] | select(.id == $id) | .result.structuredContent;
-        (result(2001) | .width == 640 and .height == 480 and .raster_640.active and
-            .raster_640.flips > 0) and
+        (result(2001) | .width == 640 and .height == 480 and .v2.frame_published > 0) and
         (result(2002) | [.channels[0:4][] | select((.control % 2) == 1)] | length >= 2) and
-        (result(2002) | .channels[4].control % 2 == 1 and .channels[4].length == 8 and
+        (result(2002) | .channels[4].control % 2 == 1 and (.channels[4] | .end - .start) == 7 and
             .channels[4].pan == 240) and
         (result(2003) | .frames == 4410 and .nonsilent_frames > 4000 and
             .peak_left > 0 and .peak_left < 32767 and .peak_right > 0 and .peak_right < 32767) and
-        (result(2004).raster_640.flips > result(2001).raster_640.flips) and
+        (result(2004).v2.frame_published > result(2001).v2.frame_published) and
         (result(2005) | .frames == 4410 and .nonsilent_frames == 0)
     ' "$out" >/dev/null || {
         jq -c 'select(.id >= 2001 and .id <= 2005) |
@@ -130,7 +130,7 @@ capture_disk() {
     expect 1 'Lisp band restored: /SYS/LISP/WORLD.B generation 4' 'index("LISP>") != null'
     jq -e -s '
         def result($id): .[] | select(.id == $id) | .result.structuredContent;
-        (result(2001) | .raster_640.active and .raster_640.flips > 0) and
+        (result(2001) | .width == 640 and .v2.frame_published > 0) and
         (result(2002) | .frames == 4410 and .nonsilent_frames > 4000 and
             .peak_left > 0 and .peak_left < 32767 and .peak_right > 0 and .peak_right < 32767)
     ' "$out" >/dev/null || fail "warm Lisp did not reopen graphics and stereo output"

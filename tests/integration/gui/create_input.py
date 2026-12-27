@@ -235,7 +235,7 @@ def main():
         half_project(folder, image)
         with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
             desk = Desk(m)
-            desk.step(8)
+            desk.boot()
             create.launch(desk, "create test")
             keys_at_launch(desk)
             print("PASS keys_at_launch")

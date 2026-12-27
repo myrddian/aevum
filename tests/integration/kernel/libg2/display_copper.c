@@ -72,16 +72,18 @@ static int32_t interrupts_off(void)
     return 0;
 }
 
-/* A frame of a 1024 x 512 fill, about two frame intervals, runs over a blank, at which the
+/* A frame of 24 full-page fills runs over a blank, at which the
  * selection is not latched (peripherals v14 ruling R5). */
 static int32_t running(void)
 {
-    ProbeTransfer t = {OP_FILL, 0, RASTER_SURFACE, 0, 0, 1024u | 512u << 16, 9u, 0, 0};
+    ProbeTransfer t = {OP_FILL, 0, RASTER_SURFACE, 0, 0, 1024u | 768u << 16, 9u, 0, 0};
     uint32_t fence = 0;
 
     OK(g2_slot_wait(true));
     g2_part_open();
-    g2_part_add(&t);
+    for (uint32_t i = 0; i < 24u; i++) {
+        g2_part_add(&t);
+    }
     OK(g2_part_commit(1u, &fence));
     OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     uint32_t published = *FRAME_PUBLISHED;

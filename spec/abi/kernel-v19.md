@@ -81,9 +81,7 @@ Driver 1 retains operations 0 through 3 and adds the following operations.
 | 4 SESSION | task id, epoch, flags | Check task, claim and optionally epoch and routing |
 | 5 PATCH | pair array, count, epoch | Write 1 to 16 validated transfer words under the claim |
 | 6 ROUTE | flip count, raster plus mode shifted by 8, route plus front shifted by 8 | V1 binding state |
-| 7 GLYPH_COLUMN | position, source, epoch | Restore one column on devices with a glyph map |
-| 8 GLYPH_PAINT | position, value, epoch | Fill contiguous columns |
-| 9 GLYPH_READ | position, destination, epoch | Save one such column |
+| 7 to 9 | | Retired on 24 December 2026 with the glyph map they reached. Return NO_SERVICE |
 | 10 DESKTOP_RGB | palette index, 0, 0 | Read one of the first 16 desktop colours without a claim |
 | 11 FENCE | stamp, event, 0 | Owner poll for a started (0) or published (1) commit |
 | 12 SPRITE | descriptor address, flip count, binding | V1 guarded 16-word sprite write |
@@ -92,7 +90,7 @@ Driver 1 retains operations 0 through 3 and adds the following operations.
 | 15 POLL | stamp, epoch, flags | Check ownership, epoch and a frame event together |
 | 16 TAKE | stamp, epoch, binding | Reuse started owner storage or disarm the scene gate |
 | 17 SUBMIT | part and flips, epoch, triplet address | Prepare the gates and issue one commit |
-| 18 GLYPH_ROWS | position, descriptor, epoch | Write up to eight resident glyph rows |
+| 18 | | Retired with 7 to 9. Returns NO_SERVICE |
 | 19 SETTLE | sequence, epoch, binding | Release a pending owner commit |
 | 20 RAW | raster flip, epoch, output triplet | Submit a compact raster list once |
 | 21 BANK | source, count and offset, epoch | Write one compact working-bank span |
@@ -165,21 +163,13 @@ Word zero supplies the scene size. Success returns 1 with COMMIT_SEQ, PUBLISHED_
 and FRAME_COMMIT in the triplet. Validation, refusal and publication follow the same
 rules as an ordinary commit. Submission alone does not establish success.
 
-GLYPH_ROWS uses the PAINT rectangle encoding and a two-word descriptor with source
-address and stride in words (zero repeats the first row). It accepts up to 256 words
-in total. A matching owner and epoch and all source translations must be established
-before the first write. A decline returns 0, completion 1 and a device refusal REFUSED.
-
 SETTLE checks the same owner, binding and epoch and the exact sequence before
 releasing a pending commit with ONCE. It returns 2 during validation, 1 on success
 and 0 for ordinary handling, including a refusal or a leased scene.
 
 Each patch pair contains a word offset from slot zero and its value. Only slots 32 through
 254 qualify. The driver checks the entire array before touching the device, then verifies
-ownership, epoch and absence of a scene lease. Columns pack x, y and row count at bits
-0, 8 and 16. PAINT packs width minus one in the top byte. They must fit the 128 by 96
-map. Each group of at most eight rows and at most 256 cells rechecks
-ownership and epoch. Column operations are unavailable on compact hardware.
+ownership, epoch and absence of a scene lease.
 
 Driver 2 operation 0 STEP sets a legacy synth voice's frequency, low eight volume bits
 and gate in bit 8 of its third argument. It requires the sound claim and a voice from 0

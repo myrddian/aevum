@@ -12,6 +12,8 @@
 
 #include "../kernel.h"
 
+#define UNMAPPED (*AEVUM_RAM_SIZE) /* the first address past RAM */
+
 bool test_pages_lowest_run(void);
 bool test_pages_exhaustion(void);
 bool test_pages_free_realloc(void);
@@ -54,68 +56,33 @@ bool test_task_end_windows(void);
 bool test_task_end_orphan_window(void);
 bool test_window_spawn(void);
 bool test_window_con_free(void);
-bool test_window_hold_drop(void);
 bool test_window_trap(void);
 bool test_window_trap_later(void);
-bool test_hold_worker_trap(void);
 bool test_trap_line_trap(void);
 bool test_trap_end_interrupts(void);
 bool test_trap_line_killed(void);
 /* task_end_window_test.c: runs op with kernel_window_hook checking each window. */
 bool window_fx_run(bool (*op)(void), Task *task, uint32_t min);
-bool test_graphics_exit(void);
-bool test_graphics_kill(void);
-bool test_graphics_trap(void);
-bool test_blit_wait(void);
-bool test_blit_wait_kill(void);
-bool test_blit_queue_task_end(void);
 bool test_gfx_device_detect(void);
 bool test_gfx_device_release_v2(void);
 bool test_gfx_device_settle_v2(void);
 bool test_gfx_device_zero_set(void);
-bool test_gfx_device_seq_scratch(void);
 bool test_graphics_enable_mask(void);
 bool test_graphics_wait_publication(void);
 bool test_graphics_wait_no_lost_wake(void);
-bool test_graphics_wait_v1(void);
 bool test_graphics_wait_killed(void);
 bool test_blit_wait_v2(void);
 bool test_graphics_epoch_lend(void);
 bool test_graphics_owner_end_mid_frame(void);
-bool test_graphics_hold_v2(void);
-bool test_graphics_hold_v2_killed(void);
-bool test_graphics_resume_v2_killed(void);
 /* graphics_locks_test.c: the page tracker across tasks and a device LOST (kernel v15). */
 bool test_graphics_locks_tasks(void);
 bool test_graphics_lost_v2(void);
 bool test_seq_private_abi(void);
-bool test_lend_borrow(void);
-bool test_lend_lender_ends(void);
-bool test_hold_resume(void);
-bool test_hold_kill(void);
-bool test_hold_lender_ends(void);
-bool test_hold_no_space(void);
-bool test_lend_settling(void);
-bool test_hold_resume_race(void);
-bool test_hold_lossy(void);
-bool test_hold_kill_saving(void);
-bool test_hold_kill_restoring(void);
-bool test_hold_lender_ends_saving(void);
-bool test_hold_kill_frame_wait(void);
-bool test_hold_kill_blit_wait(void);
-bool test_hold_after_lend_off(void);
-bool test_hold_group(void);
-bool test_hold_sound_wait(void);
-bool test_lend_lender_ends_reserved(void);
 bool test_console_switch_text(void);
 bool test_console_switch_consoles(void);
 bool test_console_switch_tall(void);
-bool test_console_switch_borrower(void);
 bool test_console_switch_borrow(void);
-bool test_console_switch_pinned(void);
-bool test_scene_lease_calls(void);
-bool test_scene_lease_trap(void);
-bool test_scene_lease_owner_moves(void);
+bool test_scene_lease_refused(void);
 
 bool test_input_calls(void);
 bool test_input_queue(void);

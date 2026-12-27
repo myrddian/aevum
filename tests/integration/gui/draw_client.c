@@ -217,7 +217,7 @@ static bool show(const uint8_t *image)
 
 int main(void)
 {
-    DlTarget target = {expected, W, H, source, software_font(), NULL};
+    DlTarget target = {expected, W, H, source, software_font(), NULL, NULL, 0, 0};
     int32_t bounds[4];
     int32_t got[LISTS];
 

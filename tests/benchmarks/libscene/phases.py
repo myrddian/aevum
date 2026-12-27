@@ -91,7 +91,7 @@ def profile(image, width, path, names):
     managed = path != "bulk"
     program, mode = ("sc2", "verify") if managed else ("sc", "bench")
     binary = "build/scene2-bench" if managed else "build/scene-bench"
-    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
         m.await_prompt("/>")
         lookup = m.request("tools/call", {"name": "symbol_lookup", "arguments": {"name": "TimeEdges"}})
         # An IRQ between shim dispatch and DI can skew a sample by a full

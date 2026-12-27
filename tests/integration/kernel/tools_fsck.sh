@@ -159,6 +159,27 @@ expect_lines 1 '/> run FSCK' '/>' \
     "fsck: 8 problems" \
     "exit 1"
 
+# A stored name that leads out of its directory, which only another machine can have written. No
+# program is given it, so rm -r cannot follow it to /KEEP.TXT. The directory is still not empty, and
+# FSCK, which reads the sectors, still finds the name.
+cp "$system_img" "$img"
+"$disk_tool" "$img" mkdir /D
+"$disk_tool" "$img" put "$scratch/ten" /KEEP.TXT
+"$disk_tool" "$img" put "$scratch/ten" /D/SOUND.TXT
+"$disk_tool" "$img" put "$scratch/ten" /D/xxxKEEP.TXT
+put "$(entry_in "$(u32 $(($(entry_in 0 D) + 48)))" xxxKEEP.TXT)" 46 46 47
+start outside
+cmd 'ls -1 /D'
+cmd 'rm -r /D'
+cmd 'cat /KEEP.TXT'
+cmd 'run FSCK' "$FSCK_CLOCKS"
+finish "$img"
+
+expect_lines 1 '/> ls -1 /D' '/>' "SOUND.TXT"
+expect_lines 2 '/> rm -r /D' '/>' "error: cannot remove '/D': not valid here" "exit 1"
+expect_lines 3 '/> cat /KEEP.TXT' '/>' "ten bytes"
+expect_lines 4 '/> run FSCK' '/>' "/D/../KEEP.TXT: bad name" "fsck: 1 problems" "exit 1"
+
 # A boot block that the medium cannot hold, its total one short or its root inside the table, is
 # refused by the mount, which names the field. With no disk there is no shell, so FSCK, which reads
 # the disk through the mounted kernel, never sees it.

@@ -247,7 +247,7 @@ static bool bar_event(KitObject *self, const KitEvent *e)
     }
 }
 
-const KitClassTable kit_iconbar_class = {KIT_OBJECT_V1, "IconBar",   sizeof(KitIconBar), bar_init, bar_destroy,
+const KitClassTable kit_iconbar_class = {KIT_OBJECT_V2, "IconBar",   sizeof(KitIconBar), bar_init, bar_destroy,
                                          bar_measure,   0,           bar_draw,           bar_event, 0,
                                          0};
 

@@ -6,20 +6,15 @@
 
 #include "internal.h"
 
-/* The raster palette and the scene palette (spec/abi/libg2-v1.md#palette-and-display), 256
- * entries of 24-bit RGB each, written and read in runs of 16 entries. */
+/* The raster palette (spec/abi/libg2-v1.md#palette-and-display), 256 entries of 24-bit RGB,
+ * written and read in runs of 16 entries. */
 
 #define PALETTE_ENTRIES 256u
 #define RGB_LIMIT 0xFFFFFFu
 
-static volatile uint32_t *palette_at(uint32_t which, uint32_t first)
-{
-    return (which == AEVUM_G2_PALETTE_SCENE ? AEVUM_SCENE_PALETTE : AEVUM_PALETTE) + first;
-}
-
 static bool range_valid(uint32_t which, uint32_t first, const uint32_t *rgb, uint32_t count)
 {
-    return which <= AEVUM_G2_PALETTE_SCENE && first < PALETTE_ENTRIES &&
+    return which == AEVUM_G2_PALETTE_RASTER && first < PALETTE_ENTRIES &&
            count <= PALETTE_ENTRIES - first && (count == 0 || g2_word_buffer(rgb, count * 4u));
 }
 
@@ -27,10 +22,6 @@ AevumDeviceStatus g2_palette_set(uint32_t which, uint32_t first, const uint32_t 
                                   uint32_t count)
 {
     AevumDeviceStatus status = g2_access();
-
-    if (status == AEVUM_DEVICE_OK && g2_state.single_raster && which == AEVUM_G2_PALETTE_SCENE) {
-        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
-    }
 
     if (status != AEVUM_DEVICE_OK) {
         return status;
@@ -43,16 +34,12 @@ AevumDeviceStatus g2_palette_set(uint32_t which, uint32_t first, const uint32_t 
             return AEVUM_DEVICE_INVALID;
         }
     }
-    return g2_copy_words(palette_at(which, first), rgb, count);
+    return g2_copy_words(AEVUM_PALETTE + first, rgb, count);
 }
 
 AevumDeviceStatus g2_palette_get(uint32_t which, uint32_t first, uint32_t *rgb, uint32_t count)
 {
     AevumDeviceStatus status = g2_access();
-
-    if (status == AEVUM_DEVICE_OK && g2_state.single_raster && which == AEVUM_G2_PALETTE_SCENE) {
-        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
-    }
 
     if (status != AEVUM_DEVICE_OK) {
         return status;
@@ -60,7 +47,7 @@ AevumDeviceStatus g2_palette_get(uint32_t which, uint32_t first, uint32_t *rgb, 
     if (!range_valid(which, first, rgb, count)) {
         return AEVUM_DEVICE_INVALID;
     }
-    return g2_copy_words(rgb, palette_at(which, first), count);
+    return g2_copy_words(rgb, AEVUM_PALETTE + first, count);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

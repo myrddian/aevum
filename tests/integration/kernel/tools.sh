@@ -244,7 +244,7 @@ expect_lines 6 '/> run MKDIR /T/A' '/>' "error: cannot make '/T/A': already exis
 expect_lines 7 '/> run MKDIR -p /T/A' '/>' "exit 0"
 
 expect_lines 8 '/> run CP /SYS/BOOT.CFG /T' '/>' "exit 0"
-expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "SESSION=/BIN/SHELL" "DESKTOP=ON" "THEME=FRIENDLY" "TERM=ON"
+expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "SESSION=/BIN/SHELL" "SERVICE=/BIN/OBJSERV" "DESKTOP=ON" "THEME=FRIENDLY" "TERM=ON"
 expect_lines 10 '/> run CP /T/BOOT.CFG /t/boot.cfg' '/>' \
     "error: cannot copy '/T/BOOT.CFG': same file as '/t/boot.cfg'" "exit 1"
 expect_lines 11 '/> run /BIN/TST/OUTPIPE' '/>' "console" "exit 0"

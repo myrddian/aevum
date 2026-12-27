@@ -34,7 +34,7 @@
           (%control-throw :leave-schedule (list :cancelled)))))))
 
 (defun media-schedule-present ()
-  (gfx-open :buffered-640 :text-overlay)
+  (gfx-open :buffered-640)
   (gfx-palette-set 40 65280)
   (gfx-fill 24 176 64 32 40)
   (media-schedule-flip)

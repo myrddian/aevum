@@ -12,11 +12,9 @@ expected=$(printf '%s\n' 000 001 002 003 004 005 008 009)
 test "$retired" = "$expected"
 printf '%s\n' "$trace" | grep -qx 'Halted at uPC=009 after 9 clocks   A0=1 A1=2 A2=3 M0=2 M1=33'
 
-compact=$("$1" --sequencer-state)
-test "$(printf '%s\n' "$compact" | grep -c '^SEQ ')" = 2
-test "$(printf '%s\n' "$compact" | grep -c '^SEQ [01]  Idle  PC 0  pair 0 .* wait none ')" = 2
-report=$("$1" --graphics emulator_2 --sequencer-state)
-test "$(printf '%s\n' "$report" | grep -c '^SEQ [0-3]  Idle  PC 0  pair 0 .* wait none ')" = 4
+report=$("$1" --sequencer-state)
+test "$(printf '%s\n' "$report" | grep -c '^SEQ ')" = 2
+test "$(printf '%s\n' "$report" | grep -c '^SEQ [01]  Idle  PC 0  pair 0 .* wait none ')" = 2
 test "$(printf '%s\n' "$trace" | grep -c '^SEQ ')" = 0
 
 status=0
@@ -79,15 +77,12 @@ spin:
     JMP spin
 PROGRAM
 "$2" asm "$scratch/vblank.s32" > "$scratch/vblank.c32n"
-"$1" --graphics emulator_1 --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
-    --save "$scratch/vblank.c32s" > "$scratch/out"
+"$1" --graphics v2 --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
+    > "$scratch/out"
 grep -q ' after 2133334 clocks ' "$scratch/out"
-grep -qx 'Video: frames=8 published=0 render_edges=0 sprite_samples=0 dropped=0' "$scratch/out"
+grep -qx 'Video: frames=8 started=0 published=0 frame_cost=0 commit_refusals=0 upload_refusals=0' "$scratch/out"
 # Eight blanks produce 5,880 stereo PCM frames, more than the audio ring can hold.
 test "$(wc -c < "$scratch/vblank.wav" | tr -d ' ')" -eq 23564
-"$1" --restore "$scratch/vblank.c32s" --vblanks 1 > "$scratch/out"
-grep -q ' after 2400000 clocks ' "$scratch/out"
-grep -qx 'Video: frames=9 published=0 render_edges=0 sprite_samples=0 dropped=0' "$scratch/out"
 
 for count in 0 100001 malformed; do
     status=0

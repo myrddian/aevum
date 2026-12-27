@@ -52,6 +52,7 @@ clocks 10000000
 cmd 'dsp info'
 cmd 'dsp drop'
 cmd 'dsp info'
+cmd 'dsp info /sys/sound/tone.dsp' 45000000
 finish
 expect 1 '/> dsp info' '.[0] | startswith("DSP v2  44100 Hz  generation 0")'
 expect 2 '/> dsp load /sys/sound/tone.dsp' '.[0] == "Installed DSP generation 1."'
@@ -66,17 +67,11 @@ expect 10 '/> dsp play' '.[0] | startswith("Playing generation 2.")'
 expect 11 '/> dsp info' '.[3] | contains("last issues 76  peak 76  fault 00000000")'
 expect 12 '/> dsp drop' '.[0] == "DSP patch dropped."'
 expect 13 '/> dsp info' '.[1] == "No DSP patch installed."'
+expect 14 '/> dsp info /sys/sound/tone.dsp' '.[0] | contains("544f4e01")'
 jq -se '
     map(select(.id >= 2001 and .id <= 2004) | .result.structuredContent) as $audio |
     ($audio[0] | .peak_left > 8000 and .peak_left == .peak_right) and
     ($audio[1].nonsilent_frames == 0 and $audio[2].nonsilent_frames == 0) and
     ($audio[3] | .peak_left > 11000 and .peak_left == .peak_right)
 ' "$out" >/dev/null || fail "unexpected stereo level or task cleanup"
-GRAPHICS_ARGS='--graphics emulator_2'
-start previous
-cmd 'dsp info'
-cmd 'dsp info /sys/sound/tone.dsp' 45000000
-finish
-expect 1 '/> dsp info' '.[0] | contains("DSP unavailable")'
-expect 2 '/> dsp info /sys/sound/tone.dsp' '.[0] | contains("544f4e01")'
-echo "PASS compact DSP shell, v1/v2 stereo, claim, PCM, live edits, cleanup and unsupported machine"
+echo "PASS compact DSP shell, v1/v2 stereo, claim, PCM, live edits and cleanup"

@@ -14,9 +14,10 @@ F12=$((0x01010045))
 LEFT_DOWN=$((0x03010001))
 LEFT_UP=$((0x03000001))
 
-# motion X Y: a pointer movement event word.
+# motion X Y: a pointer movement event word to the screen's pixel X, Y. V2 reports positions of 640 x
+# 480 in every video mode.
 motion() {
-    echo $((0x02000000 | ($2 << 10) | $1))
+    echo $((0x02000000 | (($2 * 479 + 383) / 767 << 10) | ($1 * 639 + 511) / 1023))
 }
 
 # chars TEXT: TEXT's bytes as character event words, comma-separated.

@@ -79,7 +79,7 @@ Choose option 4 in the `run maze` menu. One native Lisp worker animates the rast
 another plays the included MOD with a resident sample effect. The REPL remains available
 while they run. Enter `(av-stop)` to close both sessions, then `:quit` to return to the shell.
 
-The demo opens the 640 × 480 text-overlay mode so the prompt stays visible. A program can
+The demo opens a buffered 640 × 480 raster, which covers the prompt until it closes. A program can
 select the default buffered 1024 × 768 raster with `(device-call :gfx-open 0 0)`.
 The system disk installs packed LIBC, LIBGFX and LIBSND objects. Guest C and HolyC32 programs
 compile with `run CC` and pass the device libraries they use to `run LD`.
@@ -103,7 +103,7 @@ Enter `run lisp` at the guest shell. Load the two source modules at the native L
 Loading compiles and installs the definitions. Open a session when the program is ready to use its device.
 
 ```lisp
-(gfx-open :buffered-640 :text-overlay)
+(gfx-open :buffered-640)
 (gfx-palette-set 12 16711680)
 (gfx-fill 24 176 96 48 12)
 (gfx-present)

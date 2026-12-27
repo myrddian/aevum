@@ -277,7 +277,7 @@ static U0 Build()
         return;
     }
     strcpy(log_rows[0], "Built PLAY. Q or Escape returns to the studio.");
-    if (!gui_pixels(kit_window_gui(studio))) {
+    if (!gui_alive(kit_window_gui(studio))) {
         return;
     }
     notice = Tool("PLAY", NULL) ? "BACK IN STUDIO" : "GAME EXITED WITH ERROR";

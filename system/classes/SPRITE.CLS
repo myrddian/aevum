@@ -1,0 +1,8 @@
+CLASS=sprite
+VERSION=1
+NAME=Sprite
+ICON=paint
+SERVER=program
+RUN=window
+CODE=/BIN/PIXEL
+FILES=.SPR,.PX

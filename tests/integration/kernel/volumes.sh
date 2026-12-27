@@ -26,7 +26,7 @@ cp "$6" "$scratch/user.img"
 "$disk_tool" "$scratch/boot.img" rm /KERNEL
 printf 'bad kernel' >"$scratch/bad"
 "$disk_tool" "$scratch/boot.img" put "$scratch/bad" /KERNEL
-GRAPHICS_ARGS="--graphics emulator_2 --disk 1=$scratch/system.img --disk 2=$scratch/user.img"
+GRAPHICS_ARGS="--graphics v2 --disk 1=$scratch/system.img --disk 2=$scratch/user.img"
 start volumes 130000000
 screen
 cmd 'run FSCK 0' 70000000

@@ -162,5 +162,28 @@ void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key)
     }
 }
 
+void kit_record_surface(KitCanvas *canvas, int32_t surface, KitRect source, int32_t x, int32_t y, int32_t key)
+{
+    const int32_t from[4] = {source.x, source.y, source.w, source.h};
+    if (begin(canvas)) {
+        wrote(canvas, dl_surface(canvas->list, surface, from, x, y, key));
+    }
+}
+
+/* One shape command, already encoded, of count words. */
+void kit_record_command(KitCanvas *canvas, const uint32_t *words, int32_t count)
+{
+    if (!begin(canvas)) {
+        return;
+    }
+    DlList *l = canvas->list;
+    bool fits = l->capacity - l->count >= count;
+    if (fits) {
+        memcpy(l->words + l->count, words, (size_t)count * sizeof *words);
+        l->count += count;
+    }
+    wrote(canvas, fits);
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

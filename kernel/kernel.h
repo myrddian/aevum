@@ -266,6 +266,9 @@ void sched_preempt(void);
 void kernel_window(void);
 void sched_restart(Task *task, void (*entry)(void));
 extern void (*kernel_window_hook)(void);
+/* Set by the protected kernel: called first for a bus error, and restarts the task if a trapped-device
+ * driver made the access (protected/exit.c). Otherwise it returns. */
+extern void (*trap_bus_error)(void);
 extern void (*trap_line_hook)(void); /* trap.c: a test kernel's fault in the TRAP line */
 void Schedule(void);
 void sched_leave(void);
@@ -330,6 +333,7 @@ uint32_t load_code_pages(void);
 /* trap.c: the trap handler and the crash record. */
 extern uint32_t kernel_crash_record[CRASH_RECORD_WORDS];
 void trap_init(void);
+extern uint32_t trap_frame[]; /* the kernel's own, for a SETTVEC of KernelTrap alone after trap_init */
 void KernelTrap(void);
 void trap_task_release(Task *task);
 bool trap_text_starts(uint32_t block, uint32_t size, uint32_t first, uint32_t second);
@@ -390,13 +394,14 @@ void symbols_withdraw_range(uint32_t base, uint32_t end);
 void Panic(const char *message);
 void kernel_halt(uint32_t tos);
 
-/* shell.c: run a session program and supervise it, and session.c: choose it from
+/* shell.c: run a session or service program and supervise it, and session.c: choose both from
  * /SYS/BOOT.CFG and fall back to the shell. */
 #define SHELL_PATH "/BIN/SHELL"
 #define SUPERVISE_QUICK_ENDS 5u /* quick ends in a row after which supervision gives up */
 #define SUPERVISE_GAVE_UP 1     /* kernel_supervise's result then */
-int32_t kernel_supervise(const char *path, uint32_t full_tries);
+int32_t kernel_supervise(const char *path, uint32_t full_tries, bool session);
 void kernel_run_session(void);
+bool session_service_supervisor(int32_t id);
 
 /* main.c in the real kernel, replaced by demos or the test kernel. */
 void KernelMain(void);

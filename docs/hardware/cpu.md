@@ -217,6 +217,8 @@ On the MiSTer board the CPU is `aevum_cpu` in `fpga/processor/compact/`, built w
 - **Instruction cache.** 2 KiB, 64 sets, two ways, 16-byte lines. Fetch reads the predicted word and its successor together, so a long instruction can cross a line.
 - **Data cache.** 2 KiB write-back, 512 direct-mapped words, kept coherent with the CSC and the list engines by probes.
 - **Native execution pipe.** `aevum_native_pipe` and `aevum_split_exec` run common handlers (LIT, DUP, arithmetic, comparisons, shifts, products, divides, NOT, JZ) as decoded operations with four ordered result slots, and retire them in order. Other instructions, including CALL, RET, SAVE, RESTORE, MULW and device access, run on the ordinary sequencer.
+- **Branch predictor.** `aevum_predict` predicts JZ with 256 two-bit counters and RET and EI_RET with an eight-entry return stack. JMP and CALL follow their decoded target. JMPI and CALLI are predicted to fall through. Every prediction is checked against the real target, and a wrong one discards the fetched words.
+- **Radix-4 divider.** `aevum_radix4` serves DIV, MOD, DIVU and MODU, two quotient bits per clock. Independent divides issue every 19 clocks in the [unit simulation](../../fpga/processor/split/results.md#arithmetic). A zero divisor takes the normal microcode trap.
 - **MMU.** Two TLBs and a page walker (below).
 - **Timebase input.** `RDCTX 15` and `16` read the system device's 64-bit timebase over a 64-bit TIME link from the system slot.
 
@@ -253,11 +255,9 @@ Every user instruction can be retried at its PC after a fault. SAVE and RESTORE 
 
 ## Planned
 
-Approved by the owner on 17 December 2026 and in progress. None of these is part of the hardware contract yet.
+Approved by the owner on 17 December 2026 and not built. It is not part of the hardware contract yet.
 
-- **Branch predictor.** A prototype, `aevum_predict`, predicts JZ with 256 two-bit counters and returns with an eight-entry return stack. Every prediction is checked against the real target.
-- **Radix-4 divider.** A prototype, `aevum_radix4`, serves DIV, MOD, DIVU and MODU in the split execution unit.
-- **Five-stage pipeline.** A deeper native pipeline beyond the current split execution slice.
+- **Five-stage pipeline.** A deeper native pipeline than the current execution pipe, which leaves CALL, RET, memory and device access on the sequencer. The branch predictor and radix-4 divider approved on the same day are built (see [The board CPU](#the-board-cpu)).
 
 The hardware specification freezes once the SDRAM work is complete.
 

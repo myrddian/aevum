@@ -34,6 +34,8 @@ static PProcess *processes[TASK_CAPACITY]; /* a task's process, or NULL */
 static uint32_t loaded_root;               /* the ROOT last written, 0 after any table edit */
 static PProcess *user_process;             /* whose frame is the trap frame, until its next exit */
 
+static void device_bus_error(void);
+
 /* Points frame's trap stacks at the exit stacks, once for each process. */
 void protected_frame_init(uint32_t *frame)
 {
@@ -76,6 +78,7 @@ static void unmap_console(uint32_t id)
 void protected_attach(PProcess *process)
 {
     process_release = &detach_process;
+    trap_bus_error = &device_bus_error;
     console_unmap = &unmap_console;
     process->task = sched_current();
     processes[process->task->entry->id] = process;
@@ -184,6 +187,40 @@ static void protected_serve(void)
     protected_enter(process);
 }
 
+/* A bus error in the kernel (KernelTrap). If a driver was making a device access for the running
+ * program, the address names no register, and the program ends as for any access a driver refuses.
+ * That is so on the exit stacks, where user_process is still set, and in protected_device, which
+ * marks the process as driving. Otherwise returns: the trap is the kernel's own. */
+static void device_bus_error(void)
+{
+    PProcess *process = protected_current();
+
+    if (process == NULL || (!process->driving && process != user_process)) {
+        return;
+    }
+    process->driving = false;
+    process->rejected = true;
+    user_process = NULL;
+    trap_init();
+    sched_trap_reset();
+    sched_restart(process->task, &protected_serve);
+}
+
+/* A device access answered on the exit stacks. The process's frame holds its continuation, so a
+ * bus error delivered there would stop the machine: the kernel's own vector serves the access. */
+static bool fast_device(PProcess *process)
+{
+    bool done;
+
+    if (process->frame[PFRAME_FAULT_ADDRESS] < 0xF0000000u) {
+        return false;
+    }
+    __builtin_settvec(trap_frame, &KernelTrap);
+    done = protected_fast_device(process);
+    __builtin_settvec(process->frame, &ProtectedExit);
+    return done;
+}
+
 /* The exit the kernel cannot answer on the frame: frees the trap vector for the kernel's own
  * (trap.c) and restarts the task in protected_serve, the continuation left in its frame. A
  * supervisor trap cannot arrive here unless the kernel faults between installing the user exit
@@ -222,7 +259,7 @@ void ProtectedExit(void)
     }
     if (process && (status & MMU_STATUS_USER) && process->task == sched_current()) {
         process->status = status;
-        if (protected_fast_device(process) || protected_instruction(process)) {
+        if (fast_device(process) || protected_instruction(process)) {
             __builtin_wrctx_mmu(MMU_RESUME, (uint32_t)process->frame);
         }
     }

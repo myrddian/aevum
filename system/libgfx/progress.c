@@ -173,14 +173,16 @@ AevumDeviceStatus gfx_run(const uint8_t *bytes, uint32_t *result)
         AevumGfxProgress next = progress();
         const uint8_t *slice = next.length ? bytes + next.offset : NULL;
         status = gfx_step(slice, next.length, result);
-        if (status == AEVUM_DEVICE_PENDING && gfx_state.job.wait != AEVUM_GFX_WAIT_NONE) {
-            if (GFX_CAN_SLEEP()) {
+        if (status == AEVUM_DEVICE_PENDING) {
+            if (!GFX_CAN_SLEEP()) {
+                if (gfx_state.job.kind == GFX_DRAW2 && !gfx_state.job.admitted) {
+                    /* The V2 driver's drawing waits for a frame, which a caller with interrupts
+                     * off cannot do: nothing was recorded, and the call is busy (ruling G13). */
+                    gfx_state.job.kind = GFX_NONE;
+                    return AEVUM_DEVICE_BUSY;
+                }
+            } else if (gfx_state.job.wait != AEVUM_GFX_WAIT_NONE) {
                 gfx_wait(gfx_state.job.wait);
-            } else if (gfx_state.job.kind == GFX_DRAW2 && !gfx_state.job.admitted) {
-                /* The V2 driver's drawing waits for a frame, which a caller with interrupts off
-                 * cannot do: nothing was recorded, and the call is busy (ruling G13). */
-                gfx_state.job.kind = GFX_NONE;
-                return AEVUM_DEVICE_BUSY;
             }
         }
     } while (status == AEVUM_DEVICE_PENDING);

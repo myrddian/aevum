@@ -55,6 +55,6 @@ static int32_t label_set(KitObject *self, uint32_t property, const KitValue *val
     return 0;
 }
 
-const KitClassTable kit_label_class = {KIT_OBJECT_V1, "Label",    sizeof(KitLabel), 0,         0,
+const KitClassTable kit_label_class = {KIT_OBJECT_V2, "Label",    sizeof(KitLabel), 0,         0,
                                        label_measure, 0,          label_draw,       0,         label_get,
                                        label_set};

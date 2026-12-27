@@ -1,0 +1,23 @@
+usage: started by the kernel, not from the shell
+
+OBJSERV  The object server
+Reads the class files in /SYS/CLASSES and tells programs which classes
+of object there are; the classes command shows them. It runs with or
+without the desktop, has no window and prints only what is wrong, on
+console 1.
+
+The kernel starts it beside the session when /SYS/BOOT.CFG has the line
+  SERVICE=/BIN/OBJSERV
+and starts it again whenever it ends. Without the line there is no
+object server, and a program that asks for one is told so.
+
+Only one runs at a time. A second one says "objects.v1 is taken" and
+ends.
+
+Class files
+Each class is one text file, /SYS/CLASSES/NAME.CLS, of KEY=value lines.
+OBJSERV reads at most 64 of them, in name order. A file with a mistake
+gives no class, and a line names it:
+  OBJSERV class error NAME.CLS:LINE
+LINE is 0 for a file that is too long or cannot be read, and -1 for a
+fault of the file as a whole, such as a missing key.

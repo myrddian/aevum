@@ -70,7 +70,7 @@ jq -e -s '
     (crash(2005) | .sequence == 3 and .reason == 14 and .refusal_cause == 257 and
         .pc == $locked_pc and .fault_address == 4026912768 and .ie == 0) and
     (crash(2006) | .sequence == 4 and .reason == 14 and .refusal_cause == 1 and
-        .pc == $changed_opcode and .fault_address == 4026908676) and
+        .pc == $changed_opcode and .fault_address == 4026909452) and
     (crash(2007) | .sequence == 5 and .reason == 12 and .refusal_cause == 0 and
         .fault_address == 4026925056) and
     (response(2008).native | .fault_control == 1 and .fault_count == 0 and .clock_high_latch == 0)

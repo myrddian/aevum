@@ -174,7 +174,7 @@ static int32_t split_set(KitObject *self, uint32_t property, const KitValue *val
     return 0;
 }
 
-const KitClassTable kit_split_class = {KIT_OBJECT_V1, "Split",      sizeof(KitSplit), 0,         split_destroy,
+const KitClassTable kit_split_class = {KIT_OBJECT_V2, "Split",      sizeof(KitSplit), 0,         split_destroy,
                                        split_measure, split_place,  split_draw,       split_event, split_get,
                                        split_set};
 

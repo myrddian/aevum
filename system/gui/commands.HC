@@ -17,7 +17,8 @@
 //      pixels W H COMMAND  runs COMMAND in a new pixel pane of W x H pixels (pixel_pane.HC)
 //      scene COMMAND       runs COMMAND in a new scene pane, leasing it the scene engine
 //                          (scene_pane.HC)
-//      desktop [ID]        shows and refreshes DESKTOP, optionally inspecting an object (V2)
+//      desktop [ID]        shows and refreshes DESKTOP, has the object server read the class files
+//                          again (registry.HC) and optionally shows an object's Properties (V2)
 //      theme NAME   switches to the theme in /SYS/THEMES/NAME.THM, or keeps the current one and
 //                   shows cannot load theme: NAME when it does not load (look.HC)
 // 2. the saved commands (saved.HC), which win over a program of the same name: the saved line,
@@ -96,6 +97,7 @@ static I32 CommandDesktop(class GuiState *g, U8 *args)
     if (!ON_DESK(g)) {
         return COMMAND_FAILED;
     }
+    RegistryRefresh();
     return *args ? ObjectInspect(g, args) : COMMAND_NO_PANE;
 }
 
@@ -239,10 +241,19 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
         if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
         }
+#ifdef GUI_V2
+        if (CommandIs(path, GUI_ABOUT)) {
+            return AboutOpen(g);
+        }
+        if (CommandIs(path, GUI_FILES) && strlen(args) < GUI_PATH_MAX) {
+            U8 *top = "/";
+            return FilesOpen(g, args[0] == '/' ? args : top);
+        }
+#endif
         if (CommandIs(path, GUI_TERM)) {
             return CommandTerm(g, focused, args);
         }
-        if (!PixelsListed(path, &g->opening) && !g->opening.spawn) {
+        if (!PixelsListed(path, &g->opening)) {
             pane = TermOpen(g, focused, path, args, g->opening.arg_bytes);
             if (pane != TERM_NOT_STARTED) {
                 return pane;
@@ -253,6 +264,12 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
     g->opening.kind = PANE_TEXT;
 
     if (pane < 0) {
+#ifdef GUI_V2
+        // DESKTOP has said which limit it met (DeskOpen).
+        if (ON_DESK(g)) {
+            return COMMAND_FAILED;
+        }
+#endif
         CmdlineMessage(g, "no room for a pane: ", path);
         return COMMAND_FAILED;
     }

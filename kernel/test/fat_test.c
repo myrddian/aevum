@@ -186,7 +186,7 @@ bool test_fat_paths(void)
     return true;
 }
 
-#define RAM_TOP_LESS_256 ((uint8_t *)0x00FFFF00u)
+#define RAM_TOP_LESS_256 ((uint8_t *)(*AEVUM_RAM_SIZE - 256u))
 #define WRAPS ((uint8_t *)0xFFFFFFF0u)
 
 /* A buffer must lie in RAM. One that runs past 00FFFFFF, lies in the device range or wraps is

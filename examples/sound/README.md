@@ -69,6 +69,12 @@ within the period table. Sample offsets past the playable sample range are silen
 with MCP. `make test-compiler` exercises the tracker core. `make test-desktop` also runs both
 programs through the SDL presentation and audio loop with dummy drivers.
 
+## Night Rotor
+
+[Night Rotor](rotor/README.md) is an original 96-second action theme at 150 BPM. Its own DSP patch fills
+every clock of the synth's budget, and it moves all twelve PCM voices while they play. Start it with
+`make demo-rotor`, or enter `run rotor` on the standard shell disk.
+
 ## Play an effect during music
 
 Build the HolyC32 [example](mod-effects.HC) with the same LIBSND object that ships on the guest disk.

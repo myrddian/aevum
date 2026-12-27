@@ -110,9 +110,6 @@ static bool fast_graphics(const uint32_t *a, int32_t *result)
         return fast_patch(a, result);
     case GFX_REQUEST_SPRITE:
         return fast_sprite(a, result);
-    case GFX_REQUEST_GLYPH_ROWS:
-        *result = protected_glyph_rows(a + 2);
-        return true;
     case GFX_REQUEST_SETTLE:
         *result = gfx_settle(a[2], a[3], a[4]);
         return true;

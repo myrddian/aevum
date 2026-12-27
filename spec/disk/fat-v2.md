@@ -56,6 +56,8 @@ A name is 1 to 40 bytes. Each byte is in 20–7E (printable ASCII, space include
 
 The path separator is `/`. A path is absolute, and `/` alone names the root. Empty components, a trailing `/` and any component that fails the name rule are errors. The components `.` and `..` are resolved before lookup, and `..` at the root stays at the root. A name cannot be `.` or `..` when it is created. A component of 41 or more bytes fails the name rule, so it is an error in every operation, including lookup.
 
+A disk written by another program can hold a live entry whose stored name breaks these rules, such as `../X`. No path reaches it. The kernel gives it to no program and not to the host's workspace, because a caller that joins it to a path would leave the directory. The entry stays on the disk: its directory is not empty and cannot be deleted, and `fsck` reports a bad name.
+
 `write` and `append` over an existing entry keep the stored name, with its stored case, and the attribute. Only the stamp, first cluster and size change.
 
 ## Change stamps

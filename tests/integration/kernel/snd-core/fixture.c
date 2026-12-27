@@ -95,10 +95,10 @@ static bool check_lifetime(void)
     id = TaskRunWith(PROGRAM, "hold", TASK_BACKGROUND, 1);
     CHECK(id > 0);
     TaskSleep(20);
-    CHECK(*AEVUM_CHANNEL_CONTROL(0) == 1 && snd_init() == BUSY);
+    CHECK(*AEVUM_CHANNEL_CONTROL(0) == LOOPING && snd_init() == BUSY);
     CHECK(TaskKill(id) == 0 && quiet());
     CHECK(snd_init() == OK && snd_sample_free((uint32_t)old_sample) == BAD);
-    CHECK(snd_sample_begin(SND_SAMPLE_BYTES, SND_SAMPLE_S8, &fresh) == OK);
+    CHECK(snd_sample_begin(AEVUM_COMPACT_SAMPLE_BYTES, SND_SAMPLE_S8, &fresh) == OK);
     CHECK(snd_sample_free(fresh) == OK && snd_shutdown() == OK);
     return true;
 }

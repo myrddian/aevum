@@ -18,6 +18,7 @@ enum {
     PTEST_SPIN,       /* the spin result the interrupt test must reproduce */
     PTEST_EVENT,      /* the event the test kernel pushed to the system console */
     PTEST_GRAPHICS,   /* 1 on a Graphics V2 machine */
+    PTEST_ADDRESS,    /* the register that PTEST_ABSENT_* accesses */
     PTEST_PARAMS
 };
 
@@ -27,11 +28,16 @@ enum {
 #define PTEST_FAULT 1u
 #define PTEST_DEVICE 2u /* reads the sound page without the claim */
 #define PTEST_COMMIT 3u /* stores to the graphics COMMIT doorbell */
+#define PTEST_ABSENT_STORE 6u /* stores to PTEST_ADDRESS, holding the screen and the sound */
+#define PTEST_ABSENT_LOAD 7u  /* loads from it */
+#define PTEST_ABSENT_BYTE 8u  /* loads a byte from it */
 #define PTEST_CONSOLE 1 /* the system console */
 #define PTEST_SOUND_STATUS 0xF005B00Cu
 #define PTEST_SOUND_RESONANCE 0xF005B014u
 #define PTEST_GFX_COMMIT 0xF005C30Cu
 #define PTEST_GFX_SLOT 0xF0260100u
+#define PTEST_GFX_ABSENT 0xF005C090u   /* no such register: the bus answers ERROR */
+#define PTEST_SOUND_ABSENT 0xF005BFF0u /* nor this one */
 #define PTEST_PASS 0x600D
 #define PTEST_PATH "/BIN/SHELL"
 #define PTEST_SCRATCH "/PTEST.TMP" /* written, renamed and deleted by the file checks */

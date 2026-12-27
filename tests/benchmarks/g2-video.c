@@ -7,7 +7,7 @@
 #include "../integration/kernel/libg2/probe.h"
 
 /* One transfer per raw list. Strides match videobench --transfers. Slot 1 is the
- * raster back page, 7 the scene back page. No CPU or guest memory reads of VRAM. */
+ * raster back page. No CPU or guest memory reads of VRAM. */
 #define LOAD 0x30u
 #define KEY 0x34u
 #define LINE 0x37u
@@ -62,17 +62,16 @@ static int32_t transfer(uint32_t op, uint32_t w, uint32_t h)
     return publish(slot[1] == 1 ? AEVUM_G2_RAW_FLIP_RASTER : 0, w, h);
 }
 
-/* Timeline list E from gfx2_timeline_test.h, on the scene back page. The program
- * is LDI R0,7 / OUT R0. Only band height varies, with 640 x 480 pixels each time. */
+/* Timeline list E from gfx2_timeline_test.h, on the raster back page. The program
+ * is LDI R0,7 / OUT R0. Only band height varies, with 640 x 480 pixels each time.
+ * The page is 1024 wide, so 32 KiB of output holds 32 rows. */
 static int32_t bands(uint32_t rows)
 {
-    uint32_t scene[16] = {0, SIZE(640, 480), 640, 0x80002003};
     uint32_t program[16] = {0, 0x4C080007, 0, 0x5C000000};
-    uint32_t list[] = {0x11000120, 0x22010007, rows, 0x20020000, 0, SIZE(640, 480), 0x23000000, 0};
-    OK(g2_raw_slot(7, scene));
+    uint32_t list[] = {0x11000120, 0x22010001, rows, 0x20020000, 0, SIZE(640, 480), 0x23000000, 0};
     OK(g2_raw_slot(32, program));
     OK(g2_raw_words(0, list, 8));
-    return publish(AEVUM_G2_RAW_FLIP_SCENE, 640, rows);
+    return publish(AEVUM_G2_RAW_FLIP_RASTER, 640, rows);
 }
 
 int32_t main(void)
@@ -85,7 +84,7 @@ int32_t main(void)
             result = transfer(op, widths[i], heights[i]);
         }
     }
-    for (uint32_t rows = 16; !result && rows <= 48; rows += 32) {
+    for (uint32_t rows = 16; !result && rows <= 32; rows += 16) {
         result = bands(rows);
     }
     Print("gb end %d\n", result);

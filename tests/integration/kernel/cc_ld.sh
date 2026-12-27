@@ -149,6 +149,7 @@ awk 'BEGIN { for (i = 0; i < 60000; i++) print "int a;" }' >"$scratch/BIG.c"
 # HOG takes physical pages and relies on contiguous pool exhaustion.
 protected_kernel=$kernel
 kernel=${SUPERVISOR:?}
+task_ids
 start oom
 cmd 'cd /SRC/T'
 cmd 'run /BIN/TST/HOG 400 &'
@@ -164,7 +165,7 @@ clocks "$CC_LOAD_TAIL_CLOCKS"
 screen
 finish "$scratch/oom.img"
 kernel=$protected_kernel
-expect_lines 2 '/SRC/T> run /BIN/TST/HOG 400 &' '/SRC/T>' "task 3 started"
+expect_lines 2 '/SRC/T> run /BIN/TST/HOG 400 &' '/SRC/T>' "task $next_task started"
 expect_lines 3 '/SRC/T> run LD -o BIG BIG.o' '/SRC/T>' "ld: BIG.o: out of memory" "exit 1"
 expect_lines 4 '/SRC/T> run CC BIG.c' '/SRC/T>' "CC: error: out of memory" "exit 1"
 expect_lines 5 '/SRC/T> run CC --compile-all hello.c' '/SRC/T>' \

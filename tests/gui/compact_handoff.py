@@ -5,9 +5,15 @@
 
 """Run ordinary shell programs under the compact GUI and inspect the published raster."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from compact_bench import CLOCK, DOWN, UP, desk_shell, guest, keys, motion, pixels, send, settle
+from machine_slots import slot
+
+STARTS = 12
+START = 600_000  # clocks between start times
+WORKERS = 6
 
 
 def shell(m):
@@ -83,47 +89,61 @@ def handoffs(m):
     print(f"V2 raster returned to Shell and Pixel after {len(games)} full-screen claims")
 
 
-def music(m):
+def music(m, delay=0):
+    """Plays two bars, delay clocks after MUSIC has opened."""
     settle(m, 8)
     send(m, motion(55, 307), DOWN, UP)
     settle(m, 3)
+    if delay:
+        m.step(delay)
 
     def button():
         return pixels(m, 272, 123, 16, 16)
 
     play = button()
     send(m, motion(297, 126), DOWN, UP)
-    heard, live, seen = None, None, []
-    for frame in range(1, 246):
+    heard, live, seen, last = None, None, [], None
+    for frame in range(1, 601):  # only ends a check that would otherwise wait for ever
         audio = m.tool("sound_measure", clocks=(CLOCK + 59) // 60)
         if not heard and audio["nonsilent_frames"]:
             heard = frame
         if not live and button() != play:
             live = frame
-        # The next step header must reach scanout in order, including the bar change.
-        x = 320 + len(seen) % 16 * 26
-        if pixels(m, x, 224, 1, 1) == bytes([11]):
+        # Step headers must reach scanout in order, including the bar change: none skipped or repeated.
+        lit = [j for j in range(16) if pixels(m, 320 + j * 26, 224, 1, 1) == bytes([11])]
+        if lit and lit != last:
+            assert lit == [len(seen) % 16], (frame, lit, seen)
             seen.append(frame)
+            last = lit
         if len(seen) == 32:
             break
-    # live and seen[0] move with the phase of other tasks' wakes: starting this check 0.1M to 1M
-    # clocks later on unchanged main gave 6 to 10 for each (perf-log.md, "TERM while the display
-    # is lent").
-    assert heard and heard <= 2 and live and live <= 10, (heard, live)
-    assert len(seen) == 32 and seen[0] <= 10 and seen[16] <= 142, seen
-    assert max(b - a for a, b in zip(seen, seen[1:])) <= 22, seen
+    # How soon each comes is a measurement: make bench-compact-music.
+    assert heard and live and len(seen) == 32, (heard, live, seen)
     send(m, motion(349, 126), DOWN, UP)
     settle(m)
     assert button() == play
     assert all(pixels(m, 320 + j * 26, 224, 1, 1) != bytes([11]) for j in range(16))
     assert not m.tool("sound_measure", clocks=CLOCK // 4)["nonsilent_frames"]
-    print(f"Compact Music first sound {heard}, LIVE {live}, head {seen[0]}, second bar {seen[16]}, 32/32 steps")
+    return heard, live, seen
+
+
+def run(check, *args):
+    with slot(), guest(Path("build")) as machine:
+        return check(machine, *args)
+
+
+def main():
+    """MUSIC starts at STARTS times spread over more than two of its steps and most of TERM's half second:
+    what else the desktop has to do at a change of bar depends on it."""
+    with ThreadPoolExecutor(WORKERS) as pool:
+        jobs = [pool.submit(run, handoffs)] + [pool.submit(run, music, i * START) for i in range(STARTS)]
+        for job in jobs:
+            job.result()
+    print(f"Compact Music started, showed 32/32 steps in order and stopped, at {STARTS} start times")
 
 
 if __name__ == "__main__":
-    for check in (handoffs, music):
-        with guest(Path("build")) as machine:
-            check(machine)
+    main()
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

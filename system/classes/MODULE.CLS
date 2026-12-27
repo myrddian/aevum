@@ -1,0 +1,8 @@
+CLASS=module
+VERSION=1
+NAME=MOD music
+ICON=music
+SERVER=program
+RUN=console
+CODE=/BIN/MODPLAY
+FILES=.MOD

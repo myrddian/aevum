@@ -272,7 +272,8 @@ AevumDeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, uin
 }
 
 /* A buffered session commits when it has drawing or presents. A direct session commits only
- * drawing, and every such frame flips, so its drawing shows (ruling G3). */
+ * drawing, or shows what a frame without a flip drew, and every such frame flips, so its
+ * drawing shows (ruling G3). */
 static AevumDeviceStatus flush(uint32_t flags, bool step, uint32_t *fence)
 {
     bool sleeps = !step && GFX_CAN_SLEEP();
@@ -283,7 +284,7 @@ static AevumDeviceStatus flush(uint32_t flags, bool step, uint32_t *fence)
         return status;
     }
     bool drawing = batch.open && batch.count != 0;
-    bool flip = gfx_state.route == 0 ? drawing : (flags & AEVUM_GFX_FLIP) != 0;
+    bool flip = gfx_state.route == 0 ? drawing || gfx2_sync_unshown() : (flags & AEVUM_GFX_FLIP) != 0;
     uint32_t stamp = gfx2_state.issued;
 
     if (drawing || flip) {

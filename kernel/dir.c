@@ -279,6 +279,13 @@ int32_t dir_visit_other(const uint8_t *raw, void *context)
     return raw[0] != ENTRY_END && raw[0] != ENTRY_DELETED && !path_is_dot(raw);
 }
 
+/* Whether the slot's entry is given to programs and the host: live, not . or .., and soundly named. An
+ * entry with a damaged name still keeps its directory from being empty, and FSCK reports it. */
+bool dir_listed(const uint8_t *raw)
+{
+    return dir_visit_other(raw, NULL) && path_name_sound(raw);
+}
+
 /* Whether dir has no live entry but . and .. */
 int32_t dir_empty(uint32_t dir, bool *empty)
 {

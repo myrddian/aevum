@@ -71,6 +71,17 @@ def settle(m, seconds=2):
     return video(m)
 
 
+def shell_ready(m, console=4):
+    """Waits for the prompt: a shell drops what is typed before it has started. Its console may still be
+    to come."""
+    for _ in range(20):
+        made = any(c["id"] == console for c in m.tool("console_list")["consoles"])
+        if made and [line for line in m.tool("console_cells", id=console)["lines"] if line][-1:] == ["/>"]:
+            return
+        settle(m, 1)
+    raise AssertionError("the shell did not start")
+
+
 def frames(m, count):
     # Start at a refresh boundary, rounding up so no sample misses a flip.
     start = video(m)["frame"]
@@ -151,6 +162,33 @@ def interaction(build):
         latency(m, "restore", [motion(139, 760), DOWN, UP], moved)
 
 
+def crowd(build, windows):
+    """The front one of windows overlapping shells, dragged by its title across the others."""
+    with guest(build) as m:
+        settle(m, 8)
+        for _ in range(windows - 1):
+            send(m, 0x01010043, 0x01000043, *keys("shell\n"))
+            settle(m, 3)
+        # Where the cascade puts the last (DeskOpen), 560 pixels wide.
+        x = min(144 + 112 * ((windows - 1) % 4), 464)
+        y = 96 + 48 * ((windows - 1) % 5)
+        send(m, motion(x + 96, y + 8), DOWN)
+        settle(m)
+        previous = None
+        changed = 0
+        clock = frames(m, SECONDS * HZ)
+        for i in range(SECONDS * HZ):
+            send(m, motion(x + 96 - (i % 24) * 8, y + 8))
+            next(clock)
+            here = b"".join(pixels(m, left, y + 24, 64, 1) for left in range(128, 1024, 64))
+            changed += previous is not None and here != previous
+            previous = here
+        assert changed
+        print(f"drag over {windows - 1}  {changed}/{SECONDS * HZ}  {changed / SECONDS:.1f} changes/s", flush=True)
+        send(m, UP)
+        settle(m)
+
+
 def run(build):
     with guest(build) as m:
         settle(m, 8)
@@ -166,6 +204,7 @@ def run(build):
         for mode, cmd in (("numbers", "FLOOD 600 1"), ("dense", "LOAD")):
             with guest(build, load_disk(build, tmp) if mode == "dense" else None) as m:
                 settle(m, 8)
+                shell_ready(m)
                 m.tool("console_send", id=4, text=f"/BIN/TST/{cmd}\n")
                 settle(m)
                 rate(m, mode)
@@ -178,7 +217,12 @@ def run(build):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", type=Path, default=Path("build"))
-    run(parser.parse_args().build)
+    parser.add_argument("--windows", type=int, nargs="+", help="only drag the front one of this many shells")
+    args = parser.parse_args()
+    for count in args.windows or []:
+        crowd(args.build, count)
+    if not args.windows:
+        run(args.build)
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

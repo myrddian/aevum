@@ -127,7 +127,7 @@ static bool decide(LispWorld *world, LispValue *action, char *report)
         /* Ordinary policies finish before the input queue is inspected. */
         if ((!advanced || (++rounds % 8u) == 0) && TimeMs() - start >= SLOW_MS) {
             if (!warned) {
-                rm_notice("Pilot computing   /   Esc interrupts this decision");
+                rm_notice_now("Pilot computing   /   Esc interrupts this decision");
                 warned = true;
             }
             if (interrupt_requested()) {

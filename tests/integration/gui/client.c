@@ -145,17 +145,17 @@ static void paint(uint8_t colour)
 /* The GUI refuses a surface for another window, a bad size or a handle that is in use. */
 static bool surface_checks(void)
 {
-    GuiSurface s = {window.handle + 1000, window.handle, 400, 300};
-    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_NOT_FOUND)) {
+    GuiImages s = {window.handle + 1000, window.handle, 400, 300};
+    if (!rejected(GUI_IMAGES, &s, sizeof s, KERR_NOT_FOUND)) {
         return false;
     }
     s.old_handle = window.handle;
     s.width = 402;
-    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID)) {
+    if (!rejected(GUI_IMAGES, &s, sizeof s, KERR_INVALID)) {
         return false;
     }
     s.width = 400;
-    return rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID) && gui_resize(&window, 1028, 300) == KERR_INVALID &&
+    return rejected(GUI_IMAGES, &s, sizeof s, KERR_INVALID) && gui_resize(&window, 1028, 300) == KERR_INVALID &&
            gui_resize(&window, 400, GUI_KIT_H_MAX + 1) == KERR_INVALID;
 }
 

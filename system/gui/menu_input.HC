@@ -34,13 +34,14 @@ static U32 menu_alt;            // bit 0 the left Alt key is down, bit 1 the rig
 static U32 menu_held[GUI_KEY_WORDS]; // keys whose press the menu took, so it takes their release
 static U32 menu_char;           // the character of a taken key still to take, or 0
 static Bool menu_release;       // the menu took a left press, so it takes the release
+static Bool menu_right;         // and a right press
 static I32 bar_slot = -2;       // the window whose tree the bar shows, and its generation
 static U32 bar_gen;
 
 // Whether DESKTOP's bar has the System corner: with the menu bar, or on the V2 display in any look.
 static Bool MenuCornerOn(class GuiState *g)
 {
-    return ON_DESK(g) && (Workstation(&g->theme) || rows_gone) && inspected < 0 && held_window < 0;
+    return ON_DESK(g) && (Workstation(&g->theme) || rows_gone) && held_window < 0;
 }
 
 static Bool MenuBarOn(class GuiState *g)
@@ -54,6 +55,9 @@ static Bool MenuStale(class GuiState *g, I32 slot, class MenuTree *t)
 {
     if (drop.pane == MENU_SYSTEM) {
         return !MenuCornerOn(g);
+    }
+    if (drop.pane == MENU_OBJECT) {
+        return ObjectMenuStale(g);
     }
     if (!MenuBarOn(g)) {
         return true;
@@ -73,6 +77,7 @@ static U0 MenuCheck(class GuiState *g)
         memset(menu_held, 0, sizeof(menu_held));
         menu_char = 0;
         menu_release = false;
+        menu_right = false;
         drop.open = false;
         return;
     }
@@ -149,13 +154,15 @@ static U0 MenuChoose(class GuiState *g, I32 i)
         PostOrdered(p, GUI_EVENT_MENU | (command & 0xFFFFFF));
     } else if (pane == MENU_SYSTEM) {
         SysChoose(g, item);
+    } else if (pane == MENU_OBJECT) {
+        ObjectMenuChoose(g, command);
     } else if (pane < 0) {
         MenuDesktopChoose(g, command);
     }
 }
 
 // The next choosable item after the highlighted one in direction step, round the menu.
-static U0 MenuStep(I32 step)
+static U0 MenuStep(class GuiState *g, I32 step)
 {
     I32 i = drop.item;
 
@@ -163,7 +170,7 @@ static U0 MenuStep(I32 step)
         i = i < 0 && step < 0 ? drop.count - 1 : (i + step + drop.count) % drop.count;
         if (MenuDropLive(i)) {
             drop.item = i;
-            drop.paint = true;
+            MenuDropChanged(g);
             return;
         }
     }
@@ -194,8 +201,8 @@ static U0 MenuNavigate(class GuiState *g, U32 key)
         titles++;
     }
     if (key == MENU_DOWN || key == MENU_UP) {
-        MenuStep(key == MENU_DOWN ? 1 : -1);
-    } else if ((key == MENU_LEFT || key == MENU_RIGHT) && titles > 1 && drop.pane != MENU_SYSTEM) {
+        MenuStep(g, key == MENU_DOWN ? 1 : -1);
+    } else if ((key == MENU_LEFT || key == MENU_RIGHT) && titles > 1 && drop.pane > MENU_SYSTEM) {
         MenuOpenTitle(g, (drop.title + (key == MENU_RIGHT ? 1 : titles - 1)) % titles);
     } else if (key == MENU_ENTER && drop.item >= 0 && MenuDropLive(drop.item)) {
         menu_char = '\r';
@@ -243,7 +250,7 @@ static Bool MenuKey(class GuiState *g, U32 event)
         return held;
     }
     menu_char = 0;
-    if (!MenuCornerOn(g)) {
+    if (!drop.open && !MenuCornerOn(g)) {
         return false;
     }
     if (drop.open && key >= MENU_F9 && key <= ROUTE_F12) {
@@ -280,7 +287,7 @@ static I32 MenuItemAt(class GuiState *g)
     if (g->pointer_x < r.x || g->pointer_x >= r.x + r.w || g->pointer_y < r.y || g->pointer_y >= r.y + r.h) {
         return -1;
     }
-    return (g->pointer_y - r.y) / GUI_CELL_H;
+    return drop.tall ? PopupItemAt(g->pointer_y - r.y) : (g->pointer_y - r.y) / GUI_CELL_H;
 }
 
 // Motion while a menu is open: the highlight follows the pointer, and over another title that menu
@@ -288,7 +295,8 @@ static I32 MenuItemAt(class GuiState *g)
 static U0 MenuHover(class GuiState *g)
 {
     I32 i = MenuItemAt(g);
-    I32 title = g->pointer_y < GUI_CELL_H && MenuBarOn(g) ? MenuBarHit(g, g->pointer_x) : -1;
+    Bool bar = g->pointer_y < GUI_CELL_H && MenuBarOn(g) && drop.pane != MENU_OBJECT;
+    I32 title = bar ? MenuBarHit(g, g->pointer_x) : -1;
 
     if (title >= 0 && title != drop.title) {
         MenuOpenTitle(g, title);
@@ -299,7 +307,7 @@ static U0 MenuHover(class GuiState *g)
     }
     if (i >= 0 && i != drop.item) {
         drop.item = i;
-        drop.paint = true;
+        MenuDropChanged(g);
     }
 }
 
@@ -312,7 +320,7 @@ static Bool MenuPress(class GuiState *g)
     Bool bar = g->pointer_y < GUI_CELL_H;
     Bool titles = MenuBarOn(g); // else only the System corner, beside a frame bar's buttons
     I32 title = bar && titles ? MenuBarHit(g, g->pointer_x) : -1;
-    Bool gear = bar && SysGearHit(g->pointer_x);
+    Bool gear = bar && MenuCornerOn(g) && SysGearHit(g->pointer_x);
     Bool shown = drop.open && (gear ? drop.pane == MENU_SYSTEM : title >= 0 && title == drop.title);
 
     if (shown) {
@@ -328,6 +336,26 @@ static Bool MenuPress(class GuiState *g)
     }
     menu_release = true;
     return true;
+}
+
+// A right press closes the open menu, unless it is on it, and on a desktop object opens that object's
+// menu. A press the menus take keeps its release too. Returns whether they take it.
+static Bool MenuRight(class GuiState *g, Bool pressed)
+{
+    Bool taken = drop.open || menu_right;
+
+    if (!pressed) {
+        menu_right = false;
+        return taken;
+    }
+    if (drop.open && MenuItemAt(g) < 0) {
+        MenuDropClose(g);
+    }
+    if (!drop.open) {
+        taken = ObjectMenuPress(g) || taken;
+    }
+    menu_right = taken;
+    return taken;
 }
 
 static Bool MenuPointer(class GuiState *g, U32 event)
@@ -352,8 +380,11 @@ static Bool MenuPointer(class GuiState *g, U32 event)
         }
         return true;
     }
-    if (left && (event & ROUTE_PRESSED) && MenuCornerOn(g)) {
+    if (left && (event & ROUTE_PRESSED) && (drop.open || MenuCornerOn(g))) {
         return MenuPress(g);
+    }
+    if ((event & 0xFFu) == ROUTE_RIGHT && ON_DESK(g)) {
+        return MenuRight(g, (event & ROUTE_PRESSED) != 0);
     }
     return drop.open;
 }
@@ -368,6 +399,7 @@ static Bool MenuEvent(class GuiState *g, U32 event)
     if (!ON_DESK(g)) {
         drop.open = false;
         menu_release = false;
+        menu_right = false;
     }
     if (type == ROUTE_KEY) {
         return MenuKey(g, event);

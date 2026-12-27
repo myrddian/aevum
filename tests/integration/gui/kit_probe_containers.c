@@ -43,7 +43,7 @@ static bool leaf_event(KitObject *self, const KitEvent *event)
     return true;
 }
 
-static const KitClassTable leaf_class = {KIT_OBJECT_V1, "Leaf",   sizeof(Leaf), 0, leaf_destroy, 0, 0,
+static const KitClassTable leaf_class = {KIT_OBJECT_V2, "Leaf",   sizeof(Leaf), 0, leaf_destroy, 0, 0,
                                          leaf_draw,     leaf_event, 0,            0};
 
 static KitObject *leaf(uint32_t role)

@@ -9,18 +9,17 @@
 // KIT_ICON_GEAR or else the theme's settings icon drawn in the bar's ink, opens a drop-down, the
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
 // one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
-// minimised one marked with a -, then About
-// AEVUM. Choosing a theme switches to it, and a window raises and focuses it, showing it again
-// when it was hidden, as its taskbar button does (desktop.HC); the tree is built as it
-// opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
-// pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
+// minimised one marked with a -, then About AEVUM. Choosing a theme switches to it, and a window
+// raises and focuses it, showing it again when it was hidden, as its taskbar button does
+// (desktop.HC); the tree is built as it opens, so the corner lists them whichever window's menus the
+// bar shows. About shows the About window (single_window.HC).
 
 #define SYS_ICON 16
 #define SYS_ICON_BYTES (SYS_ICON * SYS_ICON)
 #define SYS_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
 #define SYS_ATLAS_GEAR 17 // LIBKIT's KIT_ICON_GEAR
 #define SYS_THEMES "/SYS/THEMES"
-#define SYS_THEMES_MAX 32
+#define SYS_THEMES_MAX 28 // with DESK_LIMIT windows, two separators and About, all of a card's MENU_ROWS
 #define SYS_THEME 1 // the commands of a theme item and of About
 #define SYS_ABOUT 2
 #define SYS_WINDOW 16 // the window in pane slot command - SYS_WINDOW
@@ -72,9 +71,6 @@ static U0 SysGearDraw(class GuiState *g, Bool open, U32 ink)
     CoreRect src = {0, 0, SYS_ICON, SYS_ICON};
 
     ArtButton(SYS_GEAR_X, 0, SYS_GEAR_W, open);
-    if (!gear_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, SYS_ICON_BYTES, 0, &gear_pixels);
-    }
     if (!failure && (!gear_view || core_view_info(display, gear_view, &info))) {
         failure = core_view(display, gear_pixels, &s, &gear_view);
         SysGearPicture(g, ink);
@@ -102,9 +98,6 @@ static U0 SysGearPlainView(class GuiState *g, I32 k, U32 ink, U32 paper)
     CoreSurface info;
     CoreSurface s = {k * SYS_ICON_BYTES, SYS_ICON, SYS_ICON, SYS_ICON, 8, CORE_VRAM, 0, 0};
 
-    if (!plain_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, 2 * SYS_ICON_BYTES, 0, &plain_pixels);
-    }
     if (!failure && (!plain_views[k] || core_view_info(display, plain_views[k], &info))) {
         failure = core_view(display, plain_pixels, &s, &plain_views[k]);
         plain_inks[k] = ~0u;
@@ -210,31 +203,6 @@ static U0 SysOpen(class GuiState *g)
     MenuDropFrom(g, SysTree(g), MENU_SYSTEM, -1, 0, GUI_COLUMNS);
 }
 
-// The About pane's task: the version line the boot log prints, then it sleeps until the pane's
-// close ends it, so that the title never shows done.
-static U0 SysAboutText()
-{
-    "AEVUM kernel %s\n", KernelRelease();
-    while (true) {
-        TaskSleep(1000);
-    }
-}
-
-static U0 SysAbout(class GuiState *g)
-{
-    class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
-    I32 pane;
-
-    g->opening.spawn = &SysAboutText;
-    pane = PaneSplit(g, focused, SYS_ABOUT_TITLE, NULL);
-    g->opening.spawn = NULL;
-    if (pane < 0) {
-        CmdlineMessage(g, "no room for a pane: ", SYS_ABOUT_TITLE);
-        return;
-    }
-    FocusSet(g, pane);
-}
-
 // A window item: focuses the window in pane slot slot, which raises it and shows it when hidden.
 static U0 SysWindowShow(class GuiState *g, I32 slot)
 {
@@ -249,7 +217,7 @@ static U0 SysWindowShow(class GuiState *g, I32 slot)
 static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
 {
     if (item->command == SYS_ABOUT) {
-        SysAbout(g);
+        AboutOpen(g);
     } else if (item->command == SYS_THEME && ThemeSwitch(g, item->label) != 0) {
         CmdlineMessage(g, "cannot load theme: ", item->label);
     } else if (item->command >= SYS_WINDOW && item->command - SYS_WINDOW < GUI_PANES_MAX) {

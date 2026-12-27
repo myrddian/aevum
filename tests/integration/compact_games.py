@@ -38,12 +38,12 @@ def logo(machine, font):
     machine.line("cd bin")
     machine.step(3_000_000)
     app = Logo(machine, "shell")
-    assert pixels(machine, 88, 24, 8, 16) == glyph(font, "F", 11, 1)
+    assert pixels(machine, 88, 16, 8, 16) == glyph(font, "F", 11, 1)
     app.send('HT LABEL "A\n')
     await_glyph(machine, font, 320, 208, "A", 0, 7)
 
     def selected(x, letter):
-        await_glyph(machine, font, x, 24, letter, 10, 1)
+        await_glyph(machine, font, x, 16, letter, 10, 1)
 
     app.click(76, 14)
     selected(140, "B")

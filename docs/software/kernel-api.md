@@ -177,7 +177,7 @@ Up to 64 tasks run at three priorities: 0 system, 1 interactive, 2 background. W
 | ---: | --- | --- | --- | --- | --- |
 | 6 | `TaskSpawnFn` | `I32 TaskSpawnFn(U0 (*fn)(), U8 *name, I32 priority, U32 heap_pages)` | Starts a thread of the caller's program running fn, which must lie in its text; priority 1 or 2 from a protected program; heap_pages is only a hint there | Task id, -3, -4, -7, -14 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time), [v19](../../spec/abi/kernel-v19.md#threads) |
 | 7 | `TaskExit` | `U0 TaskExit(I32 code)` | Ends the caller with code | Does not return | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
-| 8 | `TaskKill` | `I32 TaskKill(I32 id)` | Ends a task with exit code -1; a task in a file call ends when the call completes | 0, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
+| 8 | `TaskKill` | `I32 TaskKill(I32 id)` | Ends a task with exit code -1; a task in a file call ends when the call completes. Refuses the idle task, the kernel task, the service's supervisor and kernel workers | 0, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 9 | `TaskYield` | `U0 TaskYield()` | Lets other ready tasks of the same priority run | none | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 11 | `TaskWait` | `I32 TaskWait(I32 id)` | Waits for a task to end | Its exit code, -1, -4 | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
 | 12 | `TaskId` | `I32 TaskId()` | The caller's id | Id | [v1](../../spec/abi/kernel-v1.md#tasks-and-time) |
@@ -218,7 +218,7 @@ The file system is FAT v3 on the disks of the I/O adapter, one volume per mounte
 | 33 | `FileStat` | `I32 FileStat(U8 *path, KFileStat *out)` | Size, change stamp and whether it is a directory | 0 or a negative code | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 34 | `FileRename` | `I32 FileRename(U8 *from, U8 *to)` | Moves or renames a file or directory within one volume | 0, -2 if to exists, other codes | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 19 | `DirMake` | `I32 DirMake(U8 *path)` | Makes a directory | 0 or a negative code | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
-| 20 | `DirList` | `I32 DirList(U8 *path, U8 *buf, U32 max)` | Writes one `NAME` or `NAME/` line per entry, then a NUL | Entry count, -3 if it does not fit | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
+| 20 | `DirList` | `I32 DirList(U8 *path, U8 *buf, U32 max)` | Writes one `NAME` or `NAME/` line per entry, then a NUL. Leaves out entries with damaged names | Entry count, -3 if it does not fit | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 21 | `DirChange` | `I32 DirChange(U8 *path)` | Sets the caller's current directory | 0, -1, -4, -8 | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 | 22 | `DirCurrent` | `U8 *DirCurrent()` | The caller's current directory, such as `/SYS/BIN` | String | [v1](../../spec/abi/kernel-v1.md#files-and-directories) |
 
@@ -251,7 +251,7 @@ The kernel hands out only 4 KiB pages. For a protected program `PagesTake` reser
 
 ### Message ports
 
-A port is a named or anonymous queue owned by one task. Each message is 64 bytes: sender, token, type, size and 48 bytes of data. The kernel fills in the sender and the reply token and never reads the payload. There are 16 ports of 8 messages each. A full queue returns -6 at once; nothing is dropped. See [kernel v10](../../spec/abi/kernel-v10.md#ports).
+A port is a named or anonymous queue owned by one task. Each message is 64 bytes: sender, token, type, size and 48 bytes of data. The kernel fills in the sender and the reply token and never reads the payload. There are 20 ports of 8 messages each. A full queue returns -6 at once; nothing is dropped. See [kernel v10](../../spec/abi/kernel-v10.md#ports).
 
 | # | Call | Signature | Meaning | Returns | Since |
 | ---: | --- | --- | --- | --- | --- |
@@ -341,7 +341,7 @@ The sequencer calls hand a list of device jobs to the kernel, which copies and c
 
 | Driver | Operations |
 | --- | --- |
-| 1 Graphics | 0 `PROBE` (1 for a protected caller, 0 for a privileged one), 1 `UPLOAD`, 2 `RESULT`, 3 `DOWNLOAD`, 4 `SESSION`, 5 `PATCH`, 6 `ROUTE`, 7 to 9 glyph column, paint and read, 10 `DESKTOP_RGB`, 11 `FENCE`, 12 `SPRITE`, 13 `GATES`, 14 `PUSH`, 15 `POLL`, 16 `TAKE`, 17 `SUBMIT`, 18 `GLYPH_ROWS`, 19 `SETTLE`, 20 `RAW`, 21 `BANK`. All but `PROBE` and `DESKTOP_RGB` need the graphics claim |
+| 1 Graphics | 0 `PROBE` (1 for a protected caller, 0 for a privileged one), 1 `UPLOAD`, 2 `RESULT`, 3 `DOWNLOAD`, 4 `SESSION`, 5 `PATCH`, 6 `ROUTE`, 7 to 9 retired, 10 `DESKTOP_RGB`, 11 `FENCE`, 12 `SPRITE`, 13 `GATES`, 14 `PUSH`, 15 `POLL`, 16 `TAKE`, 17 `SUBMIT`, 18 retired, 19 `SETTLE`, 20 `RAW`, 21 `BANK`. All but `PROBE` and `DESKTOP_RGB` need the graphics claim |
 | 2 Sound | 0 `STEP`, a legacy synth voice's frequency, volume and gate; 1 `NOTE`, a whole voice set and gated in one critical section. Both need the sound claim |
 | 3 Sequencer | 0 `STATE`, a job's low status byte without consuming its events |
 | 4 Input | 0 `IDLE_EDGE`, a `TimeEdges` sample when the caller has no pending console input |

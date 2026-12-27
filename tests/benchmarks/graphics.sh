@@ -19,8 +19,10 @@ oracle=$GRAPHICS_ARGS
 . tests/integration/kernel/session.sh
 
 install_probe() {
+    library=build/cost/libg2.o # emulator_2 reports device cost, V2 does not
+    [ "$2" != libgfx ] || library=build/compat/libgfx.o
     build/aevumcc --isa=7 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
-    build/aevum-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/compat/$2.o"
+    build/aevum-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "$library"
     system_img=$scratch/$1.img
     cp build/shell.img "$system_img"
     build/aevum-disk "$system_img" put "$scratch/GB" /BIN/GB
@@ -95,16 +97,16 @@ case $1 in
         ;;
     upload)
         install_probe gfx-upload-v1 libgfx
-        measure emulator_1 800000000 >"$scratch/data"
+        measure emulator_1 1200000000 >"$scratch/data"
         install_probe g2-upload libg2
-        measure emulator_2 800000000 >>"$scratch/data"
-        measure emulator_2 800000000 " locked" >>"$scratch/data"
+        measure emulator_2 1200000000 >>"$scratch/data"
+        measure emulator_2 1200000000 " locked" >>"$scratch/data"
         echo 'machine bytes offset lock edges refusals bytes/edge'
         awk '{printf "%s %.7f\n", $0, $2 / $5}' "$scratch/data"
         ;;
-    video|lend)
-        install_probe "g2-$1" libg2
-        . "tests/benchmarks/g2-$1.sh"
+    video)
+        install_probe g2-video libg2
+        . tests/benchmarks/g2-video.sh
         ;;
     *) fail "unknown graphics workload $1" ;;
 esac

@@ -168,14 +168,6 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "direct") == 0) {
         return direct();
     }
-    if (argc > 1 && strcmp(argv[1], "reject") == 0) {
-        if (gfx_open(AEVUM_GFX_BUFFERED_640, 0) != AEVUM_DEVICE_FAULT_UNAVAILABLE ||
-            g2_open(AEVUM_G2_640, 0) != AEVUM_DEVICE_FAULT_UNAVAILABLE) {
-            return 1;
-        }
-        Print("V2 required\n");
-        return 0;
-    }
     for (int i = 0; i < 640; i++) {
         art[i] = i % 7;
     }

@@ -115,7 +115,7 @@ static int32_t stack_set(KitObject *self, uint32_t property, const KitValue *val
     return 0;
 }
 
-const KitClassTable kit_stack_class = {KIT_OBJECT_V1, "Stack",      sizeof(KitStack), 0,         stack_destroy,
+const KitClassTable kit_stack_class = {KIT_OBJECT_V2, "Stack",      sizeof(KitStack), 0,         stack_destroy,
                                        stack_measure, stack_place,  stack_draw,       stack_event, stack_get,
                                        stack_set};
 

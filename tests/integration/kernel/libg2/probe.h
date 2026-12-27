@@ -9,17 +9,16 @@
 
 /* The LIBG2 probes see the library through <aevum_g2.h> and the device through the bus at
  * addresses written out here, so the checks do not depend on the library's own headers. */
+#include <aevum.h>
 #include <aevum_g2.h>
 #include <stdbool.h>
 
-#include "../libgfx/checkpoint.h"
+#include <kernel.h>
 
 #define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 
-#define SYSTEM_V2 0x8u
 #define GFX_REGISTER(offset) ((__device uint32_t *)(0xF005C000u + (offset)))
-#define GLYPH_CONTROL GFX_REGISTER(0x0F0u)
 #define GFX_CONTROL GFX_REGISTER(0x304u)
 #define GFX_STATUS GFX_REGISTER(0x308u)
 #define COMMIT_SEQ GFX_REGISTER(0x310u)
@@ -33,7 +32,7 @@
 
 #define JUMP_512 0x01000200u
 #define FENCE 0x40000000u
-#define DISPLAY_WORDS 7u
+#define DISPLAY_WORDS 2u
 
 /* The library's commit, exported for the probes by build/libg2-core.o only: part 0 is the owner
  * part. */
@@ -67,12 +66,10 @@ void g2_probe_before_span(uint32_t span, void (*call)(void));
  * probe that wrote the bank behind the library. */
 void g2_shadow_invalidate(void);
 
-/* session.c: MODE, RASTER and the five presentation registers, and whether they read as given
+/* session.c: MODE and RASTER, and whether they read as given
  * with the device stopped and idle. */
 void probe_display_read(uint32_t *words);
 int32_t probe_display_is(const uint32_t *expected);
-/* v1.c: the library on a V1 machine. */
-int32_t probe_v1(void);
 /* display_copper.c: copper_latch, in an open 1024 session. */
 int32_t probe_copper(void);
 /* raw.c: an asset's VRAM address (0 for none); in raw mode, slot `slot` as a surface, slot `slot`

@@ -53,14 +53,15 @@ build/term-slow: tests/integration/gui/term_slow.c $(KERNEL_HEADERS) $(COMPILER_
 	build/aevumcc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_slow.c
 	build/aevum-ld --libc build/libc.o -o $@ $@.o
 
-# Windows closed in the desktop turn of their first draw list (term_boot.py term_flash_textures).
+# Windows closed in the desktop turn of their first draw list, or of their opening (term_boot.py
+# term_flash_textures).
 build/term-flash: tests/integration/gui/term_flash.c system/drawlist/drawlist.h system/libgui/protocol.h \
                   build/drawlist.o build/libgui.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -o $@.o tests/integration/gui/term_flash.c
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
 
 .PHONY: test-term
-test: test-term
+test-suites: test-term
 test-term: build/kernel-supervisor.c32n build/term-same build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
            build/aevum-mcp build/kernel.c32n build/aevum-disk build/gui-v2.img build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py

@@ -35,7 +35,7 @@ static void sentinel_draw(KitObject *self, KitCanvas *canvas)
     kit_fill(canvas, self->area, KIT_ROLE_GO);
 }
 
-static const KitClassTable sentinel_class = {KIT_OBJECT_V1, "Sentinel", sizeof(Sentinel), 0, 0, 0, 0,
+static const KitClassTable sentinel_class = {KIT_OBJECT_V2, "Sentinel", sizeof(Sentinel), 0, 0, 0, 0,
                                              sentinel_draw, 0,          0,                0};
 
 static bool owner_claims; /* the List's owner marks the list as what a notify changed */

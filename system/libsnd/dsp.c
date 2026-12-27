@@ -86,6 +86,26 @@ static AevumDeviceStatus prepare(void)
     return AEVUM_DEVICE_OK;
 }
 
+/* Write words to one DSP port in order. False means that the port refused a word.
+ * In user mode every scalar store traps to the kernel, but one trap moves up to 4,096
+ * words of an OUTW. */
+static bool send_words(volatile uint32_t *port, const uint32_t *words, uint32_t count)
+{
+#if __AEVUM_PROFILE__
+    /* One OUTW retains the exact residual count on a rejected word.
+     * The VxD rechecks the sound claim for every bounded port burst. */
+    if (program_limit() == 0xF0000000u && snd_can_output_words((const uint8_t *)words, count)) {
+        return __builtin_outw(port, words, count) == 0;
+    }
+#endif
+    for (uint32_t i = 0; i < count; i++) {
+        if (__builtin_mmio_write32(port, words[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static AevumDeviceStatus install(const uint32_t *h)
 {
     uint32_t old = *AEVUM_DSP_GENERATION;
@@ -100,21 +120,8 @@ static AevumDeviceStatus install(const uint32_t *h)
         __builtin_mmio_write32(AEVUM_DSP_PATCH, h[2])) {
         return AEVUM_DEVICE_REFUSED;
     }
-#if __AEVUM_PROFILE__
-    /* One OUTW retains the exact residual count on a rejected word.
-     * The VxD rechecks the sound claim for every bounded port burst. */
-    if (program_limit() == 0xF0000000u && snd_can_output_words((const uint8_t *)(h + 8), h[5])) {
-        if (__builtin_outw(AEVUM_DSP_IMAGE, h + 8, h[5])) {
-            return AEVUM_DEVICE_REFUSED;
-        }
-    } else
-#endif
-    {
-        for (uint32_t i = 0; i < h[5]; i++) {
-            if (__builtin_mmio_write32(AEVUM_DSP_IMAGE, h[8+i])) {
-                return AEVUM_DEVICE_REFUSED;
-            }
-        }
+    if (!send_words(AEVUM_DSP_IMAGE, h + 8, h[5])) {
+        return AEVUM_DEVICE_REFUSED;
     }
     status = command(DSP_COMMIT, DSP_STOPPED);
     if (status) {
@@ -175,6 +182,7 @@ AevumDeviceStatus snd_dsp_play(uint32_t patch_id, uint32_t generation)
 
 AevumDeviceStatus snd_dsp_apply(const SndDspEdit *batch, uint32_t count)
 {
+    uint32_t words[SND_DSP_BATCH];
     AevumDeviceStatus status = snd_owner();
     if (status) {
         return status;
@@ -193,12 +201,10 @@ AevumDeviceStatus snd_dsp_apply(const SndDspEdit *batch, uint32_t count)
         if (batch[i].index >= used || batch[i].value > 0xffffffu) {
             return AEVUM_DEVICE_INVALID;
         }
+        words[i] = (batch[i].index << 24) | batch[i].value;
     }
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t word = (batch[i].index << 24) | batch[i].value;
-        if (__builtin_mmio_write32(AEVUM_DSP_PARAM, word)) {
-            return silence_error(AEVUM_DEVICE_REFUSED);
-        }
+    if (!send_words(AEVUM_DSP_PARAM, words, count)) {
+        return silence_error(AEVUM_DEVICE_REFUSED);
     }
     status = command(DSP_APPLY, DSP_RUNNING);
     return status ? silence_error(status) : 0;

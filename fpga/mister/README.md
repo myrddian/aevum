@@ -701,7 +701,7 @@ relative to 1,971 ALMs. Each row has independent fitter packing and the savings 
 
 | Experimental change | ALMs | Saved | Observed software use |
 | --- | ---: | ---: | --- |
-| Omit counted LOOP | 1,905 | 66 | [Console switch kernel test](../../kernel/test/console_switch_job_test.c) uses a counted list loop |
+| Omit counted LOOP | 1,905 | 66 | A console switch kernel test, since removed with the V1 display tests, used a counted list loop |
 | Support finite STREAM clips only | 1,893 | 78 | [LIBSND](../../system/libsnd/seq_stream.c) submits finite clips |
 | Omit STREAM | 1,758 | 213 | Removes PCM refill used by LIBSND and the [A/V benchmark](../../tests/benchmarks/sequencer-av.c) |
 | Omit COPY | 1,881 | 90 | [LIBGFX](../../system/libgfx/prepared.c) uses it to upload prepared graphics |

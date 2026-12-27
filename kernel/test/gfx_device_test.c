@@ -5,20 +5,17 @@
  */
 
 #include "gfx2_fixture.h"
+#include "lend_fixture.h"
 
 #include "../gfx_device_internal.h"
 #include "../irq_span.h"
 #include "../seq_internal.h"
 #include "../vcon.h"
 
-/* The kernel's device layer (kernel/gfx_device*.c, spec/abi/kernel-v9.md). Detection runs on both
- * machines; the other tests are V2's and pass at once on a V1 machine, whose behaviour the
- * existing graphics tests cover. make test-kernel-v2 runs them on a V2 machine. */
+/* The kernel's device layer (kernel/gfx_device*.c, spec/abi/kernel-v9.md) on the Graphics V2
+ * device. */
 
 #define SYSTEM_FEATURES 0xF005E018u
-#define ORIGIN AEVUM_PACK_XY(-4, 2)
-#define CLIP_ORIGIN AEVUM_PACK_XY(8, 6)
-#define CLIP_SIZE AEVUM_PACK_XY(613, 409)
 #define STEP_CLOCKS 4000u /* a lock span's step, as the borrow's (graphics_lend.c) */
 #define OWNER_EXIT 23
 #define LOG_WIDTH 80
@@ -34,48 +31,21 @@ bool test_gfx_device_detect(void)
     return gfx_device_v2 == ((features & AEVUM_FEATURE_GRAPHICS_V2) != 0);
 }
 
-static void prepare_console(void)
-{
-    *AEVUM_MODE = 1;
-    *AEVUM_VIDEO_RASTER = 0;
-    *AEVUM_PRESENT_CONTROL = 0;
-    *AEVUM_PRESENT_ORIGIN = ORIGIN;
-    *AEVUM_PRESENT_CLIP_ORIGIN = CLIP_ORIGIN;
-    *AEVUM_PRESENT_CLIP_SIZE = CLIP_SIZE;
-    *AEVUM_PRESENT_KEY = 15;
-}
+/* A graphics owner that runs ONCE with STOP clear and shows its 1024 x 768 raster, then exits, or
+ * traps when owner_traps is set. */
+static volatile bool owner_traps;
 
-static bool console_restored(void)
-{
-    return *AEVUM_MODE == 1 && *AEVUM_VIDEO_RASTER == 0 && *AEVUM_PRESENT_CONTROL == 0 &&
-           *AEVUM_PRESENT_ORIGIN == ORIGIN && *AEVUM_PRESENT_CLIP_ORIGIN == CLIP_ORIGIN &&
-           *AEVUM_PRESENT_CLIP_SIZE == CLIP_SIZE && *AEVUM_PRESENT_KEY == 15;
-}
-
-static bool regions_reset(void)
-{
-    return *AEVUM_REGION(0, 0) == 0 && *AEVUM_REGION(0, 1) == AEVUM_PACK_XY(1024, 768) &&
-           *AEVUM_REGION(1, 1) == 0;
-}
-
-/* A V2 owner that runs ONCE with STOP clear, shows its glyph plane, moves region 0 and 1 and
- * writes its own seven display registers, then exits. */
 static void v2_owner(void)
 {
     if (GraphicsAcquire() != 0) {
         TaskExit(90);
     }
     *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
-    *AEVUM_GLYPH_CONTROL = 1;
-    *AEVUM_REGION(0, 1) = AEVUM_PACK_XY(640, 480);
-    *AEVUM_REGION(1, 1) = AEVUM_PACK_XY(16, 16);
     *AEVUM_MODE = 0;
     *AEVUM_VIDEO_RASTER = 1;
-    *AEVUM_PRESENT_CONTROL = 3;
-    *AEVUM_PRESENT_ORIGIN = AEVUM_PACK_XY(43, 42);
-    *AEVUM_PRESENT_CLIP_ORIGIN = 0;
-    *AEVUM_PRESENT_CLIP_SIZE = AEVUM_PACK_XY(1024, 768);
-    *AEVUM_PRESENT_KEY = 220;
+    if (owner_traps) {
+        TaskExit(*(const volatile int32_t *)UNMAPPED);
+    }
     TaskExit(OWNER_EXIT);
 }
 
@@ -91,19 +61,23 @@ static int32_t run_task(void (*fn)(void), const char *name)
     return id > 0 ? TaskWait(id) : -100;
 }
 
-bool test_gfx_device_release_v2(void)
+/* Whether the end of the owner, by its exit or by a trap, stops the device, gives the console its
+ * display and leaves the screen to the next claim. */
+static bool owner_end_releases(bool traps)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
-    prepare_console();
-    *AEVUM_GLYPH_CONTROL = 0;
-    if (run_task(&v2_owner, "v2owner") != OWNER_EXIT) {
+    owner_traps = traps;
+    lend_fx_console_display();
+    if (run_task(&v2_owner, "v2owner") != (traps ? -1 : OWNER_EXIT)) {
         return false;
     }
-    bool released = (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0 &&
-                    *AEVUM_GLYPH_CONTROL == 0 && regions_reset() && console_restored();
+    bool released = *AEVUM_GFX2_CONTROL == AEVUM_GFX2_STOP && *AEVUM_MODE == 1 &&
+                    *AEVUM_VIDEO_RASTER == 0;
     return released && run_task(&acquirer, "acquirer") == 0;
+}
+
+bool test_gfx_device_release_v2(void)
+{
+    return owner_end_releases(false) && owner_end_releases(true);
 }
 
 /* The settle of a device that never quiets, printing on a console of LOG_WIDTH x 3: false, with
@@ -129,15 +103,12 @@ static bool settle_logs_once(void)
     return ConFree(id) == 0 && !settled && once;
 }
 
-/* The fixture's frame of about 598,000 edges runs: the settle returns true after its
+/* The fixture's frame of about 590,000 edges runs: the settle returns true after its
  * publication, not before.
  * A list that runs at every vertical blank never lets the device be quiet: false after 64 blanks,
  * with one line printed, and quiet once a release has stopped it. */
 bool test_gfx_device_settle_v2(void)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
     uint32_t published = *AEVUM_GFX2_FRAME_PUBLISHED;
     if (!gfx2_fill_commit(AEVUM_GFX2_ONCE)) {
         return false;
@@ -181,9 +152,6 @@ static uint32_t step_clocks(void)
 
 bool test_gfx_device_zero_set(void)
 {
-    if (!gfx_device_v2) {
-        return true;
-    }
     uint32_t clocks = step_clocks();
 
     AEVUM_GFX2_SLOT(0)[0] = 0xA5u;
@@ -195,44 +163,6 @@ bool test_gfx_device_zero_set(void)
     return clocks < STEP_CLOCKS &&
            bank_zero(AEVUM_GFX2_SLOT(0), AEVUM_GFX2_SLOTS * AEVUM_GFX2_SLOT_WORDS) &&
            bank_zero(AEVUM_GFX2_LIST, AEVUM_GFX2_LIST_WORDS);
-}
-
-/* A graphics job that claims 4,096 bytes of Blitter scratch, by the graphics owner, opened by
- * prepare (SeqPrepareGraphics) or not (SeqOpen): 1 for a handle, closed again, else the result. */
-static int32_t open_scratch(bool prepared)
-{
-    static const uint32_t list[] = {0x50000003u, 0, 0, 0};
-    static const uint32_t data[] = {0};
-    SeqConfig config = {list, 2, NULL, 0, 4, SEQ_AUTH_GRAPHICS, 0, 4096u};
-
-    config.scratch_base = (uint32_t)AEVUM_BLIT_SCRATCH;
-    int32_t handle = prepared ? SeqPrepareGraphics(&config, data) : SeqOpen(&config);
-    if (handle > 0) {
-        SeqClose((uint32_t)handle);
-        return 1;
-    }
-    return handle;
-}
-
-/* Exits with 1 when both opens give expect, else 90. */
-static void scratch_job(void)
-{
-    int32_t expect = gfx_device_v2 ? KERR_INVALID : 1;
-
-    if (GraphicsAcquire() != 0) {
-        TaskExit(90);
-    }
-    TaskExit(open_scratch(false) == expect && open_scratch(true) == expect ? 1 : 90);
-}
-
-/* Ruling K17: -4 on V2, and on V1 what the job gets today. A prepared job is not started at its
- * open, so its -4 on V2 is the kernel's and not the device's refusal. */
-bool test_gfx_device_seq_scratch(void)
-{
-    if (!seq_available()) {
-        return true;
-    }
-    return run_task(&scratch_job, "scratch") == 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -48,6 +48,7 @@ The first four negative values equal the kernel's error codes, so a library can 
 | Strings and heap memory | Nothing extra (`LIBC.O` is automatic) | `string.h`, `stdlib.h` | [The C library](#the-c-library) |
 | A window on the desktop with your own pixels | `LIBGUI.O` | `aevum_gui.h` | One 8-bit pixel window per task |
 | A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Draws with draw lists. See [LIBKIT](#libkit) |
+| Which object classes there are | `LIBOBJ.O` | `aevum_object.h` | Needs no desktop. See [LIBOBJ](#libobj) |
 | Full-screen 2D drawing: fills, lines, copies, text | `LIBDRAW.O` / `LIBTEXT.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_draw.h`, `aevum_text.h` | The current V2-native path |
 | Tilemaps and sprites | `LIBSCENE2.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `aevum_scene2.h` | Mix freely with LIBDRAW and LIBTEXT in one frame |
 | A quick standalone tile-and-sprite game | `LIBSCENE.O` + `LIBG2.O` | `aevum_scene.h` | Owns the whole session. Nothing else can draw |
@@ -114,8 +115,8 @@ Rules that apply to every graphics program:
 
 - **One library per claim.** Graphics ownership belongs to one task at a time ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff)). A launcher may link LIBGFX and one G2 implementation for separate claims, but one claim uses one library.
 - **One G2 implementation per program.** `LIBG2.O`, `LIBG2D.O` and `LIBG2DRV.O` all export `g2_open` and the other session calls, so link exactly one.
-- **V2 only.** The standard objects check for the V2 board profile before claiming and return `AEVUM_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, `libg2.o` and `libg2-driver.o`, whose target check accepts the older compatibility profiles. The only difference is `system/libgfx/compat/target.c`.
-- **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits, fences and glyphs ([kernel-api.md](kernel-api.md#driver-requests)).
+- **V2 only.** The standard objects check for the V2 board profile before claiming and return `AEVUM_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, whose target check accepts the older compatibility profiles, and the benchmarks that read device cost link LIBG2 and its driver from `build/cost/` in the same way. The only difference is `system/libgfx/compat/target.c`.
+- **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits and fences ([kernel-api.md](kernel-api.md#driver-requests)).
 
 ### Three layers in the managed stack
 
@@ -146,13 +147,13 @@ The centre of the V2-native stack. **Status: current.** Spec: [libgfxcore-v1](..
 | Concept | Calls |
 | --- | --- |
 | Context: one task-owned V2 session, 640 × 480 or 1024 × 768 | `core_open`, `core_close`, `core_restore`, `core_caps`, `core_status`, `core_palette` |
-| Resources and views: VRAM, input and map allocations, and views onto them | `core_alloc`, `core_upload`, `core_view`, `core_subview`, `core_backbuffer`, `core_release` |
+| Resources and views: VRAM, input and map allocations, and views onto them | `core_alloc`, `core_fits`, `core_upload`, `core_view`, `core_subview`, `core_backbuffer`, `core_release` |
 | Frames: a draft that specialists add to, then one submission | `core_begin`, `core_submit`, `core_discard`, `core_measure`, `core_wait` |
 | Pixel programs: PP code, bindings of surfaces, uniforms and lookup tables | `core_program`, `core_bind`, `core_bind_surface`, `core_bind_uniform`, `core_bind_remap`, `core_draw`, `core_compute` |
 | Bands: draw in horizontal bands that the hardware writes back automatically | `core_begin_bands`, `core_end_bands` |
 | Compute jobs and readback | `core_job_start`, `core_job_poll`, `core_job_finish`, `core_readback` |
 | Compiled lists for replay | `core_compile`, `core_begin_list`, `core_submit_list` |
-| Glyph plane and Display Copper | `core_glyphs`, `core_glyph_rows`, `core_copper_commit` |
+| Display Copper | `core_copper_commit`, `core_copper_disable` |
 
 The `gc_` exports are private between matching builds of CORE and its specialists. Do not call them.
 
@@ -182,7 +183,7 @@ The trusted driver under CORE. **Status: current.** Spec: [libg2-driver-v1](../.
 
 ### LIBG2 and LIBG2D
 
-The direct V2 library. **Status: current, for experts.** Spec: [libg2-v1](../../spec/abi/libg2-v1.md). Sits on the kernel's graphics claim and the V2 device. A program builds a draw list (`g2_list_init`, `g2_submit`), manages VRAM assets (`g2_asset_alloc`, `g2_asset_upload`), sets palettes and presentation (`g2_palette_set`, `g2_present`), and waits on frame fences (`g2_frame_wait`). Raw mode (`g2_raw_begin`, `g2_raw_words`, `g2_raw_slot`, `g2_raw_commit`) writes command-list and PP words unchecked: the device validates them at COMMIT. The release build `LIBG2.O` trusts your commands. The debug build `LIBG2D.O` checks every one. The compiler has no `-D`, so you choose by the object you link.
+The direct V2 library. **Status: current, for experts.** Spec: [libg2-v1](../../spec/abi/libg2-v1.md). Sits on the kernel's graphics claim and the V2 device. A program builds a draw list (`g2_list_init`, `g2_submit`), manages VRAM assets (`g2_asset_alloc`, `g2_asset_upload`), sets the palette and its Copper list (`g2_palette_set`, `g2_copper_commit`), and waits on frame fences (`g2_frame_wait`). Raw mode (`g2_raw_begin`, `g2_raw_words`, `g2_raw_slot`, `g2_raw_commit`) writes command-list and PP words unchecked: the device validates them at COMMIT. The release build `LIBG2.O` trusts your commands. The debug build `LIBG2D.O` checks every one. The compiler has no `-D`, so you choose by the object you link.
 
 ### LIBSCENE (v1)
 
@@ -208,34 +209,39 @@ Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libg
 | --- | --- |
 | One pixel window per task: draw 8-bit palette indices into a back image, then present | `gui_open`, `gui_pixels`, `gui_present`, `gui_present_rect`, `gui_present_pair`, `gui_poll`, `gui_close` |
 | Resizable desktop windows | `gui_open_kit`, `gui_resize` |
+| Resizable windows drawn with lists alone, whose only image is in video memory | `gui_open_drawable`, `gui_use_pixels`, `gui_alive` |
 | Draw lists: send a window's drawing as commands instead of pixels | `gui_draw` |
+| Surfaces: images the desktop keeps in video memory, which draw lists copy from by handle | `gui_surface_load`, `gui_surface_file`, `gui_surface_free`, `gui_surface_stock` |
 | Events, and waking a window's own wait from another thread | `gui_receive`, `gui_wake` |
 | Console panes: start a program in a GUI text pane | `gui_console_open`, `gui_console_focus`, `gui_console_detach`, `gui_console_close` |
+| A request to the GUI by its message, for the libraries above LIBGUI: waits out a full queue for about a second | `gui_ask` |
 | Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_read_head`, `gui_clip_clear` |
 
-Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
+Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use or, for a window without images, with the window, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
 
 ### LIBKIT
 
 The widget toolkit. **Status: current.** No spec of its own: its protocol parts are in [libgui-v1](../../spec/abi/libgui-v1.md#theme-roles-and-toolbar-icons) and its main client is specified in [create-v1](../../spec/tools/create-v1.md). Sits on LIBGUI and on kernel files and shared memory.
 
-LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's first field points to its class table, and every call goes through that table, so a container never needs to know what class it holds. Classes register by name (`kit_register`) and are created by name (`kit_create("Button", …)`). The built-in classes are Button, Label, TextField, List, Tree, ScrollBar, Stack, Split, Tabs, IconBar, Tooltip, StatusLine, Dialog and FileDialog.
+LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's first field points to its class table, and every call goes through that table, so a container never needs to know what class it holds. Classes register by name (`kit_register`) and are created by name (`kit_create("Button", …)`). The built-in classes are Button, Label, TextField, List, Tree, ScrollBar, Stack, Split, Tabs, IconBar, Tooltip, StatusLine, Dialog, FileDialog, Table and Popup. A Table shows rows that its program keeps, so there can be any number of them. It has columns with headings, or indents its rows as a tree. A Popup is the menu of a right press. `kit_query` asks an object for an interface by name: unless the class supplies its own `query` entry, `view` is its class table when it measures, places, draws or takes events, and `props` is its class table when it gets or sets properties.
 
 | Concept | Calls |
 | --- | --- |
-| Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify` |
-| A window that hosts an object tree | `kit_window_open`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
+| Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify`, `kit_query` |
+| A window that hosts an object tree | `kit_window_open`, `kit_window_open_status`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
+| Tables and trees of any length | `kit_table_rows`, `kit_table_columns`, `kit_table_sorted`, `kit_table_mark`, `kit_table_row_at`, `kit_table_row_area` |
+| A menu at the pointer | `kit_popup_open` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |
-| Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
+| Drawing on a themed canvas | `kit_fill`, `kit_fill_color`, `kit_bevel`, `kit_line`, `kit_shape`, `kit_triangle`, `kit_surface`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
 | Scrolling a window's contents by a pixel shift | `kit_window_scroll`, `kit_scroll` |
 | How a window reaches the screen | `kit_window_draw_mode`, `kit_window_drawer`, `kit_window_owed` |
 
 Colours come from 16 theme roles (ink, face, light, dark, selection and so on), so a theme change restyles every object. `kit_text_styled` can draw in the smooth font.
 
-**Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS` and `KEYED`. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
+**Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS`, `KEYED`, `LINE`, `FRAME`, `ELLIPSE`, `DISC`, `TRIANGLE` and `SURFACE` ([Draw commands](../../spec/abi/libgui-v1.md#draw-commands)). Toolbar icons are `SURFACE` commands on one [surface](../../spec/abi/libgui-v1.md#surfaces) the desktop shares with every program, so no program keeps or sends their pixels. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. The window is [one without images](../../spec/abi/libgui-v1.md#windows-without-images): it has no picture in RAM, its own or the desktop's. `kit_window_draw_mode` with `KIT_DRAW_PIXELS`, for tests and `create -pixels`, asks the desktop for them. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
 
-CREATE, the studio, and TERM, the terminal, are built on LIBKIT. The host build links `build/libkit.o` into them. The system disk carries `LIBKIT.O`, `kit.h` and `kit_window.h`, so a program can also be built on the machine:
+CREATE, the studio, TERM, the terminal, ABOUT, the About window, PROPS, an object's Properties window, and FILES, the file explorer, are built on LIBKIT. A Button or TextField with `KIT_PROP_SMOOTH` set draws its text in the smooth font. The host build links `build/libkit.o` into them. The system disk carries `LIBKIT.O`, `kit.h` and `kit_window.h`, so a program can also be built on the machine:
 
 ```text
 CC notes.c
@@ -243,6 +249,16 @@ LD -o NOTES notes.o /SYS/LIB/LIBKIT.O /SYS/LIB/LIBGUI.O
 ```
 
 `/SRC/KIT` is that program with its `MAKEFILE` ([source](../../examples/gui/notes/notes.c)): on the desktop, `cd /SRC/KIT`, `make`, then `./NOTES`. It has a text field, a button, a list, a status line, a menu and a root class of its own. LIBKIT needs the running desktop. `LD` copies it into each program, so a program picks up a newer LIBKIT only when it is linked again.
+
+### LIBOBJ
+
+The object server's client. **Status: current.** Spec: [objects-v1](../../spec/abi/objects-v1.md). Sits on kernel message ports and shared memory, and on `/BIN/OBJSERV` ([the object server](programs.md#the-object-server)). It needs no desktop and links neither LIBGUI nor LIBKIT.
+
+| Concept | Calls |
+| --- | --- |
+| The object classes of `/SYS/CLASSES`: every class, one by name, and reading the folder again | `obj_class_list`, `obj_class_find`, `obj_class_rescan` |
+
+A call waits up to 2 seconds for a server that is restarting or busy. `OBJ_NO_SERVER` means that none answered, and `KERR_NOT_FOUND` that it knows no such class. After one `OBJ_NO_SERVER` the program's later calls do not wait.
 
 ## LIBSND
 
@@ -276,7 +292,7 @@ What each image installs in `/SYS/LIB`:
 
 | Object | Base image (`build/system-v1.img`) | V2 system, shell and desktop images |
 | --- | --- | --- |
-| `LIBC.O`, `LIBGUI.O`, `LIBKIT.O`, `LIBSND.O` | Yes | Yes |
+| `LIBC.O`, `LIBGUI.O`, `LIBKIT.O`, `LIBOBJ.O`, `LIBSND.O` | Yes | Yes |
 | `LIBGFX.O` | Compatibility build | V2 build |
 | `LIBG2.O`, `LIBG2D.O`, `LIBG2DRV.O`, `LIBSCENE.O` | No | Yes |
 | `LIBGFXCORE.O`, `LIBDRAW.O`, `LIBTEXT.O`, `LIBSCENE2.O`, `LIBPP.O`, `LIBMATH.O` | No | Yes |
@@ -302,6 +318,7 @@ build/mygame: mygame.c build/libscene2.o build/libgfxcore.o build/libg2-driver.o
 | LIBMATH | `build/libmath.o` | [make/libmath.mk](../../make/libmath.mk) |
 | LIBGUI | `build/libgui.o` | [make/gui.mk](../../make/gui.mk) |
 | LIBKIT | `build/libkit.o` | [make/kit.mk](../../make/kit.mk) |
+| LIBOBJ | `build/libobj.o` | [make/objserv.mk](../../make/objserv.mk) |
 | LIBSND | `build/libsnd.o` | `Makefile` (`LIBSND_EXPORTS`) and [make/dsp.mk](../../make/dsp.mk) |
 
 `make v2-graphics` builds the V2 graphics objects and `make compat-graphics` the compatibility ones. `make test-device-abi` links the same sources on the host and under the guest kernel and checks that the ELF files match byte for byte.
@@ -315,6 +332,7 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | libc | `LIBC.O` | `string.h`, `stdlib.h` | [elf-v1](../../spec/abi/elf-v1.md#the-c-library) | Kernel pages, tasks, program lock | Current |
 | LIBGUI | `LIBGUI.O` | `aevum_gui.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | Kernel ports and shared memory, `/BIN/GUI` | Current |
 | LIBKIT | `LIBKIT.O` | `kit.h`, `kit_window.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI, draw lists | Current |
+| LIBOBJ | `LIBOBJ.O` | `aevum_object.h` | [objects-v1](../../spec/abi/objects-v1.md) | Kernel ports and shared memory, `/BIN/OBJSERV` | Current |
 | LIBGFXCORE | `LIBGFXCORE.O` | `aevum_gfxcore.h` | [libgfxcore-v1](../../spec/abi/libgfxcore-v1.md) | LIBG2DRV | Current |
 | LIBDRAW | `LIBDRAW.O` | `aevum_draw.h` | [libdraw-v1](../../spec/abi/libdraw-v1.md) | CORE | Current |
 | LIBTEXT | `LIBTEXT.O` | `aevum_text.h` | [libtext-v1](../../spec/abi/libtext-v1.md) | CORE | Current |
@@ -331,11 +349,11 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 
 | What | Path |
 | --- | --- |
-| Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/), [system/libsnd/](../../system/libsnd/) |
+| Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/libobj/](../../system/libobj/), [system/drawlist/](../../system/drawlist/), [system/libsnd/](../../system/libsnd/) |
 | C library source | [compiler/runtime/](../../compiler/runtime/) |
 | Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/aevum_block.h](../../system/include/aevum_block.h), [system/libkit/kit.h](../../system/libkit/kit.h), [system/libkit/kit_window.h](../../system/libkit/kit_window.h) |
 | Specs | [spec/abi/](../../spec/abi/) (`lib*-v*.md`, [guest-device-v1](../../spec/abi/guest-device-v1.md), [elf-v1](../../spec/abi/elf-v1.md)) |
 | Linker | [tools/ld/](../../tools/ld/), [system/help/LD.TXT](../../system/help/LD.TXT) |
-| Build rules | [Makefile](../../Makefile), [make/graphics-core.mk](../../make/graphics-core.mk), [make/libmath.mk](../../make/libmath.mk), [make/gui.mk](../../make/gui.mk), [make/kit.mk](../../make/kit.mk), [make/dsp.mk](../../make/dsp.mk) |
+| Build rules | [Makefile](../../Makefile), [make/graphics-core.mk](../../make/graphics-core.mk), [make/libmath.mk](../../make/libmath.mk), [make/gui.mk](../../make/gui.mk), [make/kit.mk](../../make/kit.mk), [make/objserv.mk](../../make/objserv.mk), [make/dsp.mk](../../make/dsp.mk) |
 | Tests | [tests/runtime/](../../tests/runtime/) (heap), [tests/graphics/](../../tests/graphics/) (CORE, `make test-gfxcore`), [tests/libmath/](../../tests/libmath/), [tests/integration/kernel/libg2/](../../tests/integration/kernel/libg2/), [tests/integration/kernel/libgfx/](../../tests/integration/kernel/libgfx/), [tests/integration/gui/kit.py](../../tests/integration/gui/kit.py) (`make test-libkit`), [tests/integration/gui/kit_build.py](../../tests/integration/gui/kit_build.py) (`make test-libkit-build`), [tests/dsp/](../../tests/dsp/), [tests/benchmarks/libscene/](../../tests/benchmarks/libscene/) |
 | Example projects on the disk | [tests/integration/kernel/src-t/](../../tests/integration/kernel/src-t/) (`/SRC/T`), [examples/gui/notes/](../../examples/gui/notes/) (`/SRC/KIT`, LIBKIT) |

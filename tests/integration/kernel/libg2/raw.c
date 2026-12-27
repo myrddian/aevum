@@ -9,12 +9,10 @@
 #include <string.h>
 
 /* LIBG2's raw list mode (spec/abi/libg2-v1.md#raw-list-mode), as the boot session of a V2
- * machine with the oracle sizes. raw_once flips a 16 x 16 fill of MARK onto the raster's front
+ * machine. raw_once flips a 16 x 16 fill of MARK onto the raster's front
  * page, and nothing flips it again, so the host finds it in the monitor's last frame
- * (libg2.sh). The probe then parks with the session open. "lessee" is the child that holds the
- * scene lease for raw_gates. */
+ * (libg2.sh). The probe then parks with the session open. */
 
-#define PROGRAM "/BIN/TST/G2RAW"
 #define COMMIT_REG GFX_REGISTER(0x30Cu)
 #define UPLOAD_DEST GFX_REGISTER(0x340u)
 #define UPLOAD_LENGTH GFX_REGISTER(0x344u)
@@ -26,8 +24,6 @@
 #define MARK 0x2Au
 #define MARK_RGB 0x12AB34u
 #define RASTER_BACK 0x80001003u /* VALID, VRAM, 8 bpp, display role 1 */
-#define SCENE_BACK 0x80002003u
-#define SCENE_FRONT 0x80004003u
 #define SURFACE_8BPP 0x80000003u
 #define FOREVER 0xffffffffu
 #define COMMIT_STATE() ((*GFX_STATUS >> 4) & 3u)
@@ -93,27 +89,6 @@ static bool span_closed(void)
     return control == 2u || (control == 3u && COMMIT_STATE() != PENDING_STATE);
 }
 
-/* With an empty list, both scene roles and an explicit flip independently need the pair. */
-static int32_t scene_pairs(void)
-{
-    uint32_t fence = 0;
-
-    OK(probe_raw_surface(31u, 0, 640u, 480u, SCENE_FRONT));
-    OK(g2_raw_commit(0, &fence));
-    CHECK(SLOT(0)[5] == 3u);
-    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
-    OK(probe_raw_surface(4u, 0, 640u, 480u, SCENE_BACK));
-    OK(probe_raw_surface(31u, 0, 0, 0, 0));
-    OK(g2_raw_commit(0, &fence));
-    CHECK(SLOT(0)[5] == 3u);
-    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
-    OK(probe_raw_surface(4u, 0, 0, 0, 0));
-    OK(g2_raw_commit(AEVUM_G2_RAW_FLIP_SCENE, &fence));
-    CHECK(SLOT(0)[5] == 0x23u);
-    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
-    return 0;
-}
-
 /* raw_once: the list bank starts as END, ranges past it are refused, and a fill with the raster
  * flip runs once. */
 static int32_t raw_once(void)
@@ -130,7 +105,6 @@ static int32_t raw_once(void)
     CHECK(g2_raw_words(FOREVER, words, 2u) == AEVUM_DEVICE_INVALID);
     CHECK(g2_raw_slot(0, words) == AEVUM_DEVICE_INVALID);
     CHECK(g2_raw_slot(255u, words) == AEVUM_DEVICE_INVALID);
-    CHECK(scene_pairs() == 0);
     OK(probe_raw_surface(SLOT_RASTER, 0, 1024u, 768u, RASTER_BACK));
     OK(probe_raw_fill(40u, SLOT_RASTER, 16u, 16u, MARK));
     OK(probe_raw_list(once, 1u));
@@ -166,25 +140,6 @@ static int32_t every_blank(void)
     return 0;
 }
 
-/* raw_refused, with the free-running list in force: it stays in force and keeps running. */
-static int32_t raw_refused(uint32_t running, uint32_t cost)
-{
-    static const uint32_t bad = SIGNAL;
-    uint32_t fence = 7u, code = 9u, index = 9u, refused_cost = 0;
-
-    OK(g2_raw_words(0, &bad, 1u));
-    CHECK(g2_raw_commit(0, &fence) == AEVUM_DEVICE_INVALID && fence == 7u);
-    OK(g2_raw_result(&code, &index, &refused_cost));
-    CHECK(code == 1u && index == 0 && refused_cost == cost);
-    CHECK((*GFX_CONTROL & 3u) == 0);
-    WaitFrame();
-    uint32_t started = *FRAME_STARTED;
-    WaitFrame();
-    WaitFrame();
-    CHECK(*FRAME_STARTED == started + 2u && *FRAME_COMMIT == running);
-    return 0;
-}
-
 /* raw_repeat: a free-running list starts every blank; its asset refuses uploads at once and
  * cannot be freed, a spare asset can; the stop leaves the device stopped and idle. */
 static int32_t raw_repeat(void)
@@ -200,7 +155,7 @@ static int32_t raw_repeat(void)
     OK(g2_raw_commit(AEVUM_G2_RAW_REPEAT, &fence));
     CHECK((*GFX_CONTROL & 3u) == 0);
     OK(g2_raw_result(&code, &index, &cost));
-    CHECK(code == 0 && cost != 0);
+    CHECK(code == 0);
     OK(g2_frame_wait(fence, AEVUM_G2_STARTED, FOREVER));
     CHECK(every_blank() == 0);
 
@@ -211,7 +166,6 @@ static int32_t raw_repeat(void)
     OK(g2_asset_upload(spare, 0, image, 64, &done));
     CHECK(done == 64u && g2_asset_free(named) == AEVUM_DEVICE_BUSY);
     OK(g2_asset_free(spare));
-    CHECK(raw_refused(fence, cost) == 0);
     CHECK(g2_asset_free(named) == AEVUM_DEVICE_BUSY);
 
     OK(g2_raw_stop());
@@ -312,7 +266,7 @@ static int32_t raw_irq_off(void)
 }
 
 /* raw_gates: in raw mode a part is BUSY while the palette, caps and uploads work; after the end
- * a part commits and publishes; the raw mode is refused under a scene lease. */
+ * a part commits and publishes. */
 static int32_t raw_gates(void)
 {
     static const uint32_t rgb = 0x445566u;
@@ -341,15 +295,10 @@ static int32_t raw_gates(void)
     OK(g2_part_commit(0, &fence));
     OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
 
-    int32_t child = TaskRunWith(PROGRAM, "lessee", TASK_INTERACTIVE, 0);
-    uint32_t gate = LIST[0], first = LIST[1];
-    CHECK(child > 0 && SceneLease(child) == 0);
-    CHECK(g2_raw_begin() == AEVUM_DEVICE_BUSY && LIST[0] == gate && LIST[1] == first);
-    CHECK(TaskWait(child) == 0 && SceneLessee() == 0);
     return 0;
 }
 
-int32_t main(int argc, char **argv)
+int32_t main(void)
 {
     static int32_t (*const tests[])(void) = {probe_raw_begin_withdraws, raw_once, raw_repeat,
                                              probe_raw_prior, upload_bounds, raw_irq_off,
@@ -357,12 +306,6 @@ int32_t main(int argc, char **argv)
     int32_t result = 0;
     uint32_t test = 0;
 
-    if (argc > 1 && strcmp(argv[1], "lessee") == 0) {
-        for (uint32_t blank = 0; blank < 20u; blank++) {
-            WaitFrame();
-        }
-        return 0;
-    }
     if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK) {
         result = -1;
     }

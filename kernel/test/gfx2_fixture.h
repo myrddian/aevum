@@ -8,8 +8,8 @@
 #define AEVUM_KERNEL_TEST_GFX2_FIXTURE_H
 
 /* A Graphics V2 frame for the kernel's tests (gfx_device_test.c, graphics_wait_test.c,
- * blit_wait_test.c): one FILL of 1024 x 512 bytes in VRAM no display page uses, about 598,000
- * edges, so it is published at the third vertical blank after its start. */
+ * blit_wait_test.c): 18 FILLs of the same 1024 x 512 bytes in VRAM no display page
+ * uses, about 590,000 edges, so it is published at the third vertical blank after its start. */
 
 #include "test.h"
 

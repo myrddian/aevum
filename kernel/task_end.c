@@ -122,8 +122,9 @@ static bool is_kernel_task(int32_t id)
     return id == KERNEL_ID && kernel_task_table[id].entry == (uint32_t)&KernelMain;
 }
 
-/* Ends task id with exit code -1. Returns 0, -4 for the idle task, the kernel task or a hold's
- * save task (graphics_worker.c), or -1 for an id that is out of range or free. Killing the caller
+/* Ends task id with exit code -1. Returns 0, -4 for the idle task, the kernel task, the
+ * service's supervisor (session.c), an MCP run's worker (workspace_run.c) or a hold's save task
+ * (graphics_worker.c), or -1 for an id that is out of range or free. Killing the caller
  * does not return. A task inside a file call ends when the call completes (fs.c). */
 int32_t TaskKill(int32_t id)
 {
@@ -138,7 +139,8 @@ int32_t TaskKill(int32_t id)
         kernel_unlock();
         return KERR_NOT_FOUND;
     }
-    if (is_kernel_task(id) || workspace_run_worker(id) || graphics_hold_worker(id)) {
+    if (is_kernel_task(id) || session_service_supervisor(id) || workspace_run_worker(id) ||
+        graphics_hold_worker(id)) {
         kernel_unlock();
         return KERR_INVALID;
     }

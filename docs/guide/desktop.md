@@ -19,7 +19,9 @@ Click a window to raise it. Drag its title to move its last complete image.
 The four buttons on the right resize, minimise, maximise or restore, and
 close the window. Drag the resize grip to preview an outline. Release to
 apply the change or press **Escape** to cancel. The taskbar on
-the bottom row has a button for each window and brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+the bottom row has a button for each window and brings hidden windows back.
+Up to twelve windows can be open. When large ones fill the video memory, the
+top line asks you to close or minimise one. Add `DRAG=LIVE` or `RESIZE=LIVE`
 to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
 discard text when the console shrinks.
 
@@ -33,19 +35,60 @@ shells and other console programs in TERM windows; `TERM=OFF` keeps the
 older text panes.
 All GUI run targets use volatile copies of the disk.
 
-**Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
-Choose **Make shadow**. The new icon with a `>` badge opens the same program.
+**About the system.** Click the gear at the right of DESKTOP's top line and
+choose **About AEVUM** for the kernel's release, free memory and disk, the
+frame rate and the uptime. The gear also lists the themes and the open
+windows. In a tiled workspace enter `about` in the Run box.
+
+**Desktop objects.** Right-click Pixel for its menu, and choose
+**Make Shadow**. The new icon with a `>` badge opens the same program.
 Right-click that icon and choose **Lisp Listener**. At the prompt, evaluate
 `(read-text-file (car (cdr (cdr *object*))))` to see the shadow's own file.
 The original ID appears in its `TARGET` field.
+
+![Pixel's menu open over the desktop, beside its Properties window](../screenshots/object-properties.png)
+
+To change an object's name or picture, right-click it and choose
+**Properties...**, or enter `desktop pixel` at **F10**. Type the name,
+click a picture and choose **Save**. **Cancel**, Escape and the close box
+drop the changes. Ordinary files and folders show their details there but
+cannot be changed.
+
+**Files.** Click the **Files** icon to browse the disk. The folders are on the left,
+and the chosen folder's contents are on the right. Double-click a folder or a file
+to open it. Right-click an item for its menu, or the empty part of the list to make
+a folder or paste. To move something, drag it onto a folder on either side.
+
+![The Files window with a file's menu open](../screenshots/files.png)
+
+| Key | Does |
+| --- | --- |
+| Return, Backspace | Open; go to the folder above |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
+| F2 | Rename |
+| Delete | Move to the Trash. Inside the Trash: delete for good, after asking |
+| Escape | Stop a drag or a copy |
+
+A paste onto a name that is taken asks before anything is replaced. To undo a
+deletion, choose **Trash**, right-click the item and choose **Put Back**. **Empty
+Trash** cannot be undone. `/BIN`, `/SYS` and your own `DESKTOP` folder are
+protected, so use a shell to change those. To go straight to a folder, enter
+`files /DEMO` at **F10** or type a path in the window's own field.
 
 Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects)
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
 at **F10** to refresh. Click the file to edit it in EMACS.
 
+**Object classes.** `desktop` at **F10** also has the class files in `/SYS/CLASSES`
+read again. If one has a mistake the bar names it, as in `Bad class file NAME.CLS`,
+and the other classes still work. `Object server not running` means that the
+program named by `SERVICE=` in `/SYS/BOOT.CFG` has been missing for 5 seconds, and
+`Object server not answering` that it runs but has given the desktop no class list. The
+desktop works without it, so you can open that file and repair it.
+
 Choose **New folder**, type `Projects` and press Return. Drag the Pixel
 icon onto Projects. Right-click Pixel inside that folder and choose
-**Pin to desktop**. The new shadow follows Pixel across folders. Click
+**Pin to Desktop**. The new shadow follows Pixel across folders. Click
 **Up** to go to the parent folder or drag an object onto **Up** to move it
 there. Dragging moves valid `.OBJ` entries only. The
 [object desktop design](../../archive/designs/2026-12-13-object-desktop-design.md)
@@ -65,7 +108,7 @@ Click Hero. The Listener prints `"hero"`. Now enter
 Hero again. Pixel opens the same image. The method handles every sprite
 and its shadows while this Listener is running. Use `:quit` to return
 clicks to the GUI. See the [Lisp desktop API](../../spec/lang/lisp-v1.md#desktop-listener)
-for inspection, invocation and making shadows.
+for properties, invocation and making shadows.
 
 The V2 image installs [the CORE compositor](../../spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. The V2 desktop draws text, icons, controls and window
@@ -76,7 +119,8 @@ the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
 to disable them. Run `make test-compact-gui` for raster, input
 and scrollback checks. Use `make bench-compact-gui` for [visible update
 rates and latency](../../archive/research/gui-compact-pp.md). FPS counts GUI
-updates per guest second and settles at zero when idle.
+updates per guest second and settles at zero when idle. `make bench-compact-music`
+prints how soon MUSIC sounds and moves after Play, against targets.
 
 Consoles keep [128 lines of scrollback](../../spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
@@ -85,14 +129,14 @@ jumps to the oldest line. Shift+End or typing resumes live output.
 Run `run afterglow` in the V2 GUI shell and press **Q** to return
 to the same desktop. A [raster handoff](../../spec/abi/kernel-v14.md) gives
 full-screen programs exclusive graphics access until they return or exit.
-Use the obsolete `--graphics emulator_2` profile for the glyph plane, wide title font
-and hold/resume support. Star Seeker
-still needs the scene compositor on the obsolete `emulator_1` or `emulator_2` profiles. `make test-compact-games`
+The V2 desktop runs on V2 only. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
-Run `make test-gui-v2` for both profiles. The reference benchmarks use
+Run `make test-gui-v2` to check the desktop on V2. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](../../archive/research/gui-drag.md).
+`make bench-classes` times the object server's first scan of the class files, a rescan and one lookup, with 21 and
+64 classes, and the desktop's start and memory with and without the server.
 The obsolete `emulator_1` desktop remains available with `make run-gui-v1`.
 
 ## Application windows
@@ -107,7 +151,7 @@ Press **T** to launch a virtual console alongside the pixel window with
 [`gui_console_open`](../../spec/abi/libgui-v1.md#virtual-console-panes). Click
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](../../examples/gui/swatches.c) shows the complete client.
-`make test-libgui` exercises the session on V2 and the obsolete `emulator_1` and `emulator_2` profiles.
+`make test-libgui` exercises the session on V2.
 [LIBKIT](../../spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
 icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
 To build a LIBKIT program on the machine, open a shell on the desktop and enter
@@ -117,23 +161,13 @@ and prints the notes in the shell. Copy the folder to `/HOME` to start your own 
 
 ## Applications
 
-**[Logo turtle graphics](../../spec/tools/logo-v1.md).** Type `LOGO` on either
-the legacy or V2 system disk. It opens full screen at the shell and in a window
-when the desktop is running. The desktop also has a **Logo** object, and F10
-`logo` launches or focuses it.
-
-Press **Step** (F6) on an empty page to try the growing spiral. Watch the
-highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the
-whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
-book and F2 edits your program. **Learn** offers six drawing challenges.
-
-For a [personal disk](../../spec/tools/logo-v1.md#keeping-your-work) use
-`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for the obsolete `emulator_1` profile. Both modes
-share **My work** (Ctrl+G) on the same graphics version. Wait for the green
-save light before closing the simulator. The general-purpose `run-gui`
-targets discard changes on exit. `make test-logo` checks both graphics devices.
-The [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md) tracks
-the seven milestones from personal workspaces to games, music and language support.
+**[Logo turtle graphics](logo.md).** Open the **Logo** object, or press **F10**
+and enter `logo`. Typing `LOGO` in a shell opens the same window, and full screen
+when no desktop is running. Every screen shows the keys it takes. The general-purpose
+`run-gui` targets discard changes on exit, so use
+[a personal disk](logo.md#where-work-is-saved) to keep drawings. The
+[Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md) tracks the
+milestones from personal workspaces to games, music and language support.
 
 **[CREATE game studio](../../spec/tools/create-v1.md).** Start `make run-gui-v2`
 and open CREATE from its desktop icon, or enter `create QUEST lisp` in a
@@ -164,8 +198,7 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/aevum-desktop --disk my.img build/kernel.c32n`
-with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
-`emulator_1` and `emulator_2` profiles.
+with that copy. `make test-pixel` checks editing and clipboard transfers.
 
 **[MUSIC piano roll](../../spec/tools/music-v1.md).** Enter `music` in the MAIN
 shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
@@ -233,4 +266,4 @@ The file tools ([ADR 0015](../../archive/adr/0015-system-utilities.md#utilities-
 
 `make test-tools`, part of `make test`, runs them from the shell through MCP on a copy of the system disk, with a 40-byte mixed-case name and a 2 MiB file.
 
-`help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns, and the system disk carries them as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.
+`help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns. A page can have any length: `help logobook` prints the whole Logo manual. The system disk carries the pages as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.

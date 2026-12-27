@@ -18,6 +18,8 @@
 AevumG2Cmd pool[POOL];
 AevumG2List list;
 
+#define LONG_FILLS 24u /* full-page fills that keep a frame running over several blanks */
+
 AevumG2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color)
 {
     AevumG2Cmd cmd;
@@ -193,8 +195,10 @@ static int32_t no_sleep(uint32_t flags, bool off)
     AevumDeviceStatus started = g2_submit(&list, flags, &fence);
     __builtin_ei();
     OK(started);
-    pool[0] = fill_cmd(0, 0, 1024, 768, 3u);
-    pool[1] = fill_cmd(0, 0, 1024, 768, 4u);
+    for (uint32_t i = 0; i < LONG_FILLS; i++) {
+        pool[i] = fill_cmd(0, 0, 1024, 768, 3u + i);
+    }
+    link(LONG_FILLS);
     OK(g2_submit(&list, AEVUM_G2_FLIP, &running));
     OK(g2_submit(&list, AEVUM_G2_FLIP, &pending));
     uint32_t sequence = *COMMIT_SEQ;

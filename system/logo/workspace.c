@@ -12,7 +12,7 @@ static char keys[128];
 static uint32_t last_tick, last_move;
 static bool submitted;
 Project *project;
-int panel, mx = -1, my = -1, lesson, choice, focus;
+int panel, mx = -1, my = -1, lesson, choice;
 bool inspect, trial;
 int key_count;
 char answer[LINE], notice[64];
@@ -32,14 +32,17 @@ void select_project(bool sample)
     line_open = false;
     vm.error[0] = 0;
     notice[0] = 0;
+    focus = 0;
     change_panel(DRAW);
 }
 
 void change_panel(int next)
 {
+    if (panel != next) {
+        focus = 0;
+    }
     panel = next;
     notice[0] = 0;
-    focus = 0;
     dirty = true;
 }
 
@@ -78,13 +81,21 @@ void say(const char *text, bool newline)
     dirty = true;
 }
 
+/* End a run before its end. SAVE and LOAD wait for the end of the run, so they must not act. */
+static void abandon_run(void)
+{
+    cancel();
+    submitted = false;
+    forget_file();
+}
+
 void new_project(void)
 {
     Space *s = world->space;
     memset(project, 0, sizeof(Project));
     fresh(world, s);
     vm.globals = 0;
-    cancel();
+    abandon_run();
     reset_sheet();
     changed = false;
     change_panel(DRAW);
@@ -95,8 +106,7 @@ void new_project(void)
 
 void reset_drawing(void)
 {
-    cancel();
-    submitted = false;
+    abandon_run();
     memcpy(&project->previous, sheet, sizeof(Sheet));
     project->undo_reset = true;
     reset_sheet();
@@ -211,6 +221,7 @@ void finish_run(void)
     submitted = false;
     project->art = changed;
     if (vm.error[0]) {
+        forget_file();
         if (!vm.prompt && vm.line > 0) {
             change_panel(EDIT);
             edit_error(vm.line - 1);
@@ -279,6 +290,7 @@ void run(bool step)
     }
     edited();
     debug_step();
+    forget_file();
     execute(s, prompt, step);
     submitted = true;
     last_tick = TimeMs();
@@ -322,8 +334,7 @@ void type_answer(int c)
 
 void stop_run(void)
 {
-    cancel();
-    submitted = false;
+    abandon_run();
     project->art = changed;
     edited();
     message("Stopped. Your drawing is safe.");

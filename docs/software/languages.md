@@ -235,7 +235,7 @@ Device calls look like `(device-call :gfx-fill 24 176 176 64 20)`, from [example
 | `:describe NAME`, `:find-definition NAME` | Show a symbol's kind, arguments and documentation, or where its source is |
 | `:save NAME`, `:quit` | Save a band with entry `NAME`, or return to the shell |
 
-On the desktop the **Listener** object opens `/BIN/LISP --desktop`, which loads `/LISP/DESKTOP.LSP`. Its forms find, inspect and open desktop objects, and a `defmethod` on `desktop-open` changes what a click does while the desktop runs. The text REPL, the debugger and the MCP (Model Context Protocol) server all drive the same world. On-machine help: [LISP.TXT](../../system/help/LISP.TXT).
+On the desktop the **Listener** object opens `/BIN/LISP --desktop`, which loads `/LISP/DESKTOP.LSP`. Its forms find and open desktop objects and show their properties, and a `defmethod` on `desktop-open` changes what a click does while the desktop runs. The text REPL, the debugger and the MCP (Model Context Protocol) server all drive the same world. On-machine help: [LISP.TXT](../../system/help/LISP.TXT).
 
 ### EMACS
 
@@ -286,7 +286,7 @@ Type `basic` for the `BASIC>` prompt, or `FILE.BAS` at the shell to run a listin
 
 ## Logo
 
-Logo teaches programming with a turtle. `/BIN/LOGO` is a C program ([system/logo](../../system/logo/)) that holds the interpreter, an animated turtle on 480 × 320 paper, an editor, a step-through debugger, a book of illustrated examples, six challenges and a gallery of saved work. See [logo-v1](../../spec/lang/logo-v1.md) and the workspace guide, [tools/logo-v1](../../spec/tools/logo-v1.md).
+Logo teaches programming with a turtle. `/BIN/LOGO` is a C program ([system/logo](../../system/logo/)) that holds the interpreter, an animated turtle on 480 × 320 paper, an editor, a step-through debugger, a book of illustrated examples, a manual, six challenges and a gallery of saved work. See [logo-v1](../../spec/lang/logo-v1.md) for the language, [tools/logo-v1](../../spec/tools/logo-v1.md) for the workspace and the [Logo guide](../guide/logo.md) for a first start.
 
 ### Example
 

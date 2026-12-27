@@ -53,6 +53,17 @@ class Desk:
         for _ in range(ticks):
             self.m.step(CLOCK)
 
+    def boot(self):
+        """Waits for the desktop and then for the prompt of the shell at SHELL, which loses a command
+        typed before it. Its console may still be to come."""
+        self.step(8)
+        if not self.prompted():
+            self.wait(self.prompted, "the boot shell's prompt")
+
+    def prompted(self):
+        made = any(c["id"] == SHELL for c in self.m.tool("console_list")["consoles"])
+        return made and self.lines(SHELL)[-1:] == ["/>"]
+
     def act(self, *events, ticks=1):
         self.push(*events)
         self.step(ticks)

@@ -7,9 +7,8 @@
 # Usage: session.sh MCP KERNEL.c32n DISK-TOOL GUI-IMG
 # The GUI session program, its themes and chrome (system/gui, GUI plan G2 Task 1) on the real
 # kernel through MCP. gui.img boots /BIN/GUI with THEME=FRIENDLY: console 1 logs the theme, the
-# frame bar's raster is the theme's bar index, the who line names the user, the theme and the
-# free disk, /HOME/USER/BIN exists, listed by the rescue SHELL on console 2, and the desktop's
-# raster, under the MAIN pane, is the desktop index. With THEME=WORK
+# frame bar is the theme's toolkit bar colour and names the frame and the machine, /HOME/USER/BIN
+# exists, listed by the rescue SHELL on console 2, and the MAIN pane shows its body colour. With THEME=WORK
 # every chrome pixel is black or white. A FRIENDLY.THM with a bad palette line falls back to the
 # built-in Workstation colours and logs its line (Review Focus 4).
 set -eu
@@ -28,33 +27,29 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 # shellcheck source=tests/integration/gui/gui.sh
 . "$(dirname "$0")/gui.sh"
 
-# Friendly at boot: bar is index 8, ff004d.
+# Friendly at boot: the bar is role.bar, workstation colour 68, aebbc9.
 start friendly
 call console_cells '{"id":1}'
 call frame_read '{"x":0,"y":0,"w":1,"h":1,"layer":"raster"}'
 call frame_read '{"x":0,"y":0,"w":1,"h":1}'
-call glyph_read '{"x":0,"y":47,"w":128,"h":1}'
 call console_send '{"id":2,"text":"ls -1 /HOME/USER\n"}'
 clocks "$STEP_CLOCKS"
 call console_cells '{"id":2}'
-call glyph_read '{"x":0,"y":0,"w":128,"h":1}'
+text_read 0 0 128 1
+bar=$n
 call frame_read '{"x":480,"y":360,"w":2,"h":2,"layer":"raster"}'
-finish "$gui_img" "$scratch/friendly-out.img"
+body=$calls
+finish "$gui_img"
 
 has_line 1 'GUI theme FRIENDLY'
-result 2 | jq -e '.rows == ["08"]' >/dev/null || fail "frame bar raster at (0, 0): $(result 2)"
-result 3 | jq -e '.rows == ["ff004d"]' >/dev/null || fail "frame bar colour at (0, 0): $(result 3)"
-free=$(free_kib "$scratch/friendly-out.img")
-result 4 | jq -e --arg free "${free}K" '
-    .lines[0] as $who | ($who | test("\\bUSER\\b")) and ($who | test("\\bFRIENDLY\\b")) and
-    ($who | test("\\b" + $free + "\\b"))
-' >/dev/null || fail "who line without USER, FRIENDLY and ${free}K: $(result 4 | jq -c .lines)"
-result 6 | jq -e '.lines | index("BIN/") != null' >/dev/null ||
-    fail "the rescue SHELL lists no /HOME/USER/BIN: $(result 6 | jq -c .lines)"
-# Friendly's frame bar is in 16 x 16 cells (Task 6): a margin, MAIN's icon cell and a blank.
-has_line 7 "$(friendly_bar '   MAIN')"
-# The full-area MAIN pane (ruling R6) covers the desktop, so its raster index, 5, is read instead.
-result 8 | jq -e '.rows == ["0505", "0505"]' >/dev/null || fail "desktop raster: $(result 8)"
+result 2 | jq -e '.rows == ["44"]' >/dev/null || fail "frame bar raster at (0, 0): $(result 2)"
+result 3 | jq -e '.rows == ["aebbc9"]' >/dev/null || fail "frame bar colour at (0, 0): $(result 3)"
+result 5 | jq -e '.lines | index("BIN/") != null' >/dev/null ||
+    fail "the rescue SHELL lists no /HOME/USER/BIN: $(result 5 | jq -c .lines)"
+result "$bar" | jq -e '.lines[0] | test("^..MAIN .* AEVUM$")' >/dev/null ||
+    fail "frame bar: $(result "$bar" | jq -c .lines)"
+# The full-area MAIN pane (ruling R6) covers the desktop, so this is Friendly's body, index 1.
+result "$body" | jq -e '.rows == ["0101", "0101"]' >/dev/null || fail "MAIN's body: $(result "$body")"
 
 # Workstation: black 000000 and white ffffff, palette entries 0 and 15, only.
 gui_disk work WORK

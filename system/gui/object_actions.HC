@@ -19,29 +19,40 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
         ObjectView(g, slot, -1);
         return 0;
     }
+    I32 result;
+    if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_ABOUT)) {
+        // About keeps one window, which it shows even with DESKTOP full (single_window.HC).
+        result = AboutOpen(g);
+        return result == COMMAND_FAILED ? KERR_NO_SPACE : 0;
+    }
+    if (folder) {
+        result = FilesOpen(g, o->target);
+        return result == COMMAND_FAILED ? KERR_NO_SPACE : 0;
+    }
+    U8 *started = NULL; // the program of an object that opens its own window
     if (stack_size >= DESK_LIMIT || PaneSlot(g) < 0) {
         CmdlineMessage(g, "Close a window first", "");
         return KERR_NO_SPACE;
     }
-    I32 result;
     if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_LOGO)) {
         // Logo keeps one window: a second open focuses it (launcher.HC).
         result = LaunchLogo(g) == COMMAND_FAILED ? KERR_NO_SPACE : 0;
     } else if (!strcmp(o->kind, "program")) {
-        result = TaskRunWith(o->target, NULL, TASK_INTERACTIVE, 0);
+        started = o->target;
+        result = TaskRunWith(started, NULL, TASK_INTERACTIVE, 0);
     } else if (!strcmp(o->kind, "sprite")) {
-        result = TaskRunArgs("/BIN/PIXEL", o->target, strlen(o->target) + 1, TASK_INTERACTIVE, 0, 0);
-    } else if (folder || !strcmp(o->kind, "document")) {
+        started = "/BIN/PIXEL";
+        result = TaskRunArgs(started, o->target, strlen(o->target) + 1, TASK_INTERACTIVE, 0, 0);
+    } else if (!strcmp(o->kind, "document")) {
         // Packed argv keeps a file name containing spaces in one argument.
-        U8 args[GUI_PATH_MAX + 3];
-        I32 offset = folder ? 3 : 0;
-        strcpy(args, "-1");
-        strcpy(args + offset, o->target);
-        g->opening.arg_bytes = offset + strlen(o->target) + 1;
-        result = CommandOpen(g, folder ? "/BIN/LS" : "/BIN/EMACS", args);
+        g->opening.arg_bytes = strlen(o->target) + 1;
+        result = CommandOpen(g, "/BIN/EMACS", o->target);
         g->opening.arg_bytes = 0;
     } else {
         result = CommandOpen(g, o->target, !strcmp(o->kind, "listener") ? "--desktop" : "");
+    }
+    if (started && result > 0) {
+        StartAdd(result, started, true);
     }
     // A TERM window on DESKTOP comes once TERM runs: no pane yet (CommandOpen). In a tiled frame
     // no pane means TERM ended before its tile was kept.
@@ -58,8 +69,7 @@ static U0 ObjectOpen(class GuiState *g, I32 slot)
 {
     class DeskObject *o = &objects[slot];
     if (o->error) {
-        inspected = slot;
-        InspectDamage();
+        PropsOpen(g, slot);
         return;
     }
     o = &objects[o->resolved];

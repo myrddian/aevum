@@ -59,6 +59,8 @@ struct KitTheme {
     bool has_text;    /* text is filled: the desktop's reply carried it */
     const uint8_t *icons;
     uint32_t icon_count;
+    int32_t icon_surface; /* the desktop's stock surface of them, or 0 */
+    int32_t icon_key;     /* the index it leaves out */
 };
 
 typedef struct KitWindow KitWindow;
@@ -70,15 +72,15 @@ struct DlList;
  *
  * With list null the canvas calls draw into pixels. With a list (system/drawlist/drawlist.h) they
  * record draw commands into it instead, and pixels is the page the list's PIXELS and KEYED read:
- * kit_fill, kit_bevel and kit_text only record, and kit_icon fills its part of the page with
- * KIT_CANVAS_KEY, draws its pixels there and records KEYED. Run over a target that held what pixels
- * would have held, the list draws what pixel mode would have, with one exception: the page is read
- * when the list runs, not when it is recorded, so where two PIXELS or KEYED regions overlap with
- * nothing recorded between them to cover the overlap, the earlier one shows the later one's page,
- * and pixel mode's image is not reproduced there. When a command does not fit, the list overflows:
- * overflow is set on every canvas recording into it, and nothing more is recorded into it until it
- * is reset (its count changed by its owner). LIBKIT follows one list at a time: recording into
- * another list in between forgets that the first was full. */
+ * the calls only record, but kit_icon, when the theme has no icon_surface to record a SURFACE from,
+ * fills its part of the page with KIT_CANVAS_KEY, draws its pixels there and records KEYED. Run over
+ * a target that held what pixels would have held, the list draws what pixel mode would have, with one
+ * exception: the page is read when the list runs, not when it is recorded, so where two PIXELS or KEYED
+ * regions overlap with nothing recorded between them to cover the overlap, the earlier one shows the
+ * later one's page, and pixel mode's image is not reproduced there. When a command does not fit, the
+ * list overflows: overflow is set on every canvas recording into it, and nothing more is recorded into
+ * it until it is reset (its count changed by its owner). LIBKIT follows one list at a time: recording
+ * into another list in between forgets that the first was full. */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;
@@ -139,10 +141,18 @@ typedef struct {
 #define KIT_CHANGED 3
 #define KIT_ACTIVATED 4
 #define KIT_CLOSED 5
+#define KIT_TOGGLED 6
+#define KIT_HEADING 7
+#define KIT_CONTEXT 8
+#define KIT_DRAGGED 9
 
 typedef void (*KitNotify)(KitObject *object, uint32_t what, int32_t command, void *owner);
 
-#define KIT_OBJECT_V1 1
+#define KIT_OBJECT_V2 2
+
+/* Interfaces that kit_query knows by itself. */
+#define KIT_IFACE_VIEW "view"
+#define KIT_IFACE_PROPS "props"
 
 /* Every entry but version, name and size may be null. A missing get or set returns KIT_NO_PROPERTY. */
 typedef struct {
@@ -157,6 +167,8 @@ typedef struct {
     bool (*event)(KitObject *self, const KitEvent *event);
     int32_t (*get)(KitObject *self, uint32_t property, KitValue *out);
     int32_t (*set)(KitObject *self, uint32_t property, const KitValue *value);
+    /* Last entry. Null means that kit_query answers from the table itself. */
+    const void *(*query)(KitObject *self, const char *interface);
 } KitClassTable;
 
 #define KIT_NO_PROPERTY (-1)
@@ -171,6 +183,7 @@ typedef struct {
 #define KIT_PROP_VALUE 7    /* number */
 #define KIT_PROP_RANGE 8    /* number: the largest value */
 #define KIT_PROP_FOCUS 9    /* object, set only: the keys go to the child that is or holds it */
+#define KIT_PROP_SMOOTH 10  /* number: 1 for text in the smooth font, set only (Button and TextField) */
 
 struct KitObject {
     const KitClassTable *table;
@@ -196,6 +209,12 @@ bool kit_event(KitObject *object, const KitEvent *event);
 int32_t kit_get(KitObject *object, uint32_t property, KitValue *out);
 int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value);
 void kit_notify(KitObject *object, uint32_t what);
+
+/* The table of an interface of the object, whose first word is its version, or null. A class's query
+ * gives the whole answer. Without one, KIT_IFACE_VIEW is the class table when it measures, places,
+ * draws or takes events, and KIT_IFACE_PROPS is the class table when it gets or sets properties.
+ * A null object or name gives null. */
+const void *kit_query(KitObject *object, const char *interface);
 
 /* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs" (the controls follow). A
  * container owns its children and destroys them with itself. It forwards motion, button and wheel
@@ -267,8 +286,50 @@ void kit_tree_expand(KitObject *tree, int32_t node, bool open);
 void kit_list_clear(KitObject *list);
 int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
 
+/* Table, also built in: rows of 18 pixels that the owner keeps, so there may be any number, each an icon
+ * and a text for every column, in the smooth font. The table asks its owner's source for a row when it
+ * draws or handles it; the texts need last only until the next call. depth indents a row by icons and
+ * twist gives it an open or shut icon, or room for one with tree, so that a table is also a tree whose
+ * rows the owner adds and takes away. kit_table_rows gives the source and the number of rows, keeps the
+ * selection where it can, and is called again when they change. Without kit_table_columns there is one
+ * column and no headings; a column of width 0 takes what the others leave. kit_table_sorted puts an arrow
+ * beside a heading, and kit_table_mark, with a row or -1, shows where a drag would drop.
+ * KIT_PROP_SELECTED is the row or -1, and KIT_PROP_ENABLED whether the table has the keys, which its
+ * selection's colour shows. It notifies, with the row as the command, KIT_SELECTED, KIT_ACTIVATED (a
+ * double click or Enter), KIT_TOGGLED for a press on the open or shut icon, KIT_CONTEXT for a right
+ * press, which selects first and has -1 beside the rows, and KIT_DRAGGED once when the pointer moves
+ * with the left button down: the owner then follows the pointer itself, with kit_table_row_at, which is
+ * -1 beside the rows. KIT_HEADING has the column. */
+#define KIT_TABLE_COLUMNS 4
+#define KIT_ICON_NONE 0xFFFFFFFFu
+enum { KIT_TWIST_NONE = 0, KIT_TWIST_SHUT = 1, KIT_TWIST_OPEN = 2 };
+
+typedef struct {
+    const char *cell[KIT_TABLE_COLUMNS];
+    uint32_t icon;
+    int32_t depth, twist;
+    bool tree, dim;
+} KitTableRow;
+
+typedef struct {
+    const char *title;
+    int32_t width;
+    bool right; /* the cells' text ends at the column's right edge */
+} KitTableColumn;
+
+typedef void (*KitTableSource)(void *owner, int32_t row, KitTableRow *out);
+void kit_table_rows(KitObject *table, KitTableSource source, int32_t count);
+void kit_table_columns(KitObject *table, const KitTableColumn *columns, int32_t count);
+void kit_table_sorted(KitObject *table, int32_t column, bool descending);
+void kit_table_mark(KitObject *table, int32_t row);
+int32_t kit_table_row_at(KitObject *table, int32_t x, int32_t y);
+/* Where the table shows row, or an empty area: what to damage when only that row changed. */
+KitRect kit_table_row_area(KitObject *table, int32_t row);
+
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
+/* As kit_fill, in a palette index rather than a role: for content with colours of its own. */
+void kit_fill_color(KitCanvas *canvas, KitRect area, uint8_t color);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
 /* count glyphs of text at x, y in palette indices fg and bg, not roles, so a terminal can draw any
@@ -277,15 +338,27 @@ void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t
 void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
                      bool smooth);
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled);
+/* A line one pixel wide with both its ends, a shape that fills area, and a filled triangle, in a role's
+ * colour. Points and corners are within 16 bits, signed, and a shape has sides of at most 2047. */
+typedef enum { KIT_SHAPE_FRAME, KIT_SHAPE_ELLIPSE, KIT_SHAPE_DISC, KIT_SHAPES } KitShape;
+void kit_line(KitCanvas *canvas, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint8_t role);
+void kit_shape(KitCanvas *canvas, KitShape shape, KitRect area, uint8_t role);
+void kit_triangle(KitCanvas *canvas, const int32_t points[6], uint8_t role);
+/* The rectangle source of a surface that gui_surface_load gave the canvas's window, with its corner at
+ * x, y. Pixels equal to key are left out unless it is negative. Only the desktop has the surface's
+ * pixels, so on a canvas of pixels this draws nothing and returns false. */
+bool kit_surface(KitCanvas *canvas, int32_t surface, KitRect source, int32_t x, int32_t y, int32_t key);
 /* For a class that wrote canvas->pixels in r itself: records r of the page as PIXELS, or as KEYED
  * when keyed, after the class filled r in the page with KIT_CANVAS_KEY wherever it drew nothing.
  * It clips to canvas->clip. With a null list it does nothing. */
 void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed);
 
 /* Theme. kit_theme_load asks the desktop for its roles and stamp over gui.v1 (GUI_THEME_GET),
- * through w's service or, with a null w, the one it finds. The first load also reads the toolbar
- * icon atlas, /SYS/ICONS/TOOLBAR.ICN, which then stays loaded; without it icons is null and
- * icon_count 0. Returns 0 or a negative KERR, leaving out unchanged. Reload on KIT_EV_THEME. */
+ * through w's service or, with a null w, the one it finds. The first load through a window also asks
+ * for the desktop's stock surface of toolbar icons, which icon_surface names. Where there is none it
+ * reads the atlas, /SYS/ICONS/TOOLBAR.ICN, which icons then points to; without either icon_count is 0.
+ * With icon_surface icons is null, and LIBKIT reads the atlas if it comes to draw one into pixels.
+ * Returns 0 or a negative KERR, leaving out unchanged. Reload on KIT_EV_THEME. */
 #define KIT_ICON_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
 
 enum {
@@ -310,7 +383,8 @@ enum {
     KIT_ICON_CLOSE = 18,
     KIT_ICON_TREE_OPEN = 19,
     KIT_ICON_TREE_SHUT = 20,
-    KIT_ICONS = 21
+    KIT_ICON_TRASH = 21,
+    KIT_ICONS = 22
 };
 
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);

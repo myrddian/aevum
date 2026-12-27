@@ -18,7 +18,7 @@ static const KitClassTable *const builtin[] = {
     &kit_stack_class,   &kit_split_class,     &kit_tabs_class,   &kit_label_class,
     &kit_button_class,  &kit_iconbar_class,   &kit_tooltip_class, &kit_scrollbar_class,
     &kit_status_class,  &kit_tree_class,      &kit_list_class,   &kit_textfield_class,
-    &kit_dialog_class,  &kit_filepicker_class};
+    &kit_dialog_class,  &kit_filepicker_class, &kit_table_class,  &kit_popup_class};
 
 static const KitClassTable *find(const char *name)
 {
@@ -37,7 +37,7 @@ static const KitClassTable *find(const char *name)
 
 bool kit_register(const KitClassTable *table)
 {
-    if (!table || table->version != KIT_OBJECT_V1 || !table->name || !table->name[0] ||
+    if (!table || table->version != KIT_OBJECT_V2 || !table->name || !table->name[0] ||
         table->size < sizeof(KitObject) || class_count >= KIT_MAX_CLASSES || find(table->name)) {
         return false;
     }
@@ -148,6 +148,24 @@ int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value)
         return KIT_NO_PROPERTY;
     }
     return object->table->set(object, property, value);
+}
+
+const void *kit_query(KitObject *object, const char *interface)
+{
+    if (!object || !interface) {
+        return NULL;
+    }
+    const KitClassTable *table = object->table;
+    if (table->query) {
+        return table->query(object, interface);
+    }
+    if (strcmp(interface, KIT_IFACE_VIEW) == 0) {
+        return table->measure || table->place || table->draw || table->event ? table : NULL;
+    }
+    if (strcmp(interface, KIT_IFACE_PROPS) == 0) {
+        return table->get || table->set ? table : NULL;
+    }
+    return NULL;
 }
 
 void kit_notify(KitObject *object, uint32_t what)

@@ -14,8 +14,8 @@
 /* In pixels the host draws into the writable page and presents with gui_present_rect alone, which
  * copies to the front without swapping pages, so the writable page always holds the whole current
  * image and a step need only draw what was damaged, and present what was damaged or scrolled. With
- * lists the desktop holds the image: a step sends the queued scrolls as COPYs and what was damaged
- * as commands, and the writable page holds only what PIXELS and KEYED commands read. */
+ * lists the desktop alone holds the image: a step sends the queued scrolls as COPYs and what was damaged
+ * as commands, and there is no writable page (kit_window_open). */
 #define KIT_SCROLLS 4
 
 typedef struct {
@@ -48,6 +48,9 @@ struct KitWindow {
 
 /* Draws what was damaged and presents it with what was scrolled (paint.c). */
 void kit_window_paint(KitWindow *kw);
+/* kit_theme_load, which waits for room in the desktop's queue only when wait is set: a window's own
+ * checks ask once and leave a full queue to the next tick, so its events never wait. */
+int32_t kit_theme_ask(GuiWindow *w, struct KitTheme *out, bool wait);
 /* Forgets the queued scrolls and damages the whole window, for a step that draws everything. */
 void kit_window_redraw(KitWindow *kw);
 

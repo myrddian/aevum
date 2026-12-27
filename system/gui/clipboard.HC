@@ -17,15 +17,8 @@ static I32 ClipSet(class GuiState *g, KMessage *msg)
     I32 previous = clipboard.handle;
 
     memcpy(&next, msg->data, sizeof(next));
-    if (next.handle <= 0 || next.handle == previous || !next.count || next.count > GUI_CLIP_MAX) {
+    if (next.handle <= 0 || RangeHeld(g, next.handle) || !next.count || next.count > GUI_CLIP_MAX) {
         return KERR_INVALID;
-    }
-    // ShmMap retains once per task. Never alias a pane's image or control record.
-    for (i = 0; i < GUI_PANES_MAX; i++) {
-        if (g->panes[i].used && (g->panes[i].shared_id == next.handle ||
-                                g->panes[i].control == next.handle)) {
-            return KERR_INVALID;
-        }
     }
     for (i = 0; i < next.count; i++) {
         if (!next.formats[i].type || !next.formats[i].size ||

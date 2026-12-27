@@ -87,6 +87,9 @@ void kit_dialog_accept(KitObject *dialog)
 {
     KitDialog *d = (KitDialog *)dialog;
 
+    if (!dialog || dialog->table != &kit_dialog_class) {
+        return;
+    }
     if (ok_enabled(d)) {
         d->pending = KIT_ACTIVATED;
     }
@@ -245,7 +248,7 @@ static int32_t dialog_set(KitObject *self, uint32_t property, const KitValue *va
     return kit_set(((KitDialog *)self)->content, property, value);
 }
 
-const KitClassTable kit_dialog_class = {KIT_OBJECT_V1, "Dialog",    sizeof(KitDialog), 0,
+const KitClassTable kit_dialog_class = {KIT_OBJECT_V2, "Dialog",    sizeof(KitDialog), 0,
                                         dialog_destroy, 0,          dialog_place,      dialog_draw,
                                         dialog_event,   dialog_get, dialog_set};
 
@@ -281,7 +284,10 @@ KitRect kit_dialog_panel(KitObject *dialog)
 {
     KitRect none = {0, 0, 0, 0};
 
-    return dialog ? ((KitDialog *)dialog)->panel : none;
+    if (!dialog || dialog->table != &kit_dialog_class) {
+        return none;
+    }
+    return ((KitDialog *)dialog)->panel;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

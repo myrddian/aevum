@@ -6,17 +6,14 @@
 
 #include "maze-cute-scene.h"
 
-#include <aevum_gfx.h>
 #include <aevum_snd.h>
 #include <kernel.h>
 
 #define COLUMNS 17u
 #define ROWS 11u
-#define MAX_MOVES 64u
+#define MAX_MOVES ((uint32_t)CUTE_CRUMBS)
 #define NOTE_MS 155u
 #define MOVE_MS 200u
-
-typedef enum PlayMode { READY, PLAYING, PAUSED, FINISHED } PlayMode;
 
 typedef struct Playback {
     uint32_t path[MAX_MOVES + 1u], art[4], melody[16], bass[16];
@@ -24,7 +21,7 @@ typedef struct Playback {
     LispValue assets;
     uint32_t generation, solved;
     uint32_t lead, low, beat, note_at, ending;
-    PlayMode mode;
+    CuteStatus mode;
 } Playback;
 
 static bool words(LispWorld *world, LispValue value, uint32_t *out,
@@ -79,22 +76,7 @@ static int32_t coord(uint32_t tile)
     return (int32_t)(8u + 16u * tile);
 }
 
-static bool set_sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t size)
-{
-    AevumGfxSprite sprite = {0};
-    sprite.x = x;
-    sprite.y = y;
-    sprite.pivot_x = (int32_t)(4u * size);
-    sprite.pivot_y = sprite.pivot_x;
-    sprite.tile = tile;
-    sprite.width = size;
-    sprite.height = size;
-    sprite.flags = AEVUM_GFX_SPRITE_ENABLE;
-    sprite.priority = slot < 2 ? 0 : 1;
-    return gfx_scene_sprite(slot, &sprite) == AEVUM_DEVICE_OK;
-}
-
-static bool draw(const Playback *p, uint32_t frame, bool pipeline)
+static bool draw(const Playback *p, uint32_t frame)
 {
     uint32_t from = p->path[p->step];
     uint32_t to = p->step < p->moves ? p->path[p->step + 1u] : from;
@@ -103,18 +85,10 @@ static bool draw(const Playback *p, uint32_t frame, bool pipeline)
     x += delta_x * (int32_t)p->elapsed / (int32_t)MOVE_MS;
     y += delta_y * (int32_t)p->elapsed / (int32_t)MOVE_MS;
     uint32_t robot = p->art[(frame % 36u) < 3u ? 2 : 1];
-    uint32_t fence;
     int32_t star_y = coord(p->goal / COLUMNS) - (int32_t)((frame / 12u) % 2u);
-    if (!set_sprite(0, x, y, robot, 2) ||
-        !set_sprite(1, coord(p->goal % COLUMNS), star_y, p->art[3], 2)) {
-        return false;
-    }
-    if (pipeline) {
-        return gfx_scene_submit_next(0, &fence) == AEVUM_DEVICE_OK &&
-               gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 1000) == AEVUM_DEVICE_OK;
-    }
-    return gfx_scene_submit(&fence) == AEVUM_DEVICE_OK &&
-           gfx_scene_wait(fence) == AEVUM_DEVICE_OK;
+    return maze_cute_sprite(CUTE_ROBOT, x, y, robot, 2) &&
+           maze_cute_sprite(CUTE_STAR, coord(p->goal % COLUMNS), star_y, p->art[3], 2) &&
+           maze_cute_draw();
 }
 
 static void note(uint32_t voice, uint32_t freq, uint32_t wave, uint32_t volume, uint32_t pan)
@@ -141,27 +115,24 @@ static void sound_tick(Playback *p, uint32_t now)
         return;
     }
     p->note_at = now + NOTE_MS;
-    if (p->mode == PLAYING) {
+    if (p->mode == CUTE_PLAYING) {
         note(p->lead, p->melody[p->beat], 16, 184, 105);
         note(p->low, p->bass[p->beat], 64, 112, 159);
         p->beat = (p->beat + 1u) % 16u;
-    } else if (p->mode == FINISHED && p->ending < 4) {
+    } else if (p->mode == CUTE_FINISHED && p->ending < 4) {
         static const uint32_t fanfare[] = {0, 2, 10, 15};
         note(p->lead, p->melody[fanfare[p->ending]], 16, 196, 128);
         p->ending++;
     }
 }
 
-static void set_mode(Playback *p, PlayMode mode, uint32_t now)
+static bool set_mode(Playback *p, CuteStatus mode, uint32_t now)
 {
     p->mode = mode;
     p->note_at = now;
     snd_voice_gate(p->lead, 0);
     snd_voice_gate(p->low, 0);
-    gfx_palette_set(61, mode == READY || mode == FINISHED ? 0x56e8c6 : 0x345166);
-    gfx_palette_set(62, mode == PLAYING ? 0x56e8c6 : 0x345166);
-    gfx_palette_set(63, mode == PAUSED ? 0xffb783 : 0x345166);
-    gfx_palette_set(64, mode == FINISHED ? 0x56e8c6 : 0x090f1e);
+    return maze_cute_status(mode);
 }
 
 static bool reset(Playback *p)
@@ -170,26 +141,25 @@ static bool reset(Playback *p)
     p->elapsed = 0;
     p->beat = 0;
     p->ending = 0;
-    return gfx_sprites_disable(2, MAX_MOVES) == AEVUM_DEVICE_OK;
+    return maze_cute_clear_crumbs();
 }
 
 static bool advance(Playback *p, uint32_t age, uint32_t now)
 {
-    if (p->mode != PLAYING) {
+    if (p->mode != CUTE_PLAYING) {
         return true;
     }
     p->elapsed += age * p->speed;
     while (p->elapsed >= MOVE_MS) {
         uint32_t cell = p->path[p->step];
-        if (!set_sprite(2 + p->step, coord(cell % COLUMNS), coord(cell / COLUMNS), p->art[0], 1)) {
+        if (!maze_cute_sprite(p->step, coord(cell % COLUMNS), coord(cell / COLUMNS), p->art[0], 1)) {
             return false;
         }
         p->step++;
         p->elapsed -= MOVE_MS;
         if (p->step == p->moves) {
             p->elapsed = 0;
-            set_mode(p, FINISHED, now);
-            break;
+            return set_mode(p, CUTE_FINISHED, now);
         }
     }
     return true;
@@ -197,15 +167,9 @@ static bool advance(Playback *p, uint32_t age, uint32_t now)
 
 static bool play(Playback *p)
 {
-    AevumGfxCaps caps;
-    set_mode(p, READY, TimeMs());
-    uint32_t fence;
-    if (gfx_caps(&caps) != AEVUM_DEVICE_OK || !reset(p) || !draw(p, 0, false) ||
-        gfx_present(&fence) != AEVUM_DEVICE_OK || gfx_reveal() != AEVUM_DEVICE_OK) {
+    if (!set_mode(p, CUTE_READY, TimeMs()) || !reset(p) || !draw(p, 0)) {
         return false;
     }
-    /* After reveal, V2 can start the next scene on the blank that publishes this one. */
-    bool pipeline = caps.driver == AEVUM_GFX_DRIVER_V2;
     uint32_t previous = TimeMs(), frame = 0, key_at = previous - 180u;
     int32_t last_key = 0;
     for (;;) {
@@ -220,20 +184,40 @@ static bool play(Playback *p)
             key_at = now;
             last_key = key;
             if (fresh && (key == 'r' || key == 'R' ||
-                          (key == ' ' && p->mode == FINISHED))) {
-                if (!reset(p)) {
+                          (key == ' ' && p->mode == CUTE_FINISHED))) {
+                if (!reset(p) || !set_mode(p, CUTE_PLAYING, now)) {
                     return false;
                 }
-                set_mode(p, PLAYING, now);
-            } else if (fresh && key == ' ') {
-                set_mode(p, p->mode == PLAYING ? PAUSED : PLAYING, now);
+            } else if (fresh && key == ' ' &&
+                       !set_mode(p, p->mode == CUTE_PLAYING ? CUTE_PAUSED : CUTE_PLAYING, now)) {
+                return false;
             }
         }
         sound_tick(p, now);
-        if (!advance(p, elapsed > 80u ? 80u : elapsed, now) || !draw(p, frame++, pipeline)) {
+        if (!advance(p, elapsed > 80u ? 80u : elapsed, now) || !draw(p, frame++)) {
             return false;
         }
     }
+}
+
+/* Return NULL, or what went wrong. */
+static const char *perform(LispWorld *world, Playback *p)
+{
+    if (!maze_cute_setup(world, p->assets, p->generation, p->solved)) {
+        return "device-error: cannot initialize Star Seeker scene";
+    }
+    if (snd_set_master(232, 232) != AEVUM_DEVICE_OK ||
+        snd_voice_reserve(0, &p->lead) != AEVUM_DEVICE_OK) {
+        return "device-error: cannot open Star Seeker lead voice";
+    }
+    if (snd_voice_reserve(1, &p->low) != AEVUM_DEVICE_OK) {
+        snd_voice_stop(p->lead);
+        return "device-error: cannot open Star Seeker bass voice";
+    }
+    bool ok = play(p);
+    snd_voice_stop(p->lead);
+    snd_voice_stop(p->low);
+    return ok ? NULL : "device-error: Star Seeker presentation failed";
 }
 
 LispValue maze_play(LispWorld *world, const char *name, LispValue args)
@@ -243,21 +227,9 @@ LispValue maze_play(LispWorld *world, const char *name, LispValue args)
     if (!decode(world, args, &playback)) {
         return lisp_error(world, "program-error: invalid Star Seeker playback data");
     }
-    if (!maze_cute_setup(world, playback.assets, playback.generation, playback.solved)) {
-        return lisp_error(world, "device-error: cannot initialize Star Seeker scene");
-    }
-    if (snd_set_master(232, 232) != AEVUM_DEVICE_OK ||
-        snd_voice_reserve(0, &playback.lead) != AEVUM_DEVICE_OK) {
-        return lisp_error(world, "device-error: cannot open Star Seeker lead voice");
-    }
-    if (snd_voice_reserve(1, &playback.low) != AEVUM_DEVICE_OK) {
-        snd_voice_stop(playback.lead);
-        return lisp_error(world, "device-error: cannot open Star Seeker bass voice");
-    }
-    bool ok = play(&playback);
-    snd_voice_stop(playback.lead);
-    snd_voice_stop(playback.low);
-    return ok ? LISP_TRUE : lisp_error(world, "device-error: Star Seeker presentation failed");
+    const char *problem = perform(world, &playback);
+    maze_cute_close();
+    return problem == NULL ? LISP_TRUE : lisp_error(world, problem);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

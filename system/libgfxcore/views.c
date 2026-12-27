@@ -115,20 +115,19 @@ AevumDeviceStatus core_view_info(CoreContext ctx, CoreView view, CoreSurface *ou
 
 AevumDeviceStatus core_backbuffer(CoreContext ctx, uint32_t role, CoreView *out)
 {
-    if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out)) || role < CORE_RASTER_BACK ||
-        role > CORE_SCENE_FRONT) {
+    if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out)) ||
+        (role != CORE_RASTER_BACK && role != CORE_RASTER_FRONT)) {
         return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.lost) {
         return AEVUM_DEVICE_LOST;
     }
-    bool scene = role == CORE_SCENE_BACK || role == CORE_SCENE_FRONT;
     CoreSurface s = {0};
-    s.width = scene ? 640u : gc_state.caps.width;
-    s.height = scene ? 480u : gc_state.caps.height;
+    s.width = gc_state.caps.width;
+    s.height = gc_state.caps.height;
     s.stride = s.width;
     s.bpp = 8;
-    s.flags = role >= CORE_RASTER_FRONT ? CORE_READ_ONLY : 0;
+    s.flags = role == CORE_RASTER_FRONT ? CORE_READ_ONLY : 0;
     s.role = role;
     return publish(out, insert(0, &s, 0, false));
 }

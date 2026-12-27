@@ -92,7 +92,7 @@ static AevumDeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t color
     uint32_t bytes = format ? 1u << (format - 1) : 1;
     if (!gc_frame(frame) || band.active || color > 255 || !gc_view(target, &dst) ||
         dst.space != CORE_VRAM || dst.bpp != 8 || dst.width > 1024 * bytes ||
-        dst.role > CORE_SCENE_BACK || (format && (dst.role || dst.width % bytes ||
+        dst.role > CORE_RASTER_BACK || (format && (dst.role || dst.width % bytes ||
         ((dst.offset | dst.stride) & 3u))) ||
         (dst.flags & CORE_READ_ONLY)) {
         return AEVUM_DEVICE_INVALID;

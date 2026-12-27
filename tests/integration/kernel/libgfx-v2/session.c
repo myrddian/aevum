@@ -4,24 +4,19 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "long_frame.h"
 #include "session.h"
 
-/* Sessions of the V2 driver on a Graphics V2 machine with the oracle sizes (Graphics V2 Stage 7,
- * Task 4). The probe is the first program of its machine, so the device counters start at zero.
+/* Sessions of the V2 driver on a Graphics V2 machine. The probe is the first program of its machine, so the device counters start at zero.
  * It is linked with build/libgfx-core.o for the gfx2_* names session_batch.c calls. */
 
-#define DISPLAY_WORDS 7u
+#define DISPLAY_WORDS 2u
 
-/* The seven registers a session saves at open and restores at close. */
+/* The registers a session saves at open and restores at close. */
 static void display_read(uint32_t *words)
 {
     words[0] = *AEVUM_MODE;
     words[1] = *AEVUM_VIDEO_RASTER;
-    words[2] = *AEVUM_PRESENT_CONTROL;
-    words[3] = *AEVUM_PRESENT_ORIGIN;
-    words[4] = *AEVUM_PRESENT_CLIP_ORIGIN;
-    words[5] = *AEVUM_PRESENT_CLIP_SIZE;
-    words[6] = *AEVUM_PRESENT_KEY;
 }
 
 static int32_t display_is(const uint32_t *expected)
@@ -42,8 +37,8 @@ static int32_t caps_v2(void)
     AevumGfxCaps *caps = (AevumGfxCaps *)words;
 
     OK(gfx_caps(caps));
-    CHECK(caps->driver == AEVUM_GFX_DRIVER_V2 && caps->tram_input == 524288u);
-    CHECK(caps->tram_map == 65536u && caps->tram_output == 32768u && caps->vram == 16777216u);
+    CHECK(caps->driver == AEVUM_GFX_DRIVER_V2 && caps->tram_input == 65536u);
+    CHECK(caps->tram_map == 16384u && caps->tram_output == 32768u && caps->vram == 16777216u);
     CHECK(caps->asset_free == 8388608u && caps->reserved[0] == 0 && caps->reserved[1] == 0);
     CHECK(words[8] == 9);
     return 0;
@@ -53,23 +48,18 @@ static int32_t caps_v2(void)
  * close leaves the device stopped and idle with the display as the session found it. */
 static int32_t open_close_v2(void)
 {
-    uint32_t found[DISPLAY_WORDS], before[DISPLAY_WORDS];
+    uint32_t before[DISPLAY_WORDS];
     AevumGfxCaps closed;
 
-    display_read(found);
-    *AEVUM_PRESENT_ORIGIN = 0x00030005u;
-    *AEVUM_PRESENT_CLIP_ORIGIN = 0x00020001u;
-    *AEVUM_PRESENT_CLIP_SIZE = 0x00C80140u;
-    *AEVUM_PRESENT_KEY = 7u;
     display_read(before);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0);
 
     OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     CHECK(caps_v2() == 0);
     CHECK(*FRAME_PUBLISHED == 1u && *FRAME_STARTED == 1u && *COMMIT_SEQ == 1u);
-    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0 && *AEVUM_PRESENT_CONTROL == 0);
+    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0);
     CHECK(SLOT(0)[0] == 0 && SLOT(0)[1] == 0x000C0000u && SLOT(0)[2] == 0x00180000u);
-    CHECK(SLOT(0)[3] == 0x001CB000u && SLOT(0)[5] == 3u);
+    CHECK(SLOT(0)[3] == 0x001CB000u && SLOT(0)[5] == 1u);
     CHECK(SLOT(1)[0] == 0 && SLOT(1)[1] == 0x03000400u && SLOT(1)[2] == 1024u);
     CHECK(SLOT(1)[3] == 0x80001003u && SLOT(2)[1] == 0x03000400u && SLOT(2)[3] == 0x80003003u);
     CHECK(LIST[0] == FENCE && LIST[1] == JUMP_512);
@@ -77,17 +67,12 @@ static int32_t open_close_v2(void)
     CHECK(display_is(before) == 0);
     CHECK(gfx_caps(&closed) == AEVUM_DEVICE_INVALID && *FRAME_PUBLISHED == 1u);
 
-    OK(gfx_open(AEVUM_GFX_DIRECT_640, AEVUM_GFX_TEXT_OVERLAY));
-    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 2u && *FRAME_PUBLISHED == 2u);
-    CHECK(SLOT(0)[0] == 0x00220000u && SLOT(0)[1] == 0x002E0000u && SLOT(0)[5] == 3u);
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
+    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 0 && *FRAME_PUBLISHED == 2u);
+    CHECK(SLOT(0)[0] == 0x00220000u && SLOT(0)[1] == 0x002E0000u && SLOT(0)[5] == 1u);
     CHECK(SLOT(1)[1] == 0x01E00280u && SLOT(1)[2] == 640u && SLOT(2)[2] == 640u);
     OK(gfx_close());
     CHECK(display_is(before) == 0);
-
-    *AEVUM_PRESENT_ORIGIN = found[3];
-    *AEVUM_PRESENT_CLIP_ORIGIN = found[4];
-    *AEVUM_PRESENT_CLIP_SIZE = found[5];
-    *AEVUM_PRESENT_KEY = found[6];
     return 0;
 }
 
@@ -135,11 +120,10 @@ static int32_t step_forms(void)
     CHECK(gfx_fill(0, 0, 4, 4, 3) == AEVUM_DEVICE_BUSY);
     CHECK(finish(&fence) == AEVUM_DEVICE_OK && fence == 1u);
 
-    /* Force a real queue behind a long no-flip frame. */
-    OK(gfx_fill(0, 0, 640, 480, 4));
-    OK(gfx_flush(0, &first));
+    /* A queue of one frame behind a long one. */
+    OK(long_frame(&first));
     OK(gfx_fill(0, 0, 8, 8, 4));
-    OK(gfx_flush(0, &first));
+    OK(gfx2_flush_step(0, &first));
     uint32_t seq = *COMMIT_SEQ;
     __builtin_di();
     int32_t fill = gfx_fill(8, 0, 8, 8, 5);

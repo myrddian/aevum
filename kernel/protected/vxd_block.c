@@ -101,7 +101,8 @@ static int32_t span(PProcess *process, uint32_t op, uint32_t dst, uint32_t src, 
     return left ? -1 : (int32_t)units;
 }
 
-/* The sound sample and DSP image ports advance internally. Resolve
+/* The sound sample and DSP image ports advance internally, and the DSP
+ * parameter port queues each word as one staged edit. Resolve
  * each source page under the lock and issue bounded batches. An absent
  * source takes the ordinary fault path. */
 static int32_t sound_words(PProcess *p, uint32_t dst, uint32_t src, uint32_t words)
@@ -110,7 +111,8 @@ static int32_t sound_words(PProcess *p, uint32_t dst, uint32_t src, uint32_t wor
     uint32_t pa;
     uint32_t left;
 
-    if ((dst != (uint32_t)AEVUM_SOUND_SRAM_DATA && dst != (uint32_t)AEVUM_DSP_IMAGE) || (src & 3u)) {
+    if ((dst != (uint32_t)AEVUM_SOUND_SRAM_DATA && dst != (uint32_t)AEVUM_DSP_IMAGE &&
+         dst != (uint32_t)AEVUM_DSP_PARAM) || (src & 3u)) {
         return 0;
     }
     words = words > 32u ? 32u : words;

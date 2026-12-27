@@ -179,7 +179,7 @@ static Bool ShadowTouches(CoreRect rect)
 }
 
 // Clip a strip to the destination and subtract opaque windows above
-// its caster. The inspector card, an open menu and the Run box are always above the window stack.
+// its caster. An open menu and the Run box are always above the window stack.
 static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
 {
     CoreRect clip;
@@ -188,8 +188,8 @@ static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
     }
     CoreRect card;
     Bool menu = TopCard(&card);
-    while (z < stack_size || (z == stack_size && (captured || inspected >= 0 || menu))) {
-        CoreRect mask = {INSPECT_X * 8, INSPECT_Y * 16, INSPECT_W * 8, (INSPECT_ACTIONS + 1) * 16};
+    while (z < stack_size || (z == stack_size && (captured || menu))) {
+        CoreRect mask = card;
         if (z < stack_size) {
             class Pane *p = &gui.panes[stack_order[z]];
             if (p->hidden) {
@@ -199,8 +199,6 @@ static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
             mask = Bounds(p);
         } else if (captured) {
             mask = target;
-        } else if (inspected < 0) {
-            mask = card;
         }
         z++;
         CoreRect hit;

@@ -9,13 +9,15 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 What to run on the standard disk, and how to play it. [Programs](../software/programs.md#demos-and-examples) lists where each one lives.
 
+For drawing games with a turtle, start [Logo](logo.md) and choose **Learn**.
+
 ## Demos
 
 **Bundled demos.** Type `help demos` at the shell prompt on the standard V2
 disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 `run tunnel` or `run duel`. Press Q to return. Use `more /DEMO/README.TXT`
 for the full catalogue. The FLUX renderer for the obsolete `emulator_1` profile has its own `make demo-flux-v1` target.
-Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](../../archive/research/gui-demo-rates-2026-12-13.md).
+Run `make bench-gui-demo-rates` to measure [visible frame rates on V2 with 64 KiB input TRAM](../../archive/research/gui-demo-rates-2026-12-13.md).
 
 Type `run gravitas` for [GRAVITAS](../../examples/graphics/gravitas/README.md) on
 PP64 or the default V2 simulator. Use 1-5 to switch gravity scenes and B for telemetry.
@@ -26,6 +28,8 @@ score, choose a preset with 1-6 and play the keyboard with A-K.
 Type `run patchbay` for [PATCHBAY](../../examples/sound/patchbay/README.md).
 Use Z to route modules, X to draw a wave and P to compile the new sound.
 The standalone shell also accepts `run patchbay mouse` for pointer editing.
+Type `run rotor` for [Night Rotor](../../examples/sound/README.md#night-rotor), a 96-second
+theme that plays all twelve PCM voices alongside its own [DSP patch](../../examples/sound/rotor/README.md).
 
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
 hardware-managed input TRAM.
@@ -71,8 +75,7 @@ tables. On the obsolete `emulator_1` profile the scene Copper scrolls the logo a
 Both paths use the same mesh and edge rounding. For the V2 wireframe version, run
 `run copblit2`.
 
-`make test` checks the showcase pixels, animation and snapshot replay. `make test-desktop` compares
-the monitor export with the SDL-presented bytes for the same scene. `make bench-video`
+`make test-copblit-v2` checks the V2 version's frame rate and last frame. `make bench-video`
 reports exact virtual edge counts and separate host timings for rendering, blitting and composition.
 [Copper and Blitter design](../../archive/designs/2026-11-27-copper-blitter-design.md) ·
 [Delivery graph and reviews](../../archive/plans/2026-11-27-copper-blitter-delivery.md)
@@ -104,7 +107,6 @@ grunt on dashes and checks, and the crowd reacts to knockdowns and goals. An 8-b
 calls “three, two, one” with the rink display, then “go” on the faceoff whistle. A longer
 “goal” cuts through the crowd when either team scores. The PA also counts down the final
 three seconds before the buzzer. **M** mutes the full mix.
-`make test-railball` checks the original game on the obsolete `emulator_1` profile.
 `make test-compact-games` checks V2 gameplay and frame cadence.
 
 ## Play Robo Maze

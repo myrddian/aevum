@@ -1,0 +1,16 @@
+usage: props FILE   GUI
+
+PROPS  A desktop object's name and picture
+Shows the Properties window of the desktop object whose file is FILE, by
+its whole path. Right-click an object and choose Properties... to open it,
+or type desktop ID in the Run box (F10).
+
+  Name      type a new one, of 1 to 40 characters
+  Icon      click a picture to choose it
+  Open      opens the object, as a click on it does
+  Cancel    closes the window and drops the changes, as Escape and [X] do
+  Save      writes the changes and closes, as Return does
+
+Below the pictures are the object's kind, what it opens, its ID and its
+file. Ordinary files and folders, and broken objects, can be looked at
+but not changed. A broken one says what is wrong with it.

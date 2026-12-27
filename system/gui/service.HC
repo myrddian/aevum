@@ -46,25 +46,37 @@ static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
 {
     class Pane *p;
 
-    if (req->handle == clipboard.handle || !PixelsSize(req->width, req->height) ||
+    if (SessionHolds(req->handle) || !PixelsSize(req->width, req->height) ||
         !req->title[0] || req->title[GUI_TITLE_BYTES - 1] ||
         req->events <= 0 || ClientPort(sender) != req->events) {
         return KERR_INVALID;
     }
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         p = &g->panes[i];
-        if (p->used && (p->events == req->events || p->shared_id == req->handle ||
-                        p->control == req->handle || p->draw_handle == req->handle)) {
+        if (p->used && p->events == req->events) {
             return KERR_EXISTS;
         }
     }
-    return 0;
+    return PaneHolds(g, req->handle) ? KERR_EXISTS : 0;
 }
 
-// Maps the images of an open request: their base, or NULL.
-static U8 *ClientMap(GuiOpenRequest *req)
+// Maps bytes of a client's shared range: its base, or NULL with nothing held. A map that fails for
+// want of memory can keep the hold it took, which would keep the client's range after it ended. The
+// GUI holds none of these ranges before it maps them (ranges.HC).
+static U8 *ShareMap(I32 handle, U32 bytes)
 {
-    return ShmMap(req->handle, 0, GUI_HEADER_BYTES + 2 * req->width * req->height);
+    U8 *base = ShmMap(handle, 0, bytes);
+
+    if (base == NULL) {
+        ShmClose(handle);
+    }
+    return base;
+}
+
+// The bytes an open request's range has with two images in it.
+static U32 ClientBytes(GuiOpenRequest *req)
+{
+    return GUI_HEADER_BYTES + 2 * req->width * req->height;
 }
 
 // Gives shared pane slot the request's images, mapped at base, and focuses it when its frame is
@@ -74,6 +86,7 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     class Pane *p = &g->panes[slot];
 
     p->task = sender;
+    StartDone(sender);
     TermTreeAdopt(p, sender);
     p->events = req->events;
     p->shared_id = req->handle;
@@ -87,12 +100,12 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     }
 }
 
-// Gives a reserved tile (PaneReserve) the window of a valid open request from sender, under the
-// window's title. Returns the pane's slot or a negative KERR.
-static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req)
+// Gives a reserved tile (PaneReserve) the window of a valid open request from sender, whose range has
+// bytes, under the window's title. Returns the pane's slot or a negative KERR.
+static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, U32 bytes)
 {
     class Pane *p = &g->panes[slot];
-    U8 *base = ClientMap(req);
+    U8 *base = ShareMap(req->handle, bytes);
 
     if (base == NULL) {
         return KERR_INVALID;
@@ -106,10 +119,10 @@ static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *
     return slot;
 }
 
-// Validates and maps an open request from sender and places its pane, in front and focused, unless
+// Validates an open request from sender, maps bytes of its range and places its pane, in front and focused, unless
 // it is an awaited TERM's since whose start the focus moved (term_wait.HC): then just below the
 // focused window, unfocused. Returns the pane's slot or a negative KERR.
-static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
+static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req, U32 bytes)
 {
     class Pane *p;
     I32 slot = ClientValid(g, sender, req);
@@ -118,7 +131,7 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
     if (slot < 0) {
         return slot;
     }
-    base = ClientMap(req);
+    base = ShareMap(req->handle, bytes);
     if (base == NULL) {
         return KERR_INVALID;
     }
@@ -134,6 +147,13 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
     g->opening.kind = PANE_TEXT;
     if (slot < 0) {
         ShmClose(req->handle);
+        Bool told = !StartDone(sender);
+#ifdef GUI_V2
+        told = told || ON_DESK(g); // DeskOpen has said why
+#endif
+        if (!told) {
+            CmdlineMessage(g, "no room for a pane: ", req->title);
+        }
         return KERR_NO_SPACE;
     }
     Bool focus = TermWaitTakes(sender);
@@ -155,7 +175,7 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
         return KERR_INVALID;
     }
     memcpy(&req, msg->data, sizeof(req));
-    slot = ClientAttach(g, msg->sender, &req);
+    slot = ClientAttach(g, msg->sender, &req, ClientBytes(&req));
     return slot < 0 ? slot : 0;
 }
 
@@ -251,6 +271,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             PaneClose(g, i);
             return 0;
         }
+        if (p->drawable) {
+            return KERR_INVALID; // it has no image to present
+        }
         p->close_asked = false;
         bytes = p->surface_w * p->surface_h;
         if (range.size != bytes || (range.offset != GUI_HEADER_BYTES &&
@@ -284,6 +307,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
         memset(p->patch, 0, sizeof(p->patch));
         p->patch_part_count = 0;
         p->surface = p->shared_base + range.offset;
+#ifdef GUI_V2
+        p->copy_stale = false;
+#endif
         p->shared_dirty = true;
         return 0;
     }
@@ -291,7 +317,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 }
 
 // Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
-// buffer handoff.
+// buffer handoff: the only ones with a meaning are the object server's (registry.HC).
 // Serves the requests waiting at the service port. Returns how many.
 static I32 ServiceDrain(class GuiState *g)
 {
@@ -314,7 +340,9 @@ static I32 ServiceDrain(class GuiState *g)
                 result = ConsoleLaunch(g, &msg, service_port);
             } else if (msg.type == GUI_THEME_GET) {
                 result = ThemeGet(g, &msg);
-            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_SURFACE) {
+            } else if (msg.type == GUI_STATUS_GET) {
+                result = StatusGet(&msg);
+            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_IMAGES || msg.type == GUI_OPEN_DRAWABLE) {
                 result = SurfaceRequest(g, &msg);
                 msg.size = 0;
             } else if (msg.type == GUI_MENU_SET) {
@@ -323,8 +351,8 @@ static I32 ServiceDrain(class GuiState *g)
             } else if (msg.type == GUI_DRAW) {
                 result = DrawRequest(g, &msg);
                 msg.size = 0;
-            } else if (msg.type == GUI_CLASSES) {
-                result = ClassesQuery(g, &msg);
+            } else if (msg.type >= GUI_SURFACE_LOAD && msg.type <= GUI_SURFACE_STOCK) {
+                result = PixmapRequest(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;
@@ -334,6 +362,8 @@ static I32 ServiceDrain(class GuiState *g)
             }
             msg.type = result;
             MsgReply(msg.token, &msg);
+        } else {
+            RegistryEvent(g, &msg);
         }
     }
     SurfaceFlush(g);

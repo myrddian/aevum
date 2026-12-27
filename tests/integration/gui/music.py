@@ -11,11 +11,14 @@ import struct
 import subprocess
 import tempfile
 
+from create_screen import motion as to
 from lisp_demos import Machine
+
+PARK = to(200, 600)  # over the shell, so that the arrow, which V2 draws in the raster, hides no pixel read
 
 
 def point(step, note):
-    return 0x02000000 | ((180 + (71 - note) * 16) << 10) | (589 + step * 26)
+    return 589 + step * 26, 180 + (71 - note) * 16
 
 
 def run(m):
@@ -36,12 +39,12 @@ def run(m):
         assert shell()[-1] == "/>", shell()
 
     def note(step, pitch, colour):
-        p = point(step, pitch)
+        x, y = point(step, pitch)
         # Wait for the published editor raster before starting an audio measurement.
         for attempt in range(9):
             if attempt:
                 m.step(10_000_000)
-            pixel = m.tool("frame_read", layer="raster", x=p & 1023, y=(p >> 10) & 1023, w=1, h=1)
+            pixel = m.tool("frame_read", layer="raster", x=x, y=y, w=1, h=1)
             if pixel["rows"] == [colour]:
                 break
         assert pixel["rows"] == [colour], (step, pitch, pixel, shell())
@@ -72,12 +75,12 @@ def run(m):
 
     send("music /WORK/LOOP.MUS\n", clocks=50_000_000)
     note(0, 64, "01")
-    send(events=[point(0, 69), 0x03010001, point(3, 69), 0x03000001], clocks=0)
+    send(events=[to(*point(0, 69)), 0x03010001, to(*point(3, 69)), 0x03000001, PARK], clocks=0)
     stats = m.tool("sound_measure", clocks=8_000_000)
     assert stats["nonsilent_frames"] > 2000 and voices()[4]["freq"] == 167392, stats
     m.step(15_000_000)
     note(3, 69, "0a")
-    send(events=[point(2, 69), 0x03010003, 0x03000003])
+    send(events=[to(*point(2, 69)), 0x03010003, 0x03000003, PARK])
     note(0, 69, "01")
     send("z")
     note(3, 69, "0a")
@@ -116,14 +119,12 @@ def verify(image, folder):
 
 
 with tempfile.TemporaryDirectory() as folder:
-    for device in ("v1", "v2"):
-        image = str(Path(folder) / f"{device}.img")
-        disk = "build/gui-v2.img" if device == "v2" else "build/gui-v1.img"
-        with Machine("build/aevum-mcp", "build/kernel.c32n", disk,
-                     "--graphics", "emulator_2" if device == "v2" else "emulator_1", "--disk-out", image) as machine:
-            run(machine)
-        verify(image, folder)
-        print(f"MUSIC {device} piano roll, timing, clipboard, save, replay and silence passed")
+    image = str(Path(folder) / "music.img")
+    with Machine("build/aevum-mcp", "build/kernel.c32n", "build/gui-v2.img", "--graphics", "v2",
+                 "--disk-out", image) as machine:
+        run(machine)
+    verify(image, folder)
+    print("MUSIC piano roll, timing, clipboard, save, replay and silence passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

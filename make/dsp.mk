@@ -32,4 +32,4 @@ build/dsp-client: tests/dsp/client.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build
 test-dsp-stack: build/dsp-client build/shell.img build/kernel.c32n build/aevum-mcp
 	sh tests/dsp/session.sh
 
-test: test-dsp-tools test-synth-emulator test-dsp-stack
+test-suites: test-dsp-tools test-synth-emulator test-dsp-stack

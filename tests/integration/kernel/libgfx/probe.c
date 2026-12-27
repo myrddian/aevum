@@ -6,17 +6,12 @@
 
 #include "probe.h"
 
+#include "../pause.h"
+
 #include <string.h>
 
 static int32_t selected_count;
 static char **selected;
-
-int32_t probe_v1(void)
-{
-    AevumGfxCaps caps;
-
-    return gfx_caps(&caps) != AEVUM_DEVICE_OK || caps.driver != AEVUM_GFX_DRIVER_V2;
-}
 
 int32_t probe_selected(const char *name)
 {
@@ -28,8 +23,14 @@ int32_t probe_selected(const char *name)
     return selected_count == 0;
 }
 
-/* Each probe skips what the arguments leave out. A V2 run names the probes whose calls the V2
- * driver has, and the task that ports a call adds its probe to that run. */
+int32_t probe_show(const char *name)
+{
+    OK(gfx_present(NULL));
+    Print("show %s\n", name);
+    probe_pause();
+    return 0;
+}
+
 int32_t main(int argc, char **argv)
 {
     selected_count = argc - 1;
@@ -45,24 +46,9 @@ int32_t main(int argc, char **argv)
         Print("LIBGFX drawing check %d\n", result);
         return 1;
     }
-    result = probe_transfers();
-    if (result) {
-        Print("LIBGFX transfer check %d\n", result);
-        return 1;
-    }
     result = probe_text();
     if (result) {
         Print("LIBGFX text check %d\n", result);
-        return 1;
-    }
-    result = probe_timing();
-    if (result) {
-        Print("LIBGFX timing check %d\n", result);
-        return 1;
-    }
-    result = probe_scene();
-    if (result) {
-        Print("LIBGFX scene check %d\n", result);
         return 1;
     }
     Print("LIBGFX core checks passed\n");

@@ -11,7 +11,6 @@
 /* Trap delivery to the kernel (spec/abi/kernel-v1.md#traps): the crash record, the killed task
  * and the tasks that keep running. */
 
-#define UNMAPPED 0x01000000u
 #define REASON_HIGH_BITS 8u /* FFFFFFFF, the null page's word, as an instruction */
 #define REASON_DIVIDE 9u
 #define REASON_BUS_ERROR 12u

@@ -48,9 +48,54 @@ The named frame `DESKTOP` uses overlapping windows. Other frames use the
 existing split tree. The `desktop` command shows DESKTOP and F9 toggles
 between it and a tiled frame. The GUI starts on MAIN unless booted with
 `DESKTOP=ON` and benchmarking off. The desktop shares the session's
-16 pane slots and allows up to six floating windows, including minimised
-windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
-use and the depth of glyph clipping.
+16 pane slots and allows up to twelve floating windows, including minimised
+windows. A thirteenth open returns `KERR_NO_SPACE`, and the bar shows
+`Close a window first`. The limit leaves tiled frames four slots, a readable
+taskbar button for each window and, with MAIN as it starts, kernel ports to
+spare. Each window takes one of the kernel's 20 ports, and so does each TERM in
+a tiled frame, while MUSIC takes two, the GUI two and the object server one.
+Other programs with ports of their own can use the rest up before twelve windows
+are open.
+
+A program the desktop started, from an object, the menus or the Run box, that
+ends without a window is reported in the bar, whatever the bar shows. When no
+port or shared block is left for a window, which its client finds before it can
+ask the GUI, that is `No room for another window. Close one first`, and
+otherwise `ended without a window:` and the program's path, however long it ran.
+A program that cannot be started at all gives `could not start:` and its path. When the GUI refused the
+window itself, it has said why and says no more. An object's program that ends
+with exit code 0 is taken to have wanted no window, and so is one whose task
+number another program has taken before the GUI looks.
+
+On V2 each window other than a text pane has a picture in VRAM, one byte a
+pixel of its image. Large windows can need more than there is, which is
+about 3.7 MiB for all of them. A window that needs room then takes the
+pictures of others, first those that are minimised or in a frame not shown,
+then those covered whole. It takes only those it needs, and none when all of
+them together would not make room:
+
+- An open that finds no room for its picture that way returns
+  `KERR_NO_SPACE`, and the bar shows `Close or minimise a window first`.
+- A window already open, such as one restored, next takes the pictures of
+  windows that show below it, the lowest first. A window that shows without a
+  picture has a plain body, and the bar says once
+  `No video memory for every window. Close or minimise one`. Its lists are
+  accepted and not run.
+
+A window whose picture went gets one again by itself, when it shows and a
+window has closed, moved, changed its size or been minimised, and not at other
+times. With `DRAG=LIVE` each step of a drag is such a move. One that draws with lists is then sent `GUI_EVENT_EXPOSE`, and keeps the
+plain body until it draws. A window uncovered by one being dragged gets a
+picture during the drag when there is room, but takes none from windows that
+show until that one is let go. When there was none, it is tried again in that
+drag only after a picture has gone. The desktop, its input and the other
+windows go on throughout: no window's lists take the software path for want of
+video memory.
+
+A full-screen program's loan of the display loses every picture's contents. A
+window that shows is drawn again at once. The lists of one that is minimised or
+covered are accepted and not run until it shows. It then has a plain body, gets
+`GUI_EVENT_EXPOSE`, and is complete once its client has drawn it.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
 taskbar, which is on the screen's last row on V2, or the command line on
@@ -132,7 +177,7 @@ its tail. While a desktop object is
 dragged, row 0 shows the folder hint there too. The V1 and `emulator_2`
 displays keep rows 45 to 47 and the command line, mouse-documentation and
 who lines as described elsewhere here. The frame rate and free disk the
-who line showed are not measured on V2.
+who line shows there are in the About window on V2 (Global menu bar, below).
 
 V2 moves show the complete window by default. The GUI raises it first,
 copies the last composed rectangle to the idle tiled workspace in VRAM,
@@ -200,7 +245,7 @@ icon. Removing one
 or keeping an empty folder is valid. Re-entering the frame or running
 `desktop` at F10 scans the whole DESKTOP tree and returns to its root.
 `desktop ID` also selects the containing folder and page and opens the
-inspector. The cache holds up to 128 entries across all folders. Each
+object's Properties window. The cache holds up to 128 entries across all folders. Each
 page shows eight siblings in disk order. Click Next to cycle pages.
 Absolute entry paths must fit in 127 bytes. An unreadable directory,
 an overlong path or a tree over capacity shows a diagnostic and no
@@ -230,14 +275,14 @@ back to the initial of NAME. TARGET holds up to 127 bytes.
 | `program` | Absolute executable path | Start a client that manages its own windows |
 | `console` | Absolute executable path | Launch in a new pane through the GUI program opener |
 | `listener` | `/BIN/LISP` | Start a fresh native REPL |
-| `folder` | Absolute directory path | List its entries in a console with LS |
+| `folder` | Absolute directory path | Show it in the [file explorer](#file-explorer), or, when it is in the desktop tree, in the desktop icon column |
 | `document` | Absolute file path | Open in EMACS |
 | `sprite` | Absolute sprite path | Start Pixel with the path as one packed argument |
 | `shadow` | Object ID | Follow references to the final object's action |
 
 Ordinary `.SPR` and `.PX` files are sprites. Other ordinary files are documents.
 Physical subdirectories open in the desktop icon column. A folder
-descriptor such as Files still lists its target in LS. The desktop never
+descriptor such as Files opens the file explorer. In a new folder its target is `/`. The desktop never
 follows descriptors during enumeration. Click Up to return to the parent.
 New folder fills an empty command line with `desktop mkdir ` and opens
 the Run box on V2. Type one valid name and press Return to create it in
@@ -256,17 +301,38 @@ returns. The GUI does not drag ordinary files or directories.
 
 Click to open. A click within 500 ms of the last click that opened an
 object, or of a click ignored this way, opens nothing, so a double click
-opens once. Right-click an exposed object to inspect it. The modal
-inspector consumes input until an action or Escape. Choose Open (`o` or
-Return), Make shadow (`s`) in the current folder or Lisp Listener (`l`).
-In a subfolder Pin to desktop (`p`) creates a shadow at the root and
-switches to its page. A shadow has a `>`
+opens once. Right-click an exposed object for its menu:
+
+| Item | Effect |
+| --- | --- |
+| Open | As a click |
+| Make Shadow | Creates a shadow in the current folder |
+| Pin to Desktop | In a subfolder only: creates a shadow at the root and switches to its page |
+| Lisp Listener | Opens a Listener with the object selected |
+| Properties... | Opens the object's Properties window |
+
+A left click on an item chooses it, as do Up, Down and Return. Escape
+or a press elsewhere closes the menu and does nothing else, and a right
+press on another object opens that object's menu. The menu also closes
+when the objects are scanned again or the theme changes. On V2 it is an
+image with an icon for each item, kept above the taskbar and inside the
+screen. A display without the compact desktop shows it as text cells.
+
+The Properties window is a program, `/BIN/PROPS PATH`, that the desktop
+starts with the absolute path of the object's file. The desktop keeps
+one window for each object and raises it when it is asked for again. The
+window shows the picture, name, class, target, ID and file. For a valid
+descriptor it can change NAME and ICON. The other fields keep their
+values, and no other kind of entry can be changed.
+
+A shadow has a `>`
 badge and a separate `LINKn.OBJ` entry with a new ID and the resolved
 target's ID, name and icon. Name and icon are snapshots. Malformed entries,
-duplicate IDs, missing references and cycles have a `!` badge and offer
-inspection and Listener access only. Launch checks the target path again.
+duplicate IDs, missing references and cycles have a `!` badge. Their
+menus offer Properties and the Listener only, and a click opens
+Properties, which shows the reason. Launch checks the target path again.
 
-The inspector's Listener opens a fresh native Lisp console. The GUI
+The menu's Listener opens a fresh native Lisp console. The GUI
 queues a quoted list of strings as `*object*` in that new console only.
 The elements are the selected ID, class and absolute **entry** path.
 A shadow supplies its own metadata. A malformed descriptor supplies
@@ -280,7 +346,8 @@ without an initial selection.
 The V2 GUI owns `desktop.v1`, separate from the LIBGUI window port.
 It accepts one synchronous request per frame. The caller creates a fresh
 shared [DesktopRecord](../../system/gui/desktop_protocol.h), zeroes it,
-fills the inputs and sends the four-byte handle. It keeps the mapping
+fills the inputs and sends the four-byte handle. Requests 8 to 10 take a
+`DesktopEntry` from the same header in its place, and 11 and 12 a `DesktopFile`. It keeps the mapping
 unchanged until the reply. The GUI snapshots inputs, rejects handles
 retained for clipboard or windows and closes its mapping before replying.
 The reply type is a signed kernel-style result, zero on success, with no
@@ -290,19 +357,54 @@ Release the caller's shared handle on every path.
 | Request | Input | Result |
 | --- | --- | --- |
 | 1 Find | ID | Object snapshot |
-| 2 Inspect | ID | Select the containing page and open the inspector |
+| 2 Inspect | ID | Select the containing page and open the Properties window |
 | 3 Open | ID | Built-in action of the resolved target |
 | 4 Shadow | ID and folder | New shadow snapshot |
 | 5 Event | Entry change stamp | Current snapshot of the clicked target if the revision still matches |
 | 6 Edit | ID | Built-in document or sprite editor |
 | 7 Add sprite | ID and absolute .SPR or .PX path | New root sprite descriptor and snapshot |
+| 8 Read | Path | The entry of the object with that file, broken or not |
+| 9 Change | Path, stamp, name and icon | Descriptor rewritten with the new NAME and ICON, and its entry |
+| 10 Activate | Path and stamp | The object opened as by a click, and its entry |
+| 11 Launch | Path and how | The file opened |
+| 12 Where | None | The folder the explorer should show, the user's home folder and a number |
 
 The record has two 128-byte strings for ID and folder, a 32-bit stamp,
 then class, path, target, label and resolved ID in arrays of 16, 128,
 128, 41 and 128 bytes. Strings are NUL terminated. Requests use the
 [existing kernel primitives](kernel-v10.md). The GUI accepts actions on the
-active desktop and defers to pointer capture, modal inspection and display
-loans by returning busy where appropriate.
+active desktop and defers to pointer capture and display loans by
+returning busy where appropriate.
+
+A `DesktopEntry` holds the absolute path of the object's file in 128
+bytes, the 32-bit change stamp, a 32-bit flag that is set when Change can
+be used, then name, icon, ID, class, target, the name of a shadow's
+object and the reason it is broken in arrays of 41, 16, 128, 16, 128, 41
+and 24 bytes. A path finds an object that no ID can, such as a broken one.
+The path must be that of an object the desktop has scanned, or the result
+is `KERR_NOT_FOUND`. Change and Activate return `KERR_EXISTS` when the
+file is not the version that the stamp names. If the file changed since
+the scan, the desktop scans again first, so the next Read is current.
+Change returns `KERR_INVALID` for an entry that cannot be changed and for
+a name or icon that is empty, too long or not printable ASCII, and
+`KERR_NO_SPACE` for a full disk, which leaves the file as it was.
+
+A `DesktopFile` holds an absolute path in 256 bytes, the home folder in 64
+and a 32-bit word. For Launch the word says how: 1 by the class whose
+`FILES=` has the suffix, 2 in EMACS, 3 as a
+program from the Run box, 4 as the icon of the desktop object with that
+file, and 5 in that object's Properties window. The result is
+`KERR_NOT_PROGRAM` for 1 when no class has the suffix, `KERR_NO_SPACE`
+when no window is left, and `KERR_NOT_FOUND` for 4 and 5
+when the desktop has no such object.
+
+#### File explorer
+
+The desktop keeps one window of `/BIN/FILES` and brings it back when a
+folder is opened. It then posts the menu command `FFFF01h` to it. The
+program asks Where for the folder, both then and when it starts. The word
+Where returns changes with each folder the desktop asks for. A program
+that the desktop did not start is told `/` and 0.
 
 Interactive opens resolve shadows before checking for a named port
 `desk.<class>` in lower case. A live handler gets a one-way type 5 post
@@ -324,17 +426,25 @@ window or change its fields. Each task can have one pixel window and multiple co
 | Call | Result |
 | --- | --- |
 | `gui_open(&w, title, width, height)` | 0 once the GUI has mapped the images and focused the pane |
-| `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
+| `gui_pixels(&w)` | Writable back image, or NULL for an empty window, one closed by the user or one without images |
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_present_pair(&w, rects)` | Copy two rectangles from the same writable page in a single message |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
 | `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
+| `gui_ask(service, &msg)` | `MsgSend` of a request made once, tried again for about a second while the GUI's queue is full. A program that asks again and again, as LIBKIT does for the theme's stamp, sends once and leaves a full queue to the next time |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
+| `gui_open_drawable(&w, title, width, height, min_w, min_h)` | As `gui_open_kit`, for a [window without images](#windows-without-images) |
+| `gui_use_pixels(&w)` | 0 once such a window has two blank images, or at once when it has them |
+| `gui_alive(&w)` | Whether the window is open and the user has not closed it |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
 | `gui_draw(&w, words, count, continues)` | 0 once the GUI has run count words of drawing commands into the window's image |
+| `gui_surface_load(&w, pixels, stride, width, height)` | The handle, above 0, of a [surface](#surfaces) holding a copy of the pixels |
+| `gui_surface_file(&w, path, offset, width, height)` | As `gui_surface_load`, from a file's bytes at offset, in rows of width, a multiple of 4 |
+| `gui_surface_free(&w, surface)` | 0 once the GUI has forgotten the surface |
+| `gui_surface_stock(&w, which, &info)` | 0 with the handle, size, key and count of a surface every window shares |
 
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
@@ -450,6 +560,26 @@ texture, the old images stay in use. A window opened with `gui_open`
 cannot be resized, and on the obsolete `emulator_1` profile, which has no DESKTOP,
 `gui_open_kit` opens an ordinary fixed window that `gui_resize` refuses.
 
+### Windows without images
+
+`gui_open_drawable` opens a resizable window that its program draws with lists (`gui_draw`) and nothing
+else. The GUI keeps its image in video memory only, and neither side has a copy in RAM: the window shares
+20 KiB with the GUI, where an 800 × 640 one with images shares 1,040,388 bytes. LIBKIT opens every window
+so. It behaves as a `gui_open_kit` window except that:
+
+- `gui_pixels` is NULL, `gui_present`, `gui_present_rect` and `gui_present_pair` fail with `KERR_INVALID`, and
+  so does a list with `PIXELS` or `KEYED`. `gui_alive` says whether the window is still open.
+- It shows the theme's plain body colour until its first list, and again after each `gui_resize` until the next,
+  and wherever that list draws nothing. `gui_resize` names only a size and changes no range. The program then
+  draws the whole window without being asked.
+- When the image is lost, as after a full-screen program or for want of video memory, the window shows the plain
+  body until the program has answered `GUI_EVENT_EXPOSE`. A tile that finds no video memory does the same, with
+  the message a DESKTOP window gives, where a tile with images is drawn in software.
+
+`gui_use_pixels` gives such a window two blank images. From then on it is as `gui_open_kit` leaves one, for good.
+LIBKIT does so for a window put in pixels. Only V2 has these windows: the obsolete profiles refuse them with
+`KERR_INVALID`, and LIBKIT then calls `gui_open_kit`.
+
 ### Global menu bar
 
 On DESKTOP with the workstation look (FRIENDLY on the compact V2 display),
@@ -466,7 +596,10 @@ panes take that row. It starts with the frame switch: `MAIN` (pixels 0 to
 47), which shows MAIN, and `DESKTOP` (48 to 119), drawn pressed because
 DESKTOP is shown, so a click on it changes nothing. A button for each
 window follows from cell 16, every 18 cells, 136 pixels wide, in pane slot
-order, so buttons stay put when the stacking order changes. A click on a
+order, so buttons stay put when the stacking order changes. With more than
+six windows the 112 cells are shared out evenly, whole cells to a button and
+no gap between them: twelve windows have 9 cells each and six letters of
+their names. A click on a
 window's button focuses and raises it, restoring it when minimised, and
 minimises it when it is already focused. The Desktop menu lists every
 other frame, so each is a click away from DESKTOP, the System Settings
@@ -543,15 +676,33 @@ card is open; another press closes it. The card lists each `NAME.THM` in
 after a separator, each of DESKTOP's windows by its title's name in pane
 slot order, with the focused one checked and each minimised one marked
 with `-`, then a separator and `About
-ÆVUM`. The card is built as it opens, so it lists the windows whichever
+AEVUM`. The card is built as it opens, so it lists the windows whichever
 window's menus the bar shows. Choosing a theme switches to it as the
 `theme` command does. Choosing a window raises and focuses it, and shows it
-again when it was minimised. `About AEVUM` opens a small text pane, 400 × 96
-pixels on DESKTOP, titled `About AEVUM`, holding the line the boot log
-prints, `AEVUM kernel` and the kernel's release; it stays until closed.
+again when it was minimised. `About AEVUM` shows the About window, below.
 The corner's card follows the menu rules above except that Left and Right do
 nothing in it and it belongs to no window, so a focus change leaves it open.
 The full Settings notebook is later work.
+
+The About window is `/BIN/ABOUT`, a LIBKIT program titled `About AEVUM`,
+which the GUI starts by a path of its own; no client chooses it. It shows
+the kernel's release, the display, free memory of the RAM installed, the
+free disk, the desktop's frame rate and the time since boot, reads them
+again once a second and draws only those that changed. A figure whose
+source does not answer has no row. OK, Return, Escape and the close box
+close it. The GUI keeps one: choosing `About AEVUM` while the window it
+started is open raises and focuses that window, showing it again when it was
+minimised, and does nothing while the program is still starting. The
+command `about`, from the Run box, does the same from any frame, as does a
+desktop object whose target is `/BIN/ABOUT`. A shell runs the program itself,
+as any other: its window is a separate one, which the corner does not raise. A tiled
+frame has no System corner, and the window opens on DESKTOP as every
+resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
+With twelve windows open the message is `Close a window first`. When the
+program is missing, the corner's message is `could not start: /BIN/ABOUT` and
+the Run box's `not found: about`, as for any command. When it ends without a
+window, both show `ended without a window: /BIN/ABOUT`, or that there is no room for
+another window ([V2 floating desktop](#v2-floating-desktop)).
 
 While a full-screen program has the screen the GUI sees no input. Each turn
 of a loan it forgets both Alt keys and every key whose press the menu took,
@@ -714,7 +865,9 @@ caller can retry. Allocation and transport errors propagate.
   `KERR_EXISTS` includes a second open by this task. `KERR_NO_SPACE` includes
   exhausted ports, shared RAM or layout slots.
 - `KERR_BUSY` means the call could not be queued or could not sleep.
-  Retry later. For a busy present the same back image stays writable.
+  Retry later. An open first retries by itself for about a second while the
+  GUI's queue is full (`gui_ask`), as LIBKIT does for a menu and for the theme
+  as a window opens. For a busy present the same back image stays writable.
   A busy close leaves local resources intact.
 - `KERR_NOT_FOUND` covers a missing GUI, a stale window and an observed
   close. After any successful open, call gui_close even if the service
@@ -729,13 +882,38 @@ caller can retry. Allocation and transport errors propagate.
   inbox depth per frame and continues serving requests while the screen
   is on loan. Its input posts never wait on a client.
 
+## Class registry
+
+The object server holds the class registry, for programs with or without a desktop
+([objects-v1](objects-v1.md)). The desktop keeps a copy of its list as a [watcher](objects-v1.md#protocol) whose
+events come to `gui.v1`. It only posts to the server and never waits for it.
+
+- It asks for the list at start, when a new server appears and when the list has changed. It looks once a
+  second, also while a full-screen program has the screen. `desktop` in the Run box, unless it is
+  `desktop mkdir`, posts a rescan. One that finds no server, or a full port, is posted once it can be.
+- One request is open at a time. The desktop closes its range when the list comes, when the server's port has
+  gone or after 5 seconds without an answer, and asks again after the last two.
+- It takes a list only for its open request and with a generation above 0 and at most 64 classes. It ends
+  every string itself. Each new list logs `GUI classes COUNT generation N` on console 1.
+- The bar shows the list's problem. After 5 seconds without a server, or without a list from the server
+  there is, it shows `Object server not running` when the server's port is missing and `Object server not
+  answering` when it is there, one of them once until the next list, and only if `/SYS/BOOT.CFG` has a
+  `SERVICE=` line. Any of these waits while another message shows, the Run box is open or a full-screen program has
+  the screen.
+- The desktop starts and works without the server, and keeps its last list when the server ends.
+
+Types 19 to 21 of this protocol were its requests while the desktop held it.
+They were never released, so the numbers are free. Type 16, an earlier request for a fixed list of class
+names, is retired. All four reply `KERR_INVALID`. The desktop's own object classes do not come from the list yet.
+
 ## Protocol
 
 The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list and theme get also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get, status get and surface stock also return data. One-way requests
+have no effect, except the object server's [events](objects-v1.md#protocol). Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -753,10 +931,26 @@ other direction as a one-way post with the event word in `type`.
 | 11, present rectangle | Same `KSharedRange` as type 2 followed by one or two signed x, y, width, height tuples |
 | 12, theme get | Empty |
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
-| 14, replace images | Current handle, fresh shared handle, width, height |
+| 14, replace images | Current handle, fresh shared handle or 0, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
-| 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
+| 16, retired | None: the reply is `KERR_INVALID` |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
+| 18, status get | Empty |
+| 22, surface load | Current handle, kind, `KSharedRange` of the pixels, width, height |
+| 23, surface free | Current handle, surface |
+| 24, surface stock | Which stock surface |
+| 25, open without images | As type 13 |
+
+Types 19 to 21 are unused, and the reply to them is `KERR_INVALID`. They were kept for the class registry, which the
+[object server](objects-v1.md) now has on a port of its own.
+
+A task holds a shared range once, however often it maps it, so the GUI refuses
+a range that it already holds for something else: a window's images or command
+allocation, the clipboard item, or the range it has sent the
+[object server](objects-v1.md) to fill. A console's launch record is refused
+too. The reply is `KERR_INVALID`, or `KERR_EXISTS` when an open request names a
+window's range or a launch record, and draw has its own rule for a buffer that
+another window bound. The requests of `desktop.v1` follow the same rule.
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -784,30 +978,29 @@ As elsewhere on this machine, these checks rely on cooperative tasks.
 Open resizable (type 13, `GuiOpenKit`) packs its four sizes into 16-bit
 fields so that the request keeps the 32-byte title within a message's 48
 bytes. Its reply and checks match type 1's, plus the size limits above.
-Replace images (type 14, `GuiSurface`) names the window by its current
+Replace images (type 14, `GuiImages`) names the window by its current
 handle, which must belong to a resizable window of the sender's live
 mailbox, or the reply is `KERR_NOT_FOUND` for no such window and
 `KERR_INVALID` for another task's window or a fixed one. The new handle
 must hold two images of the stated size and must not already be a window,
 launch record or clipboard item. A size outside 4 to 1024 (a multiple of 4)
 by 1 to 736 is `KERR_INVALID`. On success the GUI releases its mapping of
-the old range and shows image A of the new one in full. The resize event
+the old range and shows image A of the new one in full. For a window without
+images (type 25) a new handle of 0 gives it the stated size and no images, and a
+range of images ends that state, along with the binding of its command allocation. For
+any other window 0 is `KERR_INVALID`. The resize event
 word is type 11, `AEVUM_EVENT_SURFACE` in `aevum.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which
 counts cells.
 
-Classes (type 16, `GUI_CLASSES`) asks the class registry which object
-classes the desktop knows. The range must be exactly `GUI_CLASS_MAX` (32)
-24-byte `GuiClass` records: a 16-byte zero-terminated name, a 32-bit object
-table version and a 32-bit `where`. A handle that is a window, launch record
-or clipboard item, or any other size, is `KERR_INVALID`. The GUI fills the
-records in registry order, zeroes the rest, releases its mapping and replies
-with the count. This version lists LIBKIT's built-in classes, each at
-version 1 with `where` `GUI_CLASS_IN_APP` (1), meaning its code is linked
-into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
-`IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
-`TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
-desktop serves from another process, with another `where`.
+Open without images (type 25, a `GuiOpenKit`) has the checks and reply of type
+13. Its handle names one range of exactly 20,480 bytes (`GUI_DRAWABLE_BYTES`),
+kept for the window's life: word zero is the closed flag and the command
+allocation starts at byte 4096 (`GUI_DRAWABLE_LIST`). A draw request then names
+that handle for both the window and the list, whose offset counts from the
+range's start, and gives `page` 0. Presents are `KERR_INVALID`. The GUI posts no
+`GUI_EVENT_EXPOSE` for the image it makes before the first list since the open
+or a resize, as the program is about to send that.
 
 Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
 [drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
@@ -853,28 +1046,124 @@ refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 the window's life. On V2, while the window's frame is shown, DESKTOP or tiled,
 and the display is not lent, the GUI records the list into the window's video
 memory image as part of its next frame and stops keeping its own copy current
-(ADR 0069). A window in a tiled frame gets that image at the first frame after
+(ADR 0069). A [window without images](#windows-without-images) has no copy and no software
+path: its first list makes its image, and a list that cannot run on the GPU is dropped
+and the window exposed. Any other window in a tiled frame gets that image at the first frame after
 its first list, and again after each resize, so the list before it takes the
 software path, which runs the list in software into the GUI's copy of the
-window and uploads the changed area as a present rectangle does. A list for a
+window and uploads the changed area as a present rectangle does. A list that
+comes while such an area is still owed has the copy put into a second image
+first, or into the window's own when there is no video memory for a second. A list for a
 window whose frame is not shown, or any list while the display is lent, is
 checked and then dropped: it changes nothing on the screen and nothing in the
 GUI's copy. So is a list that comes while the GUI is opening the display again
 after a loan. Such a window gets `GUI_EVENT_EXPOSE` when its frame is shown
-again, or when the display comes back after the loan. When the GUI loses or
+again, or when the display comes back after the loan. A list for a window whose
+image the loan lost is skipped too, until the frame that makes the image again,
+which posts the event. When the GUI loses or
 replaces the image of a window that has sent a draw list, after a full-screen
 program borrowed the display, a frame that failed with lists in it, a new image
 after a resize, or a list or present that the GUI had to run in its stale copy,
 it also posts the event word `GUI_EVENT_EXPOSE` (0x0F000000) to the window. A
 client that draws with lists must redraw the whole window on every expose. The
 event can come at any time, and more than once. A full event queue
-does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
+does not lose it: the GUI posts it again each turn until it is delivered. While a full-screen
+program has the display the GUI posts none and keeps it for the return. Until then it keeps the
 window's lists off the GPU path (running them in its stale copy) until then.
+
+Status get (type 18, `GUI_STATUS_GET`) needs no window. Its reply is a
+`GuiStatus`, three 32-bit words: the frame rate, then the screen's width and
+height in pixels. The frame rate is the number of frames in which the GUI
+composed and showed a change during the last whole second it measured,
+rounded to frames a second. It is 0 on a quiet desktop and while a
+full-screen program has the screen, whose own frames it does not count. A
+client that draws the rate causes frames itself: the About window's clock
+alone makes one a second, and opening the window makes a few. The GUI counts
+its frames whether or not anyone asks, and works the rate out only for a
+request. A request with a payload gets `KERR_INVALID`, and so does any
+request from a GUI without type 18. A later GUI may add words to the reply,
+so a client takes a longer one and reads the words it knows.
+
+Surface load (type 22, `GuiSurfaceLoad`), surface free (type 23, `GuiSurfaceFree`) and surface stock
+(type 24) are described under [Surfaces](#surfaces). The commands of a draw list are under
+[Draw commands](#draw-commands).
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its
 existing raster path, updating both buffered display pages. There is no
 per-window pixel console, device lease or graphics call in the client.
+
+### Draw commands
+
+A list is a row of commands, each a header word, the command in its low 16 bits and its length in words,
+header included, in the high 16, then its operands, one word each. A CLIP of the whole window holds until
+the list's first `CLIP`. Every command draws inside the clip and the window only.
+
+| Command | Operands | Draws |
+| --- | --- | --- |
+| 1, `CLIP` | x y w h | Nothing: limits the commands after it |
+| 2, `FILL` | x y w h index | A solid rectangle |
+| 3, `STYLE` | k fg bg | Nothing: sets text style k |
+| 4, `TEXT` | x y count, then characters and styles | 8 x 16 glyphs in one row |
+| 5, `COPY` | sx sy w h dx dy | A rectangle of the window itself, elsewhere |
+| 6, `PIXELS` | x y w h | A rectangle of the client's writable image |
+| 7, `KEYED` | x y w h key | The same, except pixels equal to key |
+| 8, `LINE` | x0 y0 x1 y1 index | A line one pixel wide, with both its ends |
+| 9, `FRAME` | x y w h index | A rectangle's outline, one pixel wide |
+| 10, `ELLIPSE` | x y w h index | The outline of the ellipse that fills the rectangle |
+| 11, `DISC` | x y w h index | That ellipse, filled |
+| 12, `TRIANGLE` | x0 y0 x1 y1 x2 y2 index | A filled triangle, its edges included |
+| 13, `SURFACE` | id sx sy w h dx dy key | A rectangle of surface id, except pixels equal to key, or all of them when key is `0xFFFFFFFF` |
+
+The points of `LINE` and `TRIANGLE` and the corner of `FRAME`, `ELLIPSE` and `DISC` lie within -32768 to
+32767, and those three have sides of 0 to 2047. A list that breaks this is malformed. A shape with a side of 0 draws nothing.
+
+The shapes are exact, so that a list gives the same pixels on the GPU and in software. A line takes the
+steps of the [V2 line command](libdraw-v1.md): with `major` the longer of its two distances, step i of 0
+to `major` lies `(i * distance + (major - n) / 2) / major` along each axis, rounded down, where n is 1 on
+an axis the line runs backwards along and otherwise 0. A clip cuts pixels off it and never shifts it. A
+triangle's row runs from the leftmost to the rightmost pixel of its three edges, each drawn as a `LINE`.
+An ellipse's row r, counted from the nearer end, has `v = 2r + 1 - h` and starts at column
+`(w - w * isqrt((h * h - v * v) * 1024) / (32 * h)) / 2`, at most `(w - 1) / 2`, and its middle rows are
+w wide. Its outline is the pixels of each row that the next row outwards does not cover, and at least one
+at each side.
+
+### Surfaces
+
+A surface is an image the GUI holds and can draw from. A program loads it once and then names it by its
+handle: `SURFACE` copies any part of it into the window. The program keeps no pixels of its own, and
+nothing crosses from it to the GUI when it draws. The one kind so far is the pixmap
+(`GUI_KIND_PIXMAP`, 1): palette indices that do not change once loaded. To change one, free it and load
+another.
+
+Surface load names the window by its current handle and gives a shared range of exactly `height` rows,
+each `width` bytes filled up to a multiple of 4, from offset 0. Sides are 1 to 1024. The GUI copies the
+pixels before it replies and lets go of the range, so the client then frees both, and a loaded surface
+holds none of the kernel's shared blocks. The reply is the handle, above 0. Another kind, a bad size, a
+range of another length or the handle of a window, launch record or clipboard item is `KERR_INVALID`. A
+window may hold 8 surfaces with at most 1 MiB of rows between them, and the GUI 30 in all: past either,
+or without memory, the reply is `KERR_NO_SPACE`. An unknown window is `KERR_NOT_FOUND`, and another
+task's is `KERR_INVALID`.
+
+A surface belongs to the window that loaded it. Only that window's lists can draw it, and a `SURFACE`
+that names anything else draws nothing, without an error. It lasts until surface free, or until the
+window closes, however that comes about: by the client, by the user or because the program ended or
+trapped. No handle is used again soon after it is freed. A freed surface that a list has already drawn stays drawn.
+
+The GUI keeps each surface in main RAM. On V2 it also puts one into video memory when a list first draws
+it, and again after a full-screen program has had the display. When a window's picture finds no room there,
+the programs' surfaces leave video memory before any picture does, and the log says `GUI surfaces dropped N`.
+A surface that has no room is drawn from RAM. That is slower and looks the same.
+
+Surface stock (type 24) gives a surface that every window may draw and none can free. Its reply is five
+words: the handle, width, height, the index to leave out (key) and a count. There are two.
+`GUI_STOCK_ICONS` (0) has the [toolbar icons](#theme-roles-and-toolbar-icons): 32 pixels wide and 16 high for
+each icon, with icon i at (0, 16 i) and, at (16, 16 i), the same icon disabled: every second pixel, in
+the theme's dark role. A theme change redraws the disabled ones, and the handle stays. The GUI reads the
+atlas at the first request. Without one the reply is `KERR_NOT_FOUND`. `GUI_STOCK_OBJECTS` (1) has the
+desktop's eight object pictures side by side, 56 pixels wide and 48 high each, in the order of
+`DESKTOP_ICON_NAMES` in [desktop_protocol.h](../../system/gui/desktop_protocol.h). Any other number is
+`KERR_INVALID`. A GUI without types 22 to 24 answers them with `KERR_INVALID`.
 
 ### Theme roles and toolbar icons
 
@@ -898,7 +1187,8 @@ port is full misses it. A client that redraws on this event reloads the roles
 with theme get, and can compare stamps to notice a switch it missed. LIBKIT's
 `kit_theme_load` sends the request and decodes the reply into `struct KitTheme`,
 and LIBKIT's window host compares the stamp at each 250 ms timer tick, so a
-missed event still reloads the theme.
+missed event still reloads the theme. The host sends each of those requests
+once: with the GUI's queue full it goes on and asks at the next tick.
 
 A theme file gives the roles as `role.NAME=INDEX` lines, NAME being a role in
 lower case as listed above. A role the file omits follows the frame roles:
@@ -916,10 +1206,18 @@ then 256 bytes per icon: 16 rows of 16 palette indices, top row first. Index
 0 is transparent. The icons use the workstation colours. They are numbered by
 `KIT_ICON_*`: new 0, open 1, save 2, cut 3, copy 4, paste 5, undo 6, find 7,
 build 8, run 9, split 10, folder 11, file 12, arrows up 13, down 14, left 15
-and right 16, gear 17, close 18, tree open 19 and tree shut 20.
-`kit_theme_load` reads the atlas on its first successful call and keeps it.
+and right 16, gear 17, close 18, tree open 19, tree shut 20 and trash 21.
+`kit_theme_load` asks for the stock [surface](#surfaces) of them on its first call with a window, and LIBKIT
+then records an icon as one `SURFACE`. Only a program that draws an icon into pixels, or whose desktop has
+no stock surface, reads the atlas itself.
 
 ## Verification
+
+Run `make test-gui-v2-surface`, part of `make test-gui`, for the [surface test](../../tests/integration/gui/surface.py).
+Lines, shapes and a pixmap drawn by the GPU must equal the picture the probe's own list executor makes, also
+after the pixmap is freed and loaded again within a step, after a full-screen program and after a theme change.
+Bad loads must be refused, programs that end or trap must leave no surface behind, and one that gives up its
+video memory to large windows must still be drawn. `make test-drawlist` checks the shapes' geometry on the host.
 
 Run `make test-gui-drag` for the [motion benchmarks](../../tests/gui/drag.py)
 and [pixel comparisons](../../tests/gui/damage.py). The latter compare
@@ -945,11 +1243,53 @@ Tab, recalls the history with Up and Down, runs a command and a program and clos
 the bar, and MAIN's pane must reach the screen's last row. On DESKTOP the taskbar must show its switch
 and the probe's button on that row in FRIENDLY and in WORK, the button's light must turn from mint to
 amber as the probe minimises, a click on it must restore the probe, and a zoomed probe must stop above
-the taskbar. It also checks the class registry's list,
+the taskbar. It also makes each class that the [object server](objects-v1.md) lists as an application's own,
 the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
-System corner's About pane and theme choice.
+System corner's theme choice. The probe also opens a text pane, the window without menus, and checks that
+status get refuses a payload.
+
+Run `make test-gui-v2-about`, part of `make test-gui`, for the [About window test](../../tests/integration/gui/about.py).
+It opens the window from the System corner and reads its rows from the raster: the release `ver` prints, and
+figures that are plausible and follow a file copy, the pointer's motion and the clock. A second choice must
+raise the one window, also when it is minimised and from MAIN's Run box, and OK, Return, Escape and the close
+box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give their message, a desktop
+object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
+figure, and the window must open with no toolbar atlas.
+
+Run `make test-gui-v2-classes`, part of `make test-gui`, for the desktop's [copy of the class
+list](../../tests/integration/gui/classes.py): the lists it logs and the bar's messages at start, after a
+rescan and after the server ends, the five seconds before it is called missing, a server with no place free,
+a full or closed server port, an image whose service is missing, one that names none, and a probe that serves
+false lists. It also checks that types 16 and 19 to 21 are refused.
+
+Run `make test-gui-v2-window-limit`, part of `make test-gui`, for the
+[window limit test](../../tests/integration/gui/window_limit.py). It opens twelve windows, reads and clicks each
+one's taskbar button, and must be refused the thirteenth. With large windows it must be refused one while all of
+them show, with no picture taken for it, open it once one is minimised, and see the minimised one drawn again as it
+was when restored. A window that shows and loses its picture must have a plain body, with the pointer and the front
+window still live, and come back as it was once another closes. The
+[window room test](../../tests/integration/gui/window_room.py), `make test-gui-v2-window-room` in `make test-slow`,
+goes on while short: a small window under the one that
+goes without must keep its picture, the windows must be as they were after MAIN, after a full-screen program and
+after one grew and shrank, and
+one uncovered in a drag must be drawn before the release.
+With the kernel's ports used up by consoles and a program that holds the rest, MUSIC, Pixel and
+About must each be reported in place of the message the bar shows.
+
+Run `make test-gui-v2-window-loan`, part of `make test-gui`, for the
+[window loan test](../../tests/integration/gui/window_loan.py). A full-screen program takes the display while one
+window is covered whole and another minimised, and both must have what they had when they show again. So must a tile
+of MAIN, with the program run from the tile beside it and from DESKTOP.
+
+Run `make test-gui-v2-drawable`, part of `make test-gui`, for the
+[test of windows without images](../../tests/integration/gui/drawable.py). Its
+[probe](../../tests/integration/gui/drawable_client.c) sends what such a window must be refused. What its lists
+draw, with text in both fonts, must equal the picture it makes itself and presents once it has asked for images, in
+two sizes. A resized window must be plain where its first list draws nothing, and ask for no second one. The picture
+must be back after a full-screen program, and programs that end or fault must leave no range behind. LIBKIT's windows
+are such windows, so the window limit, room and loan tests, whose windows are TERM's, cover shortages.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

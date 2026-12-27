@@ -10,11 +10,12 @@
 
 #define FILL_BASE 0x600000u /* VRAM no display page uses: the kernel v8 save reserve */
 #define FILL_SIZE AEVUM_PACK_XY(1024, 512)
+#define FILL_COUNT 18u
 #define FILL_OP 0x35000020u /* FILL with the transfer descriptor in slot 32 */
 #define SURFACE_8BPP_VALID 0x80000003u
 
-/* The cost: FRAME_BASE 64, the FILL's 1 + 32 + 8 x 512 + 2 x 262,144, END 1, L_FRAME 4,096 and
- * 524,288 bytes / 8, 598,114 edges in all. */
+/* The device fills 16 bytes an edge, so each FILL takes 32,768 edges and FILL_COUNT of them
+ * 589,824. */
 void gfx2_fill_load(void)
 {
     volatile uint32_t *surface = AEVUM_GFX2_SLOT(1);
@@ -28,7 +29,9 @@ void gfx2_fill_load(void)
     fill[1] = 1;
     fill[6] = FILL_SIZE;
     fill[7] = 7;
-    AEVUM_GFX2_LIST[0] = FILL_OP;
+    for (uint32_t i = 0; i < FILL_COUNT; i++) {
+        AEVUM_GFX2_LIST[i] = FILL_OP;
+    }
 }
 
 bool gfx2_fill_commit(uint32_t control)

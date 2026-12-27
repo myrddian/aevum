@@ -5383,6 +5383,25 @@ The scrolled line and Page Up were measured with the bounded follow in place; ne
 In the idle case the two watcher threads spend 0.42M in 10 s and TERM's main tasks 0.26M, 0.68M
 together against the 1.60M the polling main tasks spent. TERM's echo is still about 0.3M, one
 frame, behind a text pane's.
+
+## Logo sends only the rows that changed
+
+2026-12-24. Logo drew its page and sent all 480 x 448 pixels of it on every input event. It now compares the page
+with what is shown and sends the bands of rows that differ, and a key's release no longer repaints. Busy guest
+clocks in the 8,000,000 that follow each input, main (9a4c6c5f) against the branch, mean of 8, on a loaded host:
+
+| Input | full screen, before | full screen, after | desktop, before | desktop, after |
+| --- | ---: | ---: | ---: | ---: |
+| none | 500,000 | 500,000 | 2,140,000 | 2,170,000 |
+| Tab | 5,030,000 | 3,480,000 | 5,100,000 | 4,590,000 |
+| a letter | 3,660,000 | 2,650,000 | 4,870,000 | 4,180,000 |
+
+In `logo.py` the Stop button changes 3,875,000 clocks after Esc full screen, from 5,125,000, and 7,750,000 on
+the desktop, from 11,875,000. Drawing and comparing the page take about 2,000,000 clocks of what is left.
+
+The Logo suites took 820 s of host CPU in `make test-all`, from 883 s, one run each. The other suites took
+more in the second run, so the host was not equally quiet. About a quarter of the suites' CPU is booting.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -5484,3 +5503,365 @@ first sound to frame 3 or 4 at two of the shifted phases, where main stayed at 1
 
 The idle desktop with TERM, about 63 % busy, is far above the 13.3 % logged under "TERM". Neither
 the cause nor the bench changes in between were investigated here.
+
+## Class registry
+
+2026-12-23, b7e9928e. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2`: the scan of
+`/SYS/CLASSES` when the desktop starts, then on the idle desktop a rescan and a lookup of the last
+class in the table. Edges are at 16 MHz.
+
+| Classes | Scan at start | `gui_class_rescan` | `gui_class_find` |
+| ---: | ---: | ---: | ---: |
+| 21, as shipped | 5,062,508 edges, 316.41 ms | 2,819,735 edges, 176.23 ms | 259,779 edges, 16.24 ms |
+| 64, the limit | 10,488,686 edges, 655.54 ms | 8,349,557 edges, 521.85 ms | 336,949 edges, 21.06 ms |
+
+The plan asked for the owner to be told when a scan of 21 classes takes more than 250 ms. The scan at
+start is over that line, at 316 ms. The rescan is under it, at 176 ms. With 64 classes both are over.
+No cache was added.
+
+The scan at start is timed inside the GUI, around `ClassesLoad` in `GuiStart`, by a build of the GUI
+that only this bench boots (`tests/gui/scan_bench.HC`). It includes whatever other tasks run
+meanwhile, but no wait for the desktop. Why it takes longer than a rescan was not investigated. The
+other two are the call as a program sees it, so they include the wait for the desktop to take the
+request. The desktop takes requests once a turn of its loop, and a turn waits for a frame (16.7 ms)
+unless the last draw presented. Those figures are therefore good to about one frame, and a lookup,
+at about one frame, is mostly that wait and says little about the search itself.
+
+Each figure is one sample. A second run gave the same edges, as the simulated machine is
+deterministic, so it says nothing about the spread.
+
+An earlier entry, measured at 1045be8d, had 172.19 ms and 552.73 ms for the rescan and 16.05 ms and
+14.72 ms for the lookup. It put the scan at start at about 320 ms for 21 classes. That was no timing
+of the scan: it was how much later MAIN's shell reached its prompt with the scan than without,
+sampled every 0.1 s.
+
+The registry has since moved out of the GUI, and its figures are under [Object server](#object-server).
+
+## About window
+
+2026-12-23. The System corner's About became the LIBKIT program `/BIN/ABOUT`, and the V2 GUI keeps
+the frame count of the last second for its new status request. Measured with About closed by
+`tests/gui/compact_bench.py` on `build/term-off/default.img`, main (bdb51029) against the branch,
+one run each on the deterministic guest clock:
+
+| Case | main | branch |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 29.2 | 29.2 |
+| numbers | 30.0 | 30.0 |
+| dense | 20.0 | 20.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 267, 117, 50, 117, 117 | 267, 117, 50, 117, 117 |
+
+The idle desktop of `build/default.img`, by `idle_cpu` of `tests/gui/term_bench.py` over 10 s, is
+12.1 % busy on both, and 14.6 % with the About window open, about 0.31M cycles a second for its
+polls, its readings and its one frame. Main is slower than the "Desktop taskbar restored" entry logged (drag 43.6,
+numbers 59.6, dense 29.8, ls 167 ms). That came before this branch and was not investigated here.
+No ISA, image or file format changed.
+
+## Twelve windows on DESKTOP
+
+2026-12-23. DESKTOP's limit went from 6 windows to 12, a window's texture can be given up when VRAM is
+short, and the desktop's other VRAM is allocated when it starts. `tests/gui/compact_bench.py` on
+`build/term-off/default.img`, the About branch (a66538c9) against this one, one run each on the
+deterministic guest clock:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 29.2 | 29.2 |
+| numbers | 30.0 | 30.0 |
+| dense | 20.0 | 20.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 267, 117, 50, 117, 117 | 250, 117, 50, 117, 117 |
+
+The bench's new `--windows N` drags the front one of N overlapping 560 x 336 shells across the others, in
+changes a second. On `build/default.img` the shells are TERM windows with a texture each, and on
+`build/term-off/default.img` they are text panes with none:
+
+| Windows | TERM, before | TERM, after | text panes, before | text panes, after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 24.4 | 24.4 | | |
+| 3 | 26.0 | 26.2 | | |
+| 6 | 21.6 | 21.6 | 26.4 | 26.4 |
+| 12 | refused | 13.2 | refused | 21.2 |
+
+After the review fixes of the same day, which ask first whether room can be made and draw a first list into the
+texture a window has, one run: pointer 60.0, drag 29.2, numbers 29.8, dense 20.0, and 267, 117, 50, 117 and 133 ms.
+Dragging over 0, 2, 5 and 11 TERM shells gives 24.4, 25.8, 21.8 and 13.2, and over 5 and 11 text panes 26.4 and 21.4.
+Restore is 117 or 133 ms by when it falls in a refresh: started at four different phases, a66538c9 gives 117, 133, 133
+and 133 and this 133 four times, with every other step the same. Three shells at the same four phases gave 26.6, 25.8,
+25.0 and 25.0 before the fixes and 25.4, 25.6, 24.8 and 24.8 after.
+
+On `emulator_2` an outline drag (`tests/gui/drag.py`) had fallen from 12 of 12 positions a refresh to none, by the
+layout of the GUI's static data alone: the rows saved under the outline crossed a page, and the kernel reads the glyph
+map at once only into one page. The GUI before this branch does the same with 2384 bytes put before them. They are now
+kept in one aligned block.
+
+VRAM for twelve TERM shells and MAIN's tiled one, with nothing given up: 36 handles of 64 and 7,554,560 of 8,388,608
+bytes. The desktop itself keeps 4,542,976 bytes, which leaves about 3.7 MiB for windows. No ISA, image or
+file format changed.
+
+## Object server
+
+2026-12-23, 924f3bd6. The class registry moved from the GUI to its own program, `/BIN/OBJSERV`, which the
+kernel starts beside the session. `make bench-classes` (`tests/gui/class_bench.py`) on `--graphics v2` and
+`build/default.img`, three runs of each case. Edges are at 16 MHz. The machine is deterministic, so each run
+boots with a comment of another length in `BOOT.CFG` and starts its timed calls at another point of a frame.
+Runs that still agree say little about the spread.
+
+| Classes | Run | First scan | `obj_class_rescan` | `obj_class_find` |
+| ---: | ---: | ---: | ---: | ---: |
+| 21, as shipped | 1 | 4,442,415 edges, 277.65 ms | 3,164,611 edges, 197.79 ms | 94,094 edges, 5.88 ms |
+| | 2 | 4,442,464 edges, 277.65 ms | 3,164,611 edges, 197.79 ms | 94,094 edges, 5.88 ms |
+| | 3 | 4,442,330 edges, 277.65 ms | 3,288,213 edges, 205.51 ms | 94,068 edges, 5.88 ms |
+| 64, the limit | 1 | 15,140,351 edges, 946.27 ms | 10,364,106 edges, 647.76 ms | 140,021 edges, 8.75 ms |
+| | 2 | 16,631,614 edges, 1039.48 ms | 10,286,475 edges, 642.90 ms | 210,065 edges, 13.13 ms |
+| | 3 | 13,988,560 edges, 874.28 ms | 10,281,779 edges, 642.61 ms | 102,496 edges, 6.41 ms |
+
+Against the GUI's registry ([Class registry](#class-registry), one sample each):
+
+| Measure | GUI | Object server | |
+| --- | ---: | ---: | --- |
+| First scan, 21 | 316 ms | 278 ms | 12 % faster |
+| First scan, 64 | 656 ms | 874 to 1039 ms | 33 to 59 % slower |
+| Rescan, 21 | 176 ms | 198 to 206 ms | 12 to 17 % slower |
+| Rescan, 64 | 522 ms | 643 to 648 ms | 23 to 24 % slower |
+| Find, 21 and 64 | 16 and 21 ms | 6, and 6 to 13 ms | faster: no wait for the desktop's turn |
+
+The desktop's start, in milliseconds from power on, stepped by one, and the page pool once it is idle:
+
+| `SERVICE=/BIN/OBJSERV` | Run | Task GUI | First frame | Pool used |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 1 | 2731 | 4817 | 5036 KiB |
+| | 2 | 2731 | 4800 | 5036 KiB |
+| | 3 | 2731 | 4817 | 5036 KiB |
+| No | 1 | 2644 | 4534 | 4876 KiB |
+| | 2 | 2644 | 4534 | 4876 KiB |
+| | 3 | 2644 | 4550 | 4876 KiB |
+
+**The desktop's first frame comes 266 to 283 ms later with the service**, which is over the 100 ms at which
+the plan wants the owner told. Of that, 87 ms pass before the task GUI is there. The server and its
+supervisor hold 160 KiB of the page pool.
+
+A quick look at why, not an investigation: the same server on the shell image, where nothing else starts,
+scans 21 classes in 173 ms and 64 in 504 ms, and a rescan there takes 163 and 513 ms (one run each). That
+suggests that the scan itself is not slower. The rest is probably time that the server and the starting or idle desktop take
+from each other, on the processor and the disk. The GUI used to scan inside its own start, so that desktop
+paid for a scan too. How its first frame compares with these was not measured.
+
+## Surfaces and shared toolbar icons
+
+2026-12-23. Toolbar icons became one surface the GUI holds in video memory and every program draws by
+handle, where LIBKIT had drawn each into its page in RAM and sent it as a KEYED command. Draw lists also
+gained lines and shapes. `make bench-create`, main (b7a177b4) against the branch, one run each on the
+deterministic guest clock, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| toolbar hover | 1,083,333 | 1,083,333 | 1,600,000 | 1,400,000 |
+| toolbar hover to the next button | 750,000 | 750,000 | 3,100,000 | 2,600,000 |
+| code wheel notch | 3,083,333 | 2,916,666 | 1,200,000 | 1,000,000 |
+| tree selection | 1,916,666 | 1,666,666 | 1,300,000 | 600,000 |
+| map press | 3,333,333 | 3,333,333 | 2,300,000 | 1,400,000 |
+
+`tests/gui/term_bench.py` for TERM, which draws few icons, in cycles of latency:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| echo busy, mean | 1,328,125 | 1,362,500 |
+| echo after idle, mean | 1,400,000 | 1,365,625 |
+| scrolled line, history filling | 1,925,000 | 1,725,000 |
+| Page Up | 7,300,000 | 6,550,000 |
+| resize by a row | 3,550,000 | 3,600,000 |
+| flood of 2000 lines | 877,000,000 | 884,000,000 |
+
+The idle desktop of that bench was 67.4 % busy before and 70.5 % after. The runs before took every case in one
+session and those after ran idle and echo, redraw and flood in three, so small differences mean little. On
+main its last case, a scrolled line with the history full, stopped with "the region was still changing at the
+end", and its split of the work by task reads 0.00M for GUI2, TERM and SHELL in both. Neither was
+investigated here.
+
+From power on, the two shells of `build/compat/default.img` had their prompts after 7.7 and 7.8 s before,
+and 7.6 and 8.2 s after. Tests that typed into the second at 8 s now wait for its prompt. The stock icons keep
+16,384 more bytes of VRAM. No ISA, image or file format changed.
+
+## CREATE's art as surfaces
+
+2026-12-23. CREATE's tiles, at each scale it shows them, its sprite banks and a picture of its map became
+surfaces, where every draw had enlarged them into its page and sent the pixels. `make bench-create`, which
+gained the last two cases, main (7f4f6402) against the branch, one run each, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| map press | 3,333,333 | 1,500,000 | 1,400,000 | 1,100,000 |
+| map redrawn whole | 14,166,666 | 10,000,000 | 7,600,000 | 6,700,000 |
+| tiles redrawn | 8,416,666 | 6,666,666 | 5,500,000 | 4,000,000 |
+
+Drawing the whole map as one command for each of its 300 cells took 24,000,000 cycles and 13,700,000 of work, so
+the map has a picture of its own, and only the cells painted since are drawn over it.
+
+The cases without art did not change. The same build measured from three start moments, 1 to 4.4M cycles
+apart, gave a toolbar hover 1.7 to 2.3M cycles of work, the next button 2.0 to 2.5M and a tree selection 0.3 to
+1.1M, with latencies within 0.1M. So single runs that differ by less than about 0.8M of work show nothing,
+which goes for most of the work savings in the table of the entry above. Its latencies stand.
+
+## Windows without pictures in RAM
+
+2026-12-24. A LIBKIT window's only image is its texture in video memory, where it also shared two whole pictures
+with the desktop. Main (4c270140) against the branch, on the deterministic guest clock. `make bench-windows`,
+new here, opens TERM at 800 x 640, zooms it to the whole desktop and back three times, then opens CREATE:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| RAM in use, desktop with its shells | 4,848 KiB | 3,028 KiB |
+| with that TERM | 6,476 KiB | 3,660 KiB |
+| with CREATE too | 8,340 KiB | 4,164 KiB |
+| TERM opened, cycles to the last change | 37,500,000 | 31,500,000 |
+| zoomed | 21,583,333 | 12,416,666 |
+| restored | 17,500,000 | 11,333,333 |
+
+`make bench-create`, in cycles:
+
+| Case | latency, before | latency, after | work, before | work, after |
+| --- | ---: | ---: | ---: | ---: |
+| toolbar hover | 1,083,333 | 1,083,333 | 1,600,000 | 1,600,000 |
+| toolbar hover to the next button | 750,000 | 750,000 | 2,700,000 | 2,400,000 |
+| code wheel notch | 3,000,000 | 3,000,000 | 1,500,000 | 1,100,000 |
+| tree selection | 1,833,333 | 1,750,000 | 900,000 | 900,000 |
+| map press | 1,500,000 | 1,333,333 | 1,100,000 | 700,000 |
+| map redrawn whole | 10,000,000 | 10,000,000 | 6,700,000 | 4,700,000 |
+| tiles redrawn | 6,666,666 | 6,666,666 | 4,000,000 | 2,900,000 |
+
+`make bench-term` for TERM, in cycles of latency, each case in a session of its own:
+
+| Case | before | after |
+| --- | ---: | ---: |
+| echo busy, mean | 1,362,500 | 1,315,625 |
+| echo after idle, mean | 1,365,625 | 1,334,375 |
+| scrolled line, history filling | 2,187,500 | 1,925,000 |
+| Page Up | 6,800,000 | 6,550,000 |
+| flood of 2000 lines | 879,000,000 | 874,000,000 |
+
+Its idle case, one second taken from 8 s after power on, was 69.9 % busy before and 11.6 % after. That says
+the desktop finishes its boot sooner, not that a settled one idles better, which was not measured.
+
+The bench's "resize by a row" watched for 8M cycles, which ends before the redraw, so the figures for it in the
+entries above are not the redraw's. It now watches for 19M. Traced in steps of 0.1M over eight resizes, the text
+was back after 15.6 to 16.6M cycles before and 7.1 to 10.7M after, blank for the last 4.6 to 4.8M before and 3.0 to
+4.8M after. The bench's split of the work by task still reads 0.00M for GUI2, TERM and SHELL.
+
+CREATE draws its map and art as fills when the desktop refuses it a surface, as it has no picture to paint in.
+With every surface refused, all 49 screens of the CREATE replay are right, but the map drawn whole is not complete
+within 30M cycles, where it took a third of that from its surface. No ISA, image or file format changed.
+
+## The object menu and the Properties window
+
+2026-12-24, on top of 1801e5a5. `make bench-object-menu` on `--graphics v2`, `build/default.img`, the mean of
+three, in cycles from the input to the last change on the screen, in steps of 50,000. Before, a right press
+opened a card of text cells.
+
+| Case | before | after |
+| --- | ---: | ---: |
+| right press to the card or menu | 1,100,000 | 2,066,666 |
+| the next item highlighted | not applicable | 1,400,000 |
+| Properties... to the finished window | not applicable | 14,116,666 |
+| a picture chosen in the window | not applicable | 2,300,000 |
+| RAM in use, desktop with its shells | 3,024 KiB | 3,120 KiB |
+| with a Properties window | not applicable | 3,472 KiB |
+
+The menu is slower than the card because its image, 176 by 112 pixels of smooth text and icons, is drawn by
+the CPU. Its first opening also reads the toolbar icons and took 2,400,000. Opening the window includes loading
+the program. The 96 KiB are the menu's image, the shared object pictures and code. No ISA, image or file format
+changed.
+
+### A redraw request during a loan
+
+2026-12-24. `make test-gui-demo-rates` fell from 1,470 flips of the AV workers in 1,800 refreshes to 1,341. The cause was
+older than the menu and depended on when the demo took the display. The desktop lost a frame with TERM's last
+list in it to the loan and asked TERM to redraw at once. TERM takes any word from the desktop for the loan's end,
+so both TERM tasks polled for as long as the demo ran. The desktop now keeps such a request until it has the
+display back. Flips in 600 refreshes, with the key that starts the demo moved by 0 to 750 ms:
+
+| | flips | TERM and its watcher |
+| --- | ---: | ---: |
+| 1801e5a5, 0 to 330 ms | 496 to 503 | 0.1 % |
+| 1801e5a5, 500 ms | 472 | 4.0 % |
+| the menu, 0 to 330 ms | 456 to 464 | 3.7 to 4.2 % |
+| the menu, 500 ms | 496 | 0.1 % |
+| with the fix, all nine | 491 to 497 | 0.0 to 0.1 % |
+
+The test reads 1,460 with the fix.
+
+## MUSIC's playhead at a change of bar
+
+2026-12-24, on b6fa8465 with the fix. MUSIC (`system/music`) was started at 48 times, 170,000 clocks
+apart, on `build/default.img` with `--graphics v2`, and the step headers were read from the raster at
+each refresh. A second set of 48 times, 90,000 clocks later, ran on the fixed build only.
+
+| | Before | Fixed |
+| --- | ---: | ---: |
+| Start times with a skipped step | 8 of 48 | 0 of 96 |
+| Longest time between two steps shown | 28 frames | 19 frames |
+
+There were three causes:
+
+- **Patches merged.** The change of bar uploads 218,624 bytes, which keeps the desktop busy for about 14
+  frames, nearly two steps. MUSIC then had two steps to send, and the desktop could take both patches in
+  one turn, so only the second was seen. TERM's half-second request made that turn longer. MUSIC now
+  sleeps 10 ms after each picture it sends while it plays. That alone left 1 of 48.
+- **A patch just too large.** Two merged steps are 80 x 412 pixels, 32,960 bytes, and the packed upload
+  holds 32,768. The desktop then sent 412 rows, each its own guarded upload, in about 27 frames. Now only
+  the rows that do not fit go that way (`UploadParts`, `system/gui/staging.HC`).
+- **An upload refused.** Patches that did not fit together were sent one by one. The first was packed,
+  which pins the window's texture until the frame ends, so the next was refused with -6 and the window was
+  uploaded again whole. What does not fit now goes before the packed upload.
+
+`make bench-compact-music`, one run each: first sound 1 frame before and 2 after, LIVE button and first
+step 6 and 7, second bar 138 and 138, longest step gap 18 and 18. A change of bar still takes about 18
+frames, longer than two steps, because of its upload. That was not changed.
+
+## The file explorer
+
+2026-12-24, on 1559bc00 with `/BIN/FILES`. `make bench-files` on `build/default.img` with `--graphics v2`
+and an empty second disk. A time runs from the input to the last change in the window.
+
+| | Cycles | Time at 16 MHz |
+| --- | ---: | ---: |
+| Window opened, all sizes and tree marks shown | 63,600,000 | 4.0 s |
+| `/DEMO` shown, 47 items with their kinds and sizes | 36,683,333 | 2.3 s |
+| The next row chosen | 2,550,000 | 0.16 s |
+| A page further | 6,350,000 | 0.40 s |
+| 2 MB copied on the same disk | | 1.1 s |
+| 2 MB copied to another disk | | 2.8 s |
+
+RAM in use rises from 3,240 to 3,876 KiB with the window. With one disk the window is complete after
+2.9 s. The names are there after 1.55 s, of which about 0.6 s pass before the program runs, while the
+desktop starts it. PIXEL, with 62 KB in place of 220, takes 0.2 s there.
+
+What was changed on the way, measured by sampling the running task:
+
+- **One row, not the list.** Each kind and size found redrew the whole list. The first 21 rows of `/DEMO`
+  took over 3 s, and 1.75 s with only the row redrawn.
+- **The check once a second.** Files used 26 % of the processor at rest in `/` and 17 % in `/DEMO`. It now
+  counts again only for about 8 ms, as a folder must be listed to be counted, and works out the menus and
+  the status line only after something happened: 9 % and 8 %.
+- **One pass for a key.** The row, the buttons and the status line are drawn together, and a changed menu
+  goes to the desktop when the keys pause. In `/`, where each row changes the menus, a key took 300 to
+  370 ms to show in full and now takes 200 to 235.
+- **Another disk.** The kernel keeps the allocation table of one disk and reads it anew at each turn to
+  another. Copies go in blocks of 64 KB in place of 16, and 200 KB to another disk took 1.0 s in place of
+  1.3 or more. The check visits each disk once.
+
+## Damaged names left out by the kernel
+
+2026-12-24, on d5ed6208. The kernel now checks each stored name before it lists it. `make bench-files` as
+above, one run for each kernel. As a kernel's layout alone moves these times, each was also built with 256
+bytes of padding, and the new one with 768.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Window opened, all sizes and tree marks shown | 62,800,000 to 63,600,000 | 66,400,000 |
+| `/DEMO` shown, 47 items with their kinds and sizes | 35,683,333 to 36,683,333 | 35,816,666 to 36,966,666 |
+
+The window is complete about 0.2 s later, 5 %, as it lists every folder in `/` for the tree marks and counts.
+`/DEMO` does not change beyond its spread. Looking at each name once in place of twice brought the opening
+from 66,400,000 to 67,200,000 cycles to 66,400,000.

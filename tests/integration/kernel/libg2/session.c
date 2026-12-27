@@ -4,13 +4,13 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../pause.h"
 #include "probe.h"
 
 #include <string.h>
 
-/* LIBG2's sessions (spec/abi/libg2-v1.md#sessions). The program reads SYSTEM_FEATURES: on a V1
- * machine it runs probe_v1, and on a V2 machine with the oracle sizes the test its argument
- * names: none for open_close, "640" for open_640 and "irq" for close_irq_off. Each run is a
+/* LIBG2's sessions (spec/abi/libg2-v1.md#sessions). The argument names the test:
+ * none for open_close, "640" for open_640 and "irq" for close_irq_off. Each run is a
  * program of its own, since the graphics claim stays the task's until it ends. The default run
  * is the machine's first graphics program, so the device counters start at zero. */
 
@@ -20,11 +20,6 @@ void probe_display_read(uint32_t *words)
 {
     words[0] = *AEVUM_MODE;
     words[1] = *AEVUM_VIDEO_RASTER;
-    words[2] = *AEVUM_PRESENT_CONTROL;
-    words[3] = *AEVUM_PRESENT_ORIGIN;
-    words[4] = *AEVUM_PRESENT_CLIP_ORIGIN;
-    words[5] = *AEVUM_PRESENT_CLIP_SIZE;
-    words[6] = *AEVUM_PRESENT_KEY;
 }
 
 int32_t probe_display_is(const uint32_t *expected)
@@ -39,8 +34,8 @@ int32_t probe_display_is(const uint32_t *expected)
 }
 
 /* The user cannot inspect a previous owner's display. This harness
- * starts in reset text mode. Check all hidden values before acquisition,
- * and compare against the actual reset clip after the library closes. */
+ * starts in reset text mode. Check the hidden values before acquisition,
+ * and compare against the reset mode after the library closes. */
 static int32_t original(uint32_t *words)
 {
     probe_display_read(words);
@@ -49,7 +44,6 @@ static int32_t original(uint32_t *words)
             CHECK(!words[i]);
         }
         words[0] = 1;
-        words[5] = (768u << 16) | 1024u;
     }
     return 0;
 }
@@ -68,7 +62,7 @@ static int32_t closed(void)
     return 0;
 }
 
-/* The oracle sizes, the empty heap, a pass's transfers and the epoch the open recorded: the
+/* The device's sizes, the empty heap, a pass's transfers and the epoch the open recorded: the
  * kernel's GraphicsEpoch, or 0 on a kernel without it (plan ruling N6). */
 static int32_t caps_v2(void)
 {
@@ -77,7 +71,7 @@ static int32_t caps_v2(void)
     EpochFn epoch = (EpochFn)SymLookup("GraphicsEpoch");
 
     OK(g2_caps(caps));
-    CHECK(caps->version == 1u && caps->tram_input == 524288u && caps->tram_map == 65536u);
+    CHECK(caps->version == 1u && caps->tram_input == 65536u && caps->tram_map == 16384u);
     CHECK(caps->tram_output == 32768u && caps->vram == 16777216u);
     CHECK(caps->asset_free == 8388608u && caps->pass_transfers == 223u);
     CHECK(caps->epoch == (epoch != NULL ? epoch() : 0u) && words[8] == 9u);
@@ -105,47 +99,38 @@ static int32_t bound(uint32_t first, uint32_t second, uint32_t width, uint32_t h
  * the close leaves the device stopped and idle with the display as the program found it. */
 static int32_t open_close(void)
 {
-    uint32_t found[DISPLAY_WORDS], before[DISPLAY_WORDS];
+    uint32_t before[DISPLAY_WORDS];
 
-    CHECK(original(found) == 0);
-    *AEVUM_PRESENT_ORIGIN = 0x00030005u;
-    *AEVUM_PRESENT_CLIP_ORIGIN = 0x00020001u;
-    *AEVUM_PRESENT_CLIP_SIZE = 0x00C80140u;
-    *AEVUM_PRESENT_KEY = 7u;
     CHECK(original(before) == 0);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0 && closed() == 0);
 
-    CHECK(g2_open(AEVUM_G2_1024, AEVUM_G2_TEXT_OVERLAY) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_open(AEVUM_G2_1024, 1u) == AEVUM_DEVICE_INVALID);
     CHECK(g2_open(2u, 0) == AEVUM_DEVICE_INVALID && *COMMIT_SEQ == 0);
     OK(g2_open(AEVUM_G2_1024, 0));
     CHECK(*FRAME_PUBLISHED == 1u && *FRAME_STARTED == 1u && *COMMIT_SEQ == 1u);
-    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0 && *AEVUM_PRESENT_CONTROL == 0);
-    CHECK(*GLYPH_CONTROL == 0 && (*GFX_CONTROL & 3u) == 3u);
+    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0);
+    CHECK((*GFX_CONTROL & 3u) == 3u);
     CHECK(bound(0, 0x000C0000u, 1024u, 768u) == 0 && caps_v2() == 0);
     CHECK(g2_open(AEVUM_G2_1024, 0) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == 1u);
-    gfx_checkpoint(1);
+    probe_pause();
 
     OK(g2_close());
     CHECK(probe_display_is(before) == 0 && closed() == 0 && *FRAME_PUBLISHED == 1u);
     CHECK(g2_open(AEVUM_G2_640, 0) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == 1u);
-
-    *AEVUM_PRESENT_ORIGIN = found[3];
-    *AEVUM_PRESENT_CLIP_ORIGIN = found[4];
-    *AEVUM_PRESENT_CLIP_SIZE = found[5];
-    *AEVUM_PRESENT_KEY = found[6];
     return 0;
 }
 
-/* open_640: the 640 raster pair, with the text overlay's MODE. */
+/* open_640: the 640 raster pair. Display flag 1, LIBGFX's text overlay, is not one of LIBG2's. */
 static int32_t open_640(void)
 {
     uint32_t before[DISPLAY_WORDS];
 
     CHECK(original(before) == 0);
-    OK(g2_open(AEVUM_G2_640, AEVUM_G2_TEXT_OVERLAY));
-    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 2u);
+    CHECK(g2_open(AEVUM_G2_640, 1u) == AEVUM_DEVICE_INVALID);
+    OK(g2_open(AEVUM_G2_640, 0));
+    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 0);
     CHECK(bound(0x00220000u, 0x002E0000u, 640u, 480u) == 0);
-    gfx_checkpoint(2);
+    probe_pause();
     OK(g2_close());
     CHECK(probe_display_is(before) == 0 && closed() == 0);
     return 0;
@@ -191,9 +176,7 @@ int32_t main(int argc, char **argv)
     int32_t result;
     const char *name = argc > 1 ? argv[1] : "";
 
-    if ((*AEVUM_SYSTEM_FEATURES & SYSTEM_V2) == 0) {
-        result = probe_v1();
-    } else if (strcmp(name, "640") == 0) {
+    if (strcmp(name, "640") == 0) {
         result = open_640();
     } else if (strcmp(name, "irq") == 0) {
         result = close_irq_off();

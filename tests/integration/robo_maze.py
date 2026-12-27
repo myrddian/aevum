@@ -12,6 +12,7 @@ import tempfile
 
 from lisp_demos import Machine
 from robo_maze_preview import button_style, check_motion, preview_pose
+import screen_text
 
 
 MODE = (90, 7, 30, 1)
@@ -46,8 +47,9 @@ PROGRAM = """(defvar *drives* 0)
 
 
 def glyphs(machine, box):
-    x, y, w, h = box
-    return "\n".join(machine.tool("glyph_read", x=x, y=y, w=w, h=h)["lines"])
+    if machine.tool("video_inspect")["width"] != 1024:
+        return ""  # the shell's screen, before the game opens or after it ends
+    return screen_text.text(machine, *box)
 
 
 def expect(machine, box, text, *, steps=100, clocks=2_000_000):
@@ -73,17 +75,16 @@ def expect_menu(machine):
 
 def launch(machine):
     machine.await_prompt("/>")
-    previous = machine.tool("video_inspect")["raster_1024"]["flips"]
+    previous = machine.tool("video_inspect")["v2"]["frame_published"]
     machine.line("run robomaze")
-    # Glyph RAM can still contain the previous menu while the shell loads the game.
+    # The raster can still hold the previous menu while the shell loads the game.
     machine.await_state("new title raster", lambda _: title_presented(machine, previous))
     expect_menu(machine)
 
 
 def title_presented(machine, previous):
     video = machine.tool("video_inspect")
-    page = video["raster_1024"]
-    return video["width"] == 1024 and page["active"] and page["flips"] != previous
+    return video["width"] == 1024 and video["v2"]["frame_published"] != previous
 
 
 def pick_mode(machine, mode):
@@ -139,13 +140,9 @@ def new_run(machine, seed):
     expect(machine, TICKS, "TICKS 0 ")
 
 
-def raster_indices(machine, x, y, w, h):
-    rows = machine.tool("frame_read", x=x, y=y, w=w, h=h, layer="raster")["rows"]
-    return list(bytes.fromhex("".join(rows)))
-
-
 def click_cell(machine, col, row):
-    x, y = col * 8 + 4, row * 16 + 8
+    # The V2 mouse reports the 1024 x 768 screen as 640 x 480 positions.
+    x, y = ((col * 8 + 4) * 639 + 511) // 1023, ((row * 16 + 8) * 479 + 383) // 767
     for word in (0x02000000 | y << 10 | x, 0x03010001, 0x03000001):
         machine.tool("input_push", word=word)
 
@@ -296,16 +293,10 @@ def idle_motion(machine):
 def presentation(machine):
     state = machine.tool("video_inspect")
     assert (state["width"], state["height"]) == (1024, 768), state
-    assert state["raster_1024"]["active"] and state["published"] and state["sprite_result"] == 2
+    assert state["v2"]["frame_published"] and not state["v2"]["commit_refusals"], state
     labels = glyphs(machine, (90, 10, 30, 10))
     assert "ROBOT TELEMETRY" in labels and "PROXIMITY SCAN" in labels, labels
 
-    # The front raster under the composed scene is a single 640x480 keyed window.
-    left, key = raster_indices(machine, 39, 150, 2, 1)
-    right = raster_indices(machine, 679, 150, 2, 1)
-    top = raster_indices(machine, 45, 143, 1, 2)
-    bottom = raster_indices(machine, 45, 623, 1, 2)
-    assert key != left and right == [key, left] and top == [left, key] and bottom == [key, left]
     expect(machine, TRACK, "Clockwork Courier")
     machine.await_audio()
     machine.key("m")
@@ -347,10 +338,11 @@ def drive_course(machine):
     expect(machine, MODE, "AUTONOMOUS")
     # On this settled floor the starter pilot has no timers. Catch a turn delay
     # without imposing a minimum move rate on rendering or the Lisp runtime.
+    # The game plays in its own task, beside the entry task that keeps the music going.
     for _ in range(24):
         machine.step(317_000)
         tasks = machine.tool("task_list")["tasks"]
-        game = next(task for task in tasks if task["name"] == "ROBOMAZE")
+        game = next(task for task in tasks if task["name"] == "workshop")
         assert game["state"] != "sleeping", "Autonomous play slept between turns"
     machine.key(" ")
     expect(machine, MODE, "PAUSED")
@@ -470,9 +462,9 @@ def highlighted_errors(machine):
         return 11 + rows.index(target)
 
     y = marked_row()
-    cells = machine.tool("glyph_read", x=11, y=y, w=70, h=1)["cells"][0]
-    assert (cells[6] & 0xfff) == ord(":") and ((cells[6] >> 20) & 255) == 37  # mint cursor
-    assert ((cells[-1] >> 20) & 255) == 34  # highlight fills the row
+    cells = screen_text.cells(machine, 11, y, 70, 1)[0]
+    assert cells[6].char == ":" and cells[6].paper == 37  # mint cursor
+    assert cells[-1].paper == 34  # highlight fills the row
     press_key(machine, MANUAL)
     expect(machine, (15, 10, 52, 1), "PILOT MANUAL")
     press_key(machine, MANUAL)
@@ -671,7 +663,7 @@ def main(mcp, kernel, system):
     with tempfile.TemporaryDirectory() as scratch:
         image = Path(scratch) / "factory.img"
         shutil.copyfile(system, image)
-        with Machine(mcp, kernel, image) as machine:
+        with Machine(mcp, kernel, image, "--graphics", "v2") as machine:
             empty_menu(machine)
             launch(machine)
             pick_mode(machine, "NEW GAME")
@@ -694,12 +686,12 @@ def main(mcp, kernel, system):
             # A single-slot installation has world bands without a menu summary.
             machine.line("run rm /WORK/ROBOMAZE.INF")
             machine.await_prompt("/>")
-        with Machine(mcp, kernel, image) as machine:
+        with Machine(mcp, kernel, image, "--graphics", "v2") as machine:
             restore(machine)
-        with Machine(mcp, kernel, image) as machine:
+        with Machine(mcp, kernel, image, "--graphics", "v2") as machine:
             restore_second(machine)
             overwrite_second(machine)
-        with Machine(mcp, kernel, image) as machine:
+        with Machine(mcp, kernel, image, "--graphics", "v2") as machine:
             launch(machine)
             pick_mode(machine, "RESUME")
             expect(machine, (28, 27, 72, 1), "SAVED RUN")

@@ -374,8 +374,29 @@ static int32_t check_pairs(void)
     return PTEST_PASS;
 }
 
+static volatile uint32_t ptest_sink;
+
+/* An access to a register that no device has, which must end this program and nothing else. */
+static int32_t touch_absent(uint32_t mode, uint32_t address)
+{
+    if (GraphicsAcquire() != 0 || SoundAcquire() != 0) {
+        return 5;
+    }
+    if (mode == PTEST_ABSENT_STORE) {
+        *(volatile uint32_t *)address = 1u;
+    } else if (mode == PTEST_ABSENT_LOAD) {
+        ptest_sink = *(volatile uint32_t *)address;
+    } else {
+        ptest_sink = *(volatile uint8_t *)address;
+    }
+    return 6;
+}
+
 int _start(const uint32_t *params)
 {
+    if (params[PTEST_MODE] >= PTEST_ABSENT_STORE) {
+        TaskExit(touch_absent(params[PTEST_MODE], params[PTEST_ADDRESS]));
+    }
     if (params[PTEST_MODE] == PTEST_BANK) {
         *(volatile uint32_t *)0xF005E124u = 1u; /* START may only come from an admitted job */
         TaskExit(4);

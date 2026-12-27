@@ -25,8 +25,7 @@ void switch_fx_function(int32_t n);
 /* Whether raster 0 text mode shows with the text palette. */
 bool switch_fx_text(void);
 
-/* The owner's theme entry i, and its display: raster 1, MODE 0, the theme, the glyph plane on, a
- * raster region and the present key LEND_FX_KEY. */
+/* The owner's theme entry i, and its display: raster 1, MODE 0 and the theme. */
 uint32_t switch_fx_theme(uint32_t i);
 void switch_fx_take_display(void);
 

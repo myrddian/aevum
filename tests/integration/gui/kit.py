@@ -15,7 +15,9 @@ import tempfile
 from lisp_demos import Machine
 from workspace import Client
 
-EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "text_clips", "text_cut", "icon_draws",
+EXPECTED = ["create_unknown", "register_create", "query_default", "query_custom",
+            "query_null", "query_none", "helper_wrong_class", "fill_clips", "bevel_edges", "text_clips",
+            "text_cut", "icon_draws",
             "decode_words", "theme_no_desktop", "stack_layout", "split_ratio", "split_min", "tabs_switch",
             "tabs_close", "tabs_remove_cases", "tabs_remove_last", "split_unset", "tabs_route", "theme_redraw",
             "iconbar_click", "iconbar_disabled", "tooltip_delay", "scrollbar_drag", "scrollbar_icons",
@@ -23,12 +25,14 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
             "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
             "split_replace_hover", "focus_set", "tiny_place", "record_styled_smooth",
-            "record_styled_slots", "record_styled_fonts", "styled_pixel_classic", "theme_text_map"]
+            "record_styled_slots", "record_styled_fonts", "styled_pixel_classic", "theme_text_map", "table_keys", "table_empty", "table_press",
+            "table_twist_context", "table_heading", "table_drag", "table_draws"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel",
                    "window_scoped", "window_close", "window_expose", "damage_exact", "damage_contained", "damage_owner",
-                   "scroll_exact", "scroll_band", "record_identity", "record_split", "lists_restart",
-                   "lists_retry", "lists_fifth_scroll", "lists_resize", "lists_refused"]
+                   "scroll_exact", "scroll_band", "record_identity", "record_shapes", "record_split", "record_stock", "lists_restart",
+                   "lists_retry", "lists_fifth_scroll", "lists_resize", "lists_refused",
+                   "popup_press", "popup_keys"]
 DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
                     "file_empty_folder", "file_missing", "dialog_theme", "file_save_new", "file_save_label",
                     "file_path_127", "file_join_long", "file_root_dotdot", "file_dirlist_error", "file_many"]
@@ -79,7 +83,7 @@ def theme_run(directory):
     shutil.copyfile("build/gui-v2.img", image)
     subprocess.run(["build/aevum-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
     install_fixtures(image, directory)
-    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2",
                  "--disk-volatile") as machine:
         for _ in range(3):
             machine.step(50_000_000)

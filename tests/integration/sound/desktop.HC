@@ -5,6 +5,7 @@
  */
 
 #include <aevum.h>
+#include <aevum_compact.h>
 #include <kernel.h>
 
 // Run both programs from the shipped disk while the desktop drains PCM into SDL.
@@ -17,7 +18,7 @@ U0 KernelMain()
         return;
     }
     TaskSleep(400);
-    if (*AEVUM_CHANNEL_CONTROL(0) != AEVUM_CHANNEL_PLAY || TaskKill(player) != 0) {
+    if (*AEVUM_COMPACT_CONTROL(0) != (AEVUM_CHANNEL_PLAY | AEVUM_COMPACT_LOOP) || TaskKill(player) != 0) {
         return;
     }
     synth = TaskRun("/DEMO/SYNTH", TASK_BACKGROUND);

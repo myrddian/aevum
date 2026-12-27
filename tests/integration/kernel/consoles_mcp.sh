@@ -4,22 +4,19 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: consoles_mcp.sh MCP KERNEL.c32n DISK-TOOL SYSTEM-IMG GLYPHS-PROGRAM
+# Usage: consoles_mcp.sh MCP KERNEL.c32n SYSTEM-IMG
 # The console record's MCP tools (spec/abi/kernel-v6.md#the-console-record, ADR 0028 §5) on the
 # real kernel. From SHELL, `VCON mcp` (tests/kernel/programs/vcon.c) makes console A with an LS
 # listing and console B with a MORE that waits: console_list lists them, console_cells reads A's
 # listing while console_read still shows SHELL, and console_send ends the MORE with a q. Sends to
 # a console with no foreground and to a free id end without hanging, and a send that runs out of
 # clocks leaves its request pending until the kernel's ticks finish it. frame_read reads the
-# composed RGB and the raster indices of /DEMO/GFXPANEL's panel, and the composed glyph over
-# the glyph plane that GLYPHS (tests/integration/graphics/glyphs.c) leaves shown.
+# composed RGB and the raster indices of /DEMO/GFXPANEL's panel.
 set -eu
 
 mcp=$1
 kernel=$2
-disk_tool=$3
-system_img=$4
-glyphs=$5
+system_img=$3
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -30,7 +27,6 @@ BOOT_CLOCKS=60000000 # boot, the mount, the session and loading /BIN/SHELL
 STEP_CLOCKS=5000000  # one command
 VCON_CLOCKS=30000000 # VCON up to the MORE on B, which waits for the test's q
 PANEL_CLOCKS=40000000  # loading LIBGFX with the panel and its first present
-GLYPHS_CLOCKS=50000000 # three of these: the glyph checks up to their wait for Enter
 
 # shellcheck source=tests/integration/kernel/session.sh
 . "$(dirname "$0")/session.sh"
@@ -38,7 +34,7 @@ GLYPHS_CLOCKS=50000000 # three of these: the glyph checks up to their wait for E
 # run_session ERROR-IDS: finish's run, where the tool calls 2000 + n for each n in ERROR-IDS, a
 # JSON array, must be tool errors and every other request must succeed.
 run_session() {
-    "$mcp" "$kernel" --disk "$disk" <"$requests" >"$out" || fail "aevum-mcp failed"
+    "$mcp" "$kernel" --graphics v2 --disk "$system_img" <"$requests" >"$out" || fail "aevum-mcp failed"
     jq -e -s --argjson errors "$1" '
         ($errors | map(. + 2000)) as $want |
         all(.[]; .error == null and ((.result.isError // false) == (.id as $id | $want | index($id) != null)))
@@ -58,7 +54,6 @@ message() {
 # Three hundred character events, as one JSON array.
 many=$(jq -c -n '[range(300) | 117440512 + 97]')
 
-disk=$system_img
 start consoles
 cmd 'run /BIN/TST/VCON mcp' "$VCON_CLOCKS"
 call console_list
@@ -110,28 +105,6 @@ result 2 | jq -e '.layer == "raster" and .rows == [range(4) | "01010101"]' >/dev
 result 5 | jq -e '.w == 64 and .h == 64 and .rows == [range(64) | "3282b8" * 64]' >/dev/null ||
     fail "frame_read of 64 x 64: $(result 5 | cut -c1-300)"
 
-# GLYPHS leaves HELLO at map cell (2, 3) in colours 15 on 1, ffffff on 0000aa. Font 0's cells are
-# 8 x 16, so the H covers the pixels from (16, 48), and its bar is row 7.
-cp "$system_img" "$scratch/glyphs.img"
-"$disk_tool" "$scratch/glyphs.img" put "$glyphs" /BIN/TST/GLYPHS
-disk=$scratch/glyphs.img
-start glyphs
-keys 'run /BIN/TST/GLYPHS\n'
-clocks "$GLYPHS_CLOCKS"
-clocks "$GLYPHS_CLOCKS"
-clocks "$GLYPHS_CLOCKS"
-call glyph_read '{"x":2,"y":3,"w":1,"h":1}'
-call frame_read '{"x":16,"y":48,"w":8,"h":16}'
-call frame_read '{"x":16,"y":48,"w":8,"h":16,"layer":"raster"}'
-run_session '[]'
-result 1 | jq -e '.lines == ["H"]' >/dev/null || fail "glyph_read: $(result 1)"
-result 2 | jq -e '
-    ([.rows[] | range(0; 48; 6) as $i | .[$i:$i + 6]] | unique) == ["0000aa", "ffffff"] and
-    .rows[7] == "0000aa" + "ffffff" * 6 + "0000aa"
-' >/dev/null ||
-    fail "frame_read over the glyph plane shows no glyph: $(result 2)"
-result 3 | jq -e '.layer == "raster" and (.rows | length) == 16 and all(.rows[]; length == 16)' >/dev/null ||
-    fail "frame_read raster over the glyph plane: $(result 3)"
 echo "consoles mcp: console_list, console_cells, console_send and frame_read passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

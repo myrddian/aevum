@@ -50,7 +50,7 @@ Probe before touching any register. `SYSTEM_FEATURES` reads 24 (bit 3 selects V2
 | 4 | Signed and wide `TEX` inputs: signed byte, halfword or word |
 | 5 | The true-colour raster: `RASTER` bit 1 selects 32-bit XRGB8888 raster pages |
 
-The `emulator_1` and `emulator_2` profiles survive only as compatibility builds for differential tests.
+The `emulator_1` and `emulator_2` profiles survive only as compatibility builds for old programs and benchmarks. No test runs on them.
 
 ## Registers and windows
 

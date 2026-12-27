@@ -5,6 +5,7 @@
  */
 
 #include <aevum.h>
+#include <aevum_gfx2.h>
 #include <aevum_gfxcore.h>
 #include <aevum_scene2.h>
 #include <aevum_text.h>
@@ -18,6 +19,7 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
+#define LOST_TEST 8u /* the emulator's strobe, CONTROL bit 3 */
 #define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define RUN(call)                                                                                  \
     do {                                                                                           \
@@ -96,29 +98,23 @@ static int publish(CoreContext ctx, World *w, CoreFence *fence)
     return 0;
 }
 
-/* Type 9 subtypes 1 and 3 are the kernel's lent and returned notifications. */
-static uint32_t graphics_event(void)
+/* Raises the device's LOST with the model's test strobe, and waits until the kernel has seen it
+ * and raised the epoch. */
+static int lose_device(void)
 {
-    for (;;) {
-        int32_t event = GetEvent();
-        if (event < 0 || ((uint32_t)event >> 24) == AEVUM_EVENT_GRAPHICS) {
-            return (uint32_t)event & 255u;
-        }
-    }
-}
+    uint32_t epoch = GraphicsEpoch();
+    uint32_t keep = *AEVUM_GFX2_CONTROL & (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE);
 
-int test_borrower(void)
-{
-    CoreContext ctx;
-    OK(core_open(CORE_640, 0, &ctx));
-    TaskSleep(200);
-    OK(core_close(ctx));
+    *AEVUM_GFX2_CONTROL = keep | LOST_TEST;
+    for (uint32_t frames = 0; GraphicsEpoch() == epoch; frames++) {
+        CHECK(frames < 60u);
+        WaitFrame();
+    }
     return 0;
 }
 
-/* Keep both specialists frozen across the borrow. CONFLICT preserves the draft,
- * while LOST after return cancels it without accepting the pending upload. */
-static int lend(CoreContext ctx, World *w, CoreFence old)
+/* A loss cancels the draft without accepting its pending upload, and frees both specialists. */
+static int lose(CoreContext ctx, World *w, CoreFence old)
 {
     CoreFrame frame;
     CoreFence rejected = 123;
@@ -126,15 +122,9 @@ static int lend(CoreContext ctx, World *w, CoreFence old)
     CoreSurface info;
     RUN(record(ctx, w, &frame));
     OK(text_mask(&frame, w->run, &mask));
-    CHECK(GraphicsLend(1) == 0);
-    int32_t child = TaskRunWith("/BIN/GC", "borrower", TASK_INTERACTIVE, 0);
-    CHECK(child > 0 && graphics_event() == 1);
-    CHECK(core_submit(&frame, &rejected) == AEVUM_DEVICE_CONFLICT);
-    CHECK(core_restore(ctx) == AEVUM_DEVICE_CONFLICT);
     CHECK(scene_set_position(w->scene, 0, 4, 0) == AEVUM_DEVICE_BUSY);
     CHECK(text_set(w->run, NULL, 0) == AEVUM_DEVICE_BUSY);
-    CHECK(graphics_event() == 3 && TaskWait(child) == 0);
-    CHECK(GraphicsLend(0) == 0);
+    RUN(lose_device());
     CHECK(core_submit(&frame, &rejected) == AEVUM_DEVICE_LOST);
     CHECK(rejected == 123);
     CHECK(core_discard(&frame) == AEVUM_DEVICE_INVALID);
@@ -158,7 +148,7 @@ int test_epoch(CoreContext ctx)
     OK(core_load(&frame, w.tiles, w.source));
     OK(core_compile(&frame, &list));
     OK(core_discard(&frame));
-    RUN(lend(ctx, &w, old));
+    RUN(lose(ctx, &w, old));
     OK(core_restore(ctx));
     CHECK(core_begin_list(ctx, list, &frame) == AEVUM_DEVICE_INVALID);
     CHECK(core_wait(ctx, old, CORE_PUBLISHED, 0) == AEVUM_DEVICE_LOST);

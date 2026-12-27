@@ -10,24 +10,12 @@
 
 /* The owner part of one device frame (spec/abi/libg2-v1.md#guarded-spans), laid out as the frame
  * builder's batch is (libgfx-v3-frames.md#the-working-set): transfer slots 192 to 254 first,
- * then 32 to 191, which an owner with no scene lessee may use; list words from 1, closed with
+ * then 32 to 191; list words from 1, closed with
  * JUMP 512. The part is built in RAM and written at its commit through the shadow (shadow.c). */
 
 G2Part g2_part;
 
-/* BUSY in raw mode, whose list bank is the program's, or while the scene is leased: the library
- * has no scene lessee (design ruling V14), and only the session's own task can lease it. A
- * lessee owns slots 32 to 191, so a lease seen voids the shadow. */
-static bool part_refused(void)
-{
-    if (SceneLessee() != 0) {
-        g2_shadow_invalidate();
-        return true;
-    }
-    return g2_state.raw;
-}
-
-/* A refused part writes nothing. */
+/* BUSY in raw mode, whose list bank is the program's. A refused part writes nothing. */
 void g2_part_open(void)
 {
     g2_pass_reset(&g2_part.head);
@@ -35,7 +23,7 @@ void g2_part_open(void)
     g2_part.copies.used = 0;
     g2_part.copies.fill = 0;
     g2_part.generation = g2_shadow_generation();
-    g2_part.status = part_refused() ? AEVUM_DEVICE_BUSY : AEVUM_DEVICE_OK;
+    g2_part.status = g2_state.raw ? AEVUM_DEVICE_BUSY : AEVUM_DEVICE_OK;
 }
 
 /* As fits in system/libgfx/v2_batch.c, with the surface slots counted too. */
@@ -61,8 +49,7 @@ uint32_t g2_part_slot(uint32_t n)
 void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node)
 {
     uint32_t slot = g2_part_slot(n);
-    if (g2_state.single_raster &&
-        gfx2_copy_program(&part->copies, part->head.keys, g2_state.mode == AEVUM_G2_640 ? 640 : 1024,
+    if (gfx2_copy_program(&part->copies, part->head.keys, g2_state.mode == AEVUM_G2_640 ? 640 : 1024,
                           t, slot, part->slot[n], &part->list[part->words])) {
         part->same[n] = 0;
         for (uint32_t i = 0; i < GFX2_COPY_WORDS; i++) {
@@ -176,7 +163,7 @@ AevumDeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence)
     AevumDeviceStatus status = g2_part.status;
     uint32_t words = 0;
 
-    if (status == AEVUM_DEVICE_OK && part_refused()) {
+    if (status == AEVUM_DEVICE_OK && g2_state.raw) {
         status = AEVUM_DEVICE_BUSY;
     }
     if (status == AEVUM_DEVICE_OK) {

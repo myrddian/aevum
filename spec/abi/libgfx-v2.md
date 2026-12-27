@@ -306,13 +306,13 @@ a thread on it, which:
   opens a pane and that a second open is BUSY;
 - checks the refused calls above;
 - fills, plots, draws a line and the glyph A, then XOR fills and draws an XOR outline twice, and
-  checks the surface bytes against Font RAM and the line's tie rule;
+  checks the surface bytes against the library's font and the line's tie rule;
 - copies a heap bitmap, copies the result one pixel right within the surface, keyed-blits the
   bitmap at (60, 30), where the surface clips it, expands a 1-bit bitmap on the CPU, and scrolls
   a box within the surface down by 2 rows and up by 1;
 - fills at negative coordinates, draws a line through a narrow clip, and draws text on each
   path: opaque from the atlas, through the step form at an odd column, XOR transparent over it,
-  and XOR opaque cut by a clip at an odd column, checking every pixel against Font RAM;
+  and XOR opaque cut by a clip at an odd column, checking every pixel against the library's font;
 - checks the palette calls and `gfx_wait_frame`, and closes and reopens the session.
 
 After each of the thread's three presents the program takes the damage as the console's owner:
@@ -320,33 +320,12 @@ the whole surface, the union of the bitmap draws, then the union of the clipped 
 text. The v1 fixtures run unchanged on the
 system console, a text console.
 
-The core probe of `make test-libgfx` (`tests/integration/kernel/libgfx/transfers.c`) copies a
-RAM rectangle with `gfx_raster_copy` and checks its corners on the draw page, its argument
-checks (a stride of `0x80000000` over 3 rows among them) and an empty rectangle; it prints the
-masked spans above as `LIBGFX raster copy edges`; after a GRAPHICS_RELEASE has moved the route, as a borrow does, the call returns
-`AEVUM_DEVICE_CONFLICT` and the marked raster byte is unchanged. The GUI's pixel panes use it
-(`make test-gui`).
+The tests of the other calls run on the V2 display and are described in
+[LIBGFX v3](libgfx-v3.md#verification).
 
-The glyph probe of `make test-libgfx` (`tests/integration/graphics/glyphs.c`) checks that
-`gfx_glyph_rows` and `gfx_glyph_move` give `AEVUM_DEVICE_INVALID` with no session and in a 640
-mode, writes three rows of four cells from a source with a stride of six, moves them up a row and
-back down, refuses a move within one row whose ranges overlap and the out-of-range cases, and
-moves a run to another place in its row. The pane probe checks that a pane session gets
-`AEVUM_GFX_REFUSED` from both.
-
-The same target runs `tests/integration/kernel/libgfx/text.c` in a `AEVUM_GFX_BUFFERED_1024`
-session for [raster text](#raster-text): a three-glyph string as one queue, opaque and
-transparent; 128 glyphs in XOR opaque over a filled row, whose background needs two fill bands;
-a glyph that the clip cuts inside its byte and two glyphs cut by the page's left edge; and the
-step interface run to its end and cancelled after its first glyph. `tests/benchmarks/gfx-text.sh`
+The same target draws [raster text](#raster-text) in a session and compares it with the expected
+picture. `tests/benchmarks/gfx-text.sh`
 measures raster text against expand and queue calls made by the program, and never asserts.
-
-`make test-scene-lease` runs `tests/kernel/programs/scenepane.c` through
-`tests/integration/kernel/scene_lease.sh`: the owner in raster 1 leases the scene to a game,
-which finds the Blitter and `gfx_scene_compose` refused, writes a tile with `MOVER`, draws a
-backdrop and a sprite in a scene twice the pane's size and traps; `frame_read` then shows the
-scene inside the pane rectangle only, and a second lessee opens a session, returns the lease and
-gets `AEVUM_DEVICE_CONFLICT`.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

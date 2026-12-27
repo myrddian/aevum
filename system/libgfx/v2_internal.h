@@ -133,6 +133,7 @@ bool gfx2_route_current(void);
 void gfx2_sync_reset(void);
 void gfx2_sync_drawn(const GfxBox *box);
 bool gfx2_sync_pending(GfxBox *box);
+bool gfx2_sync_unshown(void);
 void gfx2_sync_flushed(bool flipped);
 
 /* One transfer command and its descriptor: the opcode, the surface slots and the descriptor's

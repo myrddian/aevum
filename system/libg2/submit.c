@@ -16,19 +16,15 @@
 
 #define FLAGS (AEVUM_G2_FLIP | AEVUM_G2_WAIT | AEVUM_G2_NOWAIT | AEVUM_G2_REBUILD)
 
-/* What the call may not do before it waits: a bad argument is INVALID, raw mode and a scene
- * lease are BUSY (design ruling V14; the raw gate is tested before the slot wait), and so is a
- * AEVUM_G2_WAIT that cannot sleep: the call would have to wait for the publication. */
+/* What the call may not do before it waits: a bad argument is INVALID, raw mode is
+ * BUSY (tested before the slot wait), and so is a AEVUM_G2_WAIT that cannot sleep: the call would
+ * have to wait for the publication. */
 static AevumDeviceStatus admitted(uint32_t flags, uint32_t *fence, bool sleeps)
 {
     AevumDeviceStatus status = g2_access();
 
     if (status == AEVUM_DEVICE_OK && ((flags & ~FLAGS) != 0 || !g2_word_buffer(fence, 4u))) {
         status = AEVUM_DEVICE_INVALID;
-    }
-    if (status == AEVUM_DEVICE_OK && SceneLessee() != 0) {
-        g2_shadow_invalidate(); /* a lessee owns slots 32 to 191 */
-        status = AEVUM_DEVICE_BUSY;
     }
     if (status == AEVUM_DEVICE_OK && g2_state.raw) {
         status = AEVUM_DEVICE_BUSY;

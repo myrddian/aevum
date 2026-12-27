@@ -6,8 +6,7 @@
 
 #include "session.h"
 
-/* The calls of Task 5 once each, with the checks they share with the V1 driver. The identity
- * programs compare what they draw. */
+/* The raster and bitmap calls once each, with their argument checks. */
 static int32_t raster_calls(void)
 {
     static const uint8_t bytes[32] = {1, 2, 3, 4};
@@ -34,47 +33,57 @@ static int32_t raster_calls(void)
     return 0;
 }
 
-/* The scene calls once each: the scene probe and the identity program test what they do. The
- * prepared tile upload has no endpoint on this machine (ruling L7). */
+#define UNAVAILABLE(call) CHECK((call) == AEVUM_DEVICE_FAULT_UNAVAILABLE)
+
+/* V2 has one raster and no scene, regions or glyph plane: each of their calls says so. */
 static int32_t scene_calls(void)
 {
     static const uint32_t tile[8] = {0x11111111u};
     static const uint16_t entries[2] = {1, 2};
     AevumGfxBackground background = {0, 0, 0, {0x10000, 0, 0, 0x10000}, 0, 0};
     AevumGfxSprite sprite = {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, {0x10000, 0, 0, 0x10000}, {0, 0, 0, 0}};
-    uint32_t fence = 0, job = 0;
+    AevumGfxComposition placed = {0, 0, 0, {0, 0, 640, 480}, 0};
+    uint32_t fence = 0, job = 0, rgb = 0;
 
-    OK(gfx_tile_upload(0, (const uint8_t *)tile, 32));
-    OK(gfx_map_upload(0, 0, entries, 4));
-    OK(gfx_scene_size(320, 240, 0));
-    OK(gfx_scene_background(0, &background));
-    OK(gfx_scene_sprite(0, &sprite));
-    OK(gfx_sprites_disable(0, 1));
-    CHECK(gfx_scene_poll(0) == AEVUM_DEVICE_CONFLICT);
-    OK(gfx_scene_submit(&fence));
-    CHECK(gfx_scene_poll(fence) == AEVUM_DEVICE_PENDING);
-    OK(gfx_scene_wait(fence));
-    CHECK(gfx_tile_upload_prepare(0, (const uint8_t *)tile, 32, &job) ==
-          AEVUM_DEVICE_FAULT_UNAVAILABLE);
-    /* The scene Copper is drafted in RAM as under V1; committing it needs the row tables. */
-    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(4, AEVUM_COPPER_BACKDROP, 3));
-    OK(gfx_copper_commit(NULL));
-    CHECK(gfx_copper_commit_begin() == AEVUM_DEVICE_INVALID);
-    OK(gfx_copper_disable(AEVUM_GFX_COPPER_SCENE, NULL));
-    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
-    OK(gfx_copper_commit_begin());
-    OK(gfx_copper_off_begin(AEVUM_GFX_COPPER_SCENE));
-    CHECK(job == 0);
+    UNAVAILABLE(gfx_tile_upload(0, (const uint8_t *)tile, 32));
+    UNAVAILABLE(gfx_tile_upload_prepare(0, (const uint8_t *)tile, 32, &job));
+    UNAVAILABLE(gfx_map_upload(0, 0, entries, 4));
+    UNAVAILABLE(gfx_scene_size(320, 240, 0));
+    UNAVAILABLE(gfx_scene_background(0, &background));
+    UNAVAILABLE(gfx_scene_sprite(0, &sprite));
+    UNAVAILABLE(gfx_sprites_disable(0, 1));
+    UNAVAILABLE(gfx_scene_compose(&placed));
+    UNAVAILABLE(gfx_scene_submit(&fence));
+    UNAVAILABLE(gfx_scene_submit_next(0, &fence));
+    UNAVAILABLE(gfx_scene_palette_set(7, 1));
+    UNAVAILABLE(gfx_scene_palette_get(7, &rgb));
+    UNAVAILABLE(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    UNAVAILABLE(gfx_copper_off_begin(AEVUM_GFX_COPPER_SCENE));
+    CHECK(fence == 0 && job == 0 && rgb == 0);
     return 0;
 }
 
-/* The shared code: memories and registers both devices keep at the same addresses. */
-static int32_t shared_calls(void)
+static int32_t plane_calls(void)
 {
-    AevumGfxComposition placed = {0, 0, 0, {0, 0, 640, 480}, 0};
-    AevumGfxRegion region = {8, 8, 64, 48, 0, 0, 1, 1}, off = {0, 0, 0, 0, 0, 0, 0, 0};
+    static const uint8_t glyph[16] = {0x81, 0x42, 0x24, 0x18};
+    static AevumGfxDisplayBank bank;
+    AevumGfxRegion region = {8, 8, 64, 48, 0, 0, 1, 1};
     AevumGfxGlyphs glyphs = {0, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
+    uint32_t cells[4] = {0x101u, 0x102u, 0x103u, 0x104u};
+
+    UNAVAILABLE(gfx_region_set(1, &region));
+    UNAVAILABLE(gfx_glyphs(&glyphs));
+    UNAVAILABLE(gfx_glyph_load(200, glyph, 16));
+    UNAVAILABLE(gfx_glyph_rows(10, 60, cells, 4, 4, 1));
+    UNAVAILABLE(gfx_glyph_move(10, 61, 10, 60, 4, 1));
+    UNAVAILABLE(gfx_display_capture(&bank));
+    CHECK(gfx_reveal() == AEVUM_DEVICE_INVALID);
+    return 0;
+}
+
+/* The raster palette, its Copper and the damage lists. */
+static int32_t display_calls(void)
+{
     AevumGfxRect mark = {10, 20, 4, 5}, areas[AEVUM_GFX_DAMAGE_LIMIT];
     uint32_t rgb = 0, prior = 0, count = 0, generation = 0, frame = 0;
 
@@ -83,17 +92,6 @@ static int32_t shared_calls(void)
     OK(gfx_palette_get(92, &rgb));
     CHECK(rgb == 0x012345u);
     OK(gfx_palette_set(92, prior));
-    OK(gfx_scene_palette_get(7, &prior));
-    OK(gfx_scene_palette_set(7, 0x0A0B0Cu));
-    OK(gfx_scene_palette_get(7, &rgb));
-    CHECK(rgb == 0x0A0B0Cu);
-    OK(gfx_scene_palette_set(7, prior));
-
-    OK(gfx_scene_compose(&placed));
-    OK(gfx_region_set(1, &region));
-    OK(gfx_region_set(1, &off));
-    OK(gfx_glyphs(&glyphs));
-    CHECK(gfx_reveal() == AEVUM_DEVICE_INVALID);
     OK(gfx_damage_add(&mark));
     OK(gfx_damage_read(areas, AEVUM_GFX_DAMAGE_LIMIT, &count, &generation));
     OK(gfx_damage_ack(generation));
@@ -105,39 +103,10 @@ static int32_t shared_calls(void)
     return 0;
 }
 
-/* More shared code: the glyph font and map, and a prepared display bank, which the sequencer
- * copies into the display stage that peripherals v14 keeps (ruling L7). */
-static int32_t prepared_calls(void)
-{
-    static const uint8_t glyph[16] = {0x81, 0x42, 0x24, 0x18};
-    static AevumGfxDisplayBank bank;
-    AevumGfxPreparedStatus status = {0, 0, 0, 0, 0};
-    uint32_t cells[4] = {0x101u, 0x102u, 0x103u, 0x104u};
-    uint32_t job = 0;
-
-    OK(gfx_glyph_load(200, glyph, 16));
-    OK(gfx_glyph_rows(10, 60, cells, 4, 4, 1));
-    OK(gfx_glyph_move(10, 61, 10, 60, 4, 1));
-    CHECK(AEVUM_GLYPH_MAP[61u * 128u + 13u] == 0x104u);
-
-    OK(gfx_display_capture(&bank));
-    bank.palette[7] = 0x0D0E0Fu;
-    OK(gfx_display_prepare(&bank, *AEVUM_VIDEO_FRAME + 6u, &job));
-    OK(gfx_prepared_status(job, &status));
-    CHECK(status.state == AEVUM_GFX_PREPARED_STAGED);
-    OK(gfx_prepared_start(job));
-    OK(gfx_prepared_wait(job, 2000, &status));
-    CHECK(status.state == AEVUM_GFX_PREPARED_DONE && status.published == 1u);
-    OK(gfx_prepared_close(job));
-    CHECK(gfx_prepared_close(job) == AEVUM_DEVICE_INVALID);
-    CHECK(AEVUM_SCENE_PALETTE[7] == 0x0D0E0Fu);
-    return 0;
-}
-
 int32_t session_calls(void)
 {
     OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
-    static int32_t (*const groups[])(void) = {raster_calls, scene_calls, shared_calls, prepared_calls};
+    static int32_t (*const groups[])(void) = {raster_calls, scene_calls, plane_calls, display_calls};
     int32_t result = 0;
 
     for (uint32_t i = 0; result == 0 && i < sizeof(groups) / sizeof(groups[0]); i++) {

@@ -29,7 +29,8 @@ typedef struct GuiWindow {
 } GuiWindow;
 
 int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t height);
-/* The writable page has width bytes per row. Reacquire after a successful present. */
+/* The writable page has width bytes per row. Reacquire after a successful present. NULL once the window
+ * has closed, and for one opened with gui_open_drawable. */
 uint8_t *gui_pixels(GuiWindow *window);
 int32_t gui_present(GuiWindow *window);
 /* Copy this part of the writable page to the front. The writable page stays put. */
@@ -53,6 +54,16 @@ int32_t gui_close(GuiWindow *window);
  * gives it an image of that size. */
 int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
                      int32_t min_h);
+/* As gui_open_kit, for a window its program draws with gui_draw alone. The desktop keeps its image in
+ * video memory only and shares no copy, so gui_pixels is NULL, the presents fail with KERR_INVALID and
+ * so do lists with PIXELS or KEYED. It shows the theme's body colour until its first list, and after
+ * each resize until the next. A desktop that cannot do this answers KERR_INVALID: use gui_open_kit. */
+int32_t gui_open_drawable(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
+                          int32_t min_h);
+/* Gives such a window two blank images of its size. It is then as gui_open_kit leaves one. */
+int32_t gui_use_pixels(GuiWindow *window);
+/* Whether the window is open and the desktop has not closed it. */
+bool gui_alive(const GuiWindow *window);
 /* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
 int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
 
@@ -60,6 +71,34 @@ int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
  * and KEYED read the writable page. count is 0 to 4096. Set continues on every list of a step but
  * the last: the GUI shows the step after the last. Returns 0, or KERR_INVALID for a malformed list. */
 int32_t gui_draw(GuiWindow *window, const uint32_t *words, int32_t count, bool continues);
+
+/* Surfaces: images the GUI holds in video memory for the window. A draw list copies from one by its
+ * handle (DL_SURFACE). gui_surface_load gives the GUI width x height palette indices, stride bytes from
+ * one row to the next, and returns the handle, above 0, or a negative KERR: KERR_NO_SPACE when the
+ * window has 8 or they hold 1 MiB. The program may then free its own copy. gui_surface_file loads them
+ * from path at a byte offset, rows of width bytes, a multiple of 4. A surface lasts until it is freed
+ * or its window closes. Sides are 1 to 1024. */
+int32_t gui_surface_load(GuiWindow *window, const uint8_t *pixels, int32_t stride, int32_t width, int32_t height);
+int32_t gui_surface_file(GuiWindow *window, const char *path, uint32_t offset, int32_t width, int32_t height);
+int32_t gui_surface_free(GuiWindow *window, int32_t surface);
+
+/* The surfaces the GUI shares with every window, which need no loading. GUI_STOCK_ICONS holds count
+ * toolbar icons in rows of 16 x 16 (spec/abi/libgui-v1.md): icon i at (0, 16 i), and at (16, 16 i) as
+ * it looks disabled in the current theme. key is the index to leave out. */
+#define GUI_STOCK_ICONS 0u
+/* The pictures the desktop shows its objects with, count of them side by side, each 56 x 48 with picture
+ * i at (56 i, 0), in the current theme. The names are DESKTOP_ICON_NAMES (system/gui/desktop_protocol.h).
+ * A desktop without objects has none: KERR_NOT_FOUND. */
+#define GUI_STOCK_OBJECTS 1u
+
+typedef struct GuiSurfaceInfo {
+    int32_t surface;
+    int32_t width, height;
+    uint32_t key;
+    uint32_t count;
+} GuiSurfaceInfo;
+
+int32_t gui_surface_stock(GuiWindow *window, uint32_t which, GuiSurfaceInfo *info);
 
 /* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
  * leaves all control with the desktop. The pane survives the launcher's exit.

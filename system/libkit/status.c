@@ -75,7 +75,7 @@ static int32_t status_set(KitObject *self, uint32_t property, const KitValue *va
     return 0;
 }
 
-const KitClassTable kit_status_class = {KIT_OBJECT_V1, "StatusLine", sizeof(KitStatus), 0,          0,
+const KitClassTable kit_status_class = {KIT_OBJECT_V2, "StatusLine", sizeof(KitStatus), 0,          0,
                                         status_measure, 0,           status_draw,       0,          status_get,
                                         status_set};
 

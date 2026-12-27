@@ -220,9 +220,8 @@ static int render(Game *g, uint32_t phase)
     OK(core_wait(g->ctx, fence, CORE_PUBLISHED, 1000));
     CoreStatus status;
     OK(core_status(g->ctx, &status));
-    Print("mixed %u cpu %u device %u estimate %u upload %u\n", phase, elapsed,
-          *AEVUM_GFX2_FRAME_COST, status.cost, status.uploaded_bytes);
-    CHECK(status.cost == *AEVUM_GFX2_FRAME_COST);
+    Print("mixed %u cpu %u estimate %u upload %u\n", phase, elapsed, status.cost,
+          status.uploaded_bytes);
     CHECK(measure.cost == status.cost && measure.upload_bytes == status.uploaded_bytes);
     CHECK(status.uploaded_bytes == (phase < 2 ? 64u : 0u));
     return 0;

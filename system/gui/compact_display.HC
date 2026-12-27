@@ -13,7 +13,7 @@
 #define COMPACT_EMPTY 0x10000020u
 #define COMPACT_TRANSPARENT (1u << 28)
 
-static Bool compact_display, compact_present, compact_dirty;
+static Bool compact_present, compact_dirty;
 static Bool compact_caught; // CompactCatchUp has asked for its compose since the last change
 static Bool compact_changed; // a cell changed since CompactCatchUp last looked
 static CoreView composite, raster_page, text_view;
@@ -29,16 +29,6 @@ class RasterRow {
 };
 
 static class RasterRow compact_row[COMPACT_ROWS];
-
-static Bool CompactDisplay()
-{
-    return compact_display;
-}
-
-static volatile U32 *ScreenMap()
-{
-    return compact_display ? compact_cells : AEVUM_GLYPH_MAP;
-}
 
 static I32 CompactSurface(Bool boot, CoreResource *resource, CoreView *view)
 {
@@ -175,11 +165,6 @@ static U0 CompactMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)
 
 static U0 DisplayRows(I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
 {
-    if (!compact_display) {
-        glyph_activity = glyph_activity || y != GUI_WHO_ROW;
-        failure = core_glyph_rows(display, x, y, words, stride, w, h);
-        return;
-    }
     if (!CompactBounds(x, y, w, h)) {
         return;
     }
@@ -302,7 +287,7 @@ static U0 CompactCatchUp()
         compact_changed = false;
         return;
     }
-    if (compact_display && owed && !compact_caught) {
+    if (owed && !compact_caught) {
         CompactSpan(GUI_ROWS - 1, GUI_COLUMNS - 1, 1);
         compact_caught = true;
     }

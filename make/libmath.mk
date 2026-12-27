@@ -32,7 +32,7 @@ build/lutlight: examples/graphics/lutlight/main.c $(MATH_PP_LIBS) build/libc.o b
 	build/aevum-ld --libc build/libc.o -o $@ $@.o $(MATH_PP_LIBS)
 
 .PHONY: test-libmath
-test: test-libmath
+test-suites: test-libmath
 test-libmath: build/math-cpu build/math-pp build/shell.img build/kernel.c32n build/aevum-mcp build/aevum-disk
 	PYTHONPATH=tests/integration python3 -B tests/libmath/run.py
 

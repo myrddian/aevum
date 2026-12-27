@@ -180,7 +180,7 @@ verify_workload :: proc(system: ^machine.Machine, panel: bool, progress: Progres
 	scenes := published_count(system) - progress.before
 	if is_v2(system.config) {
 		fmt.printfln("Robo-Soccer emulator_2 total publications %d", scenes)
-		scenes = progress.scenes
+		scenes = progress.scenes if progress.scenes > 0 else progress.flips
 	}
 	fmt.printfln("Robo-Soccer published %d scenes in %d vblanks", scenes, SAMPLES)
 	if is_v2(system.config) {

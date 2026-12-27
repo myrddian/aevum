@@ -60,7 +60,7 @@ static bool root_event(KitObject *self, const KitEvent *e)
 }
 
 static const KitClassTable root_class = {
-    KIT_OBJECT_V1, "NotesRoot", sizeof(Root), 0, root_destroy, 0, root_place, root_draw, root_event, 0, 0,
+    KIT_OBJECT_V2, "NotesRoot", sizeof(Root), 0, root_destroy, 0, root_place, root_draw, root_event, 0, 0, 0,
 };
 
 static void set_text(KitObject *object, const char *text)

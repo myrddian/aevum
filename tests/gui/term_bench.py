@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration" / "gu
 from lisp_demos import Machine  # noqa: E402
 from create_screen import CLOCK, Desk, key, motion  # noqa: E402
 
-ON, OFF = "build/compat/default.img", "build/term-off/compat/default.img"
+ON, OFF = "build/default.img", "build/term-off/default.img"
 STEP, MS = 50_000, 16_000
 COLS, ROWS = 80, 42
 # DESKTOP's boot window at (144, 96) is dragged by its title to (160, 16), and by its size button,
@@ -215,10 +215,11 @@ def resize_events(b, rows):
 
 
 def redraw_resize(b):
-    """The window one row shorter and back: each a whole redraw."""
-    lat = b.settle_time(b.text(), resize_events(b, -1), 500)
+    """The window one row shorter and back: each a whole redraw, which ends about a
+    second after the drag, well after the window has gone blank."""
+    lat = b.settle_time(b.text(), resize_events(b, -1), 1200)
     b.act(*resize_events(b, 1), ticks=1)
-    return lat, work(b, ((resize_events(b, -1), resize_events(b, 1)) for _ in range(RUNS // 2)), 500)
+    return lat, work(b, ((resize_events(b, -1), resize_events(b, 1)) for _ in range(RUNS // 2)), 1200)
 
 
 def flood(b):

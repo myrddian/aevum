@@ -74,6 +74,14 @@ corners. All have positive slack. The audit rules remain in force.
 | Sequencer phase | RAM slot address or data | +2.445 |
 | CPU snoop merge | Interrupt pending bit 8 | +2.559 |
 
+## Known gap in Logo
+
+- When My work cannot be saved, **New** in Logo's File menu opens the question whether to
+  leave unsaved work behind. Its **Discard** button overlaps the right end of **New**, so a
+  double-click there can also press Discard and lose the picture. The keyboard is not
+  affected, because the question starts with **Cancel** outlined
+  ([Logo workspace](../spec/tools/logo-v1.md#questions)).
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

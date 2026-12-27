@@ -16,9 +16,9 @@ trap 'exit 1' HUP INT TERM
 
 # Boot identical media and capture the warm entry at the same machine edge.
 blank=800
-"$monitor" --native "$kernel" --disk "$disk" --vblanks "$blank" --frame "$scratch/monitor.ppm" \
+"$monitor" --graphics v2 --native "$kernel" --disk "$disk" --vblanks "$blank" --frame "$scratch/monitor.ppm" \
     --wav "$scratch/monitor.wav" >"$scratch/monitor.log"
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --vblanks "$blank" \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --graphics v2 --once --vblanks "$blank" \
     --disk "$disk" --frame "$scratch/desktop.ppm" "$kernel" >"$scratch/desktop.log"
 cmp "$scratch/monitor.ppm" "$scratch/desktop.ppm"
 test "$(wc -c <"$scratch/monitor.ppm" | tr -d '[:space:]')" = 921615

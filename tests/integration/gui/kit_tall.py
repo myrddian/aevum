@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
-from compact_bench import DOWN, IMAGE, UP, guest, motion, pixels, send, settle  # noqa: E402
+from compact_bench import DOWN, IMAGE, UP, guest, motion, pixels, send, settle, shell_ready  # noqa: E402
 
 BUILD = Path("build")
 SHELL = 4
@@ -35,6 +35,7 @@ def task_row(m):
 
 def start(m, mode):
     settle(m, 8)
+    shell_ready(m, SHELL)
     m.tool("console_send", id=SHELL, text="/BIN/TST/GUIPROBE %s\n" % mode)
     for _ in range(60):
         settle(m, 1)

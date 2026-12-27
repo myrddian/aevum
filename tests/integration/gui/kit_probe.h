@@ -28,9 +28,16 @@ void check_views(void);
 /* The pointer routing probes (kit_probe_routing.c). */
 void check_routing(void);
 
+/* kit_query on built-in and custom classes (kit_probe_query.c). */
+void check_query(void);
+
 /* The window host probes, a desktop client (kit_probe_window.c). Returns the exit code. */
 int check_window(void);
 void check_damage(void);
+
+/* Table, and Popup in a window of its own (kit_probe_table.c). */
+void check_table(void);
+void check_popup(void);
 
 /* Scrolling by moving pixels (kit_probe_scroll.c). */
 void check_scroll(void);

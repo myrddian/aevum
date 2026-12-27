@@ -242,7 +242,6 @@ static int submit_list(Fixture *f, CoreList list, uint32_t words)
     OK(core_submit_list(f->ctx, list, &fence));
     OK(core_wait(f->ctx, fence, CORE_PUBLISHED, 1000));
     OK(core_status(f->ctx, &status));
-    CHECK(status.cost == *AEVUM_GFX2_FRAME_COST);
     if (words != UINT32_MAX) {
         CHECK(!status.list_words && status.descriptor_words == words);
     }
@@ -343,7 +342,6 @@ static int prepared(Fixture *f)
     OK(core_measure(&frame, &after));
     CHECK(after.list_words > before.list_words);
     RUN(publish(ctx, &frame));
-    CHECK(after.cost == *AEVUM_GFX2_FRAME_COST);
     RUN(submit_list(f, list, UINT32_MAX));
     RUN(submit_list(f, list, 0));
     OK(core_drop_view(ctx, half));

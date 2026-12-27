@@ -92,7 +92,7 @@ static bool ruled_event(KitObject *self, const KitEvent *e)
     return true;
 }
 
-static const KitClassTable ruled_class = {KIT_OBJECT_V1, "Ruled", sizeof(Ruled), 0, 0, 0, 0,
+static const KitClassTable ruled_class = {KIT_OBJECT_V2, "Ruled", sizeof(Ruled), 0, 0, 0, 0,
                                           ruled_draw,    ruled_event, 0,  0};
 
 typedef struct {

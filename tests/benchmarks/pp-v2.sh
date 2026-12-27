@@ -60,10 +60,12 @@ identity small 25
 identity minimum 25 --minimum
 
 boot build/system-v2.img /DEMO/COPBLIT2
+build/aevum-disk "$scratch/session.img" rm /DEMO/COPBLIT2
+build/aevum-disk "$scratch/session.img" put build/cost/COPBLIT2 /DEMO/COPBLIT2
 capture copblit "$scratch/session.img" 240
 boot build/system.img /BIN/GBTEXT
 build/aevumcc --isa=7 -I kernel/include -o "$scratch/text.o" tests/benchmarks/g2-text.c
-build/aevum-ld --libc build/libc.o -o "$scratch/GBTEXT" "$scratch/text.o" build/compat/libg2.o
+build/aevum-ld --libc build/libc.o -o "$scratch/GBTEXT" "$scratch/text.o" build/cost/libg2.o
 build/aevum-disk "$scratch/session.img" put "$scratch/GBTEXT" /BIN/GBTEXT
 capture text "$scratch/session.img" 200
 capture affine build/flux-v2.img 180

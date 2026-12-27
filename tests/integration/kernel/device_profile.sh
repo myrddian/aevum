@@ -23,6 +23,7 @@ trap 'exit 1' HUP INT TERM
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"profile-device-test","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 STEP_CLOCKS=50000000
+GRAPHICS_ARGS="--graphics v2"
 . "$(dirname "$0")/session.sh"
 
 installed() {

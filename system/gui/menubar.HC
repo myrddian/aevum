@@ -96,9 +96,6 @@ static U0 MenuName(U8 *name, I32 x, U32 ink)
 {
     CoreSurface info;
 
-    if (!name_pixels && !failure) {
-        failure = core_alloc(display, CORE_VRAM, 2 * MENU_NAME_BYTES, 0, &name_pixels);
-    }
     for (I32 k = 0; k < 2 && !failure; k++) {
         if (!name_views[k] || core_view_info(display, name_views[k], &info)) {
             CoreSurface s = {k * MENU_NAME_BYTES, MENU_NAME_W, GUI_CELL_H, MENU_NAME_W, 8, CORE_VRAM, 0, 0};

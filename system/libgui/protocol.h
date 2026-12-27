@@ -39,8 +39,9 @@
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
 #define GUI_OPEN_KIT 13u
-/* A GuiSurface request: the resizable window's image moves to a new shared range. */
-#define GUI_SURFACE 14u
+/* A GuiImages request: the resizable window's image moves to a new shared range. For a window without
+ * images (GUI_OPEN_DRAWABLE) a new_handle of 0 gives it a new size, and a range gives it images. */
+#define GUI_IMAGES 14u
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
 /* The largest body a resizable window has: a tile the height of a V2 tiled frame, which reaches the
@@ -83,20 +84,6 @@ typedef struct {
     KSharedRange tree;
 } GuiMenuSet;
 
-/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
- * classes it knows and zeroes after them. The reply's type is the count filled. */
-#define GUI_CLASSES 16u
-#define GUI_CLASS_MAX 32
-#define GUI_CLASS_NAME 16
-#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
-
-/* One class: its zero-terminated name, its object table version and where its code runs. */
-typedef struct {
-    char name[GUI_CLASS_NAME];
-    uint32_t version;
-    uint32_t where;
-} GuiClass;
-
 /* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
  * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
 #define GUI_DRAW 17u
@@ -106,6 +93,18 @@ typedef struct {
 /* Posted to a window that has sent a draw list when the desktop loses its image: redraw it all. */
 #define GUI_EVENT_EXPOSE 0x0F000000u
 
+/* No payload. The reply carries a GuiStatus. A desktop without this request replies KERR_INVALID;
+ * later desktops may add words, so a client reads the ones it knows. */
+#define GUI_STATUS_GET 18u
+
+/* What only the desktop knows: the frames it composed and showed in the last whole second, rounded
+ * to frames a second, 0 when nothing changed; and the screen's size in pixels. */
+typedef struct GuiStatus {
+    uint32_t frame_rate;
+    uint32_t width;
+    uint32_t height;
+} GuiStatus;
+
 /* The window's current handle and the byte offset of its writable image, as present rectangle
  * passes, then the list's range and the flags. */
 typedef struct GuiDraw {
@@ -114,6 +113,49 @@ typedef struct GuiDraw {
     KSharedRange list;
     uint32_t flags;
 } GuiDraw;
+
+/* Type 16, a list of class names, is retired. Types 19 to 21 are unused: the class registry they were
+ * kept for has its own server (spec/abi/objects-v1.md). */
+
+/* Surfaces: images the desktop holds for a window, which its draw lists name (DL_SURFACE) and which
+ * go with the window.
+ *
+ * GUI_SURFACE_LOAD carries a GuiSurfaceLoad. The desktop copies the pixels before it replies, so the
+ * client may then free them. The reply's type is the surface's handle, above 0, or a negative KERR. */
+#define GUI_SURFACE_LOAD 22u
+/* A GuiSurfaceFree: the handle then draws nothing. */
+#define GUI_SURFACE_FREE 23u
+/* A uint32_t, one of GUI_STOCK_*: the reply carries a GuiSurfaceInfo of a surface the desktop shares
+ * with every window. It is never freed. */
+#define GUI_SURFACE_STOCK 24u
+
+/* A GuiOpenKit request, answered as GUI_OPEN_KIT's: a resizable window without images, which its program
+ * draws with lists alone and the desktop keeps only in video memory. handle names one range of
+ * GUI_DRAWABLE_BYTES, the closed flag and, at GUI_DRAWABLE_LIST, the command allocation, for the
+ * window's life. A GuiDraw then has page 0, and PIXELS and KEYED are refused. */
+#define GUI_OPEN_DRAWABLE 25u
+#define GUI_DRAWABLE_LIST 4096u
+#define GUI_DRAWABLE_BYTES (GUI_DRAWABLE_LIST + GUI_DRAW_BYTES)
+
+/* The kinds of surface. A pixmap is an image of palette indices, loaded once. */
+#define GUI_KIND_PIXMAP 1u
+#define GUI_SURFACE_SIDE 1024          /* the widest and highest */
+#define GUI_SURFACES 8                 /* the most a window has at a time */
+#define GUI_SURFACE_BYTES (1024u * 1024u) /* and the most their rows take, each in whole words */
+
+/* The window's current handle, and a range of exactly height rows of width bytes, each row filled up
+ * to a multiple of 4. */
+typedef struct GuiSurfaceLoad {
+    int32_t window;
+    uint32_t kind;
+    KSharedRange pixels;
+    int32_t width, height;
+} GuiSurfaceLoad;
+
+typedef struct GuiSurfaceFree {
+    int32_t window;
+    int32_t surface;
+} GuiSurfaceFree;
 
 typedef struct GuiPatch {
     KSharedRange page;
@@ -159,13 +201,21 @@ typedef struct GuiOpenKit {
     char title[GUI_TITLE_BYTES];
 } GuiOpenKit;
 
-/* The window's current handle, the fresh one holding two images of the new size, and the size. */
-typedef struct GuiSurface {
+/* The window's current handle, the fresh one holding two images of the new size, or 0, and the size. */
+typedef struct GuiImages {
     int32_t old_handle;
     int32_t new_handle;
     int32_t width;
     int32_t height;
-} GuiSurface;
+} GuiImages;
+
+/* LIBGUI's own (exchange.c), not exported: sends msg to the GUI and reads the reply into it. Returns
+ * the reply's type, or the error of finding the service or sending. */
+int32_t libgui_exchange(KMessage *msg);
+
+/* ask.c: MsgSend, trying again for about a second while the desktop's queue is full. */
+#define GUI_ASK_TRIES 100
+int32_t gui_ask(int32_t service, KMessage *msg);
 
 /* A task ID names a mailbox. Its non-reused port handle identifies this incarnation. */
 static void gui_mailbox(char *name, uint32_t id)

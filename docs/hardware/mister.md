@@ -255,7 +255,7 @@ Type `ver` in the shell to check the system. *Warm reset* restarts the loaded mi
 
 Approved and in progress, not yet in the board build:
 
-- A branch predictor, a radix-4 divider and a five-stage CPU pipeline. The board's split CPU already instantiates a first branch predictor (`aevum_predict.sv`) and radix-4 divider (`aevum_radix4.sv`), but neither upgrade is finished, and the five-stage pipeline is not in the board build. See [fpga/processor/split](../../fpga/processor/split/README.md) and [CPU](cpu.md).
+- A five-stage CPU pipeline. The board's split CPU has a shorter execution pipe for common instructions, with the branch predictor (`aevum_predict.sv`) and radix-4 divider (`aevum_radix4.sv`) that were approved alongside it. See [The board CPU](cpu.md#the-board-cpu) and [fpga/processor/split](../../fpga/processor/split/README.md).
 - The hardware specification freezes once the SDRAM work is finished ([decision](../decisions.md#clock-and-approved-cpu-upgrades-owner)).
 
 ## Where it lives

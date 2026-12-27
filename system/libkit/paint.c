@@ -14,7 +14,8 @@
 #include "protocol.h"
 
 /* Drawing a window's image, and scrolling part of it by moving the pixels already drawn: in pixels
- * into the writable page, and with lists by recording commands for the desktop to run. */
+ * into the writable page, and with lists by recording commands for the desktop to run. A window opens
+ * without images (gui_open_drawable), so with lists there is no page to write. */
 #define LIST_WORDS ((int32_t)(GUI_DRAW_BYTES / 4))
 
 static KitRect meet(KitRect a, KitRect b)
@@ -87,7 +88,8 @@ void kit_window_scroll(KitWindow *kw, KitRect r, int32_t dy)
     if (r.w == 0 || dy == 0) {
         return;
     }
-    if (!pixels || far >= r.h || covered(kw, r) || (lists(kw) && kw->scrolls == KIT_SCROLLS)) {
+    bool ready = lists(kw) ? gui_alive(&kw->gui) && kw->scrolls < KIT_SCROLLS : pixels != NULL;
+    if (!ready || far >= r.h || covered(kw, r)) {
         kit_window_damage(kw, r);
         return;
     }
@@ -185,23 +187,9 @@ static bool send(Step *s, bool continues)
     return status == 0;
 }
 
-/* A rectangle that will not fit in an empty list, which is one row by now: drawn into the page and
- * recorded as its pixels. The PIXELS reads the page when the list runs, so an icon recorded later in
- * the same list over that row, which prefills its bounds with the key, would leave key bytes in it. */
-static bool put_pixels(Step *s, KitRect d)
-{
-    KitWindow *kw = s->kw;
-    KitCanvas canvas = {s->pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw, NULL, false};
-
-    draw_rect(kw, &canvas);
-    canvas.list = &s->list;
-    kit_canvas_pixels(&canvas, d, false);
-    return !canvas.overflow;
-}
-
 /* Records d. When it does not fit, the list goes without it, marked to continue, and d is recorded
- * again into the emptied list; one that does not fit an empty list either is split in half by
- * height. False once a list was not taken. */
+ * again into the emptied list; one that does not fit an empty list either is split in half, by
+ * height and then by width. A single pixel that takes more than a list is left out. False once a list was not taken. */
 static bool put(Step *s, KitRect d)
 {
     KitWindow *kw = s->kw;
@@ -217,7 +205,8 @@ static bool put(Step *s, KitRect d)
         return send(s, true) && put(s, d);
     }
     if (d.h < 2) {
-        return put_pixels(s, d);
+        int32_t left = d.w / 2;
+        return left == 0 || (put(s, (KitRect){d.x, d.y, left, 1}) && put(s, (KitRect){d.x + left, d.y, d.w - left, 1}));
     }
     int32_t half = d.h / 2;
     return put(s, (KitRect){d.x, d.y, d.w, half}) && put(s, (KitRect){d.x, d.y + half, d.w, d.h - half});
@@ -262,22 +251,22 @@ static void paint_lists(KitWindow *kw, uint8_t *pixels)
 }
 
 /* With lists until the desktop refuses the first, which puts the window in pixels, drawn whole at
- * once. */
+ * once. In pixels it needs images: until the desktop gives them the damage waits. */
 void kit_window_paint(KitWindow *kw)
 {
-    uint8_t *pixels = gui_pixels(&kw->gui);
-
-    if (!pixels) {
+    if (!gui_alive(&kw->gui)) {
         return;
     }
     if (lists(kw)) {
-        paint_lists(kw, pixels);
+        paint_lists(kw, gui_pixels(&kw->gui));
         if (lists(kw)) {
             return;
         }
         kit_window_redraw(kw);
     }
-    paint_pixels(kw, pixels);
+    if (gui_use_pixels(&kw->gui) == 0) {
+        paint_pixels(kw, gui_pixels(&kw->gui));
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

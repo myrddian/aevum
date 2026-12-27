@@ -81,10 +81,10 @@ uint32_t gfx_timeout_frames(uint32_t timeout_ms)
     return seconds * FRAMES_PER_SECOND + (rest * FRAMES_PER_SECOND + 999u) / 1000u;
 }
 
-/* The scene part is never the library's: it is free only while no task leases the scene. */
+/* V2 has no scene to lease, so its slots are free. */
 AevumDeviceStatus gfx_scene_owned(void)
 {
-    return SceneLessee() == 0 ? AEVUM_DEVICE_OK : AEVUM_GFX_REFUSED;
+    return AEVUM_DEVICE_OK;
 }
 
 /* The transfers of a row of `bytes` bytes at any byte offset: ceil((1 + W) / 2). */

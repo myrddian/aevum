@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "long_frame.h"
 #include "session.h"
 
 #define WINDOW_SURFACE 0x80001003u /* VALID, role 1, VRAM, 8 bpp */
@@ -25,8 +26,7 @@ static int32_t costs(void)
 
 /* A direct session is one raster from its open. A buffered session leaves two pages that differ,
  * colour 3 in front. The direct session's first frame draws the other page, so it must copy the
- * whole front page first (checkpoint 2), and its second copies what the first drew
- * (checkpoint 3). */
+ * whole front page first, and its second copies what the first drew. */
 static int32_t direct_pages(void)
 {
     OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
@@ -37,27 +37,27 @@ static int32_t direct_pages(void)
     OK(gfx_close());
 
     OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
-    uint32_t refused = 0;
-    CHECK(gfx_scene_submit_next(0, &refused) == AEVUM_GFX_REFUSED && refused == 0);
     OK(gfx_fill(8, 0, 8, 1, 9));
     OK(gfx_present(NULL));
-    gfx_checkpoint(2);
+    probe_pause();
     OK(gfx_fill(24, 0, 8, 1, 10));
     OK(gfx_present(NULL));
-    gfx_checkpoint(3);
+    probe_pause();
     OK(gfx_close());
     return 0;
 }
 
 /* With interrupts off gfx_buffered_bands records all its spans or none. The batch holds 221 of
- * its 223 transfers, so the three spans of the band do not fit: the batch is flushed, the next
- * cannot open before that frame starts, and the call is busy with no span in slot 191, where the
- * batch's 223rd transfer would be. With room, the same call records all three. */
+ * its 223 transfers, so the three spans of the band do not fit: the batch is queued behind the
+ * long frame, the next cannot open before it starts, and the call is busy with no span in slot
+ * 191, where the batch's 223rd transfer would be. With room, the same call records all three. */
 static int32_t bands_whole(void)
 {
     AevumGfxBand band = {40 * 256, 90 * 256, 0, 0, 100, 3, 0xB7};
+    uint32_t stamp;
 
     OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
+    OK(long_frame(&stamp));
     for (int32_t i = 0; i < 221; i++) {
         OK(gfx_pixel(i, 0, 1));
     }
@@ -77,13 +77,13 @@ static int32_t bands_whole(void)
 }
 
 /* The window surface of a clip, the thirteen surface slots of a batch, and a FILL larger than
- * its window, which the device clips. Checkpoint 1 follows the present. */
+ * its window, which the device clips. */
 int32_t session_batch(void)
 {
     GfxBox whole = {0, 0, 640, 480}, clip = {100, 80, 300, 200}, last = {300, 300, 310, 310};
     uint32_t fence = 0;
 
-    CHECK(costs() == 0);
+    RUN(costs());
     OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_fill(0, 0, 640, 480, 1));
     CHECK(gfx2_window(&whole) == 1u);
@@ -110,9 +110,9 @@ int32_t session_batch(void)
 
     OK(gfx_present(&fence));
     CHECK(fence == 1u && ((*GFX_STATUS >> 12) & 1u) != front);
-    gfx_checkpoint(1);
+    probe_pause();
     OK(gfx_close());
-    CHECK(bands_whole() == 0);
+    RUN(bands_whole());
     return direct_pages();
 }
 

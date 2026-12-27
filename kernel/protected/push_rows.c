@@ -140,38 +140,5 @@ int32_t protected_raw(const uint32_t *a)
     return 2;
 }
 
-/* A maximum of eight glyph rows and 256 words on the masked exit
- * stack. A zero stride repeats a capped row. Stage every translation
- * before a write so a missing page can use the ordinary MOVEW path. */
-int32_t protected_glyph_rows(const uint32_t *a)
-{
-    PProcess *p = protected_current();
-    uint32_t x = a[0] & 255u, y = (a[0] >> 8) & 255u;
-    uint32_t rows = (a[0] >> 16) & 255u, width = 1u + (a[0] >> 24);
-    const uint32_t *d = (const uint32_t *)resident(p, a[1], 8u);
-    uint32_t src[8];
-
-    if (!d || machine_compact || !gfx_device_v2 || !graphics_owned(p->task) || a[2] != GraphicsEpoch() ||
-        !rows || rows > 8 || x + width > 128u || y + rows > 96u || rows * width > 256u) {
-        return 0;
-    }
-    uint32_t va = d[0], stride = d[1];
-    if (stride > 65536u || va > 0xffffffffu - (rows - 1u) * stride * 4u) {
-        return 0;
-    }
-    for (uint32_t i = 0; i < rows; i++) {
-        src[i] = i && !stride ? src[0] : resident(p, va + i * stride * 4u, width * 4u);
-        if (!src[i]) {
-            return 0;
-        }
-    }
-    for (uint32_t i = 0; i < rows; i++) {
-        if (__builtin_movew(AEVUM_GLYPH_MAP + (y + i) * 128u + x, (uint32_t *)src[i], width)) {
-            return AEVUM_DEVICE_REFUSED;
-        }
-    }
-    return 1;
-}
-
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later

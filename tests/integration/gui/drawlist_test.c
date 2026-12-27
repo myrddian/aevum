@@ -27,7 +27,7 @@ static void expect(bool ok, const char *name)
 
 static DlTarget target(void)
 {
-    return (DlTarget){pixels, W, H, page, font, NULL};
+    return (DlTarget){pixels, W, H, page, font, NULL, NULL, 0, 0};
 }
 
 static void setup(DlList *l)
@@ -240,7 +240,7 @@ static void changed_after_check(void)
     l.words[4 + 5 + 7 + 5] = 0x1234u;    /* FILL index too wide */
     memcpy(arena + GUARD, pixels, W * H);
     memcpy(pages + GUARD, page, W * H);
-    DlTarget t = {arena + GUARD, W, H, pages + GUARD, font, NULL};
+    DlTarget t = {arena + GUARD, W, H, pages + GUARD, font, NULL, NULL, 0, 0};
     dl_draw(&t, l.words, l.count, b);
     bool ok = true;
     for (int i = 0; i < GUARD; i++) {

@@ -187,7 +187,7 @@ static U0 StudioDestroy(KitObject *self)
     kit_destroy(((class Studio *)self)->body);
 }
 
-static const KitClassTable studio_class = {KIT_OBJECT_V1, "Studio", sizeof(class Studio), NULL,
+static const KitClassTable studio_class = {KIT_OBJECT_V2, "Studio", sizeof(class Studio), NULL,
                                            &StudioDestroy, &StudioMeasure, &StudioPlace, &StudioDraw,
                                            &StudioEvent, NULL, NULL};
 

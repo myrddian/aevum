@@ -41,6 +41,7 @@ static I32 LaunchLogo(class GuiState *g)
         CmdlineMessage(g, "Could not start Logo.", "");
         return COMMAND_FAILED;
     }
+    StartAdd(logo_starting, GUI_LOGO, false);
     CmdlineFocus(g, false);
     CmdlineMessage(g, "Opening Logo...", "");
     return COMMAND_NO_PANE;
@@ -64,7 +65,7 @@ static U0 LogoCheck(class GuiState *g)
     }
     logo_starting = 0;
     if (strcmp(g->cmdline_message, "Opening Logo...") == 0) {
-        CmdlineMessage(g, opened ? "" : "Logo could not open a window. Try a larger pane.", "");
+        CmdlineMessage(g, "", ""); // with no window, StartCheck says why
     }
 }
 

@@ -66,7 +66,7 @@ static bool check_omission(void)
     uint32_t omitted = 0;
     uint32_t port = *AEVUM_SOUND_SRAM_ADDR;
 
-    CHECK(snd_sample_begin(SND_SAMPLE_BYTES - 65536u, SND_SAMPLE_S8, &guard) == OK);
+    CHECK(snd_sample_begin(AEVUM_COMPACT_SAMPLE_BYTES - 65536u, SND_SAMPLE_S8, &guard) == OK);
     CHECK(snd_mod_load_begin(LARGE) == OK);
     for (uint32_t step = 0; step < 16; step++) {
         AevumDeviceStatus status = snd_mod_load_step(&omitted);
@@ -114,9 +114,9 @@ bool check_load(void)
     CHECK(check_malformed() && position_is(&old));
     CHECK(check_rollback(&old));
 
-    CHECK(snd_mod_play() == OK && snd_update() == OK && *AEVUM_CHANNEL_CONTROL(0) == 1);
+    CHECK(snd_mod_play() == OK && snd_update() == OK && *AEVUM_CHANNEL_CONTROL(0) == LOOPING);
     CHECK(snd_sample_play(&play, 0, &channel) == OK && (channel & 63u) == 4);
-    CHECK(snd_mod_stop() == OK && *AEVUM_CHANNEL_CONTROL(4) == 1);
+    CHECK(snd_mod_stop() == OK && *AEVUM_CHANNEL_CONTROL(4) == LOOPING);
     CHECK(snd_sample_stop(channel) == OK);
 
     CHECK(check_omission() && check_eight_channels(&play));

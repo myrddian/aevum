@@ -42,7 +42,7 @@ sh "$here/kernel/symbols.sh" "$mcp" "$kernel" "$kernel_object" "$system_img" "$o
 # The sampled profile names the kernel's hot functions.
 sh "$here/kernel/sampled_profile.sh" "$mcp" "$kernel" "$kernel_object" "$system_img"
 
-# The boot stage on 16, 32 and 64 MiB, and its refusal of a foreign import.
+# The boot stage on 16 and 32 MiB, and its refusal of a foreign import.
 sh "$here/kernel/boot_stage.sh" "$mcp" "$monitor" "$cc" "$ld" "$kernel" "$kernel_object" "$exports" \
     "$system_img"
 

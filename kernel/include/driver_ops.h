@@ -26,10 +26,7 @@
 #define GFX_PATCH_MAX 16u
 /* ROUTE(expected_flips, raster | mode << 8, route | front << 8) checks a legacy display binding. */
 #define GFX_REQUEST_ROUTE 6u
-/* Column operations take (x | y << 8 | rows << 16, cells or value, epoch). */
-#define GFX_REQUEST_GLYPH_COLUMN 7u
-#define GFX_REQUEST_GLYPH_PAINT 8u
-#define GFX_REQUEST_GLYPH_READ 9u
+/* 7, 8, 9 and 18 were requests for the glyph map, which V2 does not have. */
 #define GFX_REQUEST_DESKTOP_RGB 10u /* (index, 0, 0) for indices 0 through 15 */
 #define GFX_REQUEST_FENCE 11u
 #define GFX_REQUEST_SPRITE 12u
@@ -38,7 +35,6 @@
 #define GFX_REQUEST_POLL 15u /* stamp, epoch, event and route flags */
 #define GFX_REQUEST_TAKE 16u /* stamp, epoch, binding and part */
 #define GFX_REQUEST_SUBMIT 17u /* part | flip << 2, epoch, in/out triplet */
-#define GFX_REQUEST_GLYPH_ROWS 18u /* position, {source, stride}, epoch */
 #define GFX_REQUEST_SETTLE 19u /* sequence, epoch, binding */
 #define GFX_REQUEST_RAW 20u /* raster flip, epoch, stamp triplet */
 #define GFX_REQUEST_BANK 21u /* source, count:word offset, epoch */

@@ -23,7 +23,6 @@
 
 static AevumG2List list;
 static uint32_t logo_asset;
-static bool region_scroll;
 
 static bool quit_requested(void)
 {
@@ -46,14 +45,6 @@ static AevumDeviceStatus content(void)
         status = demo2_logo_asset(&logo_asset);
     }
     if (status == AEVUM_DEVICE_OK) {
-        status = demo2_wobble(0);
-        // Compact still draws the keyed logo and its Copper gradient.
-        region_scroll = status != AEVUM_DEVICE_FAULT_UNAVAILABLE;
-        if (!region_scroll) {
-            status = AEVUM_DEVICE_OK;
-        }
-    }
-    if (status == AEVUM_DEVICE_OK) {
         status = demo2_copper();
     }
     for (uint32_t page = 0; page < 2u && status == AEVUM_DEVICE_OK; page++) {
@@ -63,9 +54,9 @@ static AevumDeviceStatus content(void)
     return status;
 }
 
-static uint32_t submit_edges, copper_edges;
+static uint32_t submit_edges;
 
-/* One frame: its list submitted with the flip, then its Copper list. */
+/* One frame: its list submitted with the flip. */
 static AevumDeviceStatus frame(uint32_t n, uint32_t flags)
 {
     uint32_t fence = 0;
@@ -73,12 +64,7 @@ static AevumDeviceStatus frame(uint32_t n, uint32_t flags)
     demo2_frame_list(&list, logo_asset, n);
     uint32_t start = TimeEdges();
     AevumDeviceStatus status = g2_submit(&list, AEVUM_G2_FLIP | flags, &fence);
-    uint32_t middle = TimeEdges();
-    if (status == AEVUM_DEVICE_OK && region_scroll) {
-        status = demo2_wobble(n);
-    }
-    submit_edges += middle - start;
-    copper_edges += TimeEdges() - middle;
+    submit_edges += TimeEdges() - start;
     return status;
 }
 
@@ -124,7 +110,7 @@ static int32_t test(uint32_t frames)
     Print("COPBLIT2 frames %u blanks %u cost %u cpu %u\n",
           *(volatile uint32_t *)0xF005C324u - published, *AEVUM_VIDEO_FRAME - blank,
           status.cost, spent / frames);
-    Print("COPBLIT2 submit %u region %u\n", submit_edges / frames, copper_edges / frames);
+    Print("COPBLIT2 submit %u\n", submit_edges / frames);
     return 0;
 }
 

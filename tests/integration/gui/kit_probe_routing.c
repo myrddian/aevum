@@ -65,7 +65,7 @@ static bool tally_event(KitObject *self, const KitEvent *e)
     return true;
 }
 
-static const KitClassTable tally_class = {KIT_OBJECT_V1, "Tally", sizeof(Tally), 0, 0, 0, 0, 0, tally_event, 0, 0};
+static const KitClassTable tally_class = {KIT_OBJECT_V2, "Tally", sizeof(Tally), 0, 0, 0, 0, 0, tally_event, 0, 0};
 
 /* A probe class that notes its destruction and counts the events that reach an object outside any
  * container (id OUTSIDE): flags holds its id, gone the id destroyed last. */
@@ -85,7 +85,7 @@ static bool spy_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable spy_class = {KIT_OBJECT_V1, "Spy", sizeof(KitObject), 0, spy_destroy, 0, 0, 0,
+static const KitClassTable spy_class = {KIT_OBJECT_V2, "Spy", sizeof(KitObject), 0, spy_destroy, 0, 0, 0,
                                         spy_event,     0,     0};
 
 static KitObject *spy(uint32_t id)

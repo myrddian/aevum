@@ -102,7 +102,7 @@ int32_t PortCreate(const char *name)
     }
     for (uint32_t i = 0; i < PORT_CAPACITY; i++) {
         Port *p = &ports[i];
-        if (p->id == 0 && next_port <= 0x7fffffffu / PORT_CAPACITY) {
+        if (p->id == 0 && next_port < 0x7fffffffu / PORT_CAPACITY) {
             p->id = (int32_t)(next_port++ * PORT_CAPACITY + i);
             p->owner = sched_current();
             open_ports++;

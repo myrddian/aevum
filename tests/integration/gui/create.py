@@ -23,7 +23,7 @@ from create_code import (code_clamp, code_click_caret, code_goto, code_keys, cod
                          code_work_theme, edit_starter, ROW, VIEW_Y)
 from create_views import GEMS, art_views, map_paint, type_path
 
-IMAGE = "build/compat/default.img"
+IMAGE = "build/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
 FILE, VIEW, PROJECT, BUILD = 8, 18, 23, 31
 QUIT_ROW, IMPORT_ROWS, CLEAR_ROW = 8, {"PIXEL.SPR": 1, "T.TIL": 2, "M.MUS": 3}, 4
@@ -39,6 +39,7 @@ def fixtures(folder, disk):
 
 
 def launch(desk, command):
+    desk.wait(lambda: desk.lines(SHELL)[-1:] == ["/>"], "the shell to start")
     desk.m.tool("console_send", id=SHELL, text=command + "\n")
     desk.wait(lambda: "CREATE" in desk.tasks() and bar_text(desk, 1, 6) == "Create", "the studio's menus")
     desk.step(2)
@@ -137,7 +138,7 @@ def test(lang):
         shutil.copyfile(IMAGE, src)
         fixtures(folder, src)
         with Machine("build/aevum-mcp", "build/kernel.c32n", src, "--graphics", "v2", "--disk-out", dst) as m:
-            Studio(m).step(8)
+            Studio(m).boot()
             Studio(m).run(lang)
         saved(folder, dst, lang)
         print("CREATE", lang, "passed")
@@ -304,7 +305,7 @@ def studio():
                                                        broken_image(Path(tmp)), "--graphics", "v2",
                                                        "--disk-volatile") as m:
         desk = Desk(m)
-        desk.step(8)
+        desk.boot()
         launch(desk, "create studio")
         studio_layout(desk)
         print("PASS studio_layout")
@@ -328,7 +329,7 @@ def desktop_game():
     returns it to the studio, whose Quit gives the shell back its focus."""
     with Machine("build/aevum-mcp", "build/kernel.c32n", IMAGE, "--graphics", "v2", "--disk-volatile") as m:
         desk = Desk(m)
-        desk.step(8)
+        desk.boot()
         desk.click(60, 388, ticks=3)
         desk.wait(lambda: "CREATE" in desk.tasks() and bar_text(desk, 1, 6) == "Create", "CREATE from its icon")
         consoles = len(m.tool("console_list")["consoles"])

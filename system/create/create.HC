@@ -8,6 +8,7 @@
 // desktop. The game runs as a separate program with its own graphics lease.
 #include <aevum.h>
 #include <aevum_gui.h>
+#include <stdlib.h>
 #include <string.h>
 #include "kit.h"
 #define SCORE_DATA_ONLY 1
@@ -41,10 +42,11 @@ static Bool Matches(const U8 *a, const U8 *b)
     return !*a && !*b;
 }
 
+#include "render.HC"
+#include "sheets.HC"
 #include "assets.HC"
 #include "project.HC"
 #include "source.HC"
-#include "render.HC"
 #include "views.HC"
 #include "codeview.HC"
 #include "studio.HC"

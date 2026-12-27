@@ -20,7 +20,7 @@ def capture(directory):
     shutil.copyfile("build/system-v2.img", disk)
     cfg = directory / "boot.cfg"
     cfg.write_text("SESSION=/BIN/SC2\n")
-    for op, source, dest in (("put", "build/scene2-bench", "/BIN/SC2"),
+    for op, source, dest in (("put", "build/cost/scene2-bench", "/BIN/SC2"),
                              ("write", cfg, "/SYS/BOOT.CFG")):
         subprocess.run(["build/aevum-disk", disk, op, source, dest], check=True)
     result = subprocess.run(["build/aevum-monitor", "--native", "build/kernel.c32n",

@@ -13,7 +13,7 @@
   (error (make-condition 'control-error :report "Demo stopped")))
 
 (defun av-drawing ()
-  (device-call :gfx-open 2 1)
+  (device-call :gfx-open 2 0)
   (device-call :gfx-palette-set 20 1583590)
   (device-call :gfx-palette-set 21 15762773)
   (handler-case

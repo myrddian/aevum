@@ -17,7 +17,7 @@
 #define FIRST_FREE_SLOT (G2_RAW_NAMING_SLOTS + 1u)
 #define LAST_SLOT 254u
 #define RUN_WORDS 16u
-#define FLIPS (AEVUM_G2_RAW_FLIP_RASTER | AEVUM_G2_RAW_FLIP_SCENE)
+#define FLIPS AEVUM_G2_RAW_FLIP_RASTER
 #define RESULT_INDEX_SHIFT 16u
 #define RESULT_INDEX_MASK 0x3ffu
 #define RESULT_CODE_MASK 0xffu
@@ -58,7 +58,7 @@ AevumDeviceStatus g2_raw_begin(void)
     if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    if (g2_state.raw || SceneLessee() != 0) {
+    if (g2_state.raw) {
         return AEVUM_DEVICE_BUSY;
     }
     status = g2_wait_published(gfx2_state.issued);
@@ -243,7 +243,7 @@ AevumDeviceStatus g2_raw_stop(void)
     return status;
 }
 
-/* The working set of the bind frame, with the surface slots the owner part and the scene would
+/* The working set of the bind frame, with the surface slots an owner part would
  * use withdrawn, since slots 1 to 31 lock uploads; then the bind frame is committed and waited
  * to its publication, as at the open. Raw mode ends with the span that writes the set. */
 AevumDeviceStatus g2_raw_end(void)

@@ -140,6 +140,11 @@ static I32 Edit()
                 drawn_bar = -1;
             }
             dirty = result != 0;
+            // The desktop may take several patches in one turn, and then only the last is seen. When
+            // the roll is behind the player, let it draw this step before the next one follows.
+            if (playing) {
+                TaskSleep(10);
+            }
         } else if (!got) {
             TaskSleep(10);
         }

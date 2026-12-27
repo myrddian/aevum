@@ -52,6 +52,9 @@
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
 #define GUI_LOGO "/BIN/LOGO"
 #define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
+#define GUI_ABOUT "/BIN/ABOUT" // the LIBKIT program behind the System corner's About item (single_window.HC)
+#define GUI_PROPS "/BIN/PROPS" // a desktop object's Properties window (single_window.HC)
+#define GUI_FILES "/BIN/FILES" // the file explorer (files_ipc.HC)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -112,7 +115,6 @@ class PaneKind {
     I32 kind;
     U32 arg_bytes; // packed arguments when nonzero
     Bool require_task; // refuse the split if TaskRunWith fails
-    U0 (*spawn)();     // a text pane runs this function of the GUI's as a task, not a program
     I32 error;
     I32 w;
     I32 h;
@@ -124,7 +126,6 @@ class Pane {
     I32 node;
     Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
-    Bool resize_deferred; // live resize to perform during raster publication
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith
@@ -176,9 +177,10 @@ class Pane {
     I32 draw_held[4];  // damage of the lists of a step not yet ended, held back from patch
     Bool draw_open;    // a step's list on the GPU path continues: its texture is half drawn
     Bool draw_late;    // its open step outlived its hold: shown list by list, holding no frame
-    Bool draw_gpu;     // its lists run into its texture, and surface is stale (draw_gpu.HC)
-    Bool expose_pending; // GUI_EVENT_EXPOSE is still to post, as a full queue held it back
-    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_SURFACE
+    Bool draw_gpu;     // its lists run into its texture, not surface (draw_gpu.HC)
+    Bool copy_stale;   // a list has run or been skipped that surface does not have
+    Bool expose_pending; // GUI_EVENT_EXPOSE is still to post: a full queue or a loan holds it
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_IMAGES
                        // replaces (surface.HC)
     I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
     U32 reserved_at;   // TimeMs when it was kept
@@ -188,6 +190,7 @@ class Pane {
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
     U32 size_event;       // a resize event word still to post, or 0
+    Bool drawable;  // a GUI_OPEN_DRAWABLE window: surface is NULL and only its texture has its image
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
     I32 surface_h;
@@ -199,6 +202,7 @@ class Pane {
     U32 image_offset;
     CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
     CoreResource text_source; // the texture text_input views
+    Bool starved;             // a DESKTOP window whose picture VRAM has no room for (pictures.HC)
     U32 smooth_pairs;         // the smooth text pool pairs its texture may show (smooth_text.HC)
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
@@ -283,17 +287,16 @@ class GuiState {
 };
 
 #ifdef GUI_V2
-#define DESK_LIMIT 6
+#define DESK_LIMIT 12
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);
-static U0 TextureRetire(class Pane *p, I32 slot);
+static U0 TextureRetire(class Pane *p);
 static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
-static U0 InspectDamage();
-static Bool InspectEvent(class GuiState *g, U32 event);
+static I32 PropsOpen(class GuiState *g, I32 slot);
 static Bool MenuEvent(class GuiState *g, U32 event);
 static U0 MenuBarDraw(class GuiState *g);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);
@@ -301,6 +304,10 @@ static U0 DeskClose(class GuiState *g, I32 slot);
 static U0 DeskFocus(class GuiState *g, I32 slot);
 static U0 DeskRaise(class GuiState *g, I32 slot);
 static U0 DeskToggle(class GuiState *g);
+static I32 AboutOpen(class GuiState *g);
+static I32 SingleOpen(class GuiState *g, U8 *path, U8 *entry);
+static Bool SingleOwns(U8 *path, I32 task);
+static I32 FilesOpen(class GuiState *g, U8 *folder);
 static U0 DeskCancel();
 static I32 DeskHit(class GuiState *g);
 static Bool DeskPointer(class GuiState *g, U32 event);
@@ -322,12 +329,20 @@ static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC, menu_service.HC, registry.HC and draw_service.HC
+// surface.HC, menu_service.HC and draw_service.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
 static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
-static I32 ClassesQuery(class GuiState *g, KMessage *msg);
+
+// registry.HC
+static U0 RegistryEvent(class GuiState *g, KMessage *msg);
+static U0 RegistryRefresh();
+
+// pixmap.HC
+static I32 PixmapRequest(class GuiState *g, KMessage *msg);
+static U0 PixmapsEnd(I32 owner);
+static U0 PixmapsTheme(class GuiState *g);
 
 // chrome.HC and doc.HC
 static I32 AreaRows();
@@ -379,6 +394,11 @@ static U0 FrameNext(class GuiState *g);
 static U0 FocusSet(class GuiState *g, I32 pane);
 static U0 RouteEvent(class GuiState *g, U32 event);
 static U0 RouteFrame(class GuiState *g);
+
+// ranges.HC
+static Bool SessionHolds(I32 handle);
+static Bool PaneHolds(class GuiState *g, I32 handle);
+static Bool RangeHeld(class GuiState *g, I32 handle);
 
 // cmdline.HC
 static U0 CmdlineChar(class GuiState *g, U32 c);

@@ -9,19 +9,18 @@
 # GUI plan G2 Task 6) on the real kernel through MCP:
 # - theme WORK then theme FRIENDLY, given live: palette entries 0 to 15 equal each file's palette
 #   (PAINTER S paints them as 16 stripes in a 64 x 16 pixel pane, the right half of MAIN, whose
-#   body starts at (512, 32)), each switch logs GUI theme NAME, the who line names the theme, the
-#   frame bar's first icon at (16, 0) is icon.shell at 2x, the shown frame's icon_back on icon,
-#   and pane 0's border is the theme's: a light grey line with rounded corners in Friendly, a
-#   black line with square ones in Workstation;
-# - a live switch keeps the panes' console cells, recolours their glyph cells by the textmap and
-#   turns the large-font frame bar band off in Workstation and on again in Friendly;
+#   body starts at (512, 32)), each switch logs GUI theme NAME, pane 0's title icon at (496, 16) is
+#   Friendly's icon.shell at 2x, black on title, and pane 0's border is the theme's: a light
+#   grey line with rounded corners in Friendly, a black line with square ones in Workstation;
+# - a live switch keeps the panes' console cells and recolours what the screen shows of them by the
+#   textmap;
 # - GUI_THEME_GET gives the toolkit roles: black and white only in Workstation, the workstation
 #   colours in Friendly, and a new stamp for each switch;
-# - a scene pane keeps showing its scene after theme WORK, as its key follows the body colour;
 # - theme NOSUCH given live keeps the current theme and reports it (Review Focus 4, ruling R5);
 # - a missing theme file at boot (THEME=NOSUCH) falls back to the Workstation colours and logs the
 #   problem (Review Focus 4, ruling R5);
-# - labels: Friendly shows a pane title in upper case, Workstation as written;
+# - labels: both show a pane title as written: Friendly's art turns its labels=upper off
+#   (system/gui/workstation.HC);
 # - nothing else changes: the same keys, commands and history give the same console cells in both.
 set -eu
 
@@ -90,13 +89,13 @@ is() {
 }
 
 # borders: queues reads of pane 0's border, the left half of the pane area: its right edge at
-# (511, 100), the bottom edge at (100, 719), and its bottom left corner (0, 719) and (1, 718).
+# (511, 100), the bottom edge at (100, 767), and its bottom left corner (0, 767) and (1, 766).
 # Leaves the first call in $n.
 borders() {
     at 511 100
-    at 100 719
-    at 0 719
-    at 1 718
+    at 100 767
+    at 0 767
+    at 1 766
     n=$((n - 3))
 }
 
@@ -109,26 +108,22 @@ friendly_boot=$n
 cmdline "theme WORK"
 swatch
 work=$n
-call glyph_read '{"x":0,"y":47,"w":128,"h":1}'
-work_who=$calls
 borders
 work_borders=$n
 cmdline "theme FRIENDLY"
 swatch
 friendly=$n
-call frame_read '{"x":16,"y":0,"w":16,"h":16}'
+call frame_read '{"x":496,"y":16,"w":16,"h":16}'
 icon=$calls
-call glyph_read '{"x":0,"y":47,"w":128,"h":1}'
-friendly_who=$calls
 borders
 friendly_borders=$n
 cmdline "theme NOSUCH"
 swatch
 kept=$n
-call frame_read '{"x":16,"y":0,"w":16,"h":16}'
+call frame_read '{"x":496,"y":16,"w":16,"h":16}'
 kept_icon=$calls
-call glyph_read '{"x":0,"y":45,"w":128,"h":1}'
-message=$calls
+text_read 0 0 128 1
+message=$n
 cells 1
 log=$n
 finish "$gui_img"
@@ -140,19 +135,15 @@ palette_is "$kept" FRIENDLY
 result "$log" | jq -e '.lines | map(select(startswith("GUI theme"))) ==
     ["GUI theme FRIENDLY", "GUI theme WORK", "GUI theme FRIENDLY", "GUI theme error NOSUCH.THM:0"]' \
     >/dev/null || fail "theme switches: $(result "$log" | jq -c .lines)"
-result "$work_who" | jq -e '.lines[0] | test("\\bWORK\\b")' >/dev/null ||
-    fail "the who line does not name WORK: $(result "$work_who" | jq -c .lines)"
-result "$friendly_who" | jq -e '.lines[0] | test("\\bFRIENDLY\\b")' >/dev/null ||
-    fail "the who line does not name FRIENDLY: $(result "$friendly_who" | jq -c .lines)"
-# MAIN is the shown frame, so its icon is inverted: icon_back (2, 7e2553) on icon (7, fff1e8).
-icon_rows shell 7e2553 fff1e8 >"$scratch/icon.txt"
+# The pixel pane has the focus, so pane 0's title is plain: black, which ArtOpen puts in title_text's
+# place (system/gui/workstation.HC), on title (6, c2c3c7).
+icon_rows shell 000000 c2c3c7 >"$scratch/icon.txt"
 [ "$(wc -l <"$scratch/icon.txt")" -eq 16 ] || fail "FRIENDLY.THM has no 8-row icon.shell"
 result "$icon" | jq -r '.rows[]' | cmp -s - "$scratch/icon.txt" ||
-    fail "the frame bar's first icon is not icon.shell at 2x: $(result "$icon" | jq -c .rows)"
+    fail "pane 0's title icon is not icon.shell at 2x: $(result "$icon" | jq -c .rows)"
 result "$kept_icon" | jq -r '.rows[]' | cmp -s - "$scratch/icon.txt" ||
-    fail "theme NOSUCH changed the frame bar's icon: $(result "$kept_icon" | jq -c .rows)"
-result "$message" | jq -e '.lines == [" cannot load theme: NOSUCH"]' >/dev/null ||
-    fail "theme NOSUCH is not reported: $(result "$message" | jq -c .lines)"
+    fail "theme NOSUCH changed pane 0's title icon: $(result "$kept_icon" | jq -c .rows)"
+bar_says "$message" 'cannot load theme: NOSUCH'
 # Workstation: black 1-pixel rules, square corners. Friendly: the title colour, c2c3c7, rounded,
 # so the corner pixel is the desktop, 5f574f, and the one inside it the border.
 is "$work_borders" 000000
@@ -164,29 +155,24 @@ is $((friendly_borders + 2)) 5f574f
 is $((friendly_borders + 3)) c2c3c7
 
 # A live switch with pane content on screen. LS's listing in pane 0 (console 3) stays as it was
-# through theme WORK and theme FRIENDLY, while its glyph cells take each theme's textmap colours
-# for attribute 07 (Friendly 6 on 1, Workstation 0 on 15) and the frame bar goes from the
-# large-font band (display Copper on, 16 x 16 cells) to 8 x 16 text (Copper off) and back.
-# live_reads: queues console_cells 3, a glyph_read of the pane's first console row, one of the
-# frame bar and video_inspect, and leaves the first call in $n.
+# through theme WORK and theme FRIENDLY, while its cells take each theme's textmap colours for
+# attribute 07 (Friendly 6 on 1, Workstation 0 on 15).
+# live_reads: queues console_cells 3 and a text_read of the pane's first console row and of the frame
+# bar, and leaves them in $n, $row and $bar.
 live_reads() {
-    call console_cells '{"id":3}'
-    call glyph_read '{"x":0,"y":2,"w":16,"h":1}'
-    call glyph_read '{"x":0,"y":0,"w":128,"h":1}'
-    call video_inspect
-    n=$((calls - 3))
+    text_read 0 2 16 1
+    row=$n
+    text_read 0 0 16 1
+    bar=$n
+    cells 3
 }
 
-# live_is N FG BG BAR COPPER: live_reads from call N show cell 1 of the pane's first row in FG on
-# BG, the frame bar as BAR and the display Copper enabled as COPPER.
+# live_is ROW FG BG BAR: text_read ROW shows cell 1 of the pane's first row in FG on BG, and text_read
+# BAR names the frame.
 live_is() {
-    result $(($1 + 1)) | jq -e --argjson fg "$2" --argjson bg "$3" '
-        .cells[0][1] | ((. / 4096 | floor) % 256) == $fg and ((. / 1048576 | floor) % 256) == $bg
-    ' >/dev/null || fail "pane cells are not $2 on $3: $(result $(($1 + 1)) | jq -c .cells)"
-    result $(($1 + 2)) | jq -e --arg bar "$4" '.lines == [$bar]' >/dev/null ||
-        fail "frame bar is not '$4': $(result $(($1 + 2)) | jq -c .lines)"
-    result $(($1 + 3)) | jq -e --argjson on "$5" '.display_copper.effective.enabled == $on' >/dev/null ||
-        fail "display Copper is not enabled=$5: $(result $(($1 + 3)) | jq -c .display_copper)"
+    result "$1" | jq -e --argjson fg "$2" --argjson bg "$3" '.ink[0][1] == $fg and .paper[0][1] == $bg' \
+        >/dev/null || fail "pane cells are not $2 on $3: $(result "$1" | jq -c '[.ink, .paper]')"
+    has_line "$4" '  MAIN'
 }
 
 start live
@@ -194,12 +180,18 @@ type_gui "ls /SYS"
 clocks "$STEP_CLOCKS"
 live_reads
 before=$n
+before_row=$row
+before_bar=$bar
 cmdline "theme WORK"
 live_reads
 as_work=$n
+as_work_row=$row
+as_work_bar=$bar
 cmdline "theme FRIENDLY"
 live_reads
 back=$n
+back_row=$row
+back_bar=$bar
 finish "$gui_img"
 
 result "$before" | jq -e '.lines | index("/> ls /SYS") != null' >/dev/null ||
@@ -208,27 +200,9 @@ for n in "$as_work" "$back"; do
     [ "$(result "$n" | jq -c .lines)" = "$(result "$before" | jq -c .lines)" ] ||
         fail "the switch changed console 3: $(result "$n" | jq -c .lines)"
 done
-live_is "$before" 6 1 "$(friendly_bar '   MAIN')" true
-live_is "$as_work" 0 15 '  MAIN' false
-live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
-
-if [ "${GRAPHICS_ARGS:-}" != "--graphics emulator_2" ]; then
-    # A scene pane through a switch: its composition key follows the body colour, so SCENEHW's
-    # backdrop, 00ff00, still shows in the pane body at (612, 132) after theme WORK.
-    start scene
-    cmdline "scene /BIN/TST/SCENEHW pane"
-    clocks "$LOAD_CLOCKS"
-    at 612 132
-    scene_friendly=$n
-    cmdline "theme WORK"
-    at 612 132
-    scene_work=$n
-    finish "$gui_img"
-
-    is "$scene_friendly" 00ff00
-    is "$scene_work" 00ff00
-
-fi
+live_is "$before_row" 6 1 "$before_bar"
+live_is "$as_work_row" 0 15 "$as_work_bar"
+live_is "$back_row" 6 1 "$back_bar"
 
 # Toolkit roles over gui.v1: THEMEGET asks with GUI_THEME_GET after theme WORK and after theme
 # FRIENDLY and prints THEME TAG, the 16 role bytes in role order and stamp N. Workstation's roles
@@ -304,8 +278,8 @@ same_script() {
     first=$n
     cells 4
     cells 5
-    call glyph_read '{"x":64,"y":1,"w":64,"h":1}'
-    title=$calls
+    text_read 64 1 64 1
+    title=$n
     finish "$2"
 }
 
@@ -313,12 +287,12 @@ same_script labels_friendly "$gui_img"
 for i in 0 1 2; do
     result $((first + i)) | jq -c .lines >"$scratch/friendly-$i.json"
 done
-result "$title" | jq -e '.lines[0] | test("^ /BIN/LS  DONE 0 *$")' >/dev/null ||
-    fail "Friendly's pane title is not in upper case: $(result "$title" | jq -c .lines)"
+result "$title" | jq -e '.lines[0] | test("^ /bin/ls  done 0( |$)")' >/dev/null ||
+    fail "Friendly's pane title is not as written: $(result "$title" | jq -c .lines)"
 
 gui_disk labels_work WORK
 same_script labels_work "$scratch/labels_work.img"
-result "$title" | jq -e '.lines[0] | test("^ /bin/ls  done 0 *$")' >/dev/null ||
+result "$title" | jq -e '.lines[0] | test("^ /bin/ls  done 0( |$)")' >/dev/null ||
     fail "Workstation's pane title is not as written: $(result "$title" | jq -c .lines)"
 for i in 0 1 2; do
     result $((first + i)) | jq -c .lines | cmp -s - "$scratch/friendly-$i.json" ||

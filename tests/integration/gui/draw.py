@@ -36,7 +36,7 @@ from lisp_demos import Machine  # noqa: E402
 # The probe's 160 x 64 window: in the MAIN frame it opens in the tile right of the shell on console 3,
 # under its title; on DESKTOP, from the shell on console 4, at its first free place.
 MAIN = ("build/gui-v2.img", 3, (512, 32, 160, 64), False)
-DESKTOP = (os.environ.get("GUI_DESKTOP_IMAGE", "build/compat/default.img"), 4, (256, 160, 160, 64), True)
+DESKTOP = (os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"), 4, (256, 160, 160, 64), True)
 FILL = (2, 2, 20, 10)
 GUI_CELL_H = 16
 MOVE = 64
@@ -59,12 +59,14 @@ def wait(machine, shell, text):
     raise RuntimeError((text, lines(machine, 1)[-4:], lines(machine, shell)[-4:]))
 
 
-def soon(machine, shell, text):
-    """As wait, in steps short enough to look before the desktop's hold on an open step runs out."""
+def soon(machine, shell, text, words):
+    """As wait, for a line of so many words, as a short step can end inside it. The steps are short enough
+    to look before the desktop's hold on an open step runs out."""
     for _ in range(400):
         machine.step(200_000)
-        if any(line.startswith(text) for line in lines(machine, shell)):
-            return next(line for line in lines(machine, shell) if line.startswith(text))
+        for line in lines(machine, shell):
+            if line.startswith(text) and len(line.split()) == words:
+                return line
     raise RuntimeError((text, lines(machine, 1)[-4:], lines(machine, shell)[-4:]))
 
 
@@ -112,7 +114,7 @@ def held(machine, desk, shell, window, moves):
     """The step held open, the step's last list, then a list just before the window closes. On
     DESKTOP the window is moved while the step is open, which composes it from its texture."""
     machine.tool("console_send", id=shell, text="n")
-    opened = soon(machine, shell, "DRAW OPEN")
+    opened = soon(machine, shell, "DRAW OPEN", 4)
     moved = move(machine, desk, window) if moves else window
     shown = colours(desk, window) | colours(desk, moved)
     if opened != "DRAW OPEN 0 0" or 31 in shown:

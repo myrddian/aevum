@@ -12,7 +12,11 @@ static void source_view(void)
 {
     Editor *e = &project->editor;
     text(12, 40, e->modified ? "Program *" : "Program", 11, 1);
-    text(228, 40, "F5 Run   Ctrl+S Save   F2 Paper", 7, 1);
+    if (trial) { /* Ctrl+S saves only the child's own program */
+        text(340, 40, "F5 Run   F2 Paper", 7, 1);
+    } else {
+        text(228, 40, "F5 Run   Ctrl+S Save   F2 Paper", 7, 1);
+    }
     int at = line_start(e->top), skip = left_column();
     int a = e->anchor < e->point ? e->anchor : e->point;
     int b = e->anchor + e->point - a;
@@ -43,13 +47,13 @@ static void source_view(void)
         }
         at++;
     }
-    text(12, 328, "Ctrl+A All   C Copy   V Paste   Z Undo   Y Redo", 6, 1);
+    text(12, 328, "Ctrl+A All   C Copy   X Cut   V Paste   Z Undo   Y Redo", 6, 1);
 }
 
 static void reference(void)
 {
     text(16, 44, "Word book    /    Number of inputs", 10, 1);
-    int start = 1 + (lesson - LESSONS) * 20;
+    int start = 1 + word_page * 20;
     for (int i = 0; i < 20 && i + start < L_EQ; i++) {
         int op = i + start, x = 16 + (i / 10) * 232, y = 76 + (i % 10) * 22;
         text(x, y, spelling(op), 11, 1);
@@ -75,7 +79,7 @@ static void preview(void)
 
 static void book_view(void)
 {
-    if (lesson >= LESSONS) {
+    if (word_book) {
         reference();
     } else {
         digits(16, 44, (lesson + 1) * UNIT, 10, 1);
@@ -97,13 +101,7 @@ static void book_view(void)
             }
         }
         preview();
-        tile(164, 316, 72, "Try it", 11, false);
-        tile(248, 316, 68, "Edit", 12, false);
-        tile(328, 316, 68, "Keep", 10, false);
     }
-    tile(8, 316, 64, "Prev", 7, false);
-    tile(84, 316, 68, "Next", 7, false);
-    tile(404, 316, 68, "Back", 7, false);
 }
 
 int history_top(void)
@@ -113,7 +111,7 @@ int history_top(void)
 
 static void history_view(void)
 {
-    text(16, 44, "Click a line to keep it in your program.", 11, 1);
+    text(16, 44, "Pick a line to keep in your program.", 11, 1);
     if (!project->entries) {
         text(16, 88, "Try a command first.", 7, 1);
     }
@@ -124,28 +122,18 @@ static void history_view(void)
         }
         text(20, 72 + (i - top) * 20, project->history[i], i == choice ? 10 : 7, 1);
     }
-    text(16, 322, "Up / Down    Enter Keep    Esc Back", 6, 1);
-    tile(340, 317, 128, "Keep all [A]", 11, false);
 }
 
 static void files_view(void)
 {
     if (panel == FILES) {
-        static const char *items[] = {"Save program", "Open program", "Save picture",
-                                      "New",          "Quit",         "Back"};
         text(16, 44, "File    /    WORK / LOGO", 11, 1);
-        for (int i = 0; i < 6; i++) {
-            tile(112, 94 + 40 * i, 256, i == 4 && session ? "Finish" : items[i],
-                 choice == i ? 10 : 7, false);
-        }
     } else if (panel == CONFIRM) {
         text(36, 112,
-             pending == REPLACE ? "Replace the existing file?"
-                                : "Save failed. Leave unsaved work behind?",
+             pending == REPLACE         ? "Replace the existing file?"
+             : pending == LEAVE_EXAMPLE ? "Keep your changed example?"
+                                        : "Save failed. Leave unsaved work behind?",
              10, 1);
-        tile(16, 208, 128, "Cancel", 7, false);
-        tile(176, 208, 128, "Save as", 11, false);
-        tile(336, 208, 128, pending == REPLACE ? "Replace" : "Discard", 14, false);
     } else {
         text(16, 44,
              panel == OPEN      ? "Open program"
@@ -155,7 +143,6 @@ static void files_view(void)
         box(16, 80, 340, 26, 0);
         text(20, 85, filename, 7, 0);
         box(20 + 8 * strlen(filename), 101, 8, 2, 11);
-        tile(368, 80, 96, panel == OPEN ? "Open" : "Save", 10, false);
         if (panel == OPEN) {
             for (int i = 0; i < file_count; i++) {
                 text(24, 128 + 20 * i, files[i], i == choice ? 10 : 7, 1);
@@ -169,7 +156,6 @@ static void files_view(void)
                 text(16, 166, "Use History to keep prompt commands.", 10, 1);
             }
         }
-        text(16, 328, "Type a name    Enter OK    Esc Cancel", 6, 1);
     }
 }
 
@@ -182,6 +168,10 @@ void pane(void)
         source_view();
     } else if (panel == BOOK) {
         book_view();
+    } else if (panel == SHELF) {
+        shelf_view();
+    } else if (panel == MANUAL) {
+        manual_view();
     } else if (panel == HISTORY_VIEW) {
         history_view();
     } else {

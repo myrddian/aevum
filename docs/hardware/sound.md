@@ -138,6 +138,8 @@ A revision 2 image is 35,872 bytes: a 32-byte header, 512 instruction words, 256
 
 From the shell, `DSP INFO`, `DSP LOAD /SYS/SOUND/TONE.DSP`, `DSP PLAY` and `DSP DROP` do the same. Underneath, the load is a short command sequence on the DSP port: `STOP`, `BEGIN`, write SHAPE and PATCH_ID, stream the image words to IMAGE (`614`), `COMMIT`, then `RUN`. BEGIN and DROP complete at once; the other commands complete on a later tick. Software polls the completion counter in STATUS bits 31–16 and the state in bits 2–0 (factory, stopped, loading, priming, running, faulted). `RESTORE` returns to the factory instrument and `QUIET` silences everything from any state. The [revision 1 device spec](../../spec/devices/synth-dsp-v1.md#discovery-and-bus-contract) lists every register and command, and the [revision 2 spec](../../spec/devices/synth-dsp-v2.md) the extensions.
 
+In a protected program every single store to a device traps to the kernel, so LIBSND sends the image words and each batch of parameter edits with one `OUTW`. The kernel moves up to 4,096 words of it in one trap.
+
 The kernel probes for the DSP once at boot by writing two key words to RAMP_STATUS and reading the signature back, then reading the ID at `600` (`44535002` for revision 2). `SoundDspVersion` reports the result.
 
 ## The synth DSP

@@ -8,16 +8,6 @@
 #include "protocol.h"
 
 /* A successful publish means the service has already retained the new pages. */
-static int32_t exchange(KMessage *msg)
-{
-    int32_t service = PortFind(GUI_SERVICE);
-    if (service < 0) {
-        return service;
-    }
-    int32_t result = MsgSend(service, msg, msg);
-    return result ? result : (int32_t)msg->type;
-}
-
 int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count)
 {
     GuiClipOffer offer = {0};
@@ -57,7 +47,7 @@ int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count)
     msg.type = GUI_CLIP_SET;
     msg.size = sizeof offer;
     memcpy(msg.data, &offer, sizeof offer);
-    int32_t result = exchange(&msg);
+    int32_t result = libgui_exchange(&msg);
     ShmClose(offer.handle);
     return result;
 }
@@ -66,7 +56,7 @@ int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity)
 {
     KMessage msg = {0};
     msg.type = GUI_CLIP_LIST;
-    int32_t result = exchange(&msg);
+    int32_t result = libgui_exchange(&msg);
     if (result) {
         return result;
     }
@@ -90,7 +80,7 @@ static int32_t clip_get(uint32_t type, KSharedRange *range)
     msg.type = GUI_CLIP_GET;
     msg.size = sizeof type;
     memcpy(msg.data, &type, sizeof type);
-    int32_t result = exchange(&msg);
+    int32_t result = libgui_exchange(&msg);
     if (result) {
         return result;
     }
@@ -149,7 +139,7 @@ int32_t gui_clip_clear(void)
 {
     KMessage msg = {0};
     msg.type = GUI_CLIP_CLEAR;
-    return exchange(&msg);
+    return libgui_exchange(&msg);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

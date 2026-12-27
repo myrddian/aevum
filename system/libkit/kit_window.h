@@ -74,7 +74,9 @@
  * take leaves the step's damage and scrolls for the next step. Only in pixels does the writable
  * page hold the whole image. The desktop's expose event, posted when it lost the image, damages the
  * whole window and does not reach the root. kit_window_draw_mode puts the window in KIT_DRAW_LISTS
- * or KIT_DRAW_PIXELS and redraws it whole: a seam for tests and for comparing the two.
+ * or KIT_DRAW_PIXELS and redraws it whole: a seam for tests and for comparing the two. A window opens
+ * without images (gui_open_drawable), so gui_pixels is NULL until its first step in pixels, which asks
+ * the desktop for them.
  *
  * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
  * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
@@ -94,6 +96,9 @@ void kit_window_resizer(KitWindow *kw, KitResizer resizer);
 typedef int32_t (*KitDrawer)(GuiWindow *w, const uint32_t *words, int32_t count, bool continues);
 void kit_window_drawer(KitWindow *kw, KitDrawer drawer);
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
+/* The KERR that the last kit_window_open failed with, KERR_NO_SPACE when the desktop has no room for a
+ * window or memory ran out, or 0 when it opened its window. */
+int32_t kit_window_open_status(void);
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);
 /* Whether a step is owed: a resize to make again, damage, scrolls or presents the last step left, which
@@ -143,6 +148,24 @@ KitObject *kit_dialog_open(KitWindow *kw, const char *title, KitObject *content,
 KitRect kit_dialog_panel(KitObject *dialog);
 KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
                            void *owner, int32_t command);
+
+/* Popup, also built in: a menu inside the window, as a right press opens. kit_popup_open copies up to
+ * KIT_POPUP_MAX items and shows them with their corner at x, y, or further in where they would leave the
+ * window, as its modal object. An item with no label is a rule. A press or a release on an item, or Up,
+ * Down and Enter, closes the menu with KIT_ACTIVATED and the item's command. Escape, or a press beside
+ * it, closes it with KIT_CLOSED. The notification is the last thing it does, so the owner may destroy it
+ * there or later, and must, as with a dialog. */
+#define KIT_POPUP_MAX 16
+
+typedef struct {
+    const char *label;
+    uint32_t icon; /* or KIT_ICON_NONE */
+    int32_t command;
+    bool disabled;
+} KitPopupItem;
+
+KitObject *kit_popup_open(KitWindow *kw, const KitPopupItem *items, int32_t count, int32_t x, int32_t y,
+                          KitNotify notify, void *owner);
 
 /* Menus. The desktop draws the focused window's menus in its top bar (gui.v1 type 15) and posts the
  * command of an item the user chooses, which reaches the root as KIT_EV_MENU. kit_menu_begin starts

@@ -39,7 +39,7 @@ static void plain_draw(KitObject *self, KitCanvas *canvas)
     kit_text(canvas, self->area.x + 40, self->area.y + 40, "EXPOSE", KIT_ROLE_INK, (uint8_t)self->flags);
 }
 
-static const KitClassTable plain_class = {KIT_OBJECT_V1, "ProbePlain", sizeof(Plain), 0, 0, 0, 0, plain_draw, 0, 0, 0};
+static const KitClassTable plain_class = {KIT_OBJECT_V2, "ProbePlain", sizeof(Plain), 0, 0, 0, 0, plain_draw, 0, 0, 0};
 
 static void run_for(KitWindow *kw, uint32_t ms)
 {

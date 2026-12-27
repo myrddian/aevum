@@ -45,16 +45,15 @@ GREP='grep -n AEVUM /README.TXT'
 # A pane's program has ended once PaneCheck, once a second, has seen it.
 DONE_CLOCKS=40000000
 
-# row45: queues a glyph_read of the command line and leaves its call number in $n.
-row45() {
-    call glyph_read '{"x":0,"y":45,"w":128,"h":1}'
-    n=$calls
+# run_line: queues a text_read of the Run box's line, cells 32 to 95 of row 23 (system/gui/runbox.HC).
+run_line() {
+    text_read 32 23 64 1
 }
 
-# line_is N TEXT: glyph_read call N's only line is TEXT.
+# line_is N TEXT: text_read call N's only line is TEXT.
 line_is() {
     result "$1" | jq -e --arg line "$2" '.lines == [$line]' >/dev/null ||
-        fail "row 45 should be '$2': $(result "$1" | jq -c .lines)"
+        fail "the Run box should say '$2': $(result "$1" | jq -c .lines)"
 }
 
 # opens N: console_cells call N's GUI open lines, as a JSON array.
@@ -68,31 +67,31 @@ cmdline "$GREP"
 clocks "$DONE_CLOCKS"
 cells 4
 ran=$n
-call glyph_read '{"x":64,"y":1,"w":64,"h":1}'
-title=$calls
+text_read 64 1 64 1
+title=$n
 cmdline "save G"
 cmdline G
 clocks "$DONE_CLOCKS"
 cells 5
 again=$n
 cmdline nosuch
-row45
+text_read 0 0 128 1
 missing=$n
 send 1 "$F10" "$UP"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 up=$n
 cells 1
 log=$n
 finish "$gui_img" "$scratch/run-out.img"
 
 has_line "$ran" '1:AEVUM system disk'
-result "$title" | jq -e '.lines[0] | test("^ /BIN/GREP  done 0$"; "i")' >/dev/null ||
+result "$title" | jq -e '.lines[0] | test("^ /BIN/GREP  done 0( |$)"; "i")' >/dev/null ||
     fail "grep's title does not show done 0: $(result "$title" | jq -c .lines)"
 has_line "$again" '1:AEVUM system disk'
 [ "$(opens "$log")" = '["GUI open 0 3 /BIN/SHELL","GUI open 1 4 /BIN/GREP","GUI open 2 5 /BIN/GREP"]' ] ||
     fail "panes opened: $(opens "$log")"
-line_is "$missing" ' not found: nosuch'
+bar_says "$missing" 'not found: nosuch'
 line_is "$up" ' > nosuch'
 "$disk_tool" "$scratch/run-out.img" get /HOME/USER/COMMANDS.TXT "$scratch/commands.txt" >/dev/null ||
     fail "save G wrote no /HOME/USER/COMMANDS.TXT"
@@ -107,11 +106,11 @@ line_is "$up" ' > nosuch'
 start reboot
 send 1 "$F10" "$UP"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 first=$n
 send 1 "$UP" "$UP"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 third=$n
 finish "$scratch/run-out.img"
 
@@ -123,16 +122,16 @@ line_is "$third" ' > save G'
 start complete
 send 1 "$F10" "$(chars rob)" "$TAB"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 rob=$n
 send 1 "$(chars l)" "$TAB" "$(chars x)"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 robol=$n
 erase=$(i=0; while [ $i -lt 12 ]; do printf '%s,' "$BACKSPACE_CHAR"; i=$((i + 1)); done)
 send 1 "${erase%,}" "$(chars /SYS/TH)" "$TAB"
 clocks "$STEP_CLOCKS"
-row45
+run_line
 themes=$n
 finish "$gui_img"
 
@@ -185,7 +184,7 @@ cells 5
 grepped=$n
 cmdline "forget L"
 cmdline L
-row45
+text_read 0 0 128 1
 forgotten=$n
 cells 1
 log=$n
@@ -197,7 +196,7 @@ result "$listed" | jq -e '.lines | any(test("THEMES/"))' >/dev/null ||
 has_line "$grepped" '1:AEVUM system disk'
 [ "$(opens "$log")" = '["GUI open 0 3 /BIN/SHELL","GUI open 1 4 /BIN/LS","GUI open 2 5 /BIN/GREP"]' ] ||
     fail "panes opened: $(opens "$log")"
-line_is "$forgotten" ' not found: L'
+bar_says "$forgotten" 'not found: L'
 "$disk_tool" "$scratch/saved-out.img" get /HOME/USER/COMMANDS.TXT "$scratch/forgot.txt" >/dev/null ||
     fail "forget L left no COMMANDS.TXT"
 [ "$(cat "$scratch/forgot.txt")" = "$(printf '\nNOEQUALS\n%s=ls /BIN\nLS=%s' "$long" "$GREP")" ] ||

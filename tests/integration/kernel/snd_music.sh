@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: snd_music.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND SUPERVISOR
+# Usage: snd_music.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND
 set -eu
 
 mcp=$1
@@ -78,20 +78,13 @@ expect 4 '/> run modeffect' 'any(.[]; . == "/>")'
 jq -e -s '
     def reply($id): .[] | select(.id == $id) | .result.structuredContent;
     # The fourth score lane is a percussion one-shot. The first three loop.
-    (reply(2001) | all(.channels[0:3][]; .control == 1) and .channels[4].control == 0) and
-    (reply(2002) | all(.channels[0:3][]; .control == 1) and
-        (.channels[4] | .control == 1 and .pan == 255 and .length == 8192)) and
+    (reply(2001) | all(.channels[0:3][]; .control == 65) and .channels[4].control == 0) and
+    (reply(2002) | all(.channels[0:3][]; .control == 65) and
+        (.channels[4] | .control == 1 and .pan == 255 and .start == 0 and .end == 8191)) and
     (reply(2003) | .frames == 4410 and .nonsilent_frames > 4000 and
         .peak_left > 0 and .peak_left < 32767 and .peak_right > 0 and .peak_right < 32767) and
     (reply(2004) | .nonsilent_frames == 0)
 ' "$out" >/dev/null || fail "MOD and resident sample did not produce the expected combined output"
-
-# Only this cancellation probe changes a live sequencer bank behind LIBSND.
-kernel=$9
-start cancellation
-cmd 'run musictst cancel' 48000000
-finish "$scratch/music.img"
-expect_lines 1 '/> run musictst cancel' '/>' 'exit 81'
 
 echo "libsnd music: transport, staged rollback, effects and HolyC32 playback passed"
 

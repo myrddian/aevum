@@ -40,7 +40,7 @@ static bool sink_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable sink_class = {KIT_OBJECT_V1, "Sink", sizeof(Sink), 0, 0, 0, 0, 0, sink_event, 0, 0};
+static const KitClassTable sink_class = {KIT_OBJECT_V2, "Sink", sizeof(Sink), 0, 0, 0, 0, 0, sink_event, 0, 0};
 
 int32_t dlg_activated;
 int32_t dlg_closed;

@@ -7,18 +7,13 @@
 // Session-owned virtual consoles. The requested program runs with the same routing,
 // resizing, task cleanup and retained exit status as a command-line text pane.
 
-// Snapshot before starting the program. A map is one reference per task, so reject
-// a handle already held by the GUI for a pixel window before mapping and closing it.
+// Snapshot before starting the program.
 static Bool ConsoleReadLaunch(class GuiState *g, I32 handle, GuiConsoleLaunch *launch)
 {
-    I32 i;
     GuiConsoleLaunch *source;
 
-    for (i = 0; i < GUI_PANES_MAX; i++) {
-        if (g->panes[i].used &&
-            (g->panes[i].shared_id == handle || g->panes[i].control == handle)) {
-            return false;
-        }
+    if (RangeHeld(g, handle)) {
+        return false;
     }
     source = ShmMap(handle, 0, sizeof(*launch));
     if (source == NULL) {
@@ -44,7 +39,7 @@ static I32 ConsoleLaunch(class GuiState *g, KMessage *msg, I32 service)
         return KERR_INVALID;
     }
     memcpy(&handle, msg->data, sizeof(handle));
-    if (handle == clipboard.handle || !ConsoleReadLaunch(g, handle, &launch)) {
+    if (!ConsoleReadLaunch(g, handle, &launch)) {
         return KERR_INVALID;
     }
     p = g->focus < 0 ? NULL : &g->panes[g->focus];

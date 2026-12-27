@@ -112,16 +112,16 @@ and embedded Lisp applications have no automatic desktop setup.
 | `(desktop-add-sprite "hero" "/DEMO/HERO.PX")` | Create a new desktop descriptor for an existing sprite and return the object. Use an ID of 1–36 ASCII letters, digits, underscores or hyphens. |
 | `(defparameter *hero* (desktop-find "hero"))` | Look up a stable ID with ASCII case folding. An ordinary file uses its relative path prefixed by `@`. Missing IDs return NIL. |
 | `(desktop-info *hero*)` | Local snapshot as a list of ID, class, entry path, target, label and resolved ID. |
-| `(desktop-inspect *hero*)` | Open the GUI inspector. Dismiss it with Escape before the next action. |
+| `(desktop-inspect *hero*)` | Open the object's Properties window. Other actions work while it is open. |
 | `(desktop-invoke *hero* :open)` | Resolve the current object, following shadows, and dispatch to this world's `desktop-open`. |
 | `(desktop-invoke *hero* :edit)` | Start Pixel on a sprite or EMACS on a document. |
-| `(desktop-invoke *hero* :inspect)` | Inspect the selected object itself, even when it is a shadow. |
+| `(desktop-invoke *hero* :inspect)` | Open the Properties of the selected object itself, even when it is a shadow. |
 | `(desktop-make-shadow *hero* "Games")` | Create and return a shadow in an existing folder relative to DESKTOP. Use `"/"` for the root. |
 | `(desktop-resolve *hero*)` | Read the current terminal object through the catalogue. |
 | `(desktop-default-open *hero*)` | Ask the GUI to perform its built-in open action without another callback. |
 
 Use `desktop-id`, `desktop-class`, `desktop-path`, `desktop-target` and
-`desktop-name` for individual fields. The inspector also supplies the earlier
+`desktop-name` for individual fields. **Lisp Listener** in an object's menu supplies the
 three-string `*object*` selection. Use `(desktop-find (desktop-id *object*))`
 for its full typed record. These values are snapshots. No Lisp pointers
 travel between tasks. A successful native launch reports task acceptance.

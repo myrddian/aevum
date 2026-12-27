@@ -1,0 +1,18 @@
+usage: about   GUI
+
+ABOUT  About this system
+Opens the About AEVUM window on the desktop. Choose About AEVUM in the
+System corner, the gear at the right of the desktop's top line, or type
+about in the Run box (F10). Choosing it again brings back the window that
+is open, also when it is minimised. OK, Return, Escape or [X] closes it.
+
+  Kernel      the kernel's release, as ver prints it
+  Display     the graphics device and the screen's size
+  Memory      free memory, of the RAM installed
+  Disk        free space on the system disk
+  Frame rate  the frames the desktop drew in the last second. A quiet
+              desktop draws none, but this window's own figures count:
+              while it is open the clock alone makes one a second.
+  Uptime      the time since the machine started
+
+The figures change once a second. A figure that cannot be read has no row.

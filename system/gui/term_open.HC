@@ -21,8 +21,8 @@
 #define TERM_ARGV_MAX 1024 // TERM's packed arguments: --type and its text, the program and its own
 #define TERM_NOT_STARTED -4 // TermStart's result when /BIN/TERM did not start: open a text pane
 
-#define DESK_TEXT_W (CompactDisplay() ? 560 : 544) // a DESKTOP text pane window, title included
-#define DESK_TEXT_H (CompactDisplay() ? 352 : 336)
+#define DESK_TEXT_W 560 // a DESKTOP text pane window, title included
+#define DESK_TEXT_H 352
 
 static U8 *term_type; // the text TERM is to type to its program, or NULL
 static U8 term_argv[TERM_ARGV_MAX];
@@ -119,6 +119,9 @@ static I32 TermStart(class GuiState *g, class Pane *p, I32 bytes, Bool shell)
         "GUI term error %d\n", task;
         return TERM_NOT_STARTED;
     }
+    if (!shell) {
+        StartAdd(task, GUI_TERM, false); // a frame's shell gets a text pane instead (term_wait.HC)
+    }
 #ifdef GUI_V2
     if (ON_DESK(g)) {
         TermWaitAdd(task, shell);
@@ -127,6 +130,7 @@ static I32 TermStart(class GuiState *g, class Pane *p, I32 bytes, Bool shell)
 #endif
     pane = PaneReserve(g, p, task);
     if (pane < 0 && TaskInfo(task, &info) == 0 && info.state != TASK_FREE && info.parent == TaskId()) {
+        StartDone(task);
         TaskTreeKill(task, true);
         CmdlineMessage(g, "no room for a pane: ", GUI_TERM);
         return COMMAND_FAILED;

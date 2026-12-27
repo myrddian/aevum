@@ -119,7 +119,7 @@ const char *KernelRelease(void);
 /* Task message ports (spec/abi/kernel-v10.md). A NULL name creates an anonymous port.
  * The kernel supplies sender and token. A NULL reply posts without waiting. */
 #define PORT_NAME_SIZE 16u
-#define PORT_CAPACITY 16u
+#define PORT_CAPACITY 20u
 #define PORT_DEPTH 8u
 #define MSG_BYTES 48u
 #define MSG_POLL 0

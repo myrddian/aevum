@@ -19,7 +19,6 @@
     } \
 } while (0)
 
-static uint32_t words[32];
 static uint8_t bytes[260];
 static uint32_t bitmap;
 
@@ -28,24 +27,19 @@ static void peer(void)
     TaskExit(__builtin_rdctx(11) == 0 && __builtin_rdctx(14) == 0 ? 17 : 1);
 }
 
+/* A refused access leaves interrupts off and the task's refusal registers to this task. */
 static bool sealed_access(void)
 {
-    uint32_t before;
-    uint32_t reason;
-    uint32_t remaining;
+    uint32_t value;
 
     __builtin_wrctx(11, 0xffffffffu);
     __builtin_wrctx(12, 0xf0051000u);
     __builtin_wrctx(13, 3);
     __builtin_di();
-    before = __builtin_mmio_read32((const volatile uint32_t *)AEVUM_HIRES_FRAMEBUFFER, &reason);
-    *AEVUM_RASTER_FLIP = AEVUM_BUFFER_1024;
-    uint32_t address = (uint32_t)AEVUM_HIRES_FRAMEBUFFER;
-    uint32_t refused = __builtin_mmio_write32((volatile uint32_t *)address, 0xabcdef12u);
-    remaining = __builtin_movew((volatile uint32_t *)address, words, 2);
+    uint32_t refused = __builtin_mmio_read32(AEVUM_IRQ_ACK, &value);
     uint32_t interrupt_state = __builtin_rdctx(7);
     __builtin_ei();
-    CHECK(before == 0 && refused == 0x107u && remaining == 2u && interrupt_state == 0);
+    CHECK(refused == 1 && interrupt_state == 0);
     int32_t sibling = TaskSpawnFn(peer, "profile-peer", TASK_INTERACTIVE, 1);
     CHECK(sibling > 0 && TaskWait(sibling) == 17);
     CHECK(__builtin_rdctx(11) == 0xffffffffu && __builtin_rdctx(12) == 0xf0051000u &&
@@ -58,8 +52,6 @@ static bool graphics(void)
     uint32_t rgb;
     uint32_t frame;
     uint32_t flip;
-    words[0] = 0x80604020u;
-    words[31] = 0x04030201u;
     bytes[1] = 17;
     bytes[32] = 29;
     CHECK(gfx_open(AEVUM_GFX_DEFAULT, 0) == OK && *AEVUM_VIDEO_RASTER == 1);
@@ -67,9 +59,6 @@ static bool graphics(void)
           rgb == 0x112233u);
     CHECK(gfx_bitmap_alloc(32, 1, &bitmap) == OK);
     CHECK(gfx_bitmap_upload(bitmap, bytes + 1, 32, 32) == OK);
-    CHECK(gfx_tile_upload(1, (const uint8_t *)words, sizeof(words)) == OK);
-    CHECK(*(volatile uint32_t *)(AEVUM_TILE_RAM + 32) == words[0] &&
-          *(volatile uint32_t *)(AEVUM_TILE_RAM + 156) == words[31]);
     CHECK(gfx_fill(15, 21, 76, 49, 17) == OK && gfx_present(&flip) == OK);
     frame = *AEVUM_VIDEO_FRAME;
     uint32_t observed;

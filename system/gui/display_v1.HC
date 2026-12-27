@@ -6,6 +6,7 @@
 
 // The V1 raster and glyph plane. Fill the draw page immediately, then
 // submit the border and icon queue at vertical blank before flipping.
+static Bool glyph_activity;
 static Bool look_open;
 static U32 icon_handles[ICON_BITMAPS];
 

@@ -14,8 +14,9 @@
  * decoded through the process's tables, the driver performs or refuses the access on the real
  * device, and the frame resumes at NPC with the operands the instruction would have left. An
  * access no driver owns, a refused one and any other instruction at a device address end the
- * task as an unrepaired fault does. A trapped access never reaches the bus, so the driver
- * performs it exactly once. */
+ * task as an unrepaired fault does. So does an address in a driver's range where the device has no
+ * register: the driver's own access gets a bus error, which exit.c turns into the end of the
+ * task. A trapped access never reaches the bus, so the driver performs it exactly once. */
 
 static const PDriver *find_driver(const PDriver *drivers, uint32_t count, uint32_t va)
 {
@@ -112,18 +113,21 @@ bool protected_device(PProcess *process)
 {
     uint32_t va = process->frame[PFRAME_FAULT_ADDRESS];
     uint32_t opcode;
+    bool done;
 
     if ((process->status & ~MMU_STATUS_WRITE) != (MMU_STATUS_USER | MMU_KIND_ABSENT) ||
         protected_driver_of(va) == NULL) {
         return false;
     }
     opcode = opcode_at(process);
-    if (!protected_scalar(process, opcode) && !protected_block(process, opcode) &&
-        !protected_rectangle(process, opcode)) {
-        return false;
+    process->driving = true;
+    done = protected_scalar(process, opcode) || protected_block(process, opcode) ||
+           protected_rectangle(process, opcode);
+    process->driving = false;
+    if (done) {
+        protected_stats.devices++;
     }
-    protected_stats.devices++;
-    return true;
+    return done;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

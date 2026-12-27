@@ -1,7 +1,7 @@
 AEVUM help. help NAME prints a page. Try help demos for V2 shows.
 Programs in /BIN:
   SHELL    the console shell and its built-in commands
-  LISP     start the Lisp world    LOGO    draw and learn with a turtle
+  LISP     start the Lisp world    LOGO    draw with a turtle (see LOGOBOOK)
   LS       list directories       BASIC   enter or run a BASIC program
   CAT      read files or copy incoming pipeline text
   STAT     show a path's type, size and version
@@ -26,4 +26,9 @@ Programs in /BIN:
   DSP      load and play programmable synthesizers
   MODPLAY  play a MOD file     PIXEL    draw and animate game sprites
   TERM     a terminal window for a program in the GUI
+  ABOUT    the About window: versions, memory, disk and frame rate
+  FILES    the Files window: browse, copy, move and delete
+  PROPS    a desktop object's name and picture (right-click it)
+  OBJSERV  the object server, which the kernel starts beside the session
+  CLASSES  show the classes of object that OBJSERV knows
 Options come before operands, and "--" ends options in file and text tools.

@@ -317,7 +317,7 @@ static I32 CodeSet(KitObject *self, U32 property, const KitValue *value)
     return 0;
 }
 
-static const KitClassTable code_class = {KIT_OBJECT_V1, "CodeView", sizeof(class CodeView), &CodeInit,
+static const KitClassTable code_class = {KIT_OBJECT_V2, "CodeView", sizeof(class CodeView), &CodeInit,
                                          &CodeDestroy, &CodeMeasure, &CodePlace, &CodeDraw, &CodeEvent,
                                          &CodeGet, &CodeSet};
 

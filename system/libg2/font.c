@@ -55,5 +55,21 @@ AevumDeviceStatus g2_font_reload(void)
     return AEVUM_DEVICE_OK;
 }
 
+/* The font's rows as the program asks for them, in either mode. */
+AevumDeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)
+{
+    AevumDeviceStatus status = g2_access();
+
+    if (status != AEVUM_DEVICE_OK) {
+        return status;
+    }
+    if (first >= GLYPHS || glyphs > GLYPHS - first ||
+        !g2_byte_buffer(rows, glyphs * G2_GLYPH_ROWS)) {
+        return AEVUM_DEVICE_INVALID;
+    }
+    return g2_copy_bytes(rows, g2_font_source() + first * G2_GLYPH_ROWS,
+                         glyphs * G2_GLYPH_ROWS);
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

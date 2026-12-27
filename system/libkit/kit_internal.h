@@ -26,6 +26,8 @@ extern const KitClassTable kit_status_class;
 extern const KitClassTable kit_tree_class;
 extern const KitClassTable kit_list_class;
 extern const KitClassTable kit_textfield_class;
+extern const KitClassTable kit_table_class;
+extern const KitClassTable kit_popup_class;
 extern const KitClassTable kit_dialog_class;
 extern const KitClassTable kit_filepicker_class;
 
@@ -40,6 +42,10 @@ typedef struct {
 } KitPointer;
 
 bool kit_inside(KitRect area, int32_t x, int32_t y);
+
+/* kit_text, in the smooth font when smooth is set, as kit_text_styled draws it. */
+void kit_text_face(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role,
+                   bool smooth);
 
 /* Draws child with the clip narrowed to the child's area. */
 void kit_draw_child(KitObject *child, KitCanvas *canvas);
@@ -86,6 +92,12 @@ void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color);
 void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
                      bool smooth);
 void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key);
+void kit_record_surface(KitCanvas *canvas, int32_t surface, KitRect source, int32_t x, int32_t y, int32_t key);
+void kit_record_command(KitCanvas *canvas, const uint32_t *words, int32_t count);
+/* The part of area inside the clip and the canvas, with w or h 0 when there is none (canvas.c). */
+KitRect kit_visible(const KitCanvas *canvas, KitRect area);
+/* The icon atlas's bitmaps, read at the first call, or null (theme.c). */
+const uint8_t *kit_atlas(void);
 /* Forgets the list being recorded, so that the next command emits its clip and styles afresh: for a
  * list that starts over, which its count alone may not show. */
 void kit_record_forget(void);

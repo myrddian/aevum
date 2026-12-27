@@ -5,11 +5,9 @@
  * redistribution.
  */
 
-#include "drawlist.h"
+#include "drawlist_internal.h"
 
 /* The software executor. dl_run validates the whole list, then draws it. */
-
-#define DL_LIMIT (1 << 24)
 
 typedef struct {
     int32_t x0, y0, x1, y1;
@@ -27,89 +25,6 @@ typedef struct {
 static uint32_t load(const uint32_t *p)
 {
     return *(const volatile uint32_t *)p;
-}
-
-static bool sane(int32_t v)
-{
-    return v > -DL_LIMIT && v < DL_LIMIT;
-}
-
-static bool rect_ok(const uint32_t *c)
-{
-    return sane((int32_t)c[1]) && sane((int32_t)c[2]) && (int32_t)c[3] >= 0 && (int32_t)c[3] < DL_LIMIT &&
-           (int32_t)c[4] >= 0 && (int32_t)c[4] < DL_LIMIT;
-}
-
-static bool copy_ok(const DlTarget *t, const uint32_t *c)
-{
-    int32_t sx = (int32_t)c[1], sy = (int32_t)c[2], w = (int32_t)c[3], h = (int32_t)c[4];
-    return rect_ok(c) && sane((int32_t)c[5]) && sane((int32_t)c[6]) && sx >= 0 && sy >= 0 &&
-           sx + w <= t->stride && sy + h <= t->height;
-}
-
-/* The operands only: the style bytes after them are read, and masked, when the glyphs are drawn. */
-static bool text_ok(const uint32_t *c, uint32_t words)
-{
-    int32_t count = (int32_t)c[3];
-    return sane((int32_t)c[1]) && sane((int32_t)c[2]) && count >= 0 && count <= 0xffff &&
-           words == 4u + (uint32_t)((2 * count + 3) / 4);
-}
-
-static bool styles_ok(const uint32_t *c)
-{
-    int32_t count = (int32_t)c[3];
-    for (int32_t i = 0; i < count; i++) {
-        if (((c[4 + i / 2] >> (16 * (i & 1) + 8)) & 0xffu) >= DL_STYLES) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/* One command, c[0] its header: is its shape well formed? Only c[0..6] are read, and TEXT's words
- * are checked by styles_ok. */
-static bool shape_ok(const DlTarget *t, const uint32_t *c)
-{
-    uint32_t words = c[0] >> 16;
-    switch (c[0] & 0xffffu) {
-    case DL_CLIP:
-        return words == 5 && rect_ok(c);
-    case DL_FILL:
-        return words == 6 && rect_ok(c) && c[5] < 256;
-    case DL_STYLE:
-        return words == 4 && (c[1] & ~(DL_STYLES - 1u | DL_STYLE_SMOOTH)) == 0 && c[2] < 256 &&
-               c[3] < 256;
-    case DL_TEXT:
-        return words >= 4 && text_ok(c, words);
-    case DL_COPY:
-        return words == 7 && copy_ok(t, c);
-    case DL_PIXELS:
-        return words == 5 && rect_ok(c);
-    case DL_KEYED:
-        return words == 6 && rect_ok(c) && c[5] < 256;
-    default:
-        return false;
-    }
-}
-
-static bool command_ok(const DlTarget *t, const uint32_t *c)
-{
-    return shape_ok(t, c) && ((c[0] & 0xffffu) != DL_TEXT || styles_ok(c));
-}
-
-static bool list_ok(const DlTarget *t, const uint32_t *words, int32_t count)
-{
-    if (count < 0 || t->stride < 0 || t->height < 0) {
-        return false;
-    }
-    for (int32_t at = 0; at < count;) {
-        uint32_t n = words[at] >> 16;
-        if (n == 0 || n > (uint32_t)(count - at) || !command_ok(t, words + at)) {
-            return false;
-        }
-        at += (int32_t)n;
-    }
-    return true;
 }
 
 static Box meet(Box a, Box b)
@@ -155,11 +70,11 @@ static Box visible(Run *r, Box b)
     return v;
 }
 
-static void fill(Run *r, const uint32_t *c)
+static void fill_box(Run *r, Box b, uint32_t color)
 {
-    Box v = visible(r, box_of(c));
+    Box v = visible(r, b);
     for (int32_t y = v.y0; y < v.y1; y++) {
-        memset(r->t->pixels + y * r->t->stride + v.x0, (int)(c[5] & 0xffu), (size_t)(v.x1 - v.x0));
+        memset(r->t->pixels + y * r->t->stride + v.x0, (int)(color & 0xffu), (size_t)(v.x1 - v.x0));
     }
 }
 
@@ -263,6 +178,42 @@ static void pixels(Run *r, const uint32_t *c, bool keyed)
     }
 }
 
+/* A LINE, FRAME, ELLIPSE, DISC or TRIANGLE, as the rectangles it is made of. */
+static void shape(Run *r, const uint32_t *c)
+{
+    const int32_t clip[4] = {r->clip.x0, r->clip.y0, r->clip.x1, r->clip.y1};
+    uint32_t color = c[0] >> 16 == 8 ? c[7] : c[5];
+    DlShape s;
+    int32_t part[4];
+
+    dl_shape_begin(&s, c, clip);
+    while (dl_shape_next(&s, part)) {
+        fill_box(r, (Box){part[0], part[1], part[0] + part[2], part[1] + part[3]}, color);
+    }
+}
+
+static void surface(Run *r, const uint32_t *c)
+{
+    const DlSurface *from = dl_surface_find(r->t->surfaces, r->t->surface_count, r->t->owner, (int32_t)c[1]);
+    int32_t part[4];
+
+    if (!from || !dl_surface_part(from, c, part)) {
+        return;
+    }
+    /* What moves a target pixel to its surface pixel. */
+    int32_t left = (int32_t)c[2] - (int32_t)c[6], up = (int32_t)c[3] - (int32_t)c[7];
+    Box v = visible(r, (Box){part[0], part[1], part[2], part[3]});
+    for (int32_t y = v.y0; y < v.y1; y++) {
+        uint8_t *to = r->t->pixels + y * r->t->stride;
+        const uint8_t *row = from->pixels + (y + up) * from->stride + left;
+        for (int32_t x = v.x0; x < v.x1; x++) {
+            if (row[x] != c[8]) {
+                to[x] = row[x];
+            }
+        }
+    }
+}
+
 static void step(Run *r, const uint32_t *c, const uint32_t *list)
 {
     switch (c[0] & 0xffffu) {
@@ -270,7 +221,7 @@ static void step(Run *r, const uint32_t *c, const uint32_t *list)
         r->clip = meet(box_of(c), (Box){0, 0, r->t->stride, r->t->height});
         break;
     case DL_FILL:
-        fill(r, c);
+        fill_box(r, box_of(c), c[5]);
         break;
     case DL_STYLE:
         r->fg[c[1] & (DL_STYLES - 1)] = (uint8_t)c[2];
@@ -286,8 +237,14 @@ static void step(Run *r, const uint32_t *c, const uint32_t *list)
     case DL_PIXELS:
         pixels(r, c, false);
         break;
-    default:
+    case DL_KEYED:
         pixels(r, c, true);
+        break;
+    case DL_SURFACE:
+        surface(r, c);
+        break;
+    default:
+        shape(r, c);
         break;
     }
 }
@@ -309,14 +266,14 @@ void dl_draw(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bo
     for (int32_t at = 0; at < count;) {
         uint32_t head = load(words + at);
         uint32_t n = head >> 16;
-        uint32_t op[7] = {head, 0, 0, 0, 0, 0, 0};
+        uint32_t op[DL_WORDS_MAX] = {head};
         if (n == 0 || n > (uint32_t)(count - at)) {
             break;
         }
-        for (uint32_t i = 1; i < n && i < 7; i++) {
+        for (uint32_t i = 1; i < n && i < DL_WORDS_MAX; i++) {
             op[i] = load(words + at + i);
         }
-        if (shape_ok(t, op)) {
+        if (dl_command_ok(t, op)) {
             step(&r, op, words + at);
         }
         at += (int32_t)n;
@@ -329,17 +286,12 @@ void dl_draw(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bo
     }
 }
 
-int32_t dl_check(const DlTarget *t, const uint32_t *words, int32_t count)
-{
-    return list_ok(t, words, count) ? 0 : DL_INVALID;
-}
-
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4])
 {
     for (int32_t i = 0; i < 4; i++) {
         bounds[i] = 0;
     }
-    if (!list_ok(t, words, count)) {
+    if (dl_check(t, words, count) != 0) {
         return DL_INVALID;
     }
     dl_draw(t, words, count, bounds);

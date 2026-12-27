@@ -18,6 +18,8 @@
 #define CELL_W 8 /* the desktop's cell, which sizes its windows */
 #define CELL_H 16
 
+static int32_t open_status; /* what kit_window_open last failed with, or 0 */
+
 static KitRect whole(const KitWindow *kw)
 {
     return (KitRect){0, 0, kw->gui.width, kw->gui.height};
@@ -44,22 +46,29 @@ void kit_window_scoped(KitWindow *kw)
 }
 
 /* The desktop rounds a window's opening body up to whole cells and does not tell the client, so the
- * image is asked for at that size: the body and the image then agree from the start. */
+ * image is asked for at that size: the body and the image then agree from the start. A desktop that
+ * keeps no window without images, as V1's, opens one with them. */
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h)
 {
     KitWindow *kw = malloc(sizeof *kw);
 
     if (!kw) {
+        open_status = KERR_NO_SPACE;
         return NULL;
     }
     memset(kw, 0, sizeof *kw);
     w = w > 0 ? (w + CELL_W - 1) / CELL_W * CELL_W : w;
     h = h > 0 ? (h + CELL_H - 1) / CELL_H * CELL_H : h;
-    if (gui_open_kit(&kw->gui, title, w, h, min_w, min_h) != 0) {
+    open_status = gui_open_drawable(&kw->gui, title, w, h, min_w, min_h);
+    if (open_status == KERR_INVALID) {
+        open_status = gui_open_kit(&kw->gui, title, w, h, min_w, min_h);
+    }
+    if (open_status != 0) {
         free(kw);
         return NULL;
     }
-    if (kit_theme_load(&kw->gui, &kw->theme) != 0) {
+    open_status = kit_theme_load(&kw->gui, &kw->theme);
+    if (open_status != 0) {
         gui_close(&kw->gui);
         free(kw);
         return NULL;
@@ -67,6 +76,11 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
     kw->tick = TimeMs();
     kit_window_damage(kw, whole(kw));
     return kw;
+}
+
+int32_t kit_window_open_status(void)
+{
+    return open_status;
 }
 
 void kit_window_resizer(KitWindow *kw, KitResizer resizer)
@@ -182,13 +196,13 @@ static int32_t resize(KitWindow *kw)
     return 0;
 }
 
-/* A theme event reloads the theme. When the desktop cannot give it, the previous theme stays and
- * the window is redrawn all the same. */
+/* A theme event reloads the theme. When the desktop cannot give it, the previous theme stays, for
+ * theme_check to find, and the window is redrawn all the same. */
 static void theme_changed(KitWindow *kw, KitEvent *e)
 {
     struct KitTheme fresh;
 
-    if (kit_theme_load(&kw->gui, &fresh) == 0) {
+    if (kit_theme_ask(&kw->gui, &fresh, false) == 0) {
         kw->theme = fresh;
     }
     deliver(kw, e);
@@ -264,7 +278,7 @@ static void theme_check(KitWindow *kw)
     struct KitTheme now;
     KitEvent e = {KIT_EV_THEME, 0, 0, 0, false};
 
-    if (kit_theme_load(&kw->gui, &now) == 0 && now.stamp != kw->theme.stamp) {
+    if (kit_theme_ask(&kw->gui, &now, false) == 0 && now.stamp != kw->theme.stamp) {
         theme_changed(kw, &e);
     }
 }
